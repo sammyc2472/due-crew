@@ -52,6 +52,16 @@ class_name = "Table"
 tag = "v1"
 new_sqlite_classes = ["Table"]
 
+# 3.11.0, messages while studying: an inbox is a Durable Object per person (src/chat.ts) that holds
+# their open sockets while they study. Messages pass through it; nothing is kept.
+[[durable_objects.bindings]]
+name = "INBOXES"
+class_name = "Inbox"
+
+[[migrations]]
+tag = "v2"
+new_sqlite_classes = ["Inbox"]
+
 # Housekeeping, daily: spent codes, old rate-limit windows, idle sessions.
 [triggers]
 crons = ["17 4 * * *"]
@@ -85,6 +95,14 @@ class_name = "Table"
 [[env.dev.migrations]]
 tag = "v1"
 new_sqlite_classes = ["Table"]
+
+[[env.dev.durable_objects.bindings]]
+name = "INBOXES"
+class_name = "Inbox"
+
+[[env.dev.migrations]]
+tag = "v2"
+new_sqlite_classes = ["Inbox"]
 
 [[env.dev.send_email]]
 name = "EMAIL"

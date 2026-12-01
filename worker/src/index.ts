@@ -21,9 +21,11 @@ import * as S from "./social";
 import * as Quiet from "./quiet";
 import * as Mine from "./mydata";
 import * as Tb from "./table";
+import * as Ch from "./chat";
 import { ANY_BODY_MAX, Env, HttpError, json } from "./util";
 
 export { Table } from "./table";  // game night's Durable Object
+export { Inbox } from "./chat";   // 3.11.0: a person's inbox while they study
 
 
 type Open = (req: Request, env: Env, params: string[]) => Promise<Response>;
@@ -60,6 +62,12 @@ open("GET", r("/table/([A-Za-z]{4})/ws"), (q, env, p) => {
   if (!ourPage(q.headers.get("origin"))) throw new HttpError(403, "csrf");
   return Tb.connect(q, env, p);
 });
+
+// 3.11.0: messages between two people who are both studying; passed on, never kept (chat.ts)
+authed("POST", r("/chat/ticket"), (q, s, env) => Ch.ticket(q, s, env));
+open("GET", r("/chat/ws"), (q, env) => Ch.connect(q, env));
+authed("POST", r("/chat/who"), (q, s, env) => Ch.who(q, s, env));
+authed("POST", r(`/chat/${ID}`), (q, s, env, p) => Ch.send(q, s, env, p));
 
 authed("GET", r("/board"), B.board);
 authed("POST", r("/sync"), B.sync);
