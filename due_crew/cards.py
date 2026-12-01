@@ -343,11 +343,13 @@ def chip_view(info, local_tips, names, asks=(), mine=False, pips=None, hidden=No
     if asks:
         who = who_of(asks[0][0])
         q = str(asks[0][2]) if len(asks[0]) > 2 and asks[0][2] else ""
-        view = {"kind": "asked", "text": f"{who}: \u201c{q}\u201d" if q else _t("{who} asked about this", who=who),
-                "short": _t("{who} asked", who=who), "ask": False, "cmd": f"knowsreply:{asks[0][0]}:{int(asks[0][1])}", "act": _t("Tip")}
+        me = len(asks[0]) > 3 and bool(asks[0][3])  # 3.11.0: sent to me alone
+        view = {"kind": "asked", "text": f"{who}: \u201c{q}\u201d" if q else (_t("{who} asked you about this", who=who) if me else _t("{who} asked about this", who=who)),
+                "short": _t("{who} asked you", who=who) if me else _t("{who} asked", who=who), "ask": False,
+                "cmd": f"knowsreply:{asks[0][0]}:{int(asks[0][1])}", "act": _t("Tip")}
         if q:
             view["title"] = q
-            view["fold"] = _t("{who} asked about this card", who=who)  # the line can give the answer away
+            view["fold"] = _t("{who} asked you about this card", who=who) if me else _t("{who} asked about this card", who=who)  # the line can give the answer away
         return with_pip(view, asks[0][0])
     knows = [u for u in (info or {}).get("knows") or [] if u in names]
     tips = tip_list(info, local_tips, names, hidden)
@@ -787,8 +789,9 @@ def on_answer(card, opened=False):
     try:
         guid = card.note().guid
         from .together import local_tips
-        asks = [(e["user_id"], i, t["q"]) for e in _state["entries"] or [] if not e.get("you")
-                for i, t in enumerate(e.get("tricky") or []) if t.get("guid") == guid and t.get("q")]
+        asks = [(e["user_id"], i, t.get("q") or "", bool(t.get("mine"))) for e in _state["entries"] or [] if not e.get("you")
+                for i, t in enumerate(e.get("tricky") or []) if t.get("guid") == guid and (t.get("q") or t.get("mine"))]
+        asks.sort(key=lambda a: not a[3])  # 3.11.0: one sent to me first
         from .together import _today
         mine = any(f["guid"] == guid for f in clean_tricky(client().session.get("tricky"), _today()))
         sess = client().session
@@ -1011,7 +1014,7 @@ def _card():
     return getattr(getattr(mw, "reviewer", None), "card", None) if mw.state == "review" else None
 
 
-def ask(card=None):
+def ask(card=None, to=None):
     """3.5.0, K2: the one way to ask, from the chip or the reviewer's menu,
     on any card: a flag with my line (optional). It rides my week as the
     card's guid and the line; crewmates with the card read it from their
@@ -1023,7 +1026,6 @@ def ask(card=None):
     names = names_by_uid()
     info = (client().session.get("cards") or {}).get(guid) or {}
     who = [names[u][0].split(" ")[0] for u in info.get("knows") or [] if u in names]
-    from .ui import ask_text
     if who:
         lead = " " + (_t("{who} has it down.", who=who[0]) if len(who) == 1
                       else _t("{who} have it down.", who=", ".join(who[:-1]) + _t(" and ") + who[-1]) if len(who) <= 3
@@ -1032,18 +1034,46 @@ def ask(card=None):
         lead = ""
     from .together import _today
     asked = next((f for f in clean_tricky(client().session.get("tricky"), _today()) if f["guid"] == guid), None)
-    # 3.9.0: it says who it goes to first, as it goes to
-    # everyone in the crew with the card, not only who has it down
-    line, ok = ask_text(mw, _t("Ask your crew about this card"),
-                        _t("Goes to everyone in your crew who has this card.") + lead + " "
-                        + (_t("You've asked. Change your line, or leave it as it is.") if asked else _t("One line, optional.")),
-                        (asked or {}).get("q") or "")
-    if not ok:
+    # 3.11.0: to everyone in my crew with the card (as since 3.9.0), or to one person: those who have it
+    # down first, then the rest of my crew. One person only once the server says it hands an ask to them alone
+    knows = [u for u in info.get("knows") or [] if u in names]
+    people = ([(u, names[u][0].split(" ")[0], True) for u in knows]
+              + sorted(((u, n[0].split(" ")[0], False) for u, n in names.items() if u not in knows), key=lambda p: p[1].lower())
+              ) if client().session.get("ask_to") else []
+    if not people:
+        # everyone, as since 3.9.0 (a server that doesn't yet hand an ask to one person, or nobody to name)
+        from .ui import ask_text
+        line, ok = ask_text(mw, _t("Ask your crew about this card"),
+                            _t("Goes to everyone in your crew who has this card.") + lead + " "
+                            + (_t("You've asked. Change your line, or leave it as it is.") if asked else _t("One line, optional.")),
+                            (asked or {}).get("q") or "")
+        if not ok:
+            return
+        flag(card, clean_note(line) or "")
         return
-    flag(card, clean_note(line) or "")
+    if to is None:  # as I asked before; a first ask on a card one person has down opens on them ("Ask Dre")
+        to = ((asked or {}).get("to") or "") if asked else (knows[0] if len(knows) == 1 else "")
+    got = _ask_one(people, to, (asked or {}).get("q") or "", lead)
+    if got is None:
+        return
+    flag(card, clean_note(got[0]) or "", got[1])
 
 
-def flag(card, q):
+def _ask_one(people, to, q, lead):
+    """The ask's window (ui.ask_dialog): (my line, the uid it's for or "" for everyone), or None."""
+    from .ui.ask_dialog import AskDialog
+    dlg = AskDialog(mw, people, to=to, q=q, lead=lead)
+    if not dlg.exec() or dlg.result_q is None:
+        return None
+    return dlg.result_q, dlg.result_to
+
+
+def asks_max():
+    """How many of my asks stay open: the server's word (3.11.0), or the three there were."""
+    return int(client().session.get("ask_to") or 0) or TRICKY_MAX
+
+
+def flag(card, q, to=""):
     from .together import _plain, _today
     cl = client()
     note = card.note()
@@ -1053,13 +1083,17 @@ def flag(card, q):
              "deck": clean_note(deck, 40), "at": _today()}
     if q:
         entry["q"] = q
+    if to:
+        entry["to"] = str(to)  # 3.11.0: for one person; the server hands it to them alone
     flags.append(entry)
-    cl.session["tricky"] = flags[-TRICKY_MAX:]
+    cl.session["tricky"] = flags[-asks_max():]
     cl._save_session()
     from .bingo_flow import bump
     bump("aq")  # 3.6
     app.sync(light=True, fetch=False)
-    tooltip(_t("Asked. Tips show here when the card comes up."))
+    first = names_by_uid().get(str(to), ("",))[0].split(" ")[0] if to else ""
+    tooltip(_t("Asked {name}. Their tip shows here when the card comes up.", name=first) if first
+            else _t("Asked. Tips show here when the card comes up."))
 
 
 def _tips_here(guid):
@@ -1154,7 +1188,7 @@ def on_message(cmd, parts=(), from_card_page=False):
         if card is None or entry is None:
             return True
         guid = card.note().guid
-        idx = next((i for i, t in enumerate(entry.get("tricky") or []) if t.get("guid") == guid and t.get("q")), None)
+        idx = next((i for i, t in enumerate(entry.get("tricky") or []) if t.get("guid") == guid and (t.get("q") or t.get("mine"))), None)
         if idx is not None:
             from .together import send_tip
             send_tip(parts[2], idx)

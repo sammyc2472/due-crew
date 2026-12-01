@@ -820,7 +820,7 @@ class FakeWorker:
             if self.mutual(me, fid):
                 fw, fat = self._week_of(fid)
                 row = {"uid": fid, "name": f["name"] or "?", "emoji": f["emoji"] or "",
-                       "mutual": True, "week": fw, "updatedAt": fat}
+                       "mutual": True, "week": self._week_for(fw, me), "updatedAt": fat}
                 # 3.8.1: and their accent, from their settings, when it's one of ours (board.ts)
                 accent = ((self.settings.get(fid) or {}).get("settings") or {}).get("accent")
                 if isinstance(accent, str) and accent in ACCENTS:
@@ -856,6 +856,8 @@ class FakeWorker:
                "settingsAt": (self.settings.get(me) or {}).get("at") or ""}
         if self.takes_errs:
             out["errs"] = True  # 3.9.9: a sync may carry error counts
+        if getattr(self, "takes_ask_to", True):
+            out["askTo"] = self.TRICKY_MAX  # 3.11.0: an ask may name who it's for
         if not keep:  # 3.9.11 (cards.ts thanksFor): who a hook of mine helped, each once
             new = sorted(k for k in self.helped if k[1] == me and k not in self.told)[:50]
             if new:
@@ -907,6 +909,23 @@ class FakeWorker:
                 for (to, frm), k in sorted(self.knocks.items())
                 if to == me and frm in self.users and not self._muted_by(me, frm)]
 
+    TRICKY_MAX = 12  # validate.ts (3.11.0; it was 3)
+
+    @staticmethod
+    def _week_for(week, reader):
+        """board.ts's weekFor: an ask sent to one person is handed to that person alone."""
+        tricky = (week or {}).get("tricky")
+        if not isinstance(tricky, list) or not any(t.get("to") for t in tricky):
+            return week
+        left = [t if not t.get("to") else dict({k: v for k, v in t.items() if k != "to"}, mine=True)
+                for t in tricky if not t.get("to") or t["to"] == reader]
+        out = dict(week)
+        if left:
+            out["tricky"] = left
+        else:
+            out.pop("tricky", None)
+        return out
+
     WEEK_KEYS = {"v", "days", "paused", "examDate", "awayFrom", "awayTo", "liveUntil", "tricky", "room", "recap"}
     DAY_KEYS = {"studied", "reviews", "studyTimeMs", "streak", "newCards", "accuracy", "status"}
 
@@ -928,10 +947,14 @@ class FakeWorker:
                 raise Bad(400, "bad_week")
         out = dict(w, v=1, days=days, paused=bool(w.get("paused")))
         if "tricky" in w:
-            if not isinstance(w["tricky"], list) or len(w["tricky"]) > 3:
+            if not isinstance(w["tricky"], list) or len(w["tricky"]) > self.TRICKY_MAX:
                 raise Bad(400, "bad_week")
+            for t in w["tricky"]:  # 3.11.0: an ask may name who it's for
+                if "to" in t and not (isinstance(t["to"], str) and re.fullmatch(r"[0-9A-Za-z_-]{1,40}", t["to"])):
+                    raise Bad(400, "bad_week")
             out["tricky"] = [dict({"guid": t["guid"], "deck": t.get("deck") or "", "at": t["at"]},
-                                  **({"q": " ".join(t["q"].split())[:80]} if isinstance(t.get("q"), str) and t["q"].strip() else {}))
+                                  **({"q": " ".join(t["q"].split())[:80]} if isinstance(t.get("q"), str) and t["q"].strip() else {}),
+                                  **({"to": t["to"]} if "to" in t else {}))
                              for t in w["tricky"]]
         if "recap" in w:
             r = w["recap"]

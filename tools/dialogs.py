@@ -1016,6 +1016,27 @@ def main(out):
         if dlg.result_words != "":
             raise RuntimeError("tip: Take it off")
 
+    def ask_one():
+        # 3.11.0: an ask about the card up now: to everyone with it, or to one person (their names plain text)
+        from due_crew.ui.ask_dialog import AskDialog
+        people = [("dre", "Dre", True), ("mo", "Mo <b>", False)]
+        dlg = AskDialog(None, people, lead=" Dre has it down.")
+        dlg.show()
+        settle()
+        if dlg.to.currentData() != "" or "everyone in your crew" not in dlg.why.text() or dlg.to.count() != 3:
+            raise RuntimeError("ask: it opens on everyone, with who it goes to")
+        shoot(dlg, os.path.join(out, "ask-everyone.png"))
+        dlg = AskDialog(None, people, to="dre", q="why proximal?")
+        dlg.show()
+        settle()
+        if dlg.to.currentData() != "dre" or not dlg.why.text().startswith("Only Dre sees"):
+            raise RuntimeError(f"ask: one person, said so: {dlg.why.text()!r}")
+        shoot(dlg, os.path.join(out, "ask-one.png"))
+        dlg.to.setCurrentIndex(2)
+        dlg.ask_btn.click()
+        if (dlg.result_q, dlg.result_to) != ("why proximal?", "mo"):
+            raise RuntimeError(f"ask: sent {dlg.result_q!r} to {dlg.result_to!r}")
+
     def remark():
         # 3.8.1: Browse › note for the plan's followers: only plans I write; the note on this
         # card there is filled in and edited (it stays one note) or taken off; names stay text
@@ -1287,7 +1308,7 @@ def main(out):
                          ("welcome", welcome), ("logo", logo), ("room", room), ("emoji", emoji),
                          ("report", report), ("plans", plans), ("schedule", schedule), ("map card", map_card),
                          ("share card", share_card), ("why", why), ("plan tags", plan_tags), ("open cards", open_cards),
-                         ("remark", remark), ("hook", hook), ("held back", held), ("welcome back", away), ("planner", planner),
+                         ("remark", remark), ("hook", hook), ("ask", ask_one), ("held back", held), ("welcome back", away), ("planner", planner),
                          ("ai app", ai_app)):
         if os.environ.get("DC_ONLY") and label not in os.environ["DC_ONLY"].split(","):
             continue  # DC_ONLY=planner,plans: just those (while working on them)

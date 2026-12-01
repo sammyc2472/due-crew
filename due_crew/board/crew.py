@@ -413,8 +413,12 @@ def _tricky_html(tricky, mine=None):
         cmd = f'tricktip:{t.get("uid", "")}:{int(t.get("index", 0))}'
         q = _html.escape(str(t.get("q") or ""))
         where = f'&ldquo;{text}&rdquo;{" &middot; " + deck if deck else ""}' + (" &middot; " + _t("you have this down") if t.get("known") else "")
-        say = (f'<b>{who}</b>: &ldquo;{q}&rdquo;' if q
-               else _t("{who} finds this one tricky", who=f"<b>{who}</b>")) + f'<small>{where}</small>'
+        if t.get("mine"):  # 3.11.0: asked of me alone
+            say = (_t("{who} asked you: {q}", who=f"<b>{who}</b>", q=f"&ldquo;{q}&rdquo;") if q
+                   else _t("{who} asked you about this card", who=f"<b>{who}</b>")) + f'<small>{where}</small>'
+        else:
+            say = (f'<b>{who}</b>: &ldquo;{q}&rdquo;' if q
+                   else _t("{who} finds this one tricky", who=f"<b>{who}</b>")) + f'<small>{where}</small>'
         out += (f'<div class="dc-flag"><span>{say}</span>'
                 f'<a href="#" title="{_t("One line; it shows when the card comes up for them")}" '
                 f'onclick="{_pycmd(cmd)}">{_t("Tip")}</a></div>')

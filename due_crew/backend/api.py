@@ -30,7 +30,7 @@ from ..songs import clean as clean_song
 from .shapes import (
     AuthError, REPORT_NOTE_MAX, TransportError, TIMEOUT, WEEK_WINDOW, _clean_day, _clean_decks, _clean_member,
     _exam_value, _live_room, _week_days, away_range, clean_accent, clean_days, clean_doodle, clean_look, clean_emoji, clean_squad_name, clean_note, clean_offer, clean_authored, clean_plan, clean_sched, clean_recap, clean_cards, clean_notice,
-    clean_tricky, day_doc, friend_code_from, invite_code_from, live_now, normalize_code,
+    TRICKY_MAX, clean_tricky, day_doc, friend_code_from, invite_code_from, live_now, normalize_code,
     clean_team_view, clean_teams, clean_plan_invites,
 )
 
@@ -343,6 +343,12 @@ class ApiClient:
             raise TransportError(f"board: {status}", status)
         # 3.9.9: a Worker that takes a sync's error counts says so; until one does, none go
         # (an older one turns a sync with a part it doesn't know away whole)
+        # 3.11.0: a Worker that hands an ask to the one person it names says so (and how many stay open);
+        # until one does, an ask goes to everyone as before and none names a person
+        ask_to = data.get("askTo") if isinstance(data.get("askTo"), int) and not isinstance(data.get("askTo"), bool) else 0
+        if ask_to != (self.session.get("ask_to") or 0):
+            self.session["ask_to"] = ask_to
+            self._save_session()
         takes = data.get("errs") is True
         if takes != (self.session.get("errs_ok") is True):
             self.session["errs_ok"] = takes
@@ -560,8 +566,12 @@ class ApiClient:
         if live and live_now(live):
             doc["liveUntil"] = str(live)
         # a flag goes out as its note's guid, its deck and its day: never the card's text
-        tricky = [{k: t[k] for k in ("guid", "deck", "at", "q") if k in t}
-                  for t in clean_tricky(self.session.get("tricky"), labels[0] if labels else None)]
+        # 3.11.0: an ask for one person goes only to a Worker that hands it to them alone (ask_to); to an
+        # older one it stays here, never out as an ask to everyone
+        ask_to = self.session.get("ask_to") or 0
+        tricky = [{k: t[k] for k in ("guid", "deck", "at", "q", "to") if k in t}
+                  for t in clean_tricky(self.session.get("tricky"), labels[0] if labels else None)
+                  if ask_to or not t.get("to")][-(ask_to or TRICKY_MAX):]
         if tricky:
             doc["tricky"] = tricky
         room = clean_room(self.session.get("room"))

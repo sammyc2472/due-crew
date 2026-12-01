@@ -300,7 +300,10 @@ def day_doc(values, cfg, status=None):
     return doc
 
 
-def clean_tricky(value, today_label=None):
+ASKS_MAX = 12       # 3.11.0: how many stay open once the server says an ask may name who it's for (validate.ts)
+
+
+def clean_tricky(value, today_label=None, most=None):
     """Flagged cards (2.10), coerced: [{guid, deck, at}] and, for my own
     flags kept locally, `text`. At most TRICKY_MAX, none older than
     TRICKY_DAYS when a day is given. Since 3.0 a flag leaves this computer
@@ -330,8 +333,13 @@ def clean_tricky(value, today_label=None):
         q = clean_note(t.get("q"))
         if q:
             flag["q"] = q  # 3.2: an ask, one line to whoever has the card down
+        to = str(t.get("to") or "")[:40]
+        if to:
+            flag["to"] = to  # 3.11.0: my ask to one person (kept here; sent only to a server that hands it to them alone)
+        if t.get("mine") is True:
+            flag["mine"] = True  # 3.11.0: a crewmate's ask, sent to me
         out.append(flag)
-    return out[-TRICKY_MAX:]
+    return out[-(most or max(TRICKY_MAX, ASKS_MAX)):]
 
 
 def clean_recap(value, today_label=None):

@@ -13,7 +13,7 @@ from aqt.utils import tooltip
 
 from . import app, board
 from .app import _state, cfg, client, save_cfg
-from .backend.shapes import LIVE_MINUTES, TRICKY_MAX, clean_note, clean_tricky
+from .backend.shapes import LIVE_MINUTES, clean_note, clean_tricky
 from .words import later as _later, t as _t
 from .wrap import _save_wrap, _wrap_data
 
@@ -186,10 +186,30 @@ def send_tip(uid, index):
         tip = clean_note(words)
         if tip:
             _send_cheer(uid, entry["name"], TIP_EMOJI, tip, guid=flag["guid"],
-                        then=lambda ok: ok and hide_tipped(uid, flag["guid"]))
+                        then=lambda ok: ok and (hide_tipped(uid, flag["guid"]), _tip_for_all(flag["guid"], tip, first)))
     # plain text: the card's words are this computer's own, the ask a crewmate's
     sheets.ask_text(_t("Send a tip"), (_t("On “{text}”.", text=text) if text else _t("On “this card”.")) + q + "\n\n"
                     + _t("One line; {name} sees it when the card comes up.", name=first), go, yes=_t("Send"))
+
+
+def _tip_for_all(guid, tip, first):
+    """3.11.0: my answer went to the one who asked; it can be my tip on that card too, for everyone in my
+    crew stuck on it (hooks.py, as Add a tip's own tick), asked once it's sent. Never when I have a tip there."""
+    from . import hooks, sheets
+    try:
+        if hooks.get(guid):
+            return
+    except Exception:
+        return
+
+    def share():
+        from .cards import flush_hooks, log_today
+        if mw.col and hooks.put(guid, tip, log_today(mw.col), share=True):
+            flush_hooks()
+            tooltip(_t("Tip saved, for you and your crew."))
+    sheets.confirm(_t("Share it with everyone?"),
+                   _t("{name} has your tip. It can also show for anyone in your crew who misses this card, and for you.", name=first),
+                   _t("Share with my crew"), share, no_label=_t("Just {name}", name=first))
 
 
 def hide_tipped(uid, guid):
@@ -312,7 +332,8 @@ def flag_card(card):
         deck = mw.col.decks.name(card.odid or card.did).split("::")[-1]
         flags.append({"guid": note.guid, "text": _plain(note.fields[0] if note.fields else ""),
                       "deck": clean_note(deck, 40), "at": _today()})
-        flags = flags[-TRICKY_MAX:]
+        from .cards import asks_max
+        flags = flags[-asks_max():]
         msg = _t("Flagged for your crew. Anyone with this card can send you a tip.")
     cl.session["tricky"] = flags
     cl._save_session()
@@ -403,10 +424,42 @@ def tricky_view():
         known = set()
     out = [{"uid": e["user_id"], "name": e["name"], "index": i,
             "text": text[t["guid"]], "deck": t["deck"], "q": t.get("q") or "",
-            "known": t["guid"] in known}
+            "known": t["guid"] in known, "mine": bool(t.get("mine"))}
            for e, i, t in flags if t["guid"] in text]
-    out.sort(key=lambda v: not v["known"])  # asks about cards I know first
+    out.sort(key=lambda v: (not v["mine"], not v["known"]))  # 3.11.0: asked of me alone first, then cards I know
     return out
+
+
+ASKED_SEEN = 60  # asks I've looked at (or put off), kept a person: the newest
+
+
+def asked_of_me():
+    """3.11.0: who asked me, alone, about cards I haven't looked at yet: [{uid, name, n}], three at most. From
+    the board as it is: no query, no request."""
+    seen = _wrap_data().get("asked_seen") or {}
+    out = []
+    for e in _state["entries"] or []:
+        if e.get("you"):
+            continue
+        got = set(seen.get(e["user_id"]) or [])
+        new = [t["guid"] for t in e.get("tricky") or [] if t.get("mine") and t["guid"] not in got]
+        if new:
+            out.append({"uid": e["user_id"], "name": str(e.get("name") or "?").split(" ")[0], "n": len(new)})
+    return out[:3]
+
+
+def asked_seen(uid):
+    """Answer or Not now on their line: those asks are looked at; the line comes back with a new one."""
+    from .wrap import _save_wrap
+    entry = next((e for e in _state["entries"] or [] if e["user_id"] == uid and not e.get("you")), None)
+    if entry is None:
+        return
+    w = _wrap_data()
+    seen = w.get("asked_seen") if isinstance(w.get("asked_seen"), dict) else {}
+    had = [g for g in seen.get(uid) or [] if isinstance(g, str)]
+    seen[uid] = (had + [t["guid"] for t in entry.get("tricky") or [] if t.get("mine") and t["guid"] not in had])[-ASKED_SEEN:]
+    w["asked_seen"] = seen
+    _save_wrap()
 
 
 def my_asks_view():

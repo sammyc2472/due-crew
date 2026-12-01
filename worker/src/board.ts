@@ -130,6 +130,20 @@ export function songOf(v: unknown): Record<string, unknown> | null {
  *  says which cheers the last reply delivered (its `cheersAt`): those go now,
  *  so a reply lost on the way loses no cheer. Without got= (older add-ons)
  *  cheers go as they're read. */
+/** 3.11.0: a friend's week as `reader` may have it: an ask its owner sent to one person is handed to
+ *  that person alone (and loses the name: the reader knows it's theirs by `mine`). The same object when
+ *  nothing in it is for someone else. */
+export function weekFor(week: any, reader: string): any {
+  const tricky = week?.tricky;
+  if (!Array.isArray(tricky) || !tricky.some((t) => t?.to)) return week;
+  const left = tricky.filter((t) => !t?.to || t.to === reader)
+    .map((t) => { if (!t?.to) return t; const { to: _to, ...rest } = t; return { ...rest, mine: true }; });
+  const out = { ...week };
+  if (left.length) out.tricky = left;
+  else delete out.tricky;
+  return out;
+}
+
 export async function board(req: Request, s: Session, env: Env): Promise<Response> {
   const params = new URL(req.url).searchParams;
   const withDecks = params.get("decks") === "1";
@@ -167,7 +181,7 @@ export async function board(req: Request, s: Session, env: Env): Promise<Respons
   if (!me) throw new HttpError(401, "auth");
   const friends = (friendsRes.results as any[]).map((f) => f.mutual
     ? { uid: f.uid, name: f.name || "?", emoji: f.emoji || "", mutual: true,
-        week: f.doc ? JSON.parse(f.doc) : null, updatedAt: iso(f.updated_at),
+        week: f.doc ? weekFor(JSON.parse(f.doc), s.uid) : null, updatedAt: iso(f.updated_at),
         ...(accentOf(f.accent) ? { accent: f.accent as string } : {}),  // none, or not one of ours: none
         ...(lookOf(f.look) ? { look: lookOf(f.look) } : {}),
         ...(songOf(f.song) ? { song: songOf(f.song) } : {}) }  // 3.9.6: their song of the moment
@@ -199,6 +213,7 @@ export async function board(req: Request, s: Session, env: Env): Promise<Respons
     friends, cheers, cheersAt, knocks: await listKnocks(env, s.uid),
     notice: await N.forBoard(env, me.client_version ?? null),  // 3.2.1
     settingsAt: me.sat || "",  // 3.7.1: an add-on pulls a save it hasn't seen
+    askTo: V.TRICKY_MAX,  // 3.11.0: an ask may name who it's for, and this many stay open; an add-on asks one person only after it reads this
     errs: true,  // 3.9.9: a sync may carry error counts (field.ts); an add-on sends none till it reads this
   };
   if (!keep) {  // 3.9.11: an add-on's refresh says who a hook of mine helped, once (the site's home has no place for it)

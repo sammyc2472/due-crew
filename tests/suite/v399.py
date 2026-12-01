@@ -1591,3 +1591,79 @@ def test_streak_across_a_clock_change_v3104():
         else:
             os.environ["TZ"] = was
         _time.tzset()
+
+
+def test_ask_one_person_v3110():
+    """3.11.0: an ask may be for one person. The server hands it to them alone; an older server never gets
+    one; the one asked sees a line on the board and "asked you" on the card."""
+    import fakes
+    from due_crew import together
+    from due_crew.app import _state
+    from due_crew.backend import shapes
+    store = world({"sam": "Sammy", "dre": "Dre", "mo": "Mo"},
+                  {"sam": ["dre", "mo"], "dre": ["sam"], "mo": ["sam"]})
+    labels = [(TODAY - datetime.timedelta(days=i)).isoformat() for i in range(7)]
+    tomorrow = (TODAY + datetime.timedelta(days=1)).isoformat()
+    sam, dre, mo = new_client(store, "sam", "Sammy"), new_client(store, "dre", "Dre"), new_client(store, "mo", "Mo")
+    sam.fetch_board(labels, tomorrow=tomorrow)
+    check("the server says an ask may name who it's for, and how many stay open", sam.session.get("ask_to") == 12)
+    sam.session["tricky"] = [{"guid": "g1", "text": "S3", "deck": "Cardio", "at": labels[0], "q": "why?", "to": "dre"},
+                             {"guid": "g2", "text": "S4", "deck": "Cardio", "at": labels[0]}]
+    sam.push(labels, {})
+    kept = json.loads(store.weeks["sam"][0])["tricky"]
+    check("it rides my week with who it's for, and never the card's text",
+          [(t["guid"], t.get("to")) for t in kept] == [("g1", "dre"), ("g2", None)] and not any("text" in t for t in kept))
+    for_dre = next(e for e in dre.fetch_board(labels, tomorrow=tomorrow)["entries"] if e["user_id"] == "sam")["tricky"]
+    for_mo = next(e for e in mo.fetch_board(labels, tomorrow=tomorrow)["entries"] if e["user_id"] == "sam")["tricky"]
+    check("the one it's for is handed it, marked theirs; anyone else gets only the ask to everyone",
+          [(t["guid"], t.get("mine"), "to" in t) for t in for_dre] == [("g1", True, False), ("g2", None, False)]
+          and [t["guid"] for t in for_mo] == ["g2"], (for_dre, for_mo))
+    # an older server: nothing that names a person leaves this computer
+    store.takes_ask_to = False
+    sam.fetch_board(labels, tomorrow=tomorrow)
+    sam.push(labels, {})
+    check("to a server that wouldn't hand it to one person, an ask for one person isn't sent at all",
+          not sam.session.get("ask_to") and [t["guid"] for t in json.loads(store.weeks["sam"][0])["tricky"]] == ["g2"]
+          and [t.get("to") for t in sam.session["tricky"]] == ["dre", None])
+    store.takes_ask_to = True
+    check("more asks stay open than the three there were, to a ceiling",
+          len(shapes.clean_tricky([{"guid": f"g{i}", "at": labels[0]} for i in range(20)], labels[0])) == 12)
+    bad = dict(json.loads(store.weeks["sam"][0]), tricky=[{"guid": "g1", "deck": "", "at": labels[0], "to": "not a uid!"}])
+    try:
+        store._clean_week(bad)
+        refused = False
+    except fakes.Bad:
+        refused = True
+    check("who it's for has to look like a person", refused)
+    # the one asked: a line on the board, one a person, till looked at
+    saved = dict(_state)
+    was = together._wrap_data().get("asked_seen")
+    try:
+        together._wrap_data().pop("asked_seen", None)
+        _state["entries"] = [{"user_id": "sam", "name": "Sammy <b>", "you": False,
+                              "tricky": [{"guid": "g1", "mine": True}, {"guid": "g3", "mine": True}, {"guid": "g2"}]},
+                             {"user_id": "dre", "name": "Dre", "you": True}]
+        line = together.asked_of_me()
+        check("one line a person, however many cards", line == [{"uid": "sam", "name": "Sammy", "n": 2}], line)
+        together.asked_seen("sam")
+        check("Answer or Not now: looked at; a new ask brings the line back", together.asked_of_me() == []
+              and (_state["entries"][0]["tricky"].append({"guid": "g9", "mine": True}) or together.asked_of_me()[0]["n"] == 1))
+    finally:
+        _state.clear()
+        _state.update(saved)
+        if was is None:
+            together._wrap_data().pop("asked_seen", None)
+        else:
+            together._wrap_data()["asked_seen"] = was
+    src = srcs.due_src("board/draw.py")
+    check("the line is first in the board's run, its name escaped, with Answer and Not now",
+          '_pycmd("askedsee:" + str(a.get("uid") or ""))' in src and '_pycmd("askedx:" + str(a.get("uid") or ""))' in src
+          and '_html.escape(str(a.get("name") or "?"))' in src and "bans.insert(0," in src
+          and all(f'"{c}": (1, None' in srcs.due_src("glue/table.py") for c in ("askedsee", "askedx")))
+    csrc = srcs.due_src("cards.py")
+    check("on the card it says asked you; the ask's window names who it's for only when the server hands it to them alone",
+          '_t("{who} asked you about this", who=who) if me' in csrc and 'if client().session.get("ask_to") else []' in csrc
+          and 'entry["to"] = str(to)' in csrc)
+    check("my answer goes to the one who asked; sharing it with everyone stuck on the card is asked after",
+          "_tip_for_all(flag[\"guid\"], tip, first)" in srcs.due_src("together.py")
+          and 'hooks.put(guid, tip, log_today(mw.col), share=True)' in srcs.due_src("together.py"))
