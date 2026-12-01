@@ -1016,6 +1016,31 @@ def main(out):
         if dlg.result_words != "":
             raise RuntimeError("tip: Take it off")
 
+    def chat():
+        # 3.11.0: a conversation while two people study: their words plain text, Keep only when it's about a card
+        from due_crew.ui.chat_dialog import ChatDialog
+        sent, kept = [], []
+        dlg = ChatDialog(None, "Dre", sent.append, kept.append)
+        dlg.show_rows([{"me": True, "text": "why proximal?", "guid": "g1"},
+                       {"me": False, "text": "<b>it's</b> where the transporter sits", "guid": ""}], card=True)
+        dlg.show()
+        settle()
+        if "<b>it's</b>" in dlg.log.toHtml() or "it's" not in dlg.log.toPlainText() or not dlg.keep_btn.isVisible():
+            raise RuntimeError("chat: their words are text, and a card's conversation can keep one as a tip")
+        dlg.box.setText("  thanks  ")
+        dlg._go()
+        dlg._keep_last()
+        if sent != ["thanks"] or kept != ["<b>it's</b> where the transporter sits"] or dlg.box.text():
+            raise RuntimeError("chat: Send sends once and clears the box; Keep hands over their last message")
+        shoot(dlg, os.path.join(out, "chat.png"))
+        dlg.show_rows([{"me": False, "text": "hi"}, {"me": False, "text": "Dre stopped studying.", "note": True}], card=False)
+        dlg.away()
+        settle()
+        dlg._go()
+        if dlg.keep_btn.isVisible() or dlg.box.isEnabled() or dlg.send_btn.isEnabled() or sent != ["thanks"]:
+            raise RuntimeError("chat: away, nothing more goes; no card, nothing to keep")
+        shoot(dlg, os.path.join(out, "chat-away.png"))
+
     def ask_one():
         # 3.11.0: an ask about the card up now: to everyone with it, or to one person (their names plain text)
         from due_crew.ui.ask_dialog import AskDialog
@@ -1308,7 +1333,7 @@ def main(out):
                          ("welcome", welcome), ("logo", logo), ("room", room), ("emoji", emoji),
                          ("report", report), ("plans", plans), ("schedule", schedule), ("map card", map_card),
                          ("share card", share_card), ("why", why), ("plan tags", plan_tags), ("open cards", open_cards),
-                         ("remark", remark), ("hook", hook), ("ask", ask_one), ("held back", held), ("welcome back", away), ("planner", planner),
+                         ("remark", remark), ("hook", hook), ("ask", ask_one), ("chat", chat), ("held back", held), ("welcome back", away), ("planner", planner),
                          ("ai app", ai_app)):
         if os.environ.get("DC_ONLY") and label not in os.environ["DC_ONLY"].split(","):
             continue  # DC_ONLY=planner,plans: just those (while working on them)

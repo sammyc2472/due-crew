@@ -1667,3 +1667,138 @@ def test_ask_one_person_v3110():
     check("my answer goes to the one who asked; sharing it with everyone stuck on the card is asked after",
           "_tip_for_all(flag[\"guid\"], tip, first)" in srcs.due_src("together.py")
           and 'hooks.put(guid, tip, log_today(mw.col), share=True)' in srcs.due_src("together.py"))
+
+
+def test_messages_while_studying_v3110():
+    """3.11.0: two crewmates studying at once can say something. Nothing is kept: the server passes a
+    message on, a conversation lives in memory here and goes when I stop."""
+    from due_crew import chat, chat_flow, errs
+    from due_crew.app import _state
+    store = world({"sam": "Sammy", "dre": "Dre", "mo": "Mo", "zed": "Zed"},
+                  {"sam": ["dre", "mo"], "dre": ["sam"], "mo": ["sam"]})
+    labels = [(TODAY - datetime.timedelta(days=i)).isoformat() for i in range(7)]
+    tomorrow = (TODAY + datetime.timedelta(days=1)).isoformat()
+    sam = new_client(store, "sam", "Sammy")
+    sam.fetch_board(labels, tomorrow=tomorrow)
+    check("chat: the server says it passes messages on", sam.session.get("chat_ok") is True)
+    check("chat: the fake hands out no socket, so nothing connects in a test", sam.chat_ticket() == "")
+    store.chat_url = "https://api.example/chat/ws?t=x"
+    check("chat: a ticket's address is taken only as a wss:// one", sam.chat_ticket() == "")
+    store.chat_url = "wss://api.example/chat/ws?t=x"
+    check("chat: and then it is", sam.chat_ticket().startswith("wss://"))
+    store.chat_url = ""
+    store.chat_on = {"dre"}
+    check("chat: who is connected, of my crew only", sam.chat_who(["dre", "mo", "zed", "sam"]) == ["dre"])
+    check("chat: a message is passed on to someone connected, with its card as a guid, never kept in a week or a row",
+          sam.chat_send("dre", "  the  loop\nof Henle ", guid="g1") == "ok"
+          and store.chat_got == [{"to": "dre", "from": "sam", "text": "the loop of Henle", "guid": "g1"}])
+    check("chat: someone not connected is away, a stranger is no one; nothing went",
+          sam.chat_send("mo", "hi") == "away" and sam.chat_send("zed", "hi") == "no" and len(store.chat_got) == 1)
+    store.takes_chat = False
+    sam.fetch_board(labels, tomorrow=tomorrow)
+    check("chat: an older server says nothing, and messages stay off", not sam.session.get("chat_ok"))
+    store.takes_chat = True
+    # the pure part
+    check("chat: studying is the five minutes after my last card or message",
+          chat.WINDOW_S == 300 and chat.within(10, 310) and not chat.within(10, 311) and not chat.within(None, 5))
+    known = ["dre", "mo"]
+    ok = chat.incoming(json.dumps({"t": "m", "from": "dre", "text": " <b>hi</b>\n there ", "guid": "g1"}), known)
+    check("chat: what arrives is one line of text from someone on my board",
+          ok == {"from": "dre", "text": "<b>hi</b> there", "guid": "g1"}, ok)
+    check("chat: a stranger's, a muted person's, an empty one, another kind, or not JSON is dropped",
+          all(chat.incoming(raw, known, ["mo"]) is None for raw in (
+              json.dumps({"t": "m", "from": "zed", "text": "hi"}), json.dumps({"t": "m", "from": "mo", "text": "hi"}),
+              json.dumps({"t": "m", "from": "dre", "text": "  "}), json.dumps({"t": "x", "from": "dre", "text": "hi"}),
+              "not json", "[1]", json.dumps({"t": "m", "from": 5, "text": "hi"}))))
+    th = chat.Threads()
+    th.add("dre", "one", guid="g1")
+    th.add("dre", "two")
+    th.add("dre", "mine", me=True)
+    th.add("dre", "stopped", note=True)
+    check("chat: a conversation counts what I haven't read, names its card, and clears whole",
+          th.unread() == [("dre", 2)] and th.last_new() == ("dre", "two") and th.card("dre") == "g1"
+          and (th.read("dre") or th.unread() == []) and (th.clear() or th.of("dre") == []))
+    for _ in range(chat.KEEP + 20):
+        th.add("mo", "x")
+    check("chat: a conversation's memory has a ceiling", len(th.of("mo")) == chat.KEEP)
+    check("chat: the pill is nothing with no one studying; a count on the question side; words only after the answer",
+          chat.pill(0, [], None, True) is None and chat.pill(2, [("dre", 1)], ("dre", "Dre", "hi"), False) == {"n": 2, "dot": True, "uid": ""}
+          and chat.pill(2, [("dre", 1)], ("dre", "Dre", "hi"), True) == {"text": "Dre: hi", "dot": True, "uid": "dre"})
+    js = chat.pill_js({"text": "</script><b>", "dot": False, "uid": "", "side": "left", "ink": ["#000", "#fff"],
+                       "line": ["#000", "#fff"], "bg": ["#000", "#fff"], "title": "t"})
+    check("chat: the pill's words are set as text, and the socket only reads (a ping aside)",
+          "textContent" in js and "innerHTML" not in chat.PILL_JS + chat.SOCKET_JS and chat.SOCKET_JS.count(".send(") == 1)
+    check("chat: its routes are named for what went wrong", {"/chat/ticket", "/chat/who", "/chat/:id"} <= set(errs.ROUTES))
+    # the glue
+    import due_crew as dc
+    from due_crew.app import cfg, client
+    evals = []
+
+    class Web:
+        def eval(self, js):
+            evals.append(js)
+
+    from aqt import mw as _mw
+    saved, was_bar, was_state = dict(_state), getattr(_mw, "toolbar", None), getattr(_mw, "state", None)
+    was_session, was_chat = dict(client().session), cfg().get("chat", True)
+    R = chat_flow._Run
+    saved_tb = sys.modules.get("aqt.toolbar")
+    tb = types.ModuleType("aqt.toolbar")
+    tb.TopToolbar = type("TopToolbar", (), {"__init__": lambda self, toolbar=None: None})
+    tb.Toolbar = type("Toolbar", (), {})
+    sys.modules["aqt.toolbar"] = tb
+    bar = tb.TopToolbar()
+    try:
+        _mw.toolbar = type("Bar", (), {"web": Web()})()
+        _mw.state = "review"
+        live = (datetime.datetime.now(datetime.timezone.utc) + datetime.timedelta(minutes=30)).isoformat()
+        _state["entries"] = [{"user_id": "me", "name": "Me", "you": True},
+                             {"user_id": "dre", "name": "Dre <i>", "live_until": live},
+                             {"user_id": "mo", "name": "Mo"}]
+        client().session["chat_ok"] = True
+        cfg()["chat"] = True
+        client().session.pop("token", None)
+        check("chat: off when signed out", not chat_flow.on())
+        client().session["token"] = "t"
+        check("chat: on with the switch and a server that passes them", chat_flow.on())
+        R.up, R.side, R.last = True, "q", __import__("time").monotonic()
+        raw = "duecrew:chatin:" + __import__("urllib.parse").parse.quote(json.dumps({"t": "m", "from": "dre", "text": "it's the loop"}))
+        check("chat: the top bar's page hands a message over, and it's taken", dc._on_js((False, None), raw, bar)[0] is True
+              and R.threads.unread() == [("dre", 1)])
+        check("chat: on the question side the pill shows a count and a dot, never the words",
+              "it's the loop" not in evals[-1] and "dc-chat-pill" in evals[-1], evals[-1][-300:])
+        chat_flow.on_answer()
+        check("chat: once the card is answered, the words", "Dre: it's the loop" in evals[-1])
+        dc._on_js((False, None), "duecrew:chatin:" + __import__("urllib.parse").parse.quote(
+            json.dumps({"t": "m", "from": "zed", "text": "spam"})), bar)
+        check("chat: someone not on my board is never shown", "zed" not in R.threads.by)
+        _mw.state = "deckBrowser"
+        chat_flow.draw()
+        check("chat: the pill is the review screen's", evals[-1].rstrip().endswith("(null);"), evals[-1][-40:])
+        chat_flow._tick()
+        check("chat: still studying, a tick changes nothing", R.up and R.threads.by)
+        R.last = __import__("time").monotonic() - chat.WINDOW_S - 1
+        chat_flow._tick()
+        check("chat: five minutes with nothing, the socket closes and my copy clears",
+              not R.up and R.last is None and R.threads.by == {} and any("dcChat.close" in e for e in evals))
+        n = len(evals)
+        chat_flow.ask_live("dre", "g1", "why?")
+        check("chat: an ask for one person goes live only while I'm connected", len(evals) == n and R.threads.by == {})
+    finally:
+        chat_flow.stop()
+        if saved_tb is None:
+            sys.modules.pop("aqt.toolbar", None)
+        else:
+            sys.modules["aqt.toolbar"] = saved_tb
+        _state.clear()
+        _state.update(saved)
+        _mw.toolbar, _mw.state = was_bar, was_state
+        client().session.clear()
+        client().session.update(was_session)
+        cfg()["chat"] = was_chat
+    card_page = dc._on_js((False, None), "duecrew:chatlist", type("Ctx", (), {})())
+    check("chat: a card's own page can't open a conversation or hand one a message",
+          card_page[0] is True and not R.windows)
+    from due_crew import account, settings_model
+    check("chat: the switch is a person's setting, on the server with the rest",
+          "chat" in account.ACCOUNT_KEYS and "chat" in [s if isinstance(s, str) else s[0] for s in settings_model.SWITCHES])

@@ -268,6 +268,9 @@ def _settings_study(cfg, fsrs=None, reach=None, stops=()):
                       _t("Your Pip, on a card you missed or found hard. Off, it&rsquo;s still under More while reviewing."))
             + _st_row(_t("Friends who know a card"), _st_switch("knows_show", g("knows_show", True), _t("Friends who know a card")),
                       _t("Their Pips, when you miss a card a friend has down. Tips and questions still come up."))
+            # 3.11.0: messages between two people who are both studying; off, nobody can message me
+            + _st_row(_t("Messages while studying"), _st_switch("chat", g("chat", True), _t("Messages while studying")),
+                      _t("A crewmate studying when you are can say something, and you can answer. Nothing is kept: your copy clears when you stop."))
             # 3.9.12: Anki's deck list as what there is to do, where Anki buries siblings
             + _st_row(_t("Deck counts leave out buried siblings"),
                       _st_switch("deck_counts", g("deck_counts", True), _t("Deck counts leave out buried siblings")),
@@ -385,6 +388,7 @@ FIND_WORDS = {
     "set:sev_break:": "breathe stretch rest",
     # 3.9.1
     "set:two_buttons:": "hard easy again good pass fail answer buttons keys review",
+    "set:chat:": "message messages chat dm talk say studying live crew friend",
     "set:tip_offer:": "tip tips hook pip popup pop-up prompt offer add review card corner",
     "set:knows_show:": "knows friend friends ask pip popup pop-up review card corner crew",
     # 3.9.6: study soundtrack (song of the moment in code)

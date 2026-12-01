@@ -349,6 +349,9 @@ class ApiClient:
         if ask_to != (self.session.get("ask_to") or 0):
             self.session["ask_to"] = ask_to
             self._save_session()
+        if (data.get("chat") is True) != (self.session.get("chat_ok") is True):
+            self.session["chat_ok"] = data.get("chat") is True  # 3.11.0: the Worker passes messages while studying
+            self._save_session()
         takes = data.get("errs") is True
         if takes != (self.session.get("errs_ok") is True):
             self.session["errs_ok"] = takes
@@ -909,6 +912,35 @@ class ApiClient:
         return status == 200
 
     # ---- cheers and knocks ----
+
+    # ---- 3.11.0: messages while studying (chat.py; the Worker passes them on and keeps none) ----
+
+    def chat_ticket(self):
+        """Where my socket goes, with its one-use ticket in it: a wss:// URL, or "" (none to be had)."""
+        status, data = self._call("POST", "/chat/ticket", {})
+        url = data.get("url") if status == 200 else ""
+        return url if isinstance(url, str) and url.startswith("wss://") else ""
+
+    def chat_who(self, uids):
+        """Which of these crewmates are connected now: a list of uids. One request, on a click."""
+        status, data = self._call("POST", "/chat/who", {"uids": [str(u) for u in uids][:30]})
+        if status != 200:
+            raise TransportError(f"chat who: {status}", status)
+        on = data.get("on")
+        return [str(u) for u in on] if isinstance(on, list) else []
+
+    def chat_send(self, to_uid, text, guid=None):
+        """Pass one message on: "ok", "away" (they aren't connected: nothing went), "no" (not someone I
+        can message) or "slow". Never sent twice: a failure is a failure."""
+        body = {"text": str(text)}
+        if guid:
+            body["guid"] = str(guid)[:64]
+        status, _ = self._call("POST", f"/chat/{to_uid}", body)
+        if status == 200:
+            return "ok"
+        if status in (409, 404, 429):
+            return {409: "away", 404: "no", 429: "slow"}[status]
+        raise TransportError(f"chat: {status}", status)
 
     def send_cheer(self, to_uid, emoji, note=None, luck=False, guid=None, doodle=None):
         """One cheer; it replaces my last one to the same person. doodle

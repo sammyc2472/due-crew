@@ -1091,6 +1091,9 @@ def flag(card, q, to=""):
     from .bingo_flow import bump
     bump("aq")  # 3.6
     app.sync(light=True, fetch=False)
+    if to:
+        from . import chat_flow
+        chat_flow.ask_live(str(to), note.guid, q)  # 3.11.0: both studying: it reaches them now, too
     first = names_by_uid().get(str(to), ("",))[0].split(" ")[0] if to else ""
     tooltip(_t("Asked {name}. Their tip shows here when the card comes up.", name=first) if first
             else _t("Asked. Tips show here when the card comes up."))

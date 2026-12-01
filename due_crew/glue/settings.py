@@ -204,6 +204,9 @@ def _apply_settings(changed, focus=None):
         _swap(c, focus=_flip(focus))
     if chip:
         rooms.refresh_widgets()
+    if "chat" in changed and not cfg().get("chat", True):
+        from .. import chat_flow
+        chat_flow.stop()  # 3.11.0: messages turned off: the socket closes, what was said clears
     if "shortcuts" in changed or "magic_search" in changed:
         _apply_keys()
     if "send_errs" in changed:

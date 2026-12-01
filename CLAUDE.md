@@ -125,7 +125,9 @@ version (`docs/history.md` is its index). Read a feature's entry there before ch
   from `session.week_raw` with the current Privacy switches at every sync,
   so turning a switch off takes that number off every day.
 - Consent: friendship is two edges (`friends(owner, friend)`); only mutual
-  friends read my week, decks, heatmap, accent and song of the moment; a cheer lands only if its
+  friends read my week, decks, heatmap, accent and song of the moment (3.11.0: an ask in my week
+  that names one person is handed to that person alone; a message is passed only between mutual
+  friends, neither muted); a cheer lands only if its
   recipient added the sender; a knock needs a squad in common or my code.
   Someone connected to me gets a name and an emoji, nothing more; a
   stranger's uid gets the same 404 as no account.
@@ -275,7 +277,9 @@ clean `main` does the migrations, the API, then the site, then
   it, and the site's shared tokens are checked against it.
 - Requests, not reads, are the budget now: a refresh is one request and a
   sync is one. Don't add polling, per-friend requests, or unbounded
-  queries. D1 writes cost more than reads: the server compares before it
+  queries. Messages while studying (3.11.0, `chat_flow.py`) are the one
+  held connection: a read-only socket in the top bar's page, open only in the five
+  minutes after an answered card or a sent message, nothing stored on either side. D1 writes cost more than reads: the server compares before it
   writes, and `last_used`/`last_seen` are written at most daily/hourly.
 - Never store or return card text. No ranking anywhere new.
 - Code, comments and test data name no third-party deck, question bank,
