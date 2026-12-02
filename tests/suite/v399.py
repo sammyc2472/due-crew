@@ -1822,7 +1822,8 @@ def test_messages_while_studying_v3110():
 
 
 def test_ask_from_a_pip_v3111():
-    """3.11.1: a knower's Pip on the card, clicked, is an ask for them; who is studying, picked, the same.
+    """3.11.1: a knower's Pip on the card, clicked, is an ask for them. 3.11.2: who is studying, picked, is a
+    conversation (3.11.1 made it an ask too, and nothing in the chip led to messages any more).
     The ask, the list and a conversation are panes in Anki's own window (ui/panes.py), never windows."""
     import due_crew as dc
     from due_crew import cards, chat_flow, room_model as rm
@@ -1843,16 +1844,9 @@ def test_ask_from_a_pip_v3111():
         client().session.pop("ask_to", None)
         dc._on_js((False, None), f"duecrew:knowsask:dre|{rm.CMD_KEY}", page)
         check("a server that hands no ask to one person: the Pip is the ask to everyone", asked[-1] is None)
-        client().session.update(ask_to=12, token="t", chat_ok=True)
-        del asked[:]
-        chat_flow._Run.threads.clear()
-        was_card = cards._card
-        cards._card = lambda: object()
-        try:
-            chat_flow.pick("dre")
-        finally:
-            cards._card = was_card
-        check("someone studying, picked with nothing said yet: an ask about this card, for them", asked == ["dre"], asked)
+        flow = open(os.path.join(REPO, "due_crew", "chat_flow.py")).read()
+        check("3.11.2: someone picked from who is studying is a conversation, never an ask (the card's Pips are the ask)",
+              "for u in people], open_thread, _side())" in flow and "cards.ask" not in flow and not hasattr(chat_flow, "pick"))
     finally:
         cards.ask = real
         _state.clear()

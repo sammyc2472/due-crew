@@ -207,7 +207,7 @@ def open_list():
             return
         sev_on = cfg().get("sev", True)
         pane = panes.WhoPane(mw, [(u, names[u], new.get(u, 0), _pip(u, "hello" if new.get(u) else "focus") if sev_on else None)
-                                  for u in people], pick, _side())
+                                  for u in people], open_thread, _side())
         pane.dc_who = True
         panes.swap(pane)
 
@@ -215,19 +215,6 @@ def open_list():
         got([])
     else:
         _bg(lambda: client().chat_who(ask), got)
-
-
-def pick(uid):
-    """Someone studying, picked: the conversation if there is one; else an ask about the card up now, for
-    them alone (it reaches them at once: cards.flag, ask_live)."""
-    if _Run.threads.of(uid):
-        open_thread(uid)
-        return
-    from . import cards
-    if cards._card() is not None and client().session.get("ask_to"):
-        cards.ask(to=uid)
-    else:
-        open_thread(uid)
 
 
 def open_thread(uid):
