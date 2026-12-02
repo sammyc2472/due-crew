@@ -1017,31 +1017,37 @@ def main(out):
             raise RuntimeError("tip: Take it off")
 
     def chat():
-        # 3.11.0: a conversation while two people study: their words plain text
+        # 3.11.0: a conversation while two people study: their Pip, bubbles, their words plain text
+        from due_crew import sev
         from due_crew.ui.chat_dialog import ChatDialog
         sent = []
-        dlg = ChatDialog(None, "Dre", sent.append)
+        dlg = ChatDialog(None, "Dre <b>", sent.append, lambda pose: sev.still(pose, "#1e5fb4"))
         dlg.show_rows([{"me": True, "text": "why proximal?", "guid": "g1"},
                        {"me": False, "text": "<b>it's</b> where the transporter sits", "guid": ""}])
         dlg.show()
         settle()
-        if "<b>it's</b>" in dlg.log.toHtml() or "it's" not in dlg.log.toPlainText():
-            raise RuntimeError("chat: their words are text")
+        if [b.words.text() for b in dlg.bubbles] != ["why proximal?", "<b>it's</b> where the transporter sits"] \
+                or any(b.words.textFormat() != QtCore.Qt.TextFormat.PlainText for b in dlg.bubbles) or dlg.face.pixmap().isNull():
+            raise RuntimeError("chat: their words are text, each a bubble, under their Pip")
         dlg.box.setText("  thanks  ")
         dlg._go()
         if sent != ["thanks"] or dlg.box.text():
             raise RuntimeError("chat: Send sends once and clears the box")
+        dlg = ChatDialog(None, "Dre", sent.append, lambda pose: sev.still(pose, "#1e5fb4"))
         dlg.show_rows([{"me": True, "text": "why proximal?", "guid": "g1"},
                        {"me": False, "text": "it's where the transporter sits. think: first stop after the filter", "guid": ""},
                        {"me": True, "text": "oh. that's the bit I kept dropping", "guid": ""}])
+        dlg.show()
         settle()
         shoot(dlg, os.path.join(out, "chat.png"))
-        dlg.show_rows([{"me": False, "text": "hi"}, {"me": False, "text": "Dre stopped studying.", "note": True}])
+        dlg.show_rows([{"me": False, "text": "gotta run. good luck friday"}, {"me": False, "text": "Dre stopped studying", "note": True}])
         dlg.away()
         settle()
         dlg._go()
-        if dlg.box.isEnabled() or dlg.send_btn.isEnabled() or sent != ["thanks"]:
-            raise RuntimeError("chat: away, nothing more goes")
+        if not dlg.entry.isHidden() or dlg.gone.isHidden() or len(dlg.bubbles) != 1 or sent != ["thanks"]:
+            raise RuntimeError("chat: away, the box goes and one line says so")
+        dlg.show()
+        settle()
         shoot(dlg, os.path.join(out, "chat-away.png"))
 
     def ask_one():

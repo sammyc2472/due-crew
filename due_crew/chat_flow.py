@@ -47,6 +47,15 @@ def _studying():
             if not e.get("you") and not e.get("paused") and live_now(e.get("live_until"))]
 
 
+def _pip(uid, pose, night=False):
+    """A crewmate's Pip as a picture: their accent, what they have on (sev.still: our own drawing)."""
+    from . import sev
+    from .board import accent_pair
+    from .closet import clean
+    e = next((x for x in _state["entries"] or [] if x.get("user_id") == uid), None) or {}
+    return sev.still(pose, accent_pair(e.get("accent"))[1 if night else 0], look=clean(e.get("look")))
+
+
 def _top():
     return getattr(getattr(mw, "toolbar", None), "web", None)
 
@@ -141,24 +150,27 @@ def on_answer(*_args):
 
 
 def draw():
-    """The top bar's pill, as things stand: gone when I'm not connected."""
+    """The chip's crew part in the top bar, as things stand: gone when I'm not connected."""
     try:
         view = None
         if _Run.up and on() and mw.state == "review":
             names = _names()
             new = _Run.threads.last_new()
-            last = (new[0], names.get(new[0], "?"), new[1]) if new and new[0] in names else None
-            n = len(_studying())
-            view = chat.pill(n, _Run.threads.unread(), last, _Run.side == "a")
+            view = chat.pill([u for u in _studying() if u in names], _Run.threads.unread(),
+                             new if new and new[0] in names else None, _Run.side == "a")
             if view is not None:
+                from . import sev
                 from .board import accent_pair, palette
                 light, dark = (palette(th, cfg().get("accent") or "green") for th in ("light", "dark"))
-                if "text" not in view:
-                    view["text"] = _tn("{n} studying", "{n} studying", view.pop("n"))
-                view.update(side="left" if cfg().get("room_chip_side", "right") != "left" else "right",
+                pose = "hello" if view["dot"] else "focus"
+                view.update(pips=[[_pip(u, pose), _pip(u, pose, True)] for u in view.pop("who")] if cfg().get("sev", True) else [],
+                            size=19, slot=list(sev.SLOT),  # the Fifteen chip's own Pip is this size
+                            side="left" if cfg().get("room_chip_side", "right") == "left" else "right",
                             ink=list(accent_pair(cfg().get("accent"))), line=[light["line"], dark["line"]],
                             bg=[light["bg"], dark["bg"]],
-                            title=_t("Crewmates studying now. Click to say something."))
+                            label=(names.get(view["uid"]) or "?") if view["uid"] else _tn("{n} studying", "{n} studying", view["n"]))
+                if not view["pips"] and not view["text"] and not view["n"]:
+                    view["text"] = view["label"]  # Pip off: a name where their Pip would be
         _eval(chat.pill_js(view))
     except Exception:
         oops()
@@ -186,7 +198,16 @@ def open_list():
         for uid in people:
             n = dict(_Run.threads.unread()).get(uid, 0)
             label = names[uid] + (" · " + _tn("{n} new", "{n} new", n) if n else "")
-            menu.addAction(label).triggered.connect(lambda _=False, u=uid: open_thread(u))
+            act = menu.addAction(label)
+            act.triggered.connect(lambda _=False, u=uid: open_thread(u))
+            try:  # their Pip beside their name
+                from aqt.qt import QIcon
+                from .ui import _svg_pixmap
+                pix = _svg_pixmap(_pip(uid, "hello" if n else "focus"), 28, 28) if cfg().get("sev", True) else None
+                if pix is not None:
+                    act.setIcon(QIcon(pix))
+            except Exception:
+                pass
         menu.exec(QCursor.pos())
 
     if not ask:
@@ -202,7 +223,8 @@ def open_thread(uid):
     dlg = _Run.windows.get(uid)
     if dlg is None:
         from .ui.chat_dialog import ChatDialog
-        dlg = _Run.windows[uid] = ChatDialog(mw, names[uid], lambda text, u=uid: send(u, text))
+        dlg = _Run.windows[uid] = ChatDialog(mw, names[uid], lambda text, u=uid: send(u, text),
+                                              (lambda pose, u=uid: _pip(u, pose)) if cfg().get("sev", True) else None)
         dlg.finished.connect(lambda *_a, u=uid: _Run.windows.pop(u, None))
     _Run.threads.read(uid)
     _show(uid)
@@ -233,12 +255,13 @@ def send(uid, text, guid=""):
         if how == "ok":
             return
         name = _names().get(uid, "?")
-        _Run.threads.add(uid, _t("{name} stopped studying. Ask on a card to reach them.", name=name) if how in ("away", "no")
-                         else _t("That didn't send. Try again in a moment."), note=True)
-        _show(uid)
         dlg = _Run.windows.get(uid)
-        if dlg is not None and how in ("away", "no"):
-            dlg.away()
+        if how in ("away", "no"):
+            _Run.threads.add(uid, _t("{name} stopped studying", name=name), note=True)
+            if dlg is not None:
+                dlg.away()
+        else:
+            tooltip(_t("That didn't send. Try again in a moment."), parent=dlg or mw)
 
     _bg(lambda: client().chat_send(uid, text, guid or None), done)
 

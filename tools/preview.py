@@ -771,7 +771,7 @@ sections.append("<h3>3.5.0: decks, asked of you and your asks</h3>" + board.rend
 # 3.11.0: an ask for one person, on the board of the one asked: one line a person; and the messages beta's switch
 sections.append('<div id="pv-asked"><h3>3.11.0: asked you about a card (one line a person)</h3>' + board.render(
     DATA, {"period": "today"}, now_ts - 60,
-    asked=[{"uid": "m", "name": "Maya", "n": 2}, {"uid": "d", "name": "Dre <b>", "n": 1}]) + "</div>")
+    asked=[{"uid": "m", "name": "Maya", "n": 2, "accent": "purple"}, {"uid": "d", "name": "Dre <b>", "n": 1, "accent": "blue"}]) + "</div>")
 sections.append('<div id="pv-chat-set"><h3>3.11.0: Settings › Study, in the messages beta</h3>'
                 + board.settings_html(dict(SET_VIEW, tab="study", chat=True), SET_CFG) + "</div>")
 for _tab in ("today", "upcoming", "later"):

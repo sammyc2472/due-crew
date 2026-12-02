@@ -1048,11 +1048,11 @@ Two Ankis, two accounts in each other's crew, sharing a deck. The Worker deploye
 - [ ] The other Anki, on the Decks screen after a refresh: one line, "<name> asked you about 1 card", with Answer and Not now. Not now takes it off; a new ask brings it back.
 - [ ] Answer opens the card; the chip says "<name> asked you". Write a tip: it asks whether it's for them alone or for everyone stuck on the card.
 - [ ] A third crewmate with the same deck never sees the ask for one person.
-- [ ] Both study. After each has answered a card, the top bar shows a pill, "1 studying". Click it: the other's name. Pick it, say something.
-- [ ] The other Anki: on the question side the pill gains a dot and no words; on the answer side it shows the first words. Click: the conversation. Answer.
+- [ ] Both study. After each has answered a card, the Fifteen chip in the top bar gains a part: the other's Pip and "1". Click it: their Pip and name. Pick it, say something.
+- [ ] The other Anki: on the question side the chip shows the sender's Pip with a dot and no words; on the answer side, the first words. Click: the conversation, their Pip on top, bubbles. Answer.
 - [ ] An ask for one person while both study arrives as a message "about a card".
-- [ ] Stop studying in one Anki for five minutes: its pill goes and its conversation window closes. A message from the other now says they stopped studying, and the box shuts.
+- [ ] Stop studying in one Anki for five minutes: its part of the chip goes and its conversation window closes. A message from the other now rests their Pip, says they stopped studying, and the box goes.
 - [ ] An account not in the beta: no Messages row in Settings › Study, no pill, and a message to it says they stopped studying.
 - [ ] Settings › Study › Messages while studying (beta) off: no pill, nothing connects. On again: back at the next answered card.
 - [ ] Mute a crewmate: their messages don't arrive, and yours to them say they stopped studying.
-- [ ] With Fifteen's chip on the same side, the pill sits on the other side of the bar.
+- [ ] Start a Fifteen, take a break, open a room: the crew part stays joined to the chip through each. Fifteen's chip off in Settings: the crew part stands alone at that end. Room chip on the left: both on the left.

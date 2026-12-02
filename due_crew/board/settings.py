@@ -270,7 +270,7 @@ def _settings_study(cfg, fsrs=None, reach=None, stops=(), chat=False):
                       _t("Their Pips, when you miss a card a friend has down. Tips and questions still come up."))
             # 3.11.0: messages between two people who are both studying; off, nobody can message me
             + (_st_row(_t("Messages while studying (beta)"), _st_switch("chat", g("chat", True), _t("Messages while studying (beta)")),
-                       _t("A crewmate studying when you are can say something, and you can answer. Nothing is kept: your copy clears when you stop."))
+                       _t("With crew studying when you are. Nothing is kept."))
                if chat else "")  # a beta: the row is there only for who the server says is in it (/board's chat)
             # 3.9.12: Anki's deck list as what there is to do, where Anki buries siblings
             + _st_row(_t("Deck counts leave out buried siblings"),

@@ -12,7 +12,7 @@ from .. import sev as _sev
 
 from .base import PARTY_TAB, PERIODS, YOU_MORE, _ago_secs, _by_theme, _fmt_time, _pycmd, hidden_tabs
 from .style import _css
-from .pip import HW_CSS, SEV_CSS, halloween_html, my_look
+from .pip import HW_CSS, SEV_CSS, halloween_html, my_look, row_sev
 from .crew import _crew_picker, _decks_html, _head, _table_html
 from .insights import _you_insights, ahead_line
 from .plancards import _offer_banners, _you_plans
@@ -307,9 +307,10 @@ def render(data, cfg, fetched_at, wrap=None, deltas=None, exam_eve=None,
     # 3.11.0: someone asked me, alone, about a card: one line a person however many cards, first in the run
     # (Answer goes to the Decks tab's Asked of you; × is Not now). Their name is theirs: escaped.
     for a in reversed(asked or []):
-        said = _tn("{who} asked you about a card.", "{who} asked you about {n} cards.", int(a.get("n") or 1),
+        said = _tn("{who} asked about a card", "{who} asked about {n} cards", int(a.get("n") or 1),
                    who=f'<b>{_html.escape(str(a.get("name") or "?"))}</b>')
-        bans.insert(0, f'<div class="dc-wrap"><span>&#128172;</span><span>{said}</span>'
+        face = row_sev({"name": a.get("name"), "accent": a.get("accent"), "look": a.get("look")}, cfg, size=26)  # their Pip; off, a bubble
+        bans.insert(0, f'<div class="dc-wrap"><span>{face or "&#128172;"}</span><span>{said}</span>'
                        f'<a class="wc" href="#" onclick="{_pycmd("askedsee:" + str(a.get("uid") or ""))}">{_t("Answer")}</a>'
                        f'<a class="wx" href="#" title="{_t("Not now")}" '
                        f'onclick="{_pycmd("askedx:" + str(a.get("uid") or ""))}">&times;</a></div>')

@@ -81,15 +81,20 @@ class Threads:
         self.by, self.new = {}, {}
 
 
+PIPS = 3  # Pips in the chip at most
+
+
 def pill(studying, unread, last, answer_side):
-    """What the top bar's pill says: None (nothing to show), or {text, dot, uid}: on the question side a
-    count and at most a dot; a message's words only once the card is answered. uid: whose conversation a
-    click opens ("" for the list)."""
-    if last and answer_side:
-        return {"text": f"{last[1]}: {last[2]}"[:60], "dot": True, "uid": last[0]}
+    """The chip's crew part: None (nothing to show), or {who, n, text, dot, uid}. studying: uids there now;
+    last: (uid, text) of the newest message I haven't read. With a message: its sender's Pip and a dot, and
+    its words only once the card is answered (uid: whose conversation a click opens). Without: who is
+    studying, as Pips and a count (uid "": a click lists them)."""
+    if last:
+        return {"who": [last[0]], "n": 0, "text": str(last[1])[:60] if answer_side else "", "dot": True, "uid": last[0]}
+    studying = list(studying or [])
     if not studying and not unread:
         return None
-    return {"n": int(studying), "dot": bool(unread), "uid": ""}
+    return {"who": studying[:PIPS], "n": len(studying), "text": "", "dot": bool(unread), "uid": ""}
 
 
 # The top bar's page: one socket, read only. It tells the add-on when it opens, when it closes and what
@@ -120,27 +125,74 @@ def open_js(url):
 
 CLOSE_JS = "window.dcChat && window.dcChat.close();"
 
-# The pill: a small button at the top bar's free end. Its words are set as text.
+# The chip's crew part: a button that joins the Fifteen chip (room_widget.js: #dc-room-chip, #dc-room-start)
+# on its inner side, in its height, type and line, so the two read as one chip; with no Fifteen chip, it
+# stands where that would. Pips are our own drawings, as images; words are set as text.
 PILL_JS = r"""
 (function (V) {
   var el = document.getElementById('dc-chat-pill');
-  if (!V) { if (el) { el.remove(); } return; }
+  if (window.dcChatDock) { window.dcChatDock.disconnect(); window.dcChatDock = null; }
+  function chip() { return document.getElementById('dc-room-chip') || document.getElementById('dc-room-start'); }
+  function free(c) { if (c && c.dataset.dcJoined) { c.style.borderRadius = '14px'; delete c.dataset.dcJoined; } }
+  if (!V) { if (el) { el.remove(); } free(chip()); return; }
   if (!el) {
     el = document.createElement('button');
     el.id = 'dc-chat-pill';
     el.type = 'button';
-    el.style.cssText = 'all:unset;position:fixed;top:6px;z-index:5;box-sizing:border-box;max-width:max(96px,calc(50vw - 190px));height:24px;line-height:22px;'
-      + 'padding:0 10px;border-radius:12px;font:600 12px system-ui,-apple-system,"Segoe UI",sans-serif;cursor:pointer;'
-      + 'white-space:nowrap;overflow:hidden;text-overflow:ellipsis;border:1px solid;';
     document.body.appendChild(el);
   }
-  el.style.left = V.side === 'left' ? '10px' : '';
-  el.style.right = V.side === 'left' ? '' : '10px';
   var n = /night/i.test(document.body.className) || document.documentElement.classList.contains('night-mode') ? 1 : 0;
-  el.style.color = V.ink[n]; el.style.borderColor = V.line[n]; el.style.background = V.bg[n];
-  el.textContent = (V.dot ? '● ' : '') + V.text;
-  el.title = V.title;
+  var L = V.side === 'left';
+  el.style.cssText = 'all:unset;position:fixed;top:50%;transform:translateY(-50%);z-index:99;box-sizing:border-box;height:28px;'
+    + 'display:flex;align-items:center;gap:5px;padding:0 9px 0 7px;'
+    + 'font:600 12px -apple-system,Segoe UI,sans-serif;cursor:pointer;white-space:nowrap;border:1px solid ' + V.line[n]
+    + ';background:' + V.bg[n] + ';color:' + V.ink[n] + ';';
+  el.onfocus = function () { el.style.outline = '2px solid ' + V.ink[n]; el.style.outlineOffset = '1px'; };
+  el.onblur = function () { el.style.outline = 'none'; };
+  el.textContent = '';
+  var faces = document.createElement('span');
+  faces.style.cssText = 'display:flex;position:relative;flex:none;';
+  (V.pips || []).forEach(function (pair, i) {
+    var slot = document.createElement('span'), img = document.createElement('img'), s = Math.round(V.size / V.slot[0]);
+    slot.style.cssText = 'position:relative;display:block;flex:none;width:' + V.size + 'px;height:' + V.size + 'px;' + (i ? 'margin-left:2px;' : '');
+    img.alt = '';
+    img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(pair[n]);
+    img.style.cssText = 'position:absolute;width:' + s + 'px;height:' + s + 'px;max-width:none;left:' + Math.round(V.slot[1] * s) + 'px;top:' + Math.round(V.slot[2] * s) + 'px;';
+    slot.appendChild(img); faces.appendChild(slot);
+  });
+  if (V.dot) {
+    var dot = document.createElement('span');
+    dot.style.cssText = 'position:absolute;right:-3px;top:-2px;width:7px;height:7px;border-radius:50%;background:' + V.ink[n] + ';border:1.5px solid ' + V.bg[n] + ';';
+    faces.appendChild(dot);
+  }
+  el.appendChild(faces);
+  var say = V.text || (V.n ? String(V.n) : '');
+  if (say) {
+    var tx = document.createElement('span');
+    tx.style.cssText = 'overflow:hidden;text-overflow:ellipsis;min-width:0;';
+    tx.textContent = say;
+    el.appendChild(tx);
+  }
+  el.setAttribute('aria-label', V.label);
   el.onclick = function () { if (typeof pycmd !== 'undefined') { pycmd('duecrew:' + (V.uid ? 'chatopen:' + V.uid : 'chatlist')); } return false; };
+  function dock() {
+    var c = chip(), out = '14px', inn = '0', cw = c ? Math.round(c.getBoundingClientRect().width) : 0;
+    el.style.left = el.style.right = '';
+    // clear of the bar's links in its middle, however narrow the window
+    el.style.maxWidth = Math.max(44, Math.round(window.innerWidth / 2) - 175 - cw) + 'px';
+    if (!c) { el.style[L ? 'left' : 'right'] = '10px'; el.style.borderRadius = out; el.style.height = '28px'; return; }
+    el.style.height = c.getBoundingClientRect().height + 'px';  // the chip's own height, to the pixel
+    // beside the chip, on its inner side, sharing one edge: one chip in two parts
+    el.style[L ? 'left' : 'right'] = (10 + cw - 1) + 'px';
+    el.style.borderColor = getComputedStyle(c).borderTopColor;
+    el.style.borderRadius = L ? inn + ' ' + out + ' ' + out + ' ' + inn : out + ' ' + inn + ' ' + inn + ' ' + out;
+    c.style.borderRadius = L ? out + ' ' + inn + ' ' + inn + ' ' + out : inn + ' ' + out + ' ' + out + ' ' + inn;
+    c.dataset.dcJoined = '1';
+  }
+  dock();
+  // the Fifteen chip redraws by itself (a round, a break, a room): follow it. No timer.
+  window.dcChatDock = new MutationObserver(function () { dock(); });
+  window.dcChatDock.observe(document.body, {childList: true});
 })(__VIEW__);
 """
 

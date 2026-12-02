@@ -56,7 +56,7 @@ class AskDialog(QDialog):
         uid = self.to.currentData() or ""
         if uid:
             name = self.to.currentText().split(" (")[0]
-            self.why.setText(_t("Only {name} sees that you asked, and your line. The card's text stays on this computer.", name=name))
+            self.why.setText(_t("Only {name} sees this.", name=name))
         else:
             self.why.setText((_t("Goes to everyone in your crew who has this card.") + self._lead).strip())
 

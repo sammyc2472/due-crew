@@ -1644,7 +1644,7 @@ def test_ask_one_person_v3110():
                               "tricky": [{"guid": "g1", "mine": True}, {"guid": "g3", "mine": True}, {"guid": "g2"}]},
                              {"user_id": "dre", "name": "Dre", "you": True}]
         line = together.asked_of_me()
-        check("one line a person, however many cards", line == [{"uid": "sam", "name": "Sammy", "n": 2}], line)
+        check("one line a person, however many cards", [(a["uid"], a["name"], a["n"]) for a in line] == [("sam", "Sammy", 2)], line)
         together.asked_seen("sam")
         check("Answer or Not now: looked at; a new ask brings the line back", together.asked_of_me() == []
               and (_state["entries"][0]["tricky"].append({"guid": "g9", "mine": True}) or together.asked_of_me()[0]["n"] == 1))
@@ -1734,13 +1734,16 @@ def test_messages_while_studying_v3110():
     for _ in range(chat.KEEP + 20):
         th.add("mo", "x")
     check("chat: a conversation's memory has a ceiling", len(th.of("mo")) == chat.KEEP)
-    check("chat: the pill is nothing with no one studying; a count on the question side; words only after the answer",
-          chat.pill(0, [], None, True) is None and chat.pill(2, [("dre", 1)], ("dre", "Dre", "hi"), False) == {"n": 2, "dot": True, "uid": ""}
-          and chat.pill(2, [("dre", 1)], ("dre", "Dre", "hi"), True) == {"text": "Dre: hi", "dot": True, "uid": "dre"})
-    js = chat.pill_js({"text": "</script><b>", "dot": False, "uid": "", "side": "left", "ink": ["#000", "#fff"],
-                       "line": ["#000", "#fff"], "bg": ["#000", "#fff"], "title": "t"})
+    check("chat: the chip's part is nothing with no one studying; who is there, as Pips and a count; a message is its "
+          "sender's Pip and a dot on the question side, its words only after the answer",
+          chat.pill([], [], None, True) is None
+          and chat.pill(["a", "b", "c", "d"], [], None, False) == {"who": ["a", "b", "c"], "n": 4, "text": "", "dot": False, "uid": ""}
+          and chat.pill(["dre"], [("dre", 1)], ("dre", "hi"), False) == {"who": ["dre"], "n": 0, "text": "", "dot": True, "uid": "dre"}
+          and chat.pill(["dre"], [("dre", 1)], ("dre", "hi"), True)["text"] == "hi")
+    js = chat.pill_js({"text": "</script><b>", "dot": False, "uid": "", "n": 0, "pips": [], "size": 18, "slot": [0.6, -0.2, -0.32],
+                       "side": "left", "ink": ["#000", "#fff"], "line": ["#000", "#fff"], "bg": ["#000", "#fff"], "label": "t"})
     check("chat: the pill's words are set as text, and the socket only reads (a ping aside)",
-          "textContent" in js and "innerHTML" not in chat.PILL_JS + chat.SOCKET_JS and chat.SOCKET_JS.count(".send(") == 1)
+          "textContent" in js and "innerHTML" not in chat.PILL_JS + chat.SOCKET_JS and "dc-room-chip" in chat.PILL_JS and chat.SOCKET_JS.count(".send(") == 1)
     check("chat: its routes are named for what went wrong", {"/chat/ticket", "/chat/who", "/chat/:id"} <= set(errs.ROUTES))
     # the glue
     import due_crew as dc
@@ -1781,7 +1784,8 @@ def test_messages_while_studying_v3110():
         check("chat: on the question side the pill shows a count and a dot, never the words",
               "it's the loop" not in evals[-1] and "dc-chat-pill" in evals[-1], evals[-1][-300:])
         chat_flow.on_answer()
-        check("chat: once the card is answered, the words", "Dre: it's the loop" in evals[-1])
+        check("chat: once the card is answered, the words, with their Pip in their accent and never markup of theirs",
+              "it's the loop" in evals[-1] and "<svg" in evals[-1] and "Dre <i>" not in evals[-1])
         dc._on_js((False, None), "duecrew:chatin:" + __import__("urllib.parse").parse.quote(
             json.dumps({"t": "m", "from": "zed", "text": "spam"})), bar)
         check("chat: someone not on my board is never shown", "zed" not in R.threads.by)

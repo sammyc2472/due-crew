@@ -444,7 +444,8 @@ def asked_of_me():
         got = set(seen.get(e["user_id"]) or [])
         new = [t["guid"] for t in e.get("tricky") or [] if t.get("mine") and t["guid"] not in got]
         if new:
-            out.append({"uid": e["user_id"], "name": str(e.get("name") or "?").split(" ")[0], "n": len(new)})
+            out.append({"uid": e["user_id"], "name": str(e.get("name") or "?").split(" ")[0], "n": len(new),
+                        "accent": e.get("accent"), "look": e.get("look")})
     return out[:3]
 
 
