@@ -1052,6 +1052,8 @@ Two Ankis, two accounts in each other's crew, sharing a deck. The Worker deploye
 - [ ] The other Anki: on the question side the chip shows the sender's Pip with a dot and no words; on the answer side, the first words. Click: the conversation, their Pip on top, bubbles. Answer.
 - [ ] An ask for one person while both study arrives as a message "about a card".
 - [ ] Stop studying in one Anki for five minutes: its part of the chip goes and its conversation window closes. A message from the other now rests their Pip, says they stopped studying, and the box goes.
+- [ ] 3.11.1, Anki in full screen (macOS: the green button): Ask on a card, the crew part of the chip, a name in its list. Each opens as a panel under the top bar; Anki stays full screen and on the card. Type 1, 2, space in the box: the card doesn't answer. Esc closes it and space shows the answer again.
+- [ ] 3.11.1: click a knower's Pip on a card's answer side: the ask opens with them picked. Click someone in the studying list with nothing said yet: the same; with a message waiting: the conversation.
 - [ ] An account not in the beta: no Messages row in Settings › Study, no pill, and a message to it says they stopped studying.
 - [ ] Settings › Study › Messages while studying (beta) off: no pill, nothing connects. On again: back at the next answered card.
 - [ ] Mute a crewmate: their messages don't arrive, and yours to them say they stopped studying.

@@ -1,10 +1,10 @@
 """3.11.0, a conversation while two people study (chat.py): their Pip, what was said as bubbles, a box to
-answer in. It stays beside Anki's window (not modal). When they stop, their Pip rests and the box goes."""
+answer in, in a pane inside Anki's window (ui/panes.py). When they stop, their Pip rests and the box goes."""
 
-from aqt.qt import (QColor, QDialog, QFrame, QHBoxLayout, QLabel, QLineEdit, QPainter, QPushButton, QScrollArea, Qt,
-                    QVBoxLayout, QWidget)
+from aqt.qt import QColor, QFrame, QHBoxLayout, QLabel, QPainter, QPushButton, QScrollArea, Qt, QVBoxLayout, QWidget
 
-from . import _svg_pixmap, attach_alive, note, title, tone
+from . import _svg_pixmap, note, title, tone
+from .panes import WIDTH, Line, Pane
 from ..chat import TEXT_MAX
 from ..words import t as _t
 
@@ -41,32 +41,25 @@ class Bubble(QFrame):
         p.end()
 
 
-class ChatDialog(QDialog):
-    """name: their first name; send(text): my message goes; pip(pose): their Pip as an SVG (or None)."""
+class ChatDialog(Pane):
+    """A conversation, as a pane in Anki's own window (3.11.1: a window of its own took a full-screen
+    Anki out of its screen). name: their first name; send(text): my message goes; pip(pose): their Pip
+    as an SVG (or None)."""
 
-    def __init__(self, parent, name, send, pip=None):
-        super().__init__(parent)
-        attach_alive(self)
+    def __init__(self, host, name, send, pip=None, side="right"):
+        super().__init__(host, side, tall=420)
         self.name, self._send, self._pip = str(name), send, pip
-        self.setWindowTitle("Due Crew")
-        self.setMinimumWidth(360)
-        self.resize(380, 440)
-        root = QVBoxLayout(self)
-        top = QHBoxLayout()
         self.face = QLabel()
         self.face.setFixedSize(PIP, PIP)
         self._pose("focus")
-        top.addWidget(self.face)
-        top.addWidget(title(self.name))  # the window says who; its frame says Due Crew
-        top.addStretch(1)
-        top.addWidget(note(QLabel(_t("Chat history unsaved"))))
-        root.addLayout(top)
+        self.head(self.face, title(self.name), note(QLabel(_t("Chat history unsaved"))))
+        root = self.root
         self.area = QScrollArea()
         self.area.setWidgetResizable(True)
         self.area.setFrameShape(QFrame.Shape.NoFrame)
         self.area.setFocusPolicy(Qt.FocusPolicy.NoFocus)
         self.area.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
-        self.area.setStyleSheet("QScrollArea, QScrollArea > QWidget > QWidget { background: transparent; }")  # the window's own ground
+        self.area.setStyleSheet("QScrollArea, QScrollArea > QWidget > QWidget { background: transparent; }")  # the pane's own ground
         root.addWidget(self.area, 1)
         self.gone = note(QLabel(_t("{name} stopped studying", name=self.name)))
         self.gone.setTextFormat(Qt.TextFormat.PlainText)
@@ -76,18 +69,23 @@ class ChatDialog(QDialog):
         self.entry = QWidget()
         row = QHBoxLayout(self.entry)
         row.setContentsMargins(0, 0, 0, 0)
-        self.box = QLineEdit()
+        self.box = Line()
         self.box.setMaxLength(TEXT_MAX)
         self.box.setPlaceholderText(_t("Say something"))
         self.box.returnPressed.connect(self._go)
         row.addWidget(self.box, 1)
         self.send_btn = QPushButton(_t("Send"))
-        self.send_btn.setDefault(True)
+        self.send_btn.setProperty("dc", "go")
         self.send_btn.clicked.connect(self._go)
         row.addWidget(self.send_btn)
         root.addWidget(self.entry)
         self.bubbles = []
         self.show_rows([])
+
+    def open(self):
+        super().open()
+        if self.box.isEnabled():
+            self.box.setFocus()
 
     def _pose(self, pose):
         try:
@@ -107,7 +105,7 @@ class ChatDialog(QDialog):
         col.setContentsMargins(0, 4, 0, 4)
         col.setSpacing(6)
         self.bubbles = []
-        width = max(200, int(self.width() * 0.72))
+        width = int(WIDTH * 0.74)
         for r in rows:
             if r.get("note"):
                 continue
@@ -125,7 +123,13 @@ class ChatDialog(QDialog):
         bar = self.area.verticalScrollBar()
         bar.setValue(bar.maximum())
         from aqt.qt import QTimer
-        QTimer.singleShot(0, lambda: bar.setValue(bar.maximum()))
+
+        def down(area=self.area):
+            try:  # once it's laid out; the pane may have closed by then
+                area.verticalScrollBar().setValue(area.verticalScrollBar().maximum())
+            except RuntimeError:
+                pass
+        QTimer.singleShot(0, down)
 
     def away(self):
         """They stopped studying: their Pip rests, a line says so, and the box goes. What's here stays till I stop."""

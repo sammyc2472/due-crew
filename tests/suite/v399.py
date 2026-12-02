@@ -1819,3 +1819,54 @@ def test_messages_while_studying_v3110():
     from due_crew import account, settings_model
     check("chat: the switch is a person's setting, on the server with the rest",
           "chat" in account.ACCOUNT_KEYS and "chat" in [s if isinstance(s, str) else s[0] for s in settings_model.SWITCHES])
+
+
+def test_ask_from_a_pip_v3111():
+    """3.11.1: a knower's Pip on the card, clicked, is an ask for them; who is studying, picked, the same.
+    The ask, the list and a conversation are panes in Anki's own window (ui/panes.py), never windows."""
+    import due_crew as dc
+    from due_crew import cards, chat_flow, room_model as rm
+    from due_crew.app import _state, client
+    saved, was = dict(_state), dict(client().session)
+    asked, real = [], cards.ask
+    cards.ask = lambda card=None, to=None: asked.append(to)
+    try:
+        _state["entries"] = [{"user_id": "me", "name": "Me", "you": True}, {"user_id": "dre", "name": "Dre"}]
+        client().session["ask_to"] = 12
+        page = type("Ctx", (), {})()  # the review screen: a card's page, so the command comes keyed
+        dc._on_js((False, None), f"duecrew:knowsask:dre|{rm.CMD_KEY}", page)
+        dc._on_js((False, None), f"duecrew:knowsask:zed|{rm.CMD_KEY}", page)
+        dc._on_js((False, None), f"duecrew:knowsask|{rm.CMD_KEY}", page)
+        dc._on_js((False, None), "duecrew:knowsask:dre", page)  # no key: a card's own script
+        check("a knower's Pip asks them; someone not in my crew, or no one named, is the ask as it was; unkeyed, nothing",
+              asked == ["dre", None, None], asked)
+        client().session.pop("ask_to", None)
+        dc._on_js((False, None), f"duecrew:knowsask:dre|{rm.CMD_KEY}", page)
+        check("a server that hands no ask to one person: the Pip is the ask to everyone", asked[-1] is None)
+        client().session.update(ask_to=12, token="t", chat_ok=True)
+        del asked[:]
+        chat_flow._Run.threads.clear()
+        was_card = cards._card
+        cards._card = lambda: object()
+        try:
+            chat_flow.pick("dre")
+        finally:
+            cards._card = was_card
+        check("someone studying, picked with nothing said yet: an ask about this card, for them", asked == ["dre"], asked)
+    finally:
+        cards.ask = real
+        _state.clear()
+        _state.update(saved)
+        client().session.clear()
+        client().session.update(was)
+    src = srcs.due_src("cards.py")
+    panes = open(os.path.join(REPO, "due_crew", "ui", "panes.py")).read()
+    chat_win = open(os.path.join(REPO, "due_crew", "ui", "chat_dialog.py")).read()
+    check("the card's Pips carry who they are only for who knows it, and the click is keyed",
+          '**({"u": u} if view.get("kind") == "knows" else {})' in src and "send('knowsask:' + who)" in src)
+    check("the ask, who is studying and a conversation are panes inside Anki's window: no dialog, no menu, no exec",
+          "QDialog" not in panes + chat_win and "QMenu" not in open(os.path.join(REPO, "due_crew", "chat_flow.py")).read()
+          and ".exec()" not in panes + chat_win and "panes.swap(panes.AskPane(" in src
+          and not os.path.exists(os.path.join(REPO, "due_crew", "ui", "ask_dialog.py")))
+    check("a pane's typing is its own (Anki's 1-4, Space and Enter stay out of it), and Esc closes it",
+          "QEvent.Type.ShortcutOverride" in panes and "Key_Escape" in panes and "self._host.web.setFocus()" in panes)

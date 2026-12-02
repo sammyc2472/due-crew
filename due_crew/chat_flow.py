@@ -8,6 +8,7 @@ request); a message is one request; nothing polls.
 Main thread throughout; the requests run off it (app._bg) and commit only in the same session
 (app.generation)."""
 
+import sys
 import time
 
 from aqt import mw
@@ -153,6 +154,9 @@ def draw():
     """The chip's crew part in the top bar, as things stand: gone when I'm not connected."""
     try:
         view = None
+        panes = sys.modules.get(__package__ + ".ui.panes")
+        if panes is not None and mw.state != "review":
+            panes.close()  # a pane is the review screen's
         if _Run.up and on() and mw.state == "review":
             names = _names()
             new = _Run.threads.last_new()
@@ -178,37 +182,34 @@ def draw():
 
 # ---- who, and the windows ----
 
+def _side():
+    return "left" if cfg().get("room_chip_side", "right") == "left" else "right"
+
+
 def open_list():
-    """The pill, clicked: who I can say something to now (asked of the server, once), those with something
-    new for me first. One request."""
+    """The chip's crew part, clicked: who is studying now (asked of the server, once), those with something
+    new for me first, each with their Pip, in a pane under the chip. One request. A second click shuts it."""
+    from .ui import panes
+    if getattr(panes.current(), "dc_who", False):
+        panes.close()
+        return
     names = _names()
     ask = [u for u in _studying() if u in names][:chat.WHO_MAX]
     gen = app.generation
 
     def got(reach):
-        if gen != app.generation:
+        if gen != app.generation or mw.state != "review":
             return
-        new = [u for u, _n in _Run.threads.unread() if u in names]
-        people = new + [u for u in (reach or []) if u in names and u not in new]
+        new = dict(_Run.threads.unread())
+        people = [u for u in new if u in names] + [u for u in (reach or []) if u in names and u not in new]
         if not people:
             tooltip(_t("Nobody else is studying right now."))
             return
-        from aqt.qt import QCursor, QMenu
-        menu = QMenu(mw)
-        for uid in people:
-            n = dict(_Run.threads.unread()).get(uid, 0)
-            label = names[uid] + (" · " + _tn("{n} new", "{n} new", n) if n else "")
-            act = menu.addAction(label)
-            act.triggered.connect(lambda _=False, u=uid: open_thread(u))
-            try:  # their Pip beside their name
-                from aqt.qt import QIcon
-                from .ui import _svg_pixmap
-                pix = _svg_pixmap(_pip(uid, "hello" if n else "focus"), 28, 28) if cfg().get("sev", True) else None
-                if pix is not None:
-                    act.setIcon(QIcon(pix))
-            except Exception:
-                pass
-        menu.exec(QCursor.pos())
+        sev_on = cfg().get("sev", True)
+        pane = panes.WhoPane(mw, [(u, names[u], new.get(u, 0), _pip(u, "hello" if new.get(u) else "focus") if sev_on else None)
+                                  for u in people], pick, _side())
+        pane.dc_who = True
+        panes.swap(pane)
 
     if not ask:
         got([])
@@ -216,20 +217,37 @@ def open_list():
         _bg(lambda: client().chat_who(ask), got)
 
 
+def pick(uid):
+    """Someone studying, picked: the conversation if there is one; else an ask about the card up now, for
+    them alone (it reaches them at once: cards.flag, ask_live)."""
+    if _Run.threads.of(uid):
+        open_thread(uid)
+        return
+    from . import cards
+    if cards._card() is not None and client().session.get("ask_to"):
+        cards.ask(to=uid)
+    else:
+        open_thread(uid)
+
+
 def open_thread(uid):
     names = _names()
     if uid not in names or not on():
         return
+    from .ui import panes
     dlg = _Run.windows.get(uid)
     if dlg is None:
         from .ui.chat_dialog import ChatDialog
-        dlg = _Run.windows[uid] = ChatDialog(mw, names[uid], lambda text, u=uid: send(u, text),
-                                              (lambda pose, u=uid: _pip(u, pose)) if cfg().get("sev", True) else None)
-        dlg.finished.connect(lambda *_a, u=uid: _Run.windows.pop(u, None))
-    _Run.threads.read(uid)
-    _show(uid)
-    dlg.show()
-    dlg.raise_()
+        dlg = ChatDialog(mw, names[uid], lambda text, u=uid: send(u, text),
+                         (lambda pose, u=uid: _pip(u, pose)) if cfg().get("sev", True) else None, _side())
+        _Run.windows = {uid: dlg}  # one pane at a time: the one before goes as this opens
+        dlg.finished.connect(lambda u=uid, d=dlg: _Run.windows.pop(u, None) if _Run.windows.get(u) is d else None)
+        _Run.threads.read(uid)
+        _show(uid)
+        panes.swap(dlg)
+    else:
+        _Run.threads.read(uid)
+        _show(uid)
     draw()
 
 
@@ -261,7 +279,7 @@ def send(uid, text, guid=""):
             if dlg is not None:
                 dlg.away()
         else:
-            tooltip(_t("That didn't send. Try again in a moment."), parent=dlg or mw)
+            tooltip(_t("That didn't send. Try again in a moment."))
 
     _bg(lambda: client().chat_send(uid, text, guid or None), done)
 
@@ -277,7 +295,8 @@ def ask_live(uid, guid, q):
     def done(how):
         if gen == app.generation and how == "ok":
             _Run.threads.add(uid, text, me=True, guid=guid)
-            _show(uid)
+            if mw.state == "review":
+                open_thread(uid)  # it went live: the conversation, where their answer will land
 
     _bg(lambda: client().chat_send(uid, text, guid), done)
 
