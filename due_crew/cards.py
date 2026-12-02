@@ -609,6 +609,12 @@ _FLOAT_JS = """(function () {
     for (var i = peek.pips.length - 1; i >= 0; i--) {  // the first who knows it nearest the corner
       var drawn = note && D.open && peek.pips[i].held ? {svg: peek.pips[i].held, a: peek.pips[i].a} : peek.pips[i];
       pip(fig, {pip: drawn, sevcss: D.sevcss}, night, '--sv-b:' + (+peek.pips[i].b || 4.6) + 's;--sv-d:' + (+peek.pips[i].d || 0) + 's;');
+      if (peek.pips[i].u && fig.lastElementChild) {  // 3.11.1: a knower's Pip is the way to ask them
+        (function (who, f) {
+          f.style.cursor = 'pointer'; f.setAttribute('role', 'button'); f.tabIndex = 0;
+          f.onclick = function (e) { e.stopPropagation(); send('knowsask:' + who); };
+        })(String(peek.pips[i].u).replace(/[^0-9A-Za-z_-]/g, ''), fig.lastElementChild);
+      }
     }
     box.appendChild(fig);
   } else if (!peek) {
@@ -813,7 +819,8 @@ def on_answer(card, opened=False):
             # each Pip waving, in their look and colour; none (Pip off): the bubble alone
             from .sev import blink
             uids = peek.pop("uids", None) or []
-            drawn = [{"svg": peek_pip(u), "a": pips[u]["a"]} for u in uids if u in pips]
+            drawn = [{"svg": peek_pip(u), "a": pips[u]["a"], **({"u": u} if view.get("kind") == "knows" else {})}
+                     for u in uids if u in pips]
             if view.get("kind") == "tip":  # 3.9.12: waving while the note is folded, the note in hand once it's opened
                 for p, u in zip(drawn, [u for u in uids if u in pips]):
                     p["held"] = peek_pip(u, "again")
@@ -1053,19 +1060,18 @@ def ask(card=None, to=None):
         return
     if to is None:  # as I asked before; a first ask on a card one person has down opens on them ("Ask Dre")
         to = ((asked or {}).get("to") or "") if asked else (knows[0] if len(knows) == 1 else "")
-    got = _ask_one(people, to, (asked or {}).get("q") or "", lead)
-    if got is None:
-        return
-    flag(card, clean_note(got[0]) or "", got[1])
+    _ask_one(people, to, (asked or {}).get("q") or "", lead, lambda line, who: flag(card, clean_note(line) or "", who))
 
 
-def _ask_one(people, to, q, lead):
-    """The ask's window (ui.ask_dialog): (my line, the uid it's for or "" for everyone), or None."""
-    from .ui.ask_dialog import AskDialog
-    dlg = AskDialog(mw, people, to=to, q=q, lead=lead)
-    if not dlg.exec() or dlg.result_q is None:
-        return None
-    return dlg.result_q, dlg.result_to
+def _ask_one(people, to, q, lead, then):
+    """The ask, as a pane in Anki's own window (ui/panes.py; 3.11.1: a window of its own took a full-screen
+    Anki out of its screen): then(my line, the uid it's for or "" for everyone) on Ask. Each person is
+    their Pip and their name."""
+    from . import chat_flow
+    from .app import cfg as _cfg
+    from .ui import panes
+    pip = (lambda uid: chat_flow._pip(uid, "idle")) if _cfg().get("sev", True) else None
+    panes.swap(panes.AskPane(mw, people, to=to, q=q, lead=lead, then=then, pip=pip, side=chat_flow._side()))
 
 
 def asks_max():
@@ -1168,7 +1174,9 @@ def helped_toggle(from_uid):
 
 def on_message(cmd, parts=(), from_card_page=False):
     if cmd == "knowsask":
-        ask()
+        # 3.11.1: a knower's Pip, clicked, is an ask for them (their uid checked against my crew in ask())
+        who = parts[2] if len(parts) > 2 else None
+        ask(to=who if who in names_by_uid() and client().session.get("ask_to") else None)
     elif cmd == "knowstip":
         show_tips()
     elif cmd == "knowsbar":
