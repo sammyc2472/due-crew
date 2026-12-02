@@ -220,6 +220,7 @@ def _board_html(c):
                         reviews=review_banners(), sync_error=_state["sync_error"], offline=bool(_state.get("offline")),
                         live=together.is_live(),
                         tricky=together.tricky_view() if c.get("period") == "decks" else None,
+                        asked=None if c.get("period") == "decks" else together.asked_of_me(),
                         asks=together.my_asks_view() if c.get("period") == "decks" else None,
                         milestones=None if show_up else _state["milestones"],
                         milestone_sev=None if show_up else rooms.milestone_sevs(_state["milestones"][:2]),

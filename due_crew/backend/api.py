@@ -30,7 +30,7 @@ from ..songs import clean as clean_song
 from .shapes import (
     AuthError, REPORT_NOTE_MAX, TransportError, TIMEOUT, WEEK_WINDOW, _clean_day, _clean_decks, _clean_member,
     _exam_value, _live_room, _week_days, away_range, clean_accent, clean_days, clean_doodle, clean_look, clean_emoji, clean_squad_name, clean_note, clean_offer, clean_authored, clean_plan, clean_sched, clean_recap, clean_cards, clean_notice,
-    clean_tricky, day_doc, friend_code_from, invite_code_from, live_now, normalize_code,
+    TRICKY_MAX, clean_tricky, day_doc, friend_code_from, invite_code_from, live_now, normalize_code,
     clean_team_view, clean_teams, clean_plan_invites,
 )
 
@@ -343,6 +343,15 @@ class ApiClient:
             raise TransportError(f"board: {status}", status)
         # 3.9.9: a Worker that takes a sync's error counts says so; until one does, none go
         # (an older one turns a sync with a part it doesn't know away whole)
+        # 3.11.0: a Worker that hands an ask to the one person it names says so (and how many stay open);
+        # until one does, an ask goes to everyone as before and none names a person
+        ask_to = data.get("askTo") if isinstance(data.get("askTo"), int) and not isinstance(data.get("askTo"), bool) else 0
+        if ask_to != (self.session.get("ask_to") or 0):
+            self.session["ask_to"] = ask_to
+            self._save_session()
+        if (data.get("chat") is True) != (self.session.get("chat_ok") is True):
+            self.session["chat_ok"] = data.get("chat") is True  # 3.11.0: the Worker passes messages while studying
+            self._save_session()
         takes = data.get("errs") is True
         if takes != (self.session.get("errs_ok") is True):
             self.session["errs_ok"] = takes
@@ -560,8 +569,12 @@ class ApiClient:
         if live and live_now(live):
             doc["liveUntil"] = str(live)
         # a flag goes out as its note's guid, its deck and its day: never the card's text
-        tricky = [{k: t[k] for k in ("guid", "deck", "at", "q") if k in t}
-                  for t in clean_tricky(self.session.get("tricky"), labels[0] if labels else None)]
+        # 3.11.0: an ask for one person goes only to a Worker that hands it to them alone (ask_to); to an
+        # older one it stays here, never out as an ask to everyone
+        ask_to = self.session.get("ask_to") or 0
+        tricky = [{k: t[k] for k in ("guid", "deck", "at", "q", "to") if k in t}
+                  for t in clean_tricky(self.session.get("tricky"), labels[0] if labels else None)
+                  if ask_to or not t.get("to")][-(ask_to or TRICKY_MAX):]
         if tricky:
             doc["tricky"] = tricky
         room = clean_room(self.session.get("room"))
@@ -899,6 +912,35 @@ class ApiClient:
         return status == 200
 
     # ---- cheers and knocks ----
+
+    # ---- 3.11.0: messages while studying (chat.py; the Worker passes them on and keeps none) ----
+
+    def chat_ticket(self):
+        """Where my socket goes, with its one-use ticket in it: a wss:// URL, or "" (none to be had)."""
+        status, data = self._call("POST", "/chat/ticket", {})
+        url = data.get("url") if status == 200 else ""
+        return url if isinstance(url, str) and url.startswith("wss://") else ""
+
+    def chat_who(self, uids):
+        """Which of these crewmates are connected now: a list of uids. One request, on a click."""
+        status, data = self._call("POST", "/chat/who", {"uids": [str(u) for u in uids][:30]})
+        if status != 200:
+            raise TransportError(f"chat who: {status}", status)
+        on = data.get("on")
+        return [str(u) for u in on] if isinstance(on, list) else []
+
+    def chat_send(self, to_uid, text, guid=None):
+        """Pass one message on: "ok", "away" (they aren't connected: nothing went), "no" (not someone I
+        can message) or "slow". Never sent twice: a failure is a failure."""
+        body = {"text": str(text)}
+        if guid:
+            body["guid"] = str(guid)[:64]
+        status, _ = self._call("POST", f"/chat/{to_uid}", body)
+        if status == 200:
+            return "ok"
+        if status in (409, 404, 429):
+            return {409: "away", 404: "no", 429: "slow"}[status]
+        raise TransportError(f"chat: {status}", status)
 
     def send_cheer(self, to_uid, emoji, note=None, luck=False, guid=None, doodle=None):
         """One cheer; it replaces my last one to the same person. doodle

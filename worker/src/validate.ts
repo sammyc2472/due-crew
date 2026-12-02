@@ -12,7 +12,7 @@ export const NAME_MAX = 60;
 export const NOTE_MAX = 80;
 export const EMOJI_MAX = 16;      // UTF-16 units, as the rules' size() counted them
 export const GUID_MAX = 40;
-export const TRICKY_MAX = 3;
+export const TRICKY_MAX = 12;  // 3.11.0: asks go to one person too, so more of them stay open (it was 3)
 export const WEEK_DAYS_MAX = 9;   // eight days, and tomorrow for a friend ahead of me
 export const DECKS_MAX = 200;
 export const SIG_MAX = 20;
@@ -148,6 +148,11 @@ export function week(v: unknown): Obj {
           const out: Obj = { guid: t.guid, deck, at: t.at };  // no `text`, ever
           // 3.2: an ask, my one line to whoever has this card down
           if (typeof t.q === "string" && oneLine(t.q, NOTE_MAX)) out.q = oneLine(t.q, NOTE_MAX);
+          // 3.11.0: an ask for one person: only they are handed it (board.ts, weekFor)
+          if (t.to !== undefined) {
+            if (typeof t.to !== "string" || !/^[0-9A-Za-z_-]{1,40}$/.test(t.to)) throw bad("week");
+            out.to = t.to;
+          }
           return out;
         });
         break;

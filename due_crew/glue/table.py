@@ -82,6 +82,9 @@ BOARD_CMDS = {
     "sort": (1, lambda p: p[2] in board.SORT_KEYS, _cmd_sort),
     **{k: (0, None, lambda c, p: _bingo_cmd(p[1])) for k in ("bingo", "bingoback", "bingocopy")},
     "period": (1, lambda p: p[2] in board.PERIODS, _cmd_period),
+    # 3.11.0: someone asked me alone about a card: Answer (the Decks tab's Asked of you) and Not now
+    "askedsee": (1, None, lambda c, p: (together.asked_seen(p[2]), _cmd_period(c, ["duecrew", "period", "decks"]))),
+    "askedx": (1, None, lambda c, p: (together.asked_seen(p[2]), _swap(cfg()))),
     "refresh": (0, None, _cmd_refresh),
     "friends": (0, None, lambda c, p: open_friends()),
     "livetold": (0, None, lambda c, p: (together.live_told(), _swap(cfg()))),  # 3.9.10: the foot's note on the dot, Got it

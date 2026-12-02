@@ -12,7 +12,7 @@ from .. import sev as _sev
 
 from .base import PARTY_TAB, PERIODS, YOU_MORE, _ago_secs, _by_theme, _fmt_time, _pycmd, hidden_tabs
 from .style import _css
-from .pip import HW_CSS, SEV_CSS, halloween_html, my_look
+from .pip import HW_CSS, SEV_CSS, halloween_html, my_look, row_sev
 from .crew import _crew_picker, _decks_html, _head, _table_html
 from .insights import _you_insights, ahead_line
 from .plancards import _offer_banners, _you_plans
@@ -216,7 +216,7 @@ def render(data, cfg, fetched_at, wrap=None, deltas=None, exam_eve=None,
            rules_stale=False, squad_view=None, knocks=None, reviews=None,
            sync_error=False, live=False, tricky=None, milestones=None, room=None, plans=None,
            notice=None, asks=None, due=None, you=None, sticking=None, sev=None, milestone_sev=None, closet=None,
-           halloween=None, wrapped=None, fridge=None, fridge_gone=None, ahead=None, dance=None, offline=False):
+           halloween=None, wrapped=None, fridge=None, fridge_gone=None, ahead=None, dance=None, offline=False, asked=None):
     """3.8.0: two parts, apart. On top the You bubble (you_html): due,
     Due's view (due_flow.view, None when Due is off), and you, its Plans and
     Insights ({tab, folded, plans, insights}; None draws Due alone). Under it
@@ -304,6 +304,16 @@ def render(data, cfg, fetched_at, wrap=None, deltas=None, exam_eve=None,
         line = closet_line(closet["keys"], my_look(cfg), bool(closet.get("first")))
         if line:
             bans.append(line)
+    # 3.11.0: someone asked me, alone, about a card: one line a person however many cards, first in the run
+    # (Answer goes to the Decks tab's Asked of you; × is Not now). Their name is theirs: escaped.
+    for a in reversed(asked or []):
+        said = _tn("{who} asked about a card", "{who} asked about {n} cards", int(a.get("n") or 1),
+                   who=f'<b>{_html.escape(str(a.get("name") or "?"))}</b>')
+        face = row_sev({"name": a.get("name"), "accent": a.get("accent"), "look": a.get("look")}, cfg, size=26)  # their Pip; off, a bubble
+        bans.insert(0, f'<div class="dc-wrap"><span>{face or "&#128172;"}</span><span>{said}</span>'
+                       f'<a class="wc" href="#" onclick="{_pycmd("askedsee:" + str(a.get("uid") or ""))}">{_t("Answer")}</a>'
+                       f'<a class="wx" href="#" title="{_t("Not now")}" '
+                       f'onclick="{_pycmd("askedx:" + str(a.get("uid") or ""))}">&times;</a></div>')
     lobby = ""
     if room and period in ("today", "week"):
         bans += [b for b in _split_wraps(room_html({"done": room.get("done"), "invites": room.get("invites"),

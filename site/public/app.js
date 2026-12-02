@@ -2400,7 +2400,14 @@ function peoplePanel(nav) {
       try { await api("PUT", `${base}/note`, { text: note.value }); saved = note.value; noteStatus.textContent = "Saved."; }
       catch { noteStatus.textContent = "Couldn't save the note."; }
     });
-    const notes = h("section", { class: "box" }, h("h4", {}, "Your note"), note, noteStatus);
+    // 3.11.0: messages while studying are a beta; this account is in it or not
+    const betaBtn = h("button", { class: "quiet", onclick: async () => {
+      betaBtn.disabled = true; outStatus.textContent = "…";
+      try { await api("PUT", `${base}/beta`, { on: !p.beta }); outStatus.textContent = p.beta ? "Out of the beta." : "In the beta. Messages show after their next refresh."; setTimeout(() => open(p.uid), 1200); }
+      catch { outStatus.textContent = "That didn't work."; betaBtn.disabled = false; }
+    } }, p.beta ? "Take out of the messages beta" : "Add to the messages beta");
+    const notes = h("section", { class: "box" }, h("h4", {}, "Your note"), note, noteStatus,
+      h("div", { class: "sep" }, h("div", { class: "row", style: "justify-content:space-between" }, h("span", {}, "Messages while studying"), h("span", { class: "muted" }, p.beta ? "in the beta" : "not in the beta")), betaBtn));
     const done = h("section", { class: "box" }, h("h4", {}, "What's been done here"),
       p.actions.length ? h("div", { class: "alog" }, p.actions.map((a) => h("div", {}, h("span", {}, a.action, a.squadName ? h("span", { class: "muted" }, ` · ${a.squadName}`) : null), h("small", { class: "muted" }, seen(a.at)))))
         : h("p", { class: "muted small" }, "Nothing yet."));

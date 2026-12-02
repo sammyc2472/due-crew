@@ -130,6 +130,20 @@ export function songOf(v: unknown): Record<string, unknown> | null {
  *  says which cheers the last reply delivered (its `cheersAt`): those go now,
  *  so a reply lost on the way loses no cheer. Without got= (older add-ons)
  *  cheers go as they're read. */
+/** 3.11.0: a friend's week as `reader` may have it: an ask its owner sent to one person is handed to
+ *  that person alone (and loses the name: the reader knows it's theirs by `mine`). The same object when
+ *  nothing in it is for someone else. */
+export function weekFor(week: any, reader: string): any {
+  const tricky = week?.tricky;
+  if (!Array.isArray(tricky) || !tricky.some((t) => t?.to)) return week;
+  const left = tricky.filter((t) => !t?.to || t.to === reader)
+    .map((t) => { if (!t?.to) return t; const { to: _to, ...rest } = t; return { ...rest, mine: true }; });
+  const out = { ...week };
+  if (left.length) out.tricky = left;
+  else delete out.tricky;
+  return out;
+}
+
 export async function board(req: Request, s: Session, env: Env): Promise<Response> {
   const params = new URL(req.url).searchParams;
   const withDecks = params.get("decks") === "1";
@@ -146,7 +160,8 @@ export async function board(req: Request, s: Session, env: Env): Promise<Respons
     db.prepare(
       `SELECT u.uid, u.name, u.emoji, u.code, u.client_version, w.doc, w.updated_at,
          t.at AS sat, json_extract(t.json, '$.muted') AS muted, json_extract(t.json, '$.sev_look') AS look,
-         json_extract(t.json, '$.song') AS song FROM users u
+         json_extract(t.json, '$.song') AS song,
+         (SELECT 1 FROM beta b WHERE b.uid = u.uid) AS beta FROM users u
        LEFT JOIN weeks w ON w.uid = u.uid LEFT JOIN settings t ON t.uid = u.uid WHERE u.uid = ?`).bind(s.uid),
     // a week leaves the server only for someone its owner added; 3.8.1: so
     // does their accent (from their settings: their Pip wears it in a study room);
@@ -167,7 +182,7 @@ export async function board(req: Request, s: Session, env: Env): Promise<Respons
   if (!me) throw new HttpError(401, "auth");
   const friends = (friendsRes.results as any[]).map((f) => f.mutual
     ? { uid: f.uid, name: f.name || "?", emoji: f.emoji || "", mutual: true,
-        week: f.doc ? JSON.parse(f.doc) : null, updatedAt: iso(f.updated_at),
+        week: f.doc ? weekFor(JSON.parse(f.doc), s.uid) : null, updatedAt: iso(f.updated_at),
         ...(accentOf(f.accent) ? { accent: f.accent as string } : {}),  // none, or not one of ours: none
         ...(lookOf(f.look) ? { look: lookOf(f.look) } : {}),
         ...(songOf(f.song) ? { song: songOf(f.song) } : {}) }  // 3.9.6: their song of the moment
@@ -192,6 +207,8 @@ export async function board(req: Request, s: Session, env: Env): Promise<Respons
       "DELETE FROM cheers WHERE to_uid = ? AND from_uid = ? AND at = ?").bind(s.uid, c.from_uid, c.at)));
   }
   const out: Record<string, unknown> = {
+    // 3.11.0: messages while studying (chat.ts), a beta: said only to who is in it; an add-on opens no socket till it reads this
+    ...(env.CHAT_ALL === "1" || me.beta ? { chat: true } : {}),
     me: { uid: me.uid, name: me.name || "", emoji: me.emoji || "", code: me.code || "",
           week: me.doc ? JSON.parse(me.doc) : null, updatedAt: iso(me.updated_at),
           ...(lookOf(me.look) ? { look: lookOf(me.look) } : {}),  // 3.8.2: as my crew sees it
@@ -199,6 +216,7 @@ export async function board(req: Request, s: Session, env: Env): Promise<Respons
     friends, cheers, cheersAt, knocks: await listKnocks(env, s.uid),
     notice: await N.forBoard(env, me.client_version ?? null),  // 3.2.1
     settingsAt: me.sat || "",  // 3.7.1: an add-on pulls a save it hasn't seen
+    askTo: V.TRICKY_MAX,  // 3.11.0: an ask may name who it's for, and this many stay open; an add-on asks one person only after it reads this
     errs: true,  // 3.9.9: a sync may carry error counts (field.ts); an add-on sends none till it reads this
   };
   if (!keep) {  // 3.9.11: an add-on's refresh says who a hook of mine helped, once (the site's home has no place for it)

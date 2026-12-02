@@ -768,6 +768,12 @@ sections.append("<h3>3.5.0: decks, asked of you and your asks</h3>" + board.rend
              "uid": "m", "index": 0, "known": True}],
     asks=[{"text": "The external iliac artery becomes the femoral artery as it c", "who": [], "state": "open", "index": 0},
           {"text": "Warfarin inhibits vitamin K epoxide reductase", "who": ["Dre"], "state": "answered"}]))
+# 3.11.0: an ask for one person, on the board of the one asked: one line a person; and the messages beta's switch
+sections.append('<div id="pv-asked"><h3>3.11.0: asked you about a card (one line a person)</h3>' + board.render(
+    DATA, {"period": "today"}, now_ts - 60,
+    asked=[{"uid": "m", "name": "Maya", "n": 2, "accent": "purple"}, {"uid": "d", "name": "Dre <b>", "n": 1, "accent": "blue"}]) + "</div>")
+sections.append('<div id="pv-chat-set"><h3>3.11.0: Settings › Study, in the messages beta</h3>'
+                + board.settings_html(dict(SET_VIEW, tab="study", chat=True), SET_CFG) + "</div>")
 for _tab in ("today", "upcoming", "later"):
     sections.append(f"<h3>You: {_tab}</h3>" + board.render(DATA, {"period": "today"}, now_ts - 60, plans=PLANS,
                                                             due=dict(_DV, tab=_tab, opened={"n": 42} if _tab == "today" else None),

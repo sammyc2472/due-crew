@@ -139,7 +139,8 @@ describe("POST /sync", () => {
       { days: { [TODAY]: { secret: 1 } } },
       { examDate: "soon" },
       { awayFrom: TODAY },
-      { tricky: new Array(4).fill({ guid: "g", at: TODAY }) },
+      { tricky: new Array(13).fill({ guid: "g", at: TODAY }) },  // 3.11.0: twelve stay open (it was three)
+      { tricky: [{ guid: "g", at: TODAY, to: "not a uid!" }] },
       { room: { host: "sam", start: "2026-09-26T18:00:00Z", rounds: 9, round: 25, brk: 5 } },
       { extra: true },
     ];
