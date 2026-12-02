@@ -4,7 +4,7 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { env } from "cloudflare:test";
 import worker from "../src/index";
-import { befriend, db, person } from "./helpers";
+import { api, befriend, db, person } from "./helpers";
 
 type P = Awaited<ReturnType<typeof person>>;
 let sam: P, dre: P, mo: P;
@@ -12,6 +12,7 @@ let sam: P, dre: P, mo: P;
 beforeEach(async () => {
   [sam, dre, mo] = await Promise.all(["sam", "dre", "mo"].map((u) => person(u)));
   for (const [a, b] of [[sam, dre], [dre, sam]] as [P, P][]) await befriend(a, b);
+  await db().batch(["sam", "dre", "mo"].map((u) => db().prepare("INSERT INTO beta (uid, at) VALUES (?, 1)").bind(u)));
 });
 
 async function socket(url: string) {
@@ -86,5 +87,30 @@ describe("messages while studying", () => {
     expect((await sam.call("POST", "/chat/sam", { text: "me" })).status).toBe(404);
     expect((await sam.call("POST", "/chat/who", { uids: new Array(31).fill("dre") })).status).toBe(400);
     expect((await sam.call("GET", "/board")).body.chat).toBe(true);
+  });
+
+  it("a beta: only who the admin added is told about messages, gets a ticket, or sends; the account's delete takes the row", async () => {
+    const zo = await person("zo");
+    await befriend(zo, sam); await befriend(sam, zo);
+    expect((await zo.call("GET", "/board")).body.chat).toBeUndefined();
+    for (const [path, body] of [["/chat/ticket", undefined], ["/chat/who", { uids: ["sam"] }], ["/chat/sam", { text: "hi" }]] as [string, unknown][])
+      expect((await zo.call("POST", path, body)).status).toBe(404);
+    const adm = (who: P, method: string, path: string, body?: unknown) => api(method, path, { token: who.token, env: { ADMIN_UIDS: "sam" } as any, body });
+    // the admin (sam) adds zo, and takes zo out again
+    expect((await adm(zo, "PUT", "/admin/people/sam/beta", { on: true })).status).toBe(404);
+    expect((await adm(sam, "PUT", "/admin/people/zo/beta", { on: "yes" })).status).toBe(400);
+    expect((await adm(sam, "PUT", "/admin/people/zo/beta", { on: true })).body).toEqual({ ok: true, beta: true });
+    expect((await adm(sam, "GET", "/admin/people/zo")).body.beta).toBe(true);
+    expect((await zo.call("GET", "/board")).body.chat).toBe(true);
+    const s = await listen(sam);
+    expect((await zo.call("POST", "/chat/sam", { text: "hi" })).status).toBe(200);
+    await tick();
+    expect(s.got.map((m) => m.from)).toEqual(["zo"]);
+    await adm(sam, "PUT", "/admin/people/zo/beta", { on: false });
+    expect((await zo.call("GET", "/board")).body.chat).toBeUndefined();
+    expect((await zo.call("POST", "/chat/sam", { text: "hi" })).status).toBe(404);
+    // open to everyone: the switch for the day the beta ends
+    const res = await worker.fetch(new Request("https://api.test/board", { headers: { authorization: `Bearer ${zo.token}` } }), { ...(env as any), CHAT_ALL: "1" });
+    expect(((await res.json()) as any).chat).toBe(true);
   });
 });

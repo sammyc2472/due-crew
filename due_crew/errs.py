@@ -115,7 +115,7 @@ ROUTES = (
     "/invites/:code", "/invites", "/invites/:code/redeem", "/cheers/:id", "/knocks", "/knocks/:id", "/reports",
     "/tips/helped", "/hooks", "/chat/ticket", "/chat/ws", "/chat/who", "/chat/:id", "/log", "/account/data", "/account/todos",
     "/admin/stats", "/admin/trends", "/admin/people", "/admin/people/:id", "/admin/people/:id/signout",
-    "/admin/people/:id/code", "/admin/people/:id/limits", "/admin/people/:id/email", "/admin/people/:id/note",
+    "/admin/people/:id/code", "/admin/people/:id/limits", "/admin/people/:id/email", "/admin/people/:id/note", "/admin/people/:id/beta",
     "/admin/people/:id/crew", "/admin/people/:id/crew/:id", "/admin/actions", "/admin/squads/:id",
     "/admin/squads/:id/code", "/admin/squads/:id/remove/:id", "/admin/bingo", "/feedback", "/admin/feedback",
     "/admin/feedback/:id", "/admin/feedback/:id/reply", "/admin/reports", "/admin/reports/:id", "/admin/bingo/:id",

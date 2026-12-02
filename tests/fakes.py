@@ -480,6 +480,7 @@ class FakeWorker:
         # 3.11.0, messages while studying (chat.ts): who is connected (a test's to set), what was passed to
         # them (the fake's own record: the Worker keeps none), and where a socket would go ("": none here)
         self.takes_chat, self.chat_on, self.chat_got, self.chat_url = True, set(), [], ""
+        self.chat_for = None  # the beta: None is everyone (CHAT_ALL), else the uids the admin added
         self.takes_errs = True  # False: a Worker from before 3.9.9 (no /board errs, a sync's errs refused whole)
         self.log = []        # (method, path, status)
         self.bodies = []     # (method, path, json body)
@@ -597,7 +598,7 @@ class FakeWorker:
             return self._invites(method, me, parts[1:])
         if m == ("POST", "cheers") and len(parts) == 2:
             return self._cheer(me, parts[1], body or {})
-        if m == ("POST", "chat") and len(parts) == 2 and self.takes_chat:
+        if m == ("POST", "chat") and len(parts) == 2 and self.takes_chat and (self.chat_for is None or me in self.chat_for):
             return self._chat(me, parts[1], body or {})
         if m == ("GET", "log") and len(parts) == 1 and query.get("cheers") == "1":
             return 200, {"cheers": dict(getattr(self, "cheer_counts", {}).get(me) or {})}  # 3.8.0
@@ -861,7 +862,7 @@ class FakeWorker:
                "settingsAt": (self.settings.get(me) or {}).get("at") or ""}
         if self.takes_errs:
             out["errs"] = True  # 3.9.9: a sync may carry error counts
-        if self.takes_chat:
+        if self.takes_chat and (self.chat_for is None or me in self.chat_for):
             out["chat"] = True  # 3.11.0: messages while studying
         if getattr(self, "takes_ask_to", True):
             out["askTo"] = self.TRICKY_MAX  # 3.11.0: an ask may name who it's for

@@ -96,7 +96,8 @@ export async function person(s: Session, env: Env, [uid]: string[]): Promise<Res
   let muted = 0;
   try { muted = (JSON.parse((sett.results[0] as any)?.json || "{}").muted || []).length; } catch { /* none */ }
   const m = mutual.results[0]?.n ?? 0;
-  const [note, pending, limits, log] = await Promise.all([
+  const [beta, note, pending, limits, log] = await Promise.all([
+    env.DB.prepare("SELECT 1 AS x FROM beta WHERE uid = ?").bind(uid).first(),
     env.DB.prepare("SELECT text, at FROM admin_notes WHERE uid = ?").bind(uid).first<{ text: string; at: number }>(),
     env.DB.prepare("SELECT email, at FROM email_changes WHERE uid = ? AND at > ?").bind(uid, nowSec() - 7 * DAY).first<{ email: string; at: number }>(),
     signInLimits(env, u.email),
@@ -107,6 +108,7 @@ export async function person(s: Session, env: Env, [uid]: string[]): Promise<Res
     joined: u.created_at, lastSeen: u.last_seen, version: u.client_version || "", tz: u.tz,
     signedIn: { computers: sess.computers, browsers: sess.browsers, last: sess.last || null },
     note: note ? { text: note.text, at: note.at } : null,
+    beta: !!beta,  // 3.11.0: in the messages beta
     emailChange: pending ? { email: pending.email, at: pending.at } : null,
     limits, actions: log,
     squads: squads.results.map((q: any) => ({ id: q.id, name: q.name, members: q.n, founder: q.founder === 1 })),
@@ -236,6 +238,18 @@ export async function putNote(req: Request, s: Session, env: Env, [uid]: string[
   else await env.DB.prepare("INSERT INTO admin_notes (uid, text, at) VALUES (?1, ?2, ?3) ON CONFLICT(uid) DO UPDATE SET text = ?2, at = ?3")
     .bind(uid, text, nowSec()).run();
   return json({ ok: true });
+}
+
+/** PUT /admin/people/{uid}/beta {on}: in or out of the messages beta (3.11.0, chat.ts). */
+export async function putBeta(req: Request, s: Session, env: Env, [uid]: string[]): Promise<Response> {
+  adminOnly(env, s);
+  await account(env, uid);
+  const body = await readJson(req);
+  if (typeof body.on !== "boolean") throw new HttpError(400, "bad_beta");
+  if (body.on) await env.DB.prepare("INSERT INTO beta (uid, at) VALUES (?1, ?2) ON CONFLICT(uid) DO NOTHING").bind(uid, nowSec()).run();
+  else await env.DB.prepare("DELETE FROM beta WHERE uid = ?").bind(uid).run();
+  await logAction(env, body.on ? "added to the messages beta" : "took out of the messages beta", { uid });
+  return json({ ok: true, beta: body.on });
 }
 
 // ---- an account's crew (F1-F3): by name, behind a click, every look logged ----

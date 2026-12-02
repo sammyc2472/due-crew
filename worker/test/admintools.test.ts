@@ -15,7 +15,7 @@ describe("the admin's tools: only the admin", () => {
     const sq = (await maya.call("POST", "/squads", { name: "MS2" })).body;
     for (const [m, p, b] of [
       ["POST", "/admin/people/maya/code"], ["POST", "/admin/people/maya/limits"], ["PUT", "/admin/people/maya/email", { email: "x@example.com" }],
-      ["DELETE", "/admin/people/maya/email"], ["PUT", "/admin/people/maya/note", { text: "x" }], ["GET", "/admin/actions"],
+      ["DELETE", "/admin/people/maya/email"], ["PUT", "/admin/people/maya/note", { text: "x" }], ["PUT", "/admin/people/maya/beta", { on: true }], ["GET", "/admin/actions"],
       ["GET", `/admin/squads/${sq.id}`], ["PATCH", `/admin/squads/${sq.id}`, { open: false }], ["POST", `/admin/squads/${sq.id}/code`],
       ["POST", `/admin/squads/${sq.id}/remove/maya`, {}], ["DELETE", `/admin/squads/${sq.id}`, { name: "MS2" }],
     ] as [string, string, unknown?][]) {

@@ -11,27 +11,22 @@ from ..words import t as _t
 
 
 class ChatDialog(QDialog):
-    """name: their first name; send(text): my message goes; keep(text): their last message becomes my
-    tip on the card the conversation is about (shown only when it's about one)."""
+    """name: their first name; send(text): my message goes."""
 
-    def __init__(self, parent, name, send, keep=None):
+    def __init__(self, parent, name, send):
         super().__init__(parent)
         attach_alive(self)
-        self.name, self._send, self._keep = str(name), send, keep
+        self.name, self._send = str(name), send
         self.setWindowTitle(self.name)
         self.setMinimumWidth(380)
         self.resize(400, 440)
         root = QVBoxLayout(self)
         heading(self, root)
-        self.fade = note(QLabel(_t("Your copy clears when you stop studying.")))
+        self.fade = note(QLabel(_t("Beta. Your copy clears when you stop studying.")))
         root.addWidget(self.fade)
         self.log = QTextBrowser()
         self.log.setOpenLinks(False)
         root.addWidget(self.log, 1)
-        self.keep_btn = QPushButton(_t("Keep their last message as a tip"))
-        self.keep_btn.clicked.connect(self._keep_last)
-        self.keep_btn.setVisible(False)
-        root.addWidget(self.keep_btn)
         row = QHBoxLayout()
         self.box = QLineEdit()
         self.box.setMaxLength(TEXT_MAX)
@@ -43,9 +38,8 @@ class ChatDialog(QDialog):
         self.send_btn.clicked.connect(self._go)
         row.addWidget(self.send_btn)
         root.addLayout(row)
-        self._last = ""
 
-    def show_rows(self, rows, card=False):
+    def show_rows(self, rows):
         """rows: chat.Threads.of(uid). Their words and mine are text: escaped."""
         out = []
         for r in rows:
@@ -59,9 +53,6 @@ class ChatDialog(QDialog):
         self.log.setHtml("".join(out))
         bar = self.log.verticalScrollBar()
         bar.setValue(bar.maximum())
-        theirs = [r for r in rows if not r.get("me") and not r.get("note")]
-        self._last = str(theirs[-1]["text"]) if theirs else ""
-        self.keep_btn.setVisible(bool(card and self._last and self._keep))
 
     def away(self):
         """They stopped studying: nothing more can be sent; what's here stays till I stop."""
@@ -74,7 +65,3 @@ class ChatDialog(QDialog):
         if text and self.box.isEnabled():
             self.box.clear()
             self._send(text)
-
-    def _keep_last(self):
-        if self._last and self._keep:
-            self._keep(self._last)

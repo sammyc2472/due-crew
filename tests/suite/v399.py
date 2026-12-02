@@ -1698,6 +1698,19 @@ def test_messages_while_studying_v3110():
     sam.fetch_board(labels, tomorrow=tomorrow)
     check("chat: an older server says nothing, and messages stay off", not sam.session.get("chat_ok"))
     store.takes_chat = True
+    # a beta: only who the admin added is told, and only they get a ticket or send
+    store.chat_for = {"dre"}
+    sam.fetch_board(labels, tomorrow=tomorrow)
+    check("chat (beta): someone not in it is told nothing, gets no ticket and sends nothing",
+          not sam.session.get("chat_ok") and sam.chat_ticket() == "" and sam.chat_send("dre", "hi") == "no" and len(store.chat_got) == 1)
+    store.chat_for = {"dre", "sam"}
+    sam.fetch_board(labels, tomorrow=tomorrow)
+    check("chat (beta): added, the next refresh says so", sam.session.get("chat_ok") is True)
+    store.chat_for = None
+    study = {"tab": "study", "signed_in": True}
+    check("chat (beta): its switch is in Settings only for who is in it, and says beta",
+          "set:chat:" not in board.settings_html(study, {}) and "set:chat:" in board.settings_html(dict(study, chat=True), {})
+          and "Messages while studying (beta)" in board.settings_html(dict(study, chat=True), {}))
     # the pure part
     check("chat: studying is the five minutes after my last card or message",
           chat.WINDOW_S == 300 and chat.within(10, 310) and not chat.within(10, 311) and not chat.within(None, 5))
@@ -1715,8 +1728,8 @@ def test_messages_while_studying_v3110():
     th.add("dre", "two")
     th.add("dre", "mine", me=True)
     th.add("dre", "stopped", note=True)
-    check("chat: a conversation counts what I haven't read, names its card, and clears whole",
-          th.unread() == [("dre", 2)] and th.last_new() == ("dre", "two") and th.card("dre") == "g1"
+    check("chat: a conversation counts what I haven't read, and clears whole",
+          th.unread() == [("dre", 2)] and th.last_new() == ("dre", "two")
           and (th.read("dre") or th.unread() == []) and (th.clear() or th.of("dre") == []))
     for _ in range(chat.KEEP + 20):
         th.add("mo", "x")

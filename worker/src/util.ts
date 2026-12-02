@@ -8,6 +8,7 @@ export interface Env {
   INBOXES: DurableObjectNamespace<import("./chat").Inbox>;
   API_VERSION: string;
   MIN_CLIENT: string;
+  CHAT_ALL?: string;   // "1": messages while studying for everyone; else only who the admin added (beta)
   MAIL_FROM: string;
   RESEND_API_KEY?: string;
   DEV_MAIL_LOG?: string;  // "1": with no mail binding, log a sign-in code (local only)

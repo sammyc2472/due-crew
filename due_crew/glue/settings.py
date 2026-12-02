@@ -57,6 +57,7 @@ def _settings_view():
             "emoji": c.get("emoji"), "status": c.get("status"), "sync": sync, "crew": crew,
             "squads": [s.get("name") for s in (c.get("squads") or []) if isinstance(s, dict) and s.get("name")],
             "decks": decks,
+            "chat": bool(cl.session.get("chat_ok")),  # 3.11.0, a beta: its switch shows only to who is in it
             "fsrs": _fsrs_on(),  # 3.9.1: two buttons' note, with FSRS off
             "leech_reach": _leech_reach(),  # 3.9.3: Recover leeches' line, by this profile's answer
             "new_stops": _new_stops()}  # 3.9.10: new cards stopped (Reviews ahead's, till then): Settings › Study turns them back on

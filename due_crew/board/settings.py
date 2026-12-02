@@ -233,7 +233,7 @@ def _settings_board(cfg):
               f'<a class="st-lk" href="#" {_st_click("setreset")}>{_t(RESET_WORDS)}</a></div>')
 
 
-def _settings_study(cfg, fsrs=None, reach=None, stops=()):
+def _settings_study(cfg, fsrs=None, reach=None, stops=(), chat=False):
     """3.9.9: what works while I study, a tab of its own (it was spread through Board).
     fsrs (3.9.1): whether FSRS is on in this collection (None: not known),
     for two buttons' one-line note; reach: Recover leeches' count."""
@@ -269,8 +269,9 @@ def _settings_study(cfg, fsrs=None, reach=None, stops=()):
             + _st_row(_t("Friends who know a card"), _st_switch("knows_show", g("knows_show", True), _t("Friends who know a card")),
                       _t("Their Pips, when you miss a card a friend has down. Tips and questions still come up."))
             # 3.11.0: messages between two people who are both studying; off, nobody can message me
-            + _st_row(_t("Messages while studying"), _st_switch("chat", g("chat", True), _t("Messages while studying")),
-                      _t("A crewmate studying when you are can say something, and you can answer. Nothing is kept: your copy clears when you stop."))
+            + (_st_row(_t("Messages while studying (beta)"), _st_switch("chat", g("chat", True), _t("Messages while studying (beta)")),
+                       _t("A crewmate studying when you are can say something, and you can answer. Nothing is kept: your copy clears when you stop."))
+               if chat else "")  # a beta: the row is there only for who the server says is in it (/board's chat)
             # 3.9.12: Anki's deck list as what there is to do, where Anki buries siblings
             + _st_row(_t("Deck counts leave out buried siblings"),
                       _st_switch("deck_counts", g("deck_counts", True), _t("Deck counts leave out buried siblings")),
@@ -426,7 +427,7 @@ def _settings_tab(tab, view, cfg, pip=True):
     if tab == "board":
         return _settings_board(cfg)
     if tab == "study":
-        return _settings_study(cfg, view.get("fsrs"), view.get("leech_reach"), view.get("new_stops") or ())
+        return _settings_study(cfg, view.get("fsrs"), view.get("leech_reach"), view.get("new_stops") or (), bool(view.get("chat")))
     return _settings_privacy(cfg)
 
 

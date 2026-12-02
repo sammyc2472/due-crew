@@ -1042,7 +1042,7 @@ The riskiest of 3.9.1, the parts only a live Anki can show, in order:
 
 ## 3.11.0: an ask for one person, messages while studying
 
-Two Ankis, two accounts in each other's crew, sharing a deck. The Worker deployed first.
+Two Ankis, two accounts in each other's crew, sharing a deck. The Worker deployed first, and both accounts added to the messages beta (duecrew.com/admin, the account's page); refresh each board once after.
 
 - [ ] Reviewer → More → "This one's getting me": the window offers everyone with the card, or one crewmate who has it. Pick one, type a question, Ask.
 - [ ] The other Anki, on the Decks screen after a refresh: one line, "<name> asked you about 1 card", with Answer and Not now. Not now takes it off; a new ask brings it back.
@@ -1050,8 +1050,9 @@ Two Ankis, two accounts in each other's crew, sharing a deck. The Worker deploye
 - [ ] A third crewmate with the same deck never sees the ask for one person.
 - [ ] Both study. After each has answered a card, the top bar shows a pill, "1 studying". Click it: the other's name. Pick it, say something.
 - [ ] The other Anki: on the question side the pill gains a dot and no words; on the answer side it shows the first words. Click: the conversation. Answer.
-- [ ] An ask for one person while both study arrives as a message "about a card"; "Keep their last message as a tip" saves it on that card.
+- [ ] An ask for one person while both study arrives as a message "about a card".
 - [ ] Stop studying in one Anki for five minutes: its pill goes and its conversation window closes. A message from the other now says they stopped studying, and the box shuts.
-- [ ] Settings › Privacy › Messages while studying off: no pill, nothing connects. On again: back at the next answered card.
+- [ ] An account not in the beta: no Messages row in Settings › Study, no pill, and a message to it says they stopped studying.
+- [ ] Settings › Study › Messages while studying (beta) off: no pill, nothing connects. On again: back at the next answered card.
 - [ ] Mute a crewmate: their messages don't arrive, and yours to them say they stopped studying.
 - [ ] With Fifteen's chip on the same side, the pill sits on the other side of the bar.

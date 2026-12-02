@@ -77,10 +77,6 @@ class Threads:
                 return uid, theirs[-1]["text"]
         return None
 
-    def card(self, uid):
-        """The card this conversation is about (the newest message that names one), or ""."""
-        return next((r["guid"] for r in reversed(self.by.get(uid) or []) if r["guid"]), "")
-
     def clear(self):
         self.by, self.new = {}, {}
 
@@ -133,7 +129,7 @@ PILL_JS = r"""
     el = document.createElement('button');
     el.id = 'dc-chat-pill';
     el.type = 'button';
-    el.style.cssText = 'all:unset;position:fixed;top:6px;z-index:5;box-sizing:border-box;max-width:38vw;height:24px;line-height:22px;'
+    el.style.cssText = 'all:unset;position:fixed;top:6px;z-index:5;box-sizing:border-box;max-width:max(96px,calc(50vw - 190px));height:24px;line-height:22px;'
       + 'padding:0 10px;border-radius:12px;font:600 12px system-ui,-apple-system,"Segoe UI",sans-serif;cursor:pointer;'
       + 'white-space:nowrap;overflow:hidden;text-overflow:ellipsis;border:1px solid;';
     document.body.appendChild(el);

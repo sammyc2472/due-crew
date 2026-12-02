@@ -78,7 +78,15 @@ async function mayTalk(env: Env, a: string, b: string): Promise<boolean> {
 }
 
 /** POST /chat/ticket: where my add-on's socket goes, and a ticket for it. */
+/** Messages are a beta: for whoever the admin added (people.ts putBeta), or everyone once CHAT_ALL is "1". */
+export async function inBeta(env: Env, uid: string): Promise<boolean> {
+  if (env.CHAT_ALL === "1") return true;
+  return !!(await env.DB.prepare("SELECT 1 AS x FROM beta WHERE uid = ?").bind(uid).first());
+}
+const betaOnly = async (env: Env, uid: string) => { if (!(await inBeta(env, uid))) throw new HttpError(404, "not_found"); };
+
 export async function ticket(req: Request, s: Session, env: Env): Promise<Response> {
+  await betaOnly(env, s.uid);
   const t = await inbox(env, s.uid).ticket();
   const host = new URL(req.url).host;
   return json({ url: `wss://${host}/chat/ws?u=${encodeURIComponent(s.uid)}&k=${encodeURIComponent(t)}`, ttl: TICKET_S });
@@ -94,6 +102,7 @@ export async function connect(req: Request, env: Env): Promise<Response> {
 
 /** POST /chat/who {uids}: which of these mutual friends are connected now. One request on a click. */
 export async function who(req: Request, s: Session, env: Env): Promise<Response> {
+  await betaOnly(env, s.uid);
   const body = await readJson(req);
   const uids = body.uids;
   if (!Array.isArray(uids) || uids.length > WHO_MAX || !uids.every((u) => typeof u === "string" && UID.test(u))) throw new HttpError(400, "bad_who");
@@ -111,6 +120,7 @@ export async function who(req: Request, s: Session, env: Env): Promise<Response>
 /** POST /chat/{uid} {text, guid?}: pass a message to a mutual friend who is connected now. Never kept. */
 export async function send(req: Request, s: Session, env: Env, [to]: string[]): Promise<Response> {
   if (!UID.test(to) || to === s.uid) throw new HttpError(404, "not_found");
+  await betaOnly(env, s.uid);
   const body = await readJson(req);
   const text = typeof body.text === "string" ? body.text.replace(/\s+/g, " ").trim() : "";
   if (!text || text.length > TEXT_MAX) throw new HttpError(400, "bad_text");

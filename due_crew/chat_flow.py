@@ -202,7 +202,7 @@ def open_thread(uid):
     dlg = _Run.windows.get(uid)
     if dlg is None:
         from .ui.chat_dialog import ChatDialog
-        dlg = _Run.windows[uid] = ChatDialog(mw, names[uid], lambda text, u=uid: send(u, text), lambda text, u=uid: _keep(u, text))
+        dlg = _Run.windows[uid] = ChatDialog(mw, names[uid], lambda text, u=uid: send(u, text))
         dlg.finished.connect(lambda *_a, u=uid: _Run.windows.pop(u, None))
     _Run.threads.read(uid)
     _show(uid)
@@ -214,7 +214,7 @@ def open_thread(uid):
 def _show(uid):
     dlg = _Run.windows.get(uid)
     if dlg is not None:
-        dlg.show_rows(_Run.threads.of(uid), card=bool(_Run.threads.card(uid)))
+        dlg.show_rows(_Run.threads.of(uid))
 
 
 def send(uid, text, guid=""):
@@ -257,22 +257,6 @@ def ask_live(uid, guid, q):
             _show(uid)
 
     _bg(lambda: client().chat_send(uid, text, guid), done)
-
-
-def _keep(uid, text):
-    """Their message, kept as my tip on the card the conversation is about: the one thing that outlasts it."""
-    guid = _Run.threads.card(uid)
-    if not guid or not mw.col:
-        return
-    try:
-        from . import hooks
-        from .cards import flush_hooks, log_today
-        from .backend.shapes import clean_note
-        if hooks.put(guid, clean_note(text), log_today(mw.col), share=False):
-            flush_hooks()
-            tooltip(_t("Tip saved."))
-    except Exception:
-        oops()
 
 
 # ---- what the top bar's page says ----
