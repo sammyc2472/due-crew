@@ -1017,7 +1017,7 @@ def main(out):
             raise RuntimeError("tip: Take it off")
 
     def ask_one():
-        # 3.12.0: the ask as a pane: Everyone, who knows the card, who has it; a box to find one in a big crew
+        # 3.11.3: the ask as a pane: Everyone, who knows the card, who has it; a box to find one in a big crew
         from due_crew import sev
         from due_crew.ui import panes
         people = [("dre", "Dre", True), ("maya", "Maya", True), ("mo", "Mo <b>", False), ("noah", "Noah", False)]
@@ -1079,7 +1079,7 @@ def main(out):
         g = pane.geometry()
         if pane.isWindow() or pane.window() is not host or not host.rect().contains(g) or g.right() < 880:
             raise RuntimeError(f"pane: inside Anki's window, at the chip's end {g}")
-        # 3.12.0: dragged by its top bar, it goes where it's put, never off the window, and says where it was left
+        # 3.11.3: dragged by its top bar, it goes where it's put, never off the window, and says where it was left
         left = []
         pane._moved = lambda x, y: left.append((x, y))
         grip = pane.grip

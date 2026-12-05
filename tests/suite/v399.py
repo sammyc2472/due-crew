@@ -1708,8 +1708,8 @@ def test_ask_from_a_pip_v3111():
           "QEvent.Type.ShortcutOverride" in panes and "Key_Escape" in panes and "self._host.web.setFocus()" in panes)
 
 
-def test_no_messages_v3120():
-    """3.12.0: messages while studying are gone, everywhere: the add-on's parts, the Worker's routes and its
+def test_no_messages_v3113():
+    """3.11.3: messages while studying are gone, everywhere: the add-on's parts, the Worker's routes and its
     inbox object, the beta list. An ask for one person stays, and waits on their board as asks do."""
     import glob
     from due_crew import account, errs, settings_model
@@ -1741,8 +1741,8 @@ def test_no_messages_v3120():
     check("an ask for one person stays: the server still says it hands one over", sam.session.get("ask_to") == 12 and "chat_ok" not in sam.session)
 
 
-def test_ask_window_v3120():
-    """3.12.0: the ask lists only crew with the card (who has it down, then who shares its deck, A to Z),
+def test_ask_window_v3113():
+    """3.11.3: the ask lists only crew with the card (who has it down, then who shares its deck, A to Z),
     is dragged by its top bar and opens where it was left."""
     from due_crew import cards
     from due_crew.app import _state

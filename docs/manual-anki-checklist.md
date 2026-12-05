@@ -1040,7 +1040,7 @@ The riskiest of 3.9.1, the parts only a live Anki can show, in order:
 - [ ] Onigiri's sidebar settings: show "Due Crew" (new entries start archived): clicking it brings the board into view.
 - [ ] Disable Onigiri, restart: the board is on Anki's Decks screen as before.
 
-## 3.12.0: an ask for one person (messages while studying are gone)
+## 3.11.3: an ask for one person (messages while studying are gone)
 
 Two Ankis, two accounts in each other's crew, sharing a deck. The Worker deployed first.
 

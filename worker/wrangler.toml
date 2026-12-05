@@ -52,7 +52,7 @@ class_name = "Table"
 tag = "v1"
 new_sqlite_classes = ["Table"]
 
-# 3.11.0 added an inbox object for messages while studying (v2); 3.12.0 took messages out again (v3).
+# 3.11.0 added an inbox object for messages while studying (v2); 3.11.3 took messages out again (v3).
 # A migration that has run stays listed: v3 deletes the class v2 made.
 [[migrations]]
 tag = "v2"

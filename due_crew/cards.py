@@ -1044,7 +1044,7 @@ def ask(card=None, to=None):
     # 3.11.0: to everyone in my crew with the card (as since 3.9.0), or to one person: those who have it
     # down first, then the rest of my crew. One person only once the server says it hands an ask to them alone
     knows = [u for u in info.get("knows") or [] if u in names]
-    # 3.12.0: only those with the card: who has it down, then who shares its deck, A to Z
+    # 3.11.3: only those with the card: who has it down, then who shares its deck, A to Z
     have = with_deck(card)
     people = ([(u, names[u][0].split(" ")[0], True) for u in knows]
               + sorted(((u, n[0].split(" ")[0], False) for u, n in names.items() if u not in knows and u in have),

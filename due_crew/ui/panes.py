@@ -5,7 +5,7 @@ and a native menu isn't ours to draw. A pane is a child of Anki's window, in the
 leaves the screen. One at a time (`swap`); Esc or × closes it and the keys go back to the card. Typing in
 one never reaches Anki's shortcuts (`Line`).
 
-3.12.0: it moves. Its top bar is a handle: drag it anywhere inside Anki's window, and it opens there next
+3.11.3: it moves. Its top bar is a handle: drag it anywhere inside Anki's window, and it opens there next
 time (`pos`, `moved`: whoever opens it keeps the place). It never leaves the window: a place is fitted
 to the window as it is now, and again when the window is resized."""
 
