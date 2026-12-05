@@ -1775,3 +1775,58 @@ def test_ask_window_v3113():
           and 'pos=_cfg().get("ask_pos"), moved=_ask_moved' in src)
     from due_crew import account
     check("where the ask sits is this computer's, not the account's", "ask_pos" not in account.ACCOUNT_KEYS)
+
+
+def test_ask_a_squad_v3113():
+    """3.11.3: an ask may be for one squad of mine: its members who are my mutual friends are handed it,
+    and only squads where one of them has the card are offered."""
+    import fakes
+    from due_crew import cards
+    from due_crew.app import client
+    store = world({"sam": "Sammy", "dre": "Dre", "mo": "Mo", "zo": "Zo"},
+                  {"sam": ["dre", "mo"], "dre": ["sam"], "mo": ["sam"]})
+    labels = [(TODAY - datetime.timedelta(days=i)).isoformat() for i in range(7)]
+    tomorrow = (TODAY + datetime.timedelta(days=1)).isoformat()
+    sam, dre, mo, zo = (new_client(store, u, n) for u, n in (("sam", "Sammy"), ("dre", "Dre"), ("mo", "Mo"), ("zo", "Zo")))
+    sq = sam.create_squad("MS2")
+    for other in (dre, zo):
+        other.join_squad(sq["id"], sq["code"])
+    sam.fetch_board(labels, tomorrow=tomorrow, with_decks=True)
+    check("squad ask: the server says it takes one, and who each of my squads reaches: its members in my crew",
+          sam.session.get("ask_sq") is True and sam.session.get("squad_crew") == {sq["id"]: ["dre"]}, sam.session.get("squad_crew"))
+    sam.session["tricky"] = [{"guid": "g1", "text": "S3", "deck": "Cardio", "at": labels[0], "q": "why?", "sq": sq["id"]}]
+    sam.push(labels, {})
+    kept = json.loads(store.weeks["sam"][0])["tricky"]
+    check("squad ask: it rides my week with its squad, never the card's text", kept == [{"guid": "g1", "deck": "Cardio", "at": labels[0], "q": "why?", "sq": sq["id"]}], kept)
+    see = lambda who: next((e for e in who.fetch_board(labels, tomorrow=tomorrow)["entries"] if e["user_id"] == "sam"), {}).get("tricky") or []  # noqa: E731
+    check("squad ask: a member in my crew is handed it, marked theirs; a friend outside the squad isn't; "
+          "a member who isn't my friend gets no week of mine at all",
+          [(t["guid"], t.get("mine"), "sq" in t) for t in see(dre)] == [("g1", True, False)] and see(mo) == [] and see(zo) == [])
+    store.takes_ask_sq = False
+    sam.fetch_board(labels, tomorrow=tomorrow)
+    sam.push(labels, {})
+    check("squad ask: a server that wouldn't hand it to a squad is never sent one (it stays here)",
+          "tricky" not in json.loads(store.weeks["sam"][0]) and sam.session["tricky"][0].get("sq") == sq["id"])
+    store.takes_ask_sq = True
+    bad = dict(json.loads(store.weeks["sam"][0]), tricky=[{"guid": "g1", "deck": "", "at": labels[0], "sq": sq["id"], "to": "dre"}])
+    try:
+        store._clean_week(bad)
+        refused = False
+    except fakes.Bad:
+        refused = True
+    check("squad ask: a squad or a person, never both", refused)
+    from due_crew import squads as squads_mod
+    real, was_session = squads_mod._my_squads, dict(client().session)
+    try:
+        squads_mod._my_squads = lambda c=None: [{"id": "s1", "name": "MS2"}, {"id": "s2", "name": "Lab"}, {"id": "s3", "name": "Empty"}]
+        client().session["squad_crew"] = {"s1": ["dre", "mo"], "s2": ["mo"], "s3": []}
+        check("squad ask: only squads where someone I can reach has the card are offered, with how many",
+              cards.ask_squads({"dre"}) == [("s1", "MS2", 1)] and cards.ask_squads({"dre", "mo"}) == [("s1", "MS2", 2), ("s2", "Lab", 1)]
+              and cards.ask_squads(set()) == [], cards.ask_squads({"dre"}))
+    finally:
+        squads_mod._my_squads = real
+        client().session.clear()
+        client().session.update(was_session)
+    src = srcs.due_src("cards.py")
+    check("squad ask: the flag carries the squad and no person; asked before, the ask opens on that squad",
+          'entry["sq"], to = squad, ""' in src and 'was = ("sq:" + asked["sq"]) if (asked or {}).get("sq")' in src)

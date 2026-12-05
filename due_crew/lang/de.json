@@ -612,6 +612,8 @@
 "Goes to everyone in your crew who has it. {who} has it down.": "Geht an alle in deiner Crew, die sie haben. {who} kann die.",
 "Goes to everyone in your crew who has it. {who} have it down.": "Geht an alle in deiner Crew, die sie haben. {who} können die.",
 "Goes to everyone in your crew who has this card.": "Geht an alle in deiner Crew, die diese Karte haben.",
+"Goes to {n} people in {squad}.": "Geht an {n} Personen in {squad}.",
+"Goes to {n} person in {squad}.": "Geht an {n} Person in {squad}.",
 "Gold party hat": "Goldener Partyhut",
 "Gone": "Gelöscht",
 "Good luck &middot; before your exam": "Viel Glück &middot; vor deiner Prüfung",

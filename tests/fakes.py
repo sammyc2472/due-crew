@@ -820,7 +820,7 @@ class FakeWorker:
             if self.mutual(me, fid):
                 fw, fat = self._week_of(fid)
                 row = {"uid": fid, "name": f["name"] or "?", "emoji": f["emoji"] or "",
-                       "mutual": True, "week": self._week_for(fw, me), "updatedAt": fat}
+                       "mutual": True, "week": self._week_for(fw, me, {s for (s, u) in self.members if u == me}), "updatedAt": fat}
                 # 3.8.1: and their accent, from their settings, when it's one of ours (board.ts)
                 accent = ((self.settings.get(fid) or {}).get("settings") or {}).get("accent")
                 if isinstance(accent, str) and accent in ACCENTS:
@@ -856,6 +856,8 @@ class FakeWorker:
                "settingsAt": (self.settings.get(me) or {}).get("at") or ""}
         if self.takes_errs:
             out["errs"] = True  # 3.9.9: a sync may carry error counts
+        if getattr(self, "takes_ask_sq", True):
+            out["askSq"] = True  # 3.11.3: an ask may name one squad of mine
         if getattr(self, "takes_ask_to", True):
             out["askTo"] = self.TRICKY_MAX  # 3.11.0: an ask may name who it's for
         if not keep:  # 3.9.11 (cards.ts thanksFor): who a hook of mine helped, each once
@@ -885,6 +887,10 @@ class FakeWorker:
             # 3.6: the week's bingo card, to anyone in a squad (3.7.3: or on a plan's team)
             if wk in self.bingo_cards and (any(u == me for (_s, u) in self.members) or any(u == me for (_p, u) in self.team)):
                 out["bingo"] = self.bingo_cards[wk]
+            if not keep:  # 3.6: the squads I'm in; 3.11.3: and of each, the members who are my mutual friends
+                out["squads"] = [{"id": s, "name": self.squads[s]["name"], "founder": self.squads[s]["founder"],
+                                  "crew": sorted(u for (s2, u) in self.members if s2 == s and u != me and self.mutual(me, u))}
+                                 for (s, u0) in self.members if u0 == me and s in self.squads]
         return out
 
     def _notice_for(self, version):
@@ -912,13 +918,14 @@ class FakeWorker:
     TRICKY_MAX = 12  # validate.ts (3.11.0; it was 3)
 
     @staticmethod
-    def _week_for(week, reader):
-        """board.ts's weekFor: an ask sent to one person is handed to that person alone."""
+    def _week_for(week, reader, squads=()):
+        """board.ts's weekFor: an ask sent to one person is handed to that person alone; one sent to a
+        squad, to its members (3.11.3)."""
         tricky = (week or {}).get("tricky")
-        if not isinstance(tricky, list) or not any(t.get("to") for t in tricky):
+        if not isinstance(tricky, list) or not any(t.get("to") or t.get("sq") for t in tricky):
             return week
-        left = [t if not t.get("to") else dict({k: v for k, v in t.items() if k != "to"}, mine=True)
-                for t in tricky if not t.get("to") or t["to"] == reader]
+        left = [t if not (t.get("to") or t.get("sq")) else dict({k: v for k, v in t.items() if k not in ("to", "sq")}, mine=True)
+                for t in tricky if not (t.get("to") or t.get("sq")) or t.get("to") == reader or (t.get("sq") and t["sq"] in squads)]
         out = dict(week)
         if left:
             out["tricky"] = left
@@ -952,9 +959,11 @@ class FakeWorker:
             for t in w["tricky"]:  # 3.11.0: an ask may name who it's for
                 if "to" in t and not (isinstance(t["to"], str) and re.fullmatch(r"[0-9A-Za-z_-]{1,40}", t["to"])):
                     raise Bad(400, "bad_week")
+                if "sq" in t and (not (isinstance(t["sq"], str) and re.fullmatch(r"[0-9A-Za-z_-]{1,40}", t["sq"])) or "to" in t):
+                    raise Bad(400, "bad_week")  # 3.11.3: or one squad, never both
             out["tricky"] = [dict({"guid": t["guid"], "deck": t.get("deck") or "", "at": t["at"]},
                                   **({"q": " ".join(t["q"].split())[:80]} if isinstance(t.get("q"), str) and t["q"].strip() else {}),
-                                  **({"to": t["to"]} if "to" in t else {}))
+                                  **({"to": t["to"]} if "to" in t else {}), **({"sq": t["sq"]} if "sq" in t else {}))
                              for t in w["tricky"]]
         if "recap" in w:
             r = w["recap"]

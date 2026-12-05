@@ -13,7 +13,7 @@ from aqt.qt import (QEvent, QFrame, QHBoxLayout, QLabel, QLineEdit, QPoint, QPus
                     QVBoxLayout, QWidget, pyqtSignal)
 
 from . import _svg_pixmap, note, styled, title, tone
-from ..words import t as _t
+from ..words import t as _t, tn as _tn
 
 WIDTH = 320
 FIND_FROM = 7   # people before the list gets its Find box: a small crew is read at a glance
@@ -252,8 +252,11 @@ class AskPane(Pane):
     those with the card, as the list shows them: who knows it first, then the rest. pip(uid): their Pip's
     SVG or None; then(my line, uid or "") on Ask. More than a few, and a box at the top finds one by name."""
 
-    def __init__(self, host, people, to="", q="", lead="", then=None, pip=None, side="right", pos=None, moved=None):
+    def __init__(self, host, people, to="", q="", lead="", then=None, pip=None, side="right", pos=None, moved=None,
+                 squads=()):
         super().__init__(host, side, pos=pos, moved=moved)
+        # 3.11.3: squads: [(id, name, how many it reaches)]; one is picked as "sq:<id>" (a uid never has a colon)
+        self._squads = {"sq:" + str(i): (str(n), int(k)) for i, n, k in squads}
         self._then, self._lead, self.to = then, lead, str(to or "")
         people = [(str(u), str(n), bool(k)) for u, n, k in people]
         self._names = {u: n for u, n, _k in people}
@@ -274,6 +277,15 @@ class AskPane(Pane):
         everyone.clicked.connect(lambda _=False: self._pick(""))
         col.addWidget(everyone)
         self.rows[""] = everyone
+        if self._squads:
+            label = note(QLabel(_t("Squads")))
+            col.addWidget(label)
+            self.heads.append((label, list(self._squads)))
+            for key, (name, n) in self._squads.items():
+                row = _Row(name, mark=str(n))
+                row.clicked.connect(lambda _=False, u=key: self._pick(u))
+                col.addWidget(row)
+                self.rows[key] = row
         for words, group in ((_t("Knows this card"), [p for p in people if p[2]]), (_t("Has the card"), [p for p in people if not p[2]])):
             if not group:
                 continue
@@ -293,6 +305,7 @@ class AskPane(Pane):
         self.area.setStyleSheet("QScrollArea, QScrollArea > QWidget > QWidget { background: transparent; }")
         self.area.setWidget(page)
         self.area.setFixedHeight(min(LIST_TALL, 44 * len(self.rows) + 26 * len(self.heads) + 6))
+        self.find.setVisible(len(people) + len(self._squads) >= FIND_FROM)
         self.root.addWidget(self.area)
         self.text = Line()
         self.text.setMaxLength(80)
@@ -318,6 +331,8 @@ class AskPane(Pane):
             self.rows[uid].setChecked(True)
         self.ask_btn.setEnabled(uid is not None)
         self.why.setText(_t("No one by that name.") if uid is None
+                         else _tn("Goes to {n} person in {squad}.", "Goes to {n} people in {squad}.", self._squads[uid][1],
+                                  squad=self._squads[uid][0]) if uid in self._squads
                          else _t("Only {name} sees this.", name=self._names[uid]) if uid
                          else (_t("Goes to everyone in your crew who has this card.") + self._lead).strip())
 
@@ -325,11 +340,12 @@ class AskPane(Pane):
         """The list as I type: those whose name has it. Typing a name is picking them: the first left is
         picked, and with nothing typed the list is whole again."""
         want = str(typed or "").strip().lower()
-        shown = [u for u in self.rows if u and want in self._names[u].lower()]
+        shown = [u for u in self.rows if u in self._names and want in self._names[u].lower()]
+        seen = lambda u: (u in shown) if u in self._names else not want  # noqa: E731  (Everyone and squads: only the whole list)
         for uid, row in self.rows.items():
-            row.setVisible(not want if not uid else uid in shown)
+            row.setVisible(seen(uid))
         for label, under in self.heads:
-            label.setVisible(any(u in shown for u in under))
+            label.setVisible(any(seen(u) for u in under))
         if want and self.to not in shown:
             for row in self.rows.values():
                 row.setAutoExclusive(False)

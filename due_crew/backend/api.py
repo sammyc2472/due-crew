@@ -346,6 +346,8 @@ class ApiClient:
         # 3.11.0: a Worker that hands an ask to the one person it names says so (and how many stay open);
         # until one does, an ask goes to everyone as before and none names a person
         ask_to = data.get("askTo") if isinstance(data.get("askTo"), int) and not isinstance(data.get("askTo"), bool) else 0
+        if (data.get("askSq") is True) != (self.session.get("ask_sq") is True):
+            self.session["ask_sq"] = data.get("askSq") is True  # 3.11.3: an ask may name one squad of mine
         if ask_to != (self.session.get("ask_to") or 0):
             self.session["ask_to"] = ask_to
             self._save_session()
@@ -451,6 +453,12 @@ class ApiClient:
             squads = [{"id": q["id"], "name": clean_squad_name(q.get("name")) or "squad",
                        "founder": str(q.get("founder") or "")}
                       for q in data["squads"] if isinstance(q, dict) and isinstance(q.get("id"), str) and q["id"]]
+            # 3.11.3: of each, the members who are my mutual friends: who an ask for that squad reaches.
+            # Kept with the session, not the config: it's the server's word about other people
+            reach = {q["id"]: [str(u) for u in q["crew"] if isinstance(u, str)][:200]
+                     for q in data["squads"] if isinstance(q, dict) and isinstance(q.get("id"), str) and isinstance(q.get("crew"), list)}
+            if reach != (self.session.get("squad_crew") or {}):
+                self.session["squad_crew"] = reach
         if with_decks:
             card = _bingo.clean_card(data.get("bingo"))  # 3.6: none when I'm in no squad
             if card != self.session.get("bingo"):
@@ -570,9 +578,10 @@ class ApiClient:
         # 3.11.0: an ask for one person goes only to a Worker that hands it to them alone (ask_to); to an
         # older one it stays here, never out as an ask to everyone
         ask_to = self.session.get("ask_to") or 0
-        tricky = [{k: t[k] for k in ("guid", "deck", "at", "q", "to") if k in t}
+        ask_sq = bool(ask_to and self.session.get("ask_sq"))  # 3.11.3: and one for a squad, to one that hands it to its members
+        tricky = [{k: t[k] for k in ("guid", "deck", "at", "q", "to", "sq") if k in t}
                   for t in clean_tricky(self.session.get("tricky"), labels[0] if labels else None)
-                  if ask_to or not t.get("to")][-(ask_to or TRICKY_MAX):]
+                  if (ask_to or not t.get("to")) and (ask_sq or not t.get("sq"))][-(ask_to or TRICKY_MAX):]
         if tricky:
             doc["tricky"] = tricky
         room = clean_room(self.session.get("room"))

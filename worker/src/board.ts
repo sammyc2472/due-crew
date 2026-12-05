@@ -133,11 +133,12 @@ export function songOf(v: unknown): Record<string, unknown> | null {
 /** 3.11.0: a friend's week as `reader` may have it: an ask its owner sent to one person is handed to
  *  that person alone (and loses the name: the reader knows it's theirs by `mine`). The same object when
  *  nothing in it is for someone else. */
-export function weekFor(week: any, reader: string): any {
+export function weekFor(week: any, reader: string, squads?: Set<string>): any {
   const tricky = week?.tricky;
-  if (!Array.isArray(tricky) || !tricky.some((t) => t?.to)) return week;
-  const left = tricky.filter((t) => !t?.to || t.to === reader)
-    .map((t) => { if (!t?.to) return t; const { to: _to, ...rest } = t; return { ...rest, mine: true }; });
+  if (!Array.isArray(tricky) || !tricky.some((t) => t?.to || t?.sq)) return week;
+  // 3.11.3: an ask for a squad is handed to its members (the reader's squads; only mutual friends get a week at all)
+  const left = tricky.filter((t) => (!t?.to && !t?.sq) || t.to === reader || (t?.sq && !!squads?.has(t.sq)))
+    .map((t) => { if (!t?.to && !t?.sq) return t; const { to: _to, sq: _sq, ...rest } = t; return { ...rest, mine: true }; });
   const out = { ...week };
   if (left.length) out.tricky = left;
   else delete out.tricky;
@@ -155,7 +156,7 @@ export async function board(req: Request, s: Session, env: Env): Promise<Respons
   if (acks && got > 0) {
     await db.prepare("DELETE FROM cheers WHERE to_uid = ? AND at <= ?").bind(s.uid, Math.floor(got)).run();
   }
-  const [meRes, friendsRes, cheersRes] = await db.batch([
+  const [meRes, friendsRes, cheersRes, mySquadsRes] = await db.batch([
     // 3.8.2: and what my own Pip has on (the site's rows draw it), from the same settings row
     db.prepare(
       `SELECT u.uid, u.name, u.emoji, u.code, u.client_version, w.doc, w.updated_at,
@@ -176,12 +177,15 @@ export async function board(req: Request, s: Session, env: Env): Promise<Respons
        WHERE f.owner = ?1 ORDER BY f.at, f.friend`).bind(s.uid),
     db.prepare(
       `SELECT c.from_uid, c.emoji, c.note, c.luck, c.guid, c.doodle, c.at FROM cheers c WHERE c.to_uid = ?`).bind(s.uid),
+    // 3.11.3: the squads I'm in: an ask a friend sent to one of them is mine to read (weekFor)
+    db.prepare("SELECT squad FROM members WHERE uid = ?").bind(s.uid),
   ]);
+  const mySquads = new Set((mySquadsRes.results as { squad: string }[]).map((r) => r.squad));
   const me = meRes.results[0] as any;
   if (!me) throw new HttpError(401, "auth");
   const friends = (friendsRes.results as any[]).map((f) => f.mutual
     ? { uid: f.uid, name: f.name || "?", emoji: f.emoji || "", mutual: true,
-        week: f.doc ? weekFor(JSON.parse(f.doc), s.uid) : null, updatedAt: iso(f.updated_at),
+        week: f.doc ? weekFor(JSON.parse(f.doc), s.uid, mySquads) : null, updatedAt: iso(f.updated_at),
         ...(accentOf(f.accent) ? { accent: f.accent as string } : {}),  // none, or not one of ours: none
         ...(lookOf(f.look) ? { look: lookOf(f.look) } : {}),
         ...(songOf(f.song) ? { song: songOf(f.song) } : {}) }  // 3.9.6: their song of the moment
@@ -213,6 +217,7 @@ export async function board(req: Request, s: Session, env: Env): Promise<Respons
     friends, cheers, cheersAt, knocks: await listKnocks(env, s.uid),
     notice: await N.forBoard(env, me.client_version ?? null),  // 3.2.1
     settingsAt: me.sat || "",  // 3.7.1: an add-on pulls a save it hasn't seen
+    askSq: true,  // 3.11.3: an ask may name one squad of mine; an add-on sends one only after it reads this
     askTo: V.TRICKY_MAX,  // 3.11.0: an ask may name who it's for, and this many stay open; an add-on asks one person only after it reads this
     errs: true,  // 3.9.9: a sync may carry error counts (field.ts); an add-on sends none till it reads this
   };
@@ -242,6 +247,13 @@ export async function board(req: Request, s: Session, env: Env): Promise<Respons
     out.squads = (await db.prepare(
       "SELECT q.id, q.name, q.founder FROM members m JOIN squads q ON q.id = m.squad WHERE m.uid = ? ORDER BY m.joined_at LIMIT ?",
     ).bind(s.uid, SQUADS_MAX).all<{ id: string; name: string; founder: string }>()).results;
+    // 3.11.3: and, of each, the members who are my mutual friends: who an ask for that squad reaches
+    const reach = (await db.prepare(
+      `SELECT m.squad, m.uid FROM members m
+       JOIN friends f ON f.owner = ?1 AND f.friend = m.uid JOIN friends b ON b.owner = m.uid AND b.friend = ?1
+       WHERE m.squad IN (SELECT squad FROM members WHERE uid = ?1) ORDER BY m.squad, m.uid`,
+    ).bind(s.uid).all<{ squad: string; uid: string }>()).results;
+    out.squads = (out.squads as { id: string }[]).map((q) => ({ ...q, crew: reach.filter((r) => r.squad === q.id).map((r) => r.uid) }));
     const card = await B.forMember(env, s.uid, params.get("wk"));
     if (card) out.bingo = card;
   }

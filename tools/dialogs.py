@@ -1042,6 +1042,18 @@ def main(out):
         dlg._go()
         if got != [("why proximal?", "mo")]:
             raise RuntimeError("ask: Ask hands over my line and who it's for, once")
+        sq = panes.AskPane(None, people, to="sq:s1", then=lambda q, to: got.append((q, to)), pip=pip,
+                           squads=[("s1", "MS2 Block 3 <b>", 3), ("s2", "Anatomy lab", 1)])
+        sq.open()
+        settle()
+        if list(sq.rows)[:3] != ["", "sq:s1", "sq:s2"] or sq.to != "sq:s1" or sq.why.text() != "Goes to 3 people in MS2 Block 3 <b>." \
+                or sq.rows["sq:s1"].label.textFormat() != QtCore.Qt.TextFormat.PlainText:
+            raise RuntimeError(f"ask: a squad, between everyone and one person; its name is text {sq.why.text()!r}")
+        shoot(sq, os.path.join(out, "ask-squad.png"))
+        sq._pick("sq:s2")
+        sq._go()
+        if got[-1] != ("", "sq:s2") or sq.why.text() != "Goes to 1 person in Anatomy lab.":
+            raise RuntimeError("ask: Ask hands over the squad")
         crowd = people + [(f"u{i}", n, False) for i, n in enumerate(("Aiko", "Ben", "Chidi", "Priya", "Theo", "Zoe"))]
         big = panes.AskPane(None, crowd, then=lambda q, to: got.append((q, to)), pip=pip)
         big.open()
@@ -1062,7 +1074,7 @@ def main(out):
         big._go()
         big.find.setText("")
         settle()
-        if big.to != "" or not big.ask_btn.isEnabled() or len([r for r in big.rows.values() if not r.isHidden()]) != 11 or got[-1] != ("why proximal?", "mo"):
+        if big.to != "" or not big.ask_btn.isEnabled() or len([r for r in big.rows.values() if not r.isHidden()]) != 11 or got[-1] != ("", "sq:s2"):
             raise RuntimeError("ask: the box cleared, the list is whole and Everyone is picked again")
         # inside Anki's window: a child, never a window of its own (that is what took a full-screen Anki out of
         # its screen), within its edges, and its typing never reaches the window's shortcuts

@@ -76,6 +76,7 @@ cookie) except these, which need no sign-in: `GET /version`,
 **The week doc** is 2.9's `shared/week`:
 - `{v, days: {label: {studied, reviews, studyTimeMs, accuracy, streak, newCards, status}}, paused, examDate, awayFrom, awayTo, liveUntil, tricky, room}`.
 - At most 9 days.
+- 3.11.0: a flag may carry `to` (one uid): the board hands it to that person alone, as `mine: true`. 3.11.3: or `sq` (one squad of mine, never with `to`): handed to that squad's members, who only get my week as mutual friends. `/board` says `askTo` (how many asks stay open) and `askSq: true`; its day's-first `squads[]` carry `crew`, the members who are my mutual friends.
 - A flagged card (`tricky`) is `{guid, deck, at}`. Any `text` is dropped on the way in; crewmates read the text from their own copy of the note.
 - A flag with a tip still waiting for me is dropped on the way in, so a sync before I've read the tip doesn't put it back up.
 - 3.2: a flag may carry `q`, my one line asking whoever has the card down (an ask). `recap: {name, n, day}` is my last plan week done. Neither goes to anyone else.

@@ -1054,3 +1054,4 @@ Two Ankis, two accounts in each other's crew, sharing a deck. The Worker deploye
 - [ ] Pick one person, type a question, Ask. The other Anki, on the Decks screen after a refresh: one line with the asker's Pip, "<name> asked about a card", Answer and ×.
 - [ ] Answer opens the card; the chip says "<name> asked you". Write a tip: it asks whether it's for them alone or for everyone stuck on the card.
 - [ ] A third crewmate with the same deck never sees the ask for one person.
+- [ ] In a squad with a crewmate who has the card (after the day's first refresh): the ask lists the squad under Squads with how many it reaches. Ask it: that crewmate sees the line; a crewmate outside the squad doesn't; a squad member who isn't in your crew doesn't.

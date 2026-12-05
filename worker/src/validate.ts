@@ -153,6 +153,11 @@ export function week(v: unknown): Obj {
             if (typeof t.to !== "string" || !/^[0-9A-Za-z_-]{1,40}$/.test(t.to)) throw bad("week");
             out.to = t.to;
           }
+          // 3.11.3: or for one squad of mine: its members who are my mutual friends are handed it
+          if (t.sq !== undefined) {
+            if (typeof t.sq !== "string" || !/^[0-9A-Za-z_-]{1,40}$/.test(t.sq) || t.to !== undefined) throw bad("week");
+            out.sq = t.sq;
+          }
           return out;
         });
         break;

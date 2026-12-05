@@ -336,6 +336,9 @@ def clean_tricky(value, today_label=None, most=None):
         to = str(t.get("to") or "")[:40]
         if to:
             flag["to"] = to  # 3.11.0: my ask to one person (kept here; sent only to a server that hands it to them alone)
+        sq = str(t.get("sq") or "")[:40]
+        if sq and not to:
+            flag["sq"] = sq  # 3.11.3: my ask to one squad (sent only to a server that hands it to its members)
         if t.get("mine") is True:
             flag["mine"] = True  # 3.11.0: a crewmate's ask, sent to me
         out.append(flag)

@@ -1061,12 +1061,24 @@ def ask(card=None, to=None):
             return
         flag(card, clean_note(line) or "")
         return
+    # 3.11.3: or to one squad of mine: its members who are in my crew and have the card (none: it isn't offered)
+    squads = ask_squads(set(knows) | have) if client().session.get("ask_sq") else []
     if to is None:  # as I asked before; a first ask on a card one person has down opens on them ("Ask Dre")
-        to = ((asked or {}).get("to") or "") if asked else (knows[0] if len(knows) == 1 else "")
-    _ask_one(people, to, (asked or {}).get("q") or "", lead, lambda line, who: flag(card, clean_note(line) or "", who))
+        was = ("sq:" + asked["sq"]) if (asked or {}).get("sq") else ((asked or {}).get("to") or "")
+        to = was if asked else (knows[0] if len(knows) == 1 else "")
+    _ask_one(people, to, (asked or {}).get("q") or "", lead, lambda line, who: flag(card, clean_note(line) or "", who), squads)
 
 
-def _ask_one(people, to, q, lead, then):
+def ask_squads(with_card):
+    """My squads an ask can go to: [(id, name, how many it reaches)], those with at least one member who is
+    in my crew (the server's word, with the day's first refresh: session squad_crew) and has the card."""
+    from .squads import _my_squads
+    reach = client().session.get("squad_crew") or {}
+    out = [(sq["id"], str(sq.get("name") or "squad"), len(set(reach.get(sq["id"]) or []) & set(with_card))) for sq in _my_squads()]
+    return [s for s in out if s[2] > 0]
+
+
+def _ask_one(people, to, q, lead, then, squads=()):
     """The ask, as a pane in Anki's own window (ui/panes.py; 3.11.1: a window of its own took a full-screen
     Anki out of its screen): then(my line, the uid it's for or "" for everyone) on Ask. Each person is
     their Pip and their name."""
@@ -1075,7 +1087,7 @@ def _ask_one(people, to, q, lead, then):
     pip = (lambda uid: _still(uid, "idle")) if _cfg().get("sev", True) else None
     side = "left" if _cfg().get("room_chip_side", "right") == "left" else "right"
     panes.swap(panes.AskPane(mw, people, to=to, q=q, lead=lead, then=then, pip=pip, side=side,
-                             pos=_cfg().get("ask_pos"), moved=_ask_moved))
+                             pos=_cfg().get("ask_pos"), moved=_ask_moved, squads=squads))
 
 
 def _ask_moved(x, y):
@@ -1136,7 +1148,10 @@ def flag(card, q, to=""):
              "deck": clean_note(deck, 40), "at": _today()}
     if q:
         entry["q"] = q
-    if to:
+    squad = str(to)[3:] if str(to or "").startswith("sq:") else ""
+    if squad:
+        entry["sq"], to = squad, ""  # 3.11.3: for one squad of mine; the server hands it to its members in my crew
+    elif to:
         entry["to"] = str(to)  # 3.11.0: for one person; the server hands it to them alone
     flags.append(entry)
     cl.session["tricky"] = flags[-asks_max():]
@@ -1145,6 +1160,9 @@ def flag(card, q, to=""):
     bump("aq")  # 3.6
     app.sync(light=True, fetch=False)
     first = names_by_uid().get(str(to), ("",))[0].split(" ")[0] if to else ""
+    if squad:
+        from .squads import _my_squads
+        first = next((str(sq.get("name") or "") for sq in _my_squads() if sq["id"] == squad), "")
     tooltip(_t("Asked {name}. Their tip shows here when the card comes up.", name=first) if first
             else _t("Asked. Tips show here when the card comes up."))
 

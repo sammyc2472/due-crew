@@ -612,6 +612,8 @@
 "Goes to everyone in your crew who has it. {who} has it down.": "Vai para todos da sua turma que têm este cartão. {who} domina este.",
 "Goes to everyone in your crew who has it. {who} have it down.": "Vai para todos da sua turma que têm este cartão. {who} dominam este.",
 "Goes to everyone in your crew who has this card.": "Vai para todos da sua turma que têm este cartão.",
+"Goes to {n} people in {squad}.": "Chega a {n} pessoas de {squad}.",
+"Goes to {n} person in {squad}.": "Chega a {n} pessoa de {squad}.",
 "Gold party hat": "Chapéu de festa dourado",
 "Gone": "Excluído",
 "Good luck &middot; before your exam": "Boa sorte &middot; antes da sua prova",
