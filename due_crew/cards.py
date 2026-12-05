@@ -1044,11 +1044,14 @@ def ask(card=None, to=None):
     # 3.11.0: to everyone in my crew with the card (as since 3.9.0), or to one person: those who have it
     # down first, then the rest of my crew. One person only once the server says it hands an ask to them alone
     knows = [u for u in info.get("knows") or [] if u in names]
+    # 3.12.0: only those with the card: who has it down, then who shares its deck, A to Z
+    have = with_deck(card)
     people = ([(u, names[u][0].split(" ")[0], True) for u in knows]
-              + sorted(((u, n[0].split(" ")[0], False) for u, n in names.items() if u not in knows), key=lambda p: p[1].lower())
+              + sorted(((u, n[0].split(" ")[0], False) for u, n in names.items() if u not in knows and u in have),
+                       key=lambda p: p[1].lower())
               ) if client().session.get("ask_to") else []
-    if not people:
-        # everyone, as since 3.9.0 (a server that doesn't yet hand an ask to one person, or nobody to name)
+    if not client().session.get("ask_to"):
+        # everyone, as since 3.9.0 (a server that doesn't yet hand an ask to one person)
         from .ui import ask_text
         line, ok = ask_text(mw, _t("Ask your crew about this card"),
                             _t("Goes to everyone in your crew who has this card.") + lead + " "
@@ -1067,11 +1070,55 @@ def _ask_one(people, to, q, lead, then):
     """The ask, as a pane in Anki's own window (ui/panes.py; 3.11.1: a window of its own took a full-screen
     Anki out of its screen): then(my line, the uid it's for or "" for everyone) on Ask. Each person is
     their Pip and their name."""
-    from . import chat_flow
     from .app import cfg as _cfg
     from .ui import panes
-    pip = (lambda uid: chat_flow._pip(uid, "idle")) if _cfg().get("sev", True) else None
-    panes.swap(panes.AskPane(mw, people, to=to, q=q, lead=lead, then=then, pip=pip, side=chat_flow._side()))
+    pip = (lambda uid: _still(uid, "idle")) if _cfg().get("sev", True) else None
+    side = "left" if _cfg().get("room_chip_side", "right") == "left" else "right"
+    panes.swap(panes.AskPane(mw, people, to=to, q=q, lead=lead, then=then, pip=pip, side=side,
+                             pos=_cfg().get("ask_pos"), moved=_ask_moved))
+
+
+def _ask_moved(x, y):
+    """The ask's pane, dragged: it opens there next time, on this computer."""
+    c = app.cfg()
+    c["ask_pos"] = [int(x), int(y)]
+    app.save_cfg(c)
+
+
+def same_deck(mine, theirs):
+    """Whether a crewmate's shared deck is the one my card is in: the same name, or one inside the other
+    ("Big Deck" and "Big Deck::Cardio"), whatever the case."""
+    a = [s.strip().lower() for s in str(mine or "").split("::") if s.strip()]
+    b = [s.strip().lower() for s in str(theirs or "").split("::") if s.strip()]
+    return bool(a and b) and a[:len(b)] == b[:len(a)]
+
+
+def with_deck(card):
+    """Crewmates who share the deck this card is in (their uids): who an ask can go to besides those who
+    have it down. From the board as it is: no request."""
+    try:
+        name = mw.col.decks.name(card.odid or card.did)
+    except Exception:
+        return set()
+    return {e["user_id"] for e in _state["entries"] or []
+            if not e.get("you") and any(same_deck(name, d.get("name")) for d in e.get("decks") or [])}
+
+
+def _still(uid, pose):
+    """A crewmate's Pip as a picture for a Qt pane: their accent, what they have on (sev.still: our own drawing)."""
+    from . import sev
+    from .board import accent_pair
+    from .closet import clean
+    e = next((x for x in _state["entries"] or [] if x.get("user_id") == uid), None) or {}
+    return sev.still(pose, accent_pair(e.get("accent"))[0], look=clean(e.get("look")))
+
+
+def panes_off(*_args):
+    """Leaving the review: the ask's pane goes with it (never loads the panes to find out)."""
+    import sys
+    panes = sys.modules.get(__package__ + ".ui.panes")
+    if panes is not None and mw.state != "review":
+        panes.close()
 
 
 def asks_max():
@@ -1097,9 +1144,6 @@ def flag(card, q, to=""):
     from .bingo_flow import bump
     bump("aq")  # 3.6
     app.sync(light=True, fetch=False)
-    if to:
-        from . import chat_flow
-        chat_flow.ask_live(str(to), note.guid, q)  # 3.11.0: both studying: it reaches them now, too
     first = names_by_uid().get(str(to), ("",))[0].split(" ")[0] if to else ""
     tooltip(_t("Asked {name}. Their tip shows here when the card comes up.", name=first) if first
             else _t("Asked. Tips show here when the card comes up."))

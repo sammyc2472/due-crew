@@ -160,8 +160,7 @@ export async function board(req: Request, s: Session, env: Env): Promise<Respons
     db.prepare(
       `SELECT u.uid, u.name, u.emoji, u.code, u.client_version, w.doc, w.updated_at,
          t.at AS sat, json_extract(t.json, '$.muted') AS muted, json_extract(t.json, '$.sev_look') AS look,
-         json_extract(t.json, '$.song') AS song,
-         (SELECT 1 FROM beta b WHERE b.uid = u.uid) AS beta FROM users u
+         json_extract(t.json, '$.song') AS song FROM users u
        LEFT JOIN weeks w ON w.uid = u.uid LEFT JOIN settings t ON t.uid = u.uid WHERE u.uid = ?`).bind(s.uid),
     // a week leaves the server only for someone its owner added; 3.8.1: so
     // does their accent (from their settings: their Pip wears it in a study room);
@@ -207,8 +206,6 @@ export async function board(req: Request, s: Session, env: Env): Promise<Respons
       "DELETE FROM cheers WHERE to_uid = ? AND from_uid = ? AND at = ?").bind(s.uid, c.from_uid, c.at)));
   }
   const out: Record<string, unknown> = {
-    // 3.11.0: messages while studying (chat.ts), a beta: said only to who is in it; an add-on opens no socket till it reads this
-    ...(env.CHAT_ALL === "1" || me.beta ? { chat: true } : {}),
     me: { uid: me.uid, name: me.name || "", emoji: me.emoji || "", code: me.code || "",
           week: me.doc ? JSON.parse(me.doc) : null, updatedAt: iso(me.updated_at),
           ...(lookOf(me.look) ? { look: lookOf(me.look) } : {}),  // 3.8.2: as my crew sees it

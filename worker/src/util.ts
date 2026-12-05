@@ -4,11 +4,8 @@ export interface Env {
   DB: D1Database;
   /** Game night: a Durable Object per table (table.ts). */
   TABLES: DurableObjectNamespace<import("./table").Table>;
-  /** 3.11.0, messages while studying: a Durable Object per person, holding their open sockets (chat.ts). */
-  INBOXES: DurableObjectNamespace<import("./chat").Inbox>;
   API_VERSION: string;
   MIN_CLIENT: string;
-  CHAT_ALL?: string;   // "1": messages while studying for everyone; else only who the admin added (beta)
   MAIL_FROM: string;
   RESEND_API_KEY?: string;
   DEV_MAIL_LOG?: string;  // "1": with no mail binding, log a sign-in code (local only)

@@ -477,10 +477,6 @@ class FakeWorker:
         self.notices = []    # 3.2.1: [{id, text, link, below}], newest last (live ones only)
         # 3.9.9 (field.ts): what went wrong in add-ons, added up: (day, version, code) -> [n, people]; no uid
         self.field = {}
-        # 3.11.0, messages while studying (chat.ts): who is connected (a test's to set), what was passed to
-        # them (the fake's own record: the Worker keeps none), and where a socket would go ("": none here)
-        self.takes_chat, self.chat_on, self.chat_got, self.chat_url = True, set(), [], ""
-        self.chat_for = None  # the beta: None is everyone (CHAT_ALL), else the uids the admin added
         self.takes_errs = True  # False: a Worker from before 3.9.9 (no /board errs, a sync's errs refused whole)
         self.log = []        # (method, path, status)
         self.bodies = []     # (method, path, json body)
@@ -598,8 +594,6 @@ class FakeWorker:
             return self._invites(method, me, parts[1:])
         if m == ("POST", "cheers") and len(parts) == 2:
             return self._cheer(me, parts[1], body or {})
-        if m == ("POST", "chat") and len(parts) == 2 and self.takes_chat and (self.chat_for is None or me in self.chat_for):
-            return self._chat(me, parts[1], body or {})
         if m == ("GET", "log") and len(parts) == 1 and query.get("cheers") == "1":
             return 200, {"cheers": dict(getattr(self, "cheer_counts", {}).get(me) or {})}  # 3.8.0
         if parts[:1] == ["knocks"]:
@@ -862,8 +856,6 @@ class FakeWorker:
                "settingsAt": (self.settings.get(me) or {}).get("at") or ""}
         if self.takes_errs:
             out["errs"] = True  # 3.9.9: a sync may carry error counts
-        if self.takes_chat and (self.chat_for is None or me in self.chat_for):
-            out["chat"] = True  # 3.11.0: messages while studying
         if getattr(self, "takes_ask_to", True):
             out["askTo"] = self.TRICKY_MAX  # 3.11.0: an ask may name who it's for
         if not keep:  # 3.9.11 (cards.ts thanksFor): who a hook of mine helped, each once
@@ -1363,27 +1355,6 @@ class FakeWorker:
                 self.knocks[(owner, me)] = {"squad": "", "at": _now()}
             return 200, {**info, "mutual": mutual, "knocked": not mutual}
         raise Bad(405, "method")
-
-    def _chat(self, me, to, body):
-        """chat.ts: a ticket, who is connected, and a message passed on (never kept)."""
-        if to == "ticket":
-            return 200, {"url": self.chat_url, "ttl": 60}
-        if to == "who":
-            uids = body.get("uids")
-            if not isinstance(uids, list) or len(uids) > 30 or not all(isinstance(u, str) for u in uids):
-                raise Bad(400, "bad_who")
-            return 200, {"on": [u for u in dict.fromkeys(uids) if u != me and self.mutual(me, u) and u in self.chat_on]}
-        text = " ".join(body["text"].split()) if isinstance(body.get("text"), str) else ""
-        if not text or len(text) > 300:
-            raise Bad(400, "bad_text")
-        if "guid" in body and (not isinstance(body["guid"], str) or not body["guid"] or len(body["guid"]) > 64):
-            raise Bad(400, "bad_guid")
-        if to == me or not self.mutual(me, to) or self._muted_by(to, me) or self._muted_by(me, to):
-            raise Bad(404, "not_found")
-        if to not in self.chat_on:
-            raise Bad(409, "away")
-        self.chat_got.append(dict({"to": to, "from": me, "text": text}, **({"guid": body["guid"]} if "guid" in body else {})))
-        return 200, {"ok": True}
 
     def _cheer(self, me, to, body):
         if not set(body) <= {"emoji", "note", "luck", "guid", "doodle"} or not _is_emoji(body.get("emoji")):

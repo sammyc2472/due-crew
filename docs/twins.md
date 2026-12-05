@@ -70,4 +70,4 @@ same commit, each with its test:
   → `MAX`/`SAVES_A_DAY` in builder.js: written, not restated (3.9.12, `tools/gen_twins.py`; run it
   after changing the Python, the suite checks it changes nothing). A new shared constant goes there
 - the Worker ↔ `tests/fakes.FakeWorker` (the suite's server)
-- **Asks for one person, and messages (3.11.0)**: `board.ts` `weekFor` and the fake's `_week_for`; `chat.ts`'s checks (`who`, `send`: mutual, muted, away, the lengths) and the fake's `_chat`; `chat.TEXT_MAX`/`WHO_MAX` and chat.ts's `TEXT_MAX`/`WHO_MAX`; `shapes.ASKS_MAX` and `validate.ts` `TRICKY_MAX`. The beta (`chat.ts` `inBeta`, `CHAT_ALL`) is the fake's `chat_for`. The socket itself (the `Inbox` object) has no twin: the fake hands out no address, and `worker/test/chat.test.ts` is its test.
+- **Asks for one person (3.11.0)**: `board.ts` `weekFor` and the fake's `_week_for`; `shapes.ASKS_MAX` and `validate.ts` `TRICKY_MAX`.

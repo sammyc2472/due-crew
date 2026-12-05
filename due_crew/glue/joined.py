@@ -6,7 +6,6 @@ from aqt import mw
 from .. import account
 from .. import ahead_flow
 from .. import app
-from .. import chat_flow
 from .. import cards as crew_cards
 from .. import due_flow
 from .. import keys
@@ -54,14 +53,7 @@ gui_hooks.profile_will_close.append(_on_profile_close)
 gui_hooks.reviewer_will_show_context_menu.append(together.reviewer_menu)
 gui_hooks.reviewer_did_show_answer.append(crew_cards.on_answer)
 gui_hooks.reviewer_did_show_question.append(crew_cards.on_question)
-# 3.11.0: messages while studying (chat_flow.py): connected only from a card answered till five minutes after the last
-gui_hooks.reviewer_did_answer_card.append(chat_flow.touch)
-gui_hooks.reviewer_did_show_question.append(chat_flow.on_question)
-gui_hooks.reviewer_did_show_answer.append(chat_flow.on_answer)
-gui_hooks.state_did_change.append(lambda *_a: chat_flow.draw())
-gui_hooks.profile_will_close.append(chat_flow.stop)
-if hasattr(gui_hooks, "top_toolbar_did_redraw"):
-    gui_hooks.top_toolbar_did_redraw.append(chat_flow.on_toolbar)
+gui_hooks.state_did_change.append(crew_cards.panes_off)  # 3.11.1: the ask's pane is the review screen's
 
 
 # 3.1: single cards onto a plan's date, from Anki's browser

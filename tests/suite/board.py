@@ -3102,7 +3102,7 @@ def test_every_board_command_has_a_handler():
         handled |= set(re.findall(r'cmd == "([a-z0-9]+)"', text)) | set(re.findall(r'message == "duecrew:([a-z0-9]+)"', text))
         for group in re.findall(r'cmd in \(([^)]*)\)', text):
             handled |= set(re.findall(r'"([a-z0-9]+)"', group))
-    prefixes = {"plan", "room", "knows", "chat"}  # 'duecrew:' + a name built at run time (chat*: chat_flow.on_message)
+    prefixes = {"plan", "room", "knows"}  # 'duecrew:' + a name built at run time
     missing = sorted(c for c in emitted - handled - prefixes)
     check("commands: every one the add-on emits has a handler", not missing and len(emitted) > 60, missing)
     families = [f for f, _ in dc._FAMILIES]

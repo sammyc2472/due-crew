@@ -21,11 +21,9 @@ import * as S from "./social";
 import * as Quiet from "./quiet";
 import * as Mine from "./mydata";
 import * as Tb from "./table";
-import * as Ch from "./chat";
 import { ANY_BODY_MAX, Env, HttpError, json } from "./util";
 
 export { Table } from "./table";  // game night's Durable Object
-export { Inbox } from "./chat";   // 3.11.0: a person's inbox while they study
 
 
 type Open = (req: Request, env: Env, params: string[]) => Promise<Response>;
@@ -63,11 +61,6 @@ open("GET", r("/table/([A-Za-z]{4})/ws"), (q, env, p) => {
   return Tb.connect(q, env, p);
 });
 
-// 3.11.0: messages between two people who are both studying; passed on, never kept (chat.ts)
-authed("POST", r("/chat/ticket"), (q, s, env) => Ch.ticket(q, s, env));
-open("GET", r("/chat/ws"), (q, env) => Ch.connect(q, env));
-authed("POST", r("/chat/who"), (q, s, env) => Ch.who(q, s, env));
-authed("POST", r(`/chat/${ID}`), (q, s, env, p) => Ch.send(q, s, env, p));
 
 authed("GET", r("/board"), B.board);
 authed("POST", r("/sync"), B.sync);
@@ -114,7 +107,6 @@ authed("POST", r(`/admin/people/${ID}/limits`), (_q, s, env, p) => People.clearL
 authed("PUT", r(`/admin/people/${ID}/email`), People.changeEmail);
 authed("DELETE", r(`/admin/people/${ID}/email`), (_q, s, env, p) => People.cancelEmail(s, env, p));
 authed("PUT", r(`/admin/people/${ID}/note`), People.putNote);
-authed("PUT", r(`/admin/people/${ID}/beta`), People.putBeta);  // 3.11.0: the messages beta
 authed("GET", r(`/admin/people/${ID}/crew`), (_q, s, env, p) => People.crew(s, env, p));
 authed("DELETE", r(`/admin/people/${ID}/crew/${ID}`), People.removeEdge);
 authed("GET", r("/admin/actions"), Ad.actions);

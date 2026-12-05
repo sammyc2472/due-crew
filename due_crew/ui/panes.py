@@ -1,17 +1,23 @@
-"""3.11.1, panels inside Anki's own window: who is studying, an ask, a conversation.
+"""3.11.1, a panel inside Anki's own window: the ask about a card.
 
 A window of its own takes a full-screen Anki out of its screen (macOS gives it a space, the review goes),
-and a native menu isn't ours to draw. A pane is a child of Anki's window: it sits under the top bar at the
-chip's end, in the board's look, and nothing leaves the screen. One at a time (`swap`); Esc or × closes it
-and the keys go back to the card. Typing in one never reaches Anki's shortcuts (`Line`)."""
+and a native menu isn't ours to draw. A pane is a child of Anki's window, in the board's look, and nothing
+leaves the screen. One at a time (`swap`); Esc or × closes it and the keys go back to the card. Typing in
+one never reaches Anki's shortcuts (`Line`).
 
-from aqt.qt import (QEvent, QFrame, QGridLayout, QHBoxLayout, QIcon, QLabel, QLineEdit, QPoint, QPushButton,
-                    QScrollArea, QSize, Qt, QVBoxLayout, QWidget, pyqtSignal)
+3.12.0: it moves. Its top bar is a handle: drag it anywhere inside Anki's window, and it opens there next
+time (`pos`, `moved`: whoever opens it keeps the place). It never leaves the window: a place is fitted
+to the window as it is now, and again when the window is resized."""
 
-from . import _svg_pixmap, note, role, styled, title, tone
-from ..words import t as _t, tn as _tn
+from aqt.qt import (QEvent, QFrame, QHBoxLayout, QLabel, QLineEdit, QPoint, QPushButton, QScrollArea, Qt,
+                    QVBoxLayout, QWidget, pyqtSignal)
 
-WIDTH = 340
+from . import _svg_pixmap, note, styled, title, tone
+from ..words import t as _t
+
+WIDTH = 320
+FIND_FROM = 7   # people before the list gets its Find box: a small crew is read at a glance
+LIST_TALL = 232
 
 
 class _Now:
@@ -57,25 +63,46 @@ class Line(QLineEdit):
         return super().event(ev)
 
 
-def face(svg, size):
-    """A Pip (an SVG of ours) as a label, or None where there's none to draw."""
-    pix = _svg_pixmap(svg, size, size) if svg else None
-    if pix is None:
-        return None
-    label = QLabel()
-    label.setFixedSize(size, size)
-    label.setPixmap(pix)
-    return label
+class _Grip(QWidget):
+    """A pane's top bar: what it is, × at its end, and the handle it's dragged by."""
+
+    def __init__(self, pane):
+        super().__init__(pane)
+        self._pane, self._from = pane, None
+        self.setCursor(Qt.CursorShape.OpenHandCursor)
+        self.row = QHBoxLayout(self)
+        self.row.setContentsMargins(0, 0, 0, 0)
+
+    def mousePressEvent(self, ev):
+        if ev.button() == Qt.MouseButton.LeftButton:
+            self._from = ev.globalPosition().toPoint() - self._pane.pos()
+            self.setCursor(Qt.CursorShape.ClosedHandCursor)
+        ev.accept()
+
+    def mouseMoveEvent(self, ev):
+        if self._from is not None:
+            self._pane.drag_to(ev.globalPosition().toPoint() - self._from)
+        ev.accept()
+
+    def mouseReleaseEvent(self, ev):
+        if self._from is not None:
+            self._from = None
+            self.setCursor(Qt.CursorShape.OpenHandCursor)
+            self._pane.dropped()
+        ev.accept()
 
 
 class Pane(QFrame):
-    """A card of ours inside `host` (Anki's window; None: on its own, for the render check)."""
+    """A card of ours inside `host` (Anki's window; None: on its own, for the render check). pos: where
+    I left it, (x, y) inside the window, or None for under the top bar at `side`; moved(x, y): it was
+    dragged somewhere."""
 
     finished = pyqtSignal()
 
-    def __init__(self, host=None, side="right", tall=0):
+    def __init__(self, host=None, side="right", tall=0, pos=None, moved=None):
         super().__init__(host)
         self._host, self._side, self._tall, self._done = host, side, tall, False
+        self._pos, self._moved = self._point(pos), moved
         self.setObjectName("dcPane")
         styled(self)
         self.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)
@@ -83,44 +110,77 @@ class Pane(QFrame):
                            f"border: 1px solid {tone('line')}; border-radius: 12px; }}")
         self.setFocusPolicy(Qt.FocusPolicy.ClickFocus)
         self.root = QVBoxLayout(self)
-        self.top = QHBoxLayout()
-        self.root.addLayout(self.top)
+        self.grip = _Grip(self)
+        self.root.addWidget(self.grip)
         if host is not None:
             host.installEventFilter(self)
 
+    @staticmethod
+    def _point(pos):
+        try:
+            return QPoint(int(pos[0]), int(pos[1])) if pos is not None else None
+        except Exception:
+            return None
+
     def head(self, *widgets):
-        """The top row: what the pane is, and × at its end."""
+        """The top row: a grip, what the pane is, and × at its end."""
+        dots = note(QLabel("⠿"))
+        dots.setToolTip(_t("Drag to move"))
+        self.grip.row.addWidget(dots)
         for w in widgets:
-            if w is None:
-                continue
-            self.top.addWidget(w)
-        self.top.addStretch(1)
+            if w is not None:
+                self.grip.row.addWidget(w)
+        self.grip.row.addStretch(1)
         x = QPushButton("×")
         x.setFlat(True)
+        x.setCursor(Qt.CursorShape.ArrowCursor)
         x.setAccessibleName(_t("Close"))
         x.setToolTip(_t("Close"))
         x.setFocusPolicy(Qt.FocusPolicy.TabFocus)
         x.clicked.connect(self.close)
-        self.top.addWidget(x)
-        self.x = x
+        self.grip.row.addWidget(x)
+        self.close_btn = x
+
+    def _top(self):
+        try:
+            bar = self._host.toolbar.web
+            if bar.isVisible():
+                return bar.mapTo(self._host, QPoint(0, bar.height())).y() + 6
+        except Exception:
+            pass
+        return 8
+
+    def _fit(self, point, w, h):
+        """A place inside the window: all of the pane stays on it."""
+        host = self._host
+        return QPoint(max(4, min(point.x(), host.width() - w - 4)), max(4, min(point.y(), host.height() - h - 4)))
 
     def place(self):
-        """Under the top bar, at the chip's end, as tall as its words (or `tall`), inside the window."""
-        want = max(self._tall, self.sizeHint().height(), self.layout().totalHeightForWidth(WIDTH) if self.layout().hasHeightForWidth() else 0)
+        """Where I left it, or under the top bar at the chip's end; as tall as its words, inside the window."""
+        lay = self.layout()
+        want = max(self._tall, self.sizeHint().height(), lay.totalHeightForWidth(WIDTH) if lay.hasHeightForWidth() else 0)
         host = self._host
         if host is None:
             self.resize(WIDTH, want)
             return
-        top = 8
-        try:
-            bar = host.toolbar.web
-            if bar.isVisible():
-                top = bar.mapTo(host, QPoint(0, bar.height())).y() + 6
-        except Exception:
-            pass
-        w = min(WIDTH, host.width() - 24)
-        h = max(80, min(want, host.height() - top - 70))
-        self.setGeometry(12 if self._side == "left" else host.width() - w - 12, top, w, h)
+        w = min(WIDTH, host.width() - 8)
+        h = max(80, min(want, host.height() - 8))
+        at = self._pos if self._pos is not None else QPoint(12 if self._side == "left" else host.width() - w - 12, self._top())
+        at = self._fit(at, w, h)
+        self.setGeometry(at.x(), at.y(), w, h)
+
+    def drag_to(self, point):
+        if self._host is not None:
+            point = self._fit(point, self.width(), self.height())
+        self.move(point)
+
+    def dropped(self):
+        self._pos = QPoint(self.pos())
+        if self._moved is not None:
+            try:
+                self._moved(self._pos.x(), self._pos.y())
+            except Exception:
+                pass
 
     def open(self):
         self.place()
@@ -153,92 +213,139 @@ class Pane(QFrame):
         super().closeEvent(ev)
 
 
-class WhoPane(Pane):
-    """Who is studying now. people: [(uid, name, how many new, their Pip's SVG or None)]; pick(uid)."""
+class _Row(QPushButton):
+    """One choice in the ask's list: a Pip (or a mark), a name, and a word at its end. All of it is one
+    button; its parts let the click through."""
 
-    def __init__(self, host, people, pick, side="right"):
-        super().__init__(host, side)
-        self.head(role(QLabel(_tn("{n} studying", "{n} studying", len(people))), "head"))
-        self.rows = []
-        for uid, name, new, svg in people:
-            row = QPushButton(str(name) + ("   " + _tn("{n} new", "{n} new", new) if new else ""))
-            row.setFlat(True)
-            row.setStyleSheet(f"text-align: left; color: {tone('ink')};")
-            pix = _svg_pixmap(svg, 30, 30) if svg else None
-            if pix is not None:
-                row.setIcon(QIcon(pix))
-                row.setIconSize(QSize(30, 30))
-            row.clicked.connect(lambda _=False, u=uid: (self.close(), pick(u)))
-            self.root.addWidget(row)
-            self.rows.append(row)
+    def __init__(self, name, svg=None, mark="", end=""):
+        super().__init__()
+        self.setCheckable(True)
+        self.setAutoExclusive(True)
+        self.setFlat(True)
+        self.setMinimumHeight(38)
+        self.setStyleSheet(f"QPushButton:checked {{ border: 2px solid {tone('accent')}; background: {tone('you-bg')}; }}")
+        self.setAccessibleName(str(name) + (", " + end if end else ""))
+        row = QHBoxLayout(self)
+        row.setContentsMargins(8, 2, 10, 2)
+        pix = _svg_pixmap(svg, 28, 28) if svg else None
+        face = QLabel(mark if pix is None else "")
+        face.setFixedSize(28, 28)
+        face.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        if pix is not None:
+            face.setPixmap(pix)
+        elif mark:
+            face.setStyleSheet(f"background: {tone('well')}; color: {tone('muted')}; border-radius: 14px;")
+        self.label = QLabel(str(name))
+        self.label.setTextFormat(Qt.TextFormat.PlainText)
+        self.label.setStyleSheet(f"color: {tone('ink')}; font-weight: 600;")
+        tail = QLabel(end)
+        tail.setStyleSheet(f"color: {tone('accent')};")
+        for part in (face, self.label, tail):
+            part.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents, True)
+        row.addWidget(face)
+        row.addWidget(self.label, 1)
+        row.addWidget(tail)
 
 
 class AskPane(Pane):
-    """An ask about the card up now: to everyone with it, or to one person. people: [(uid, name, knows it)];
-    pip(uid): their Pip's SVG or None; then(my line, uid or "") on Ask."""
+    """An ask about the card up now: to everyone with it, or to one person. people: [(uid, name, knows it)],
+    those with the card, as the list shows them: who knows it first, then the rest. pip(uid): their Pip's
+    SVG or None; then(my line, uid or "") on Ask. More than a few, and a box at the top finds one by name."""
 
-    def __init__(self, host, people, to="", q="", lead="", then=None, pip=None, side="right"):
-        super().__init__(host, side)
+    def __init__(self, host, people, to="", q="", lead="", then=None, pip=None, side="right", pos=None, moved=None):
+        super().__init__(host, side, pos=pos, moved=moved)
         self._then, self._lead, self.to = then, lead, str(to or "")
-        self._names = {str(u): str(n) for u, n, _k in people}
+        people = [(str(u), str(n), bool(k)) for u, n, k in people]
+        self._names = {u: n for u, n, _k in people}
         self.head(title(_t("Ask about this card")))
-        grid_host = QWidget()
-        grid = QGridLayout(grid_host)
-        grid.setContentsMargins(0, 0, 0, 0)
-        self.chips = {}
-        cells = [("", _t("Everyone"), None)] + [(str(u), str(n), pip(u) if pip else None) for u, n, _k in people]
-        for i, (uid, name, svg) in enumerate(cells):
-            chip = QPushButton(name)
-            chip.setCheckable(True)
-            chip.setAutoExclusive(True)
-            pix = _svg_pixmap(svg, 22, 22) if svg else None
-            if pix is not None:
-                chip.setIcon(QIcon(pix))
-                chip.setIconSize(QSize(22, 22))
-            chip.setStyleSheet(f"QPushButton:checked {{ border: 2px solid {tone('accent')}; background: {tone('you-bg')}; }}")
-            chip.clicked.connect(lambda _=False, u=uid: self._pick(u))
-            grid.addWidget(chip, i // 3, i % 3)
-            self.chips[uid] = chip
-        if len(cells) > 9:  # a big crew: the names scroll, the pane stays small
-            area = QScrollArea()
-            area.setWidgetResizable(True)
-            area.setFrameShape(QFrame.Shape.NoFrame)
-            area.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
-            area.setStyleSheet("QScrollArea, QScrollArea > QWidget > QWidget { background: transparent; }")
-            area.setWidget(grid_host)
-            area.setFixedHeight(126)
-            self.root.addWidget(area)
-        else:
-            self.root.addWidget(grid_host)
+        self.find = Line()
+        self.find.setPlaceholderText(_t("Find someone"))
+        self.find.setClearButtonEnabled(True)
+        self.find.textChanged.connect(self._filter)
+        self.find.returnPressed.connect(lambda: self.text.setFocus())
+        self.find.setVisible(len(people) >= FIND_FROM)
+        self.root.addWidget(self.find)
+        page = QWidget()
+        col = QVBoxLayout(page)
+        col.setContentsMargins(0, 0, 0, 0)
+        col.setSpacing(2)
+        self.rows, self.heads = {}, []   # uid -> row; (label, [uids under it])
+        everyone = _Row(_t("Everyone with this card"), mark=_t("All"))
+        everyone.clicked.connect(lambda _=False: self._pick(""))
+        col.addWidget(everyone)
+        self.rows[""] = everyone
+        for words, group in ((_t("Knows this card"), [p for p in people if p[2]]), (_t("Has the card"), [p for p in people if not p[2]])):
+            if not group:
+                continue
+            label = note(QLabel(words))
+            col.addWidget(label)
+            self.heads.append((label, [u for u, _n, _k in group]))
+            for uid, name, _knows in group:
+                row = _Row(name, pip(uid) if pip else None, mark=name[:1].upper())  # its heading says who knows it
+                row.clicked.connect(lambda _=False, u=uid: self._pick(u))
+                col.addWidget(row)
+                self.rows[uid] = row
+        col.addStretch(1)
+        self.area = QScrollArea()
+        self.area.setWidgetResizable(True)
+        self.area.setFrameShape(QFrame.Shape.NoFrame)
+        self.area.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        self.area.setStyleSheet("QScrollArea, QScrollArea > QWidget > QWidget { background: transparent; }")
+        self.area.setWidget(page)
+        self.area.setFixedHeight(min(LIST_TALL, 44 * len(self.rows) + 26 * len(self.heads) + 6))
+        self.root.addWidget(self.area)
         self.text = Line()
         self.text.setMaxLength(80)
         self.text.setText(str(q or ""))
         self.text.setPlaceholderText(_t("One line, optional."))
         self.text.returnPressed.connect(self._go)
         self.root.addWidget(self.text)
+        foot = QHBoxLayout()
         self.why = note(QLabel(""))
         self.why.setTextFormat(Qt.TextFormat.PlainText)
-        self.root.addWidget(self.why)
-        row = QHBoxLayout()
-        row.addStretch(1)
+        foot.addWidget(self.why, 1)
         self.ask_btn = QPushButton(_t("Ask"))
         self.ask_btn.setProperty("dc", "go")
         self.ask_btn.clicked.connect(self._go)
-        row.addWidget(self.ask_btn)
-        self.root.addLayout(row)
-        self._pick(self.to if self.to in self.chips else "")
+        foot.addWidget(self.ask_btn)
+        self.root.addLayout(foot)
+        self._pick(self.to if self.to in self.rows else "")
 
     def _pick(self, uid):
+        """uid: someone, "" for everyone, None for no one (a name typed that nobody has)."""
         self.to = uid
-        self.chips[uid].setChecked(True)
-        self.why.setText(_t("Only {name} sees this.", name=self._names[uid]) if uid
+        if uid is not None:
+            self.rows[uid].setChecked(True)
+        self.ask_btn.setEnabled(uid is not None)
+        self.why.setText(_t("No one by that name.") if uid is None
+                         else _t("Only {name} sees this.", name=self._names[uid]) if uid
                          else (_t("Goes to everyone in your crew who has this card.") + self._lead).strip())
+
+    def _filter(self, typed):
+        """The list as I type: those whose name has it. Typing a name is picking them: the first left is
+        picked, and with nothing typed the list is whole again."""
+        want = str(typed or "").strip().lower()
+        shown = [u for u in self.rows if u and want in self._names[u].lower()]
+        for uid, row in self.rows.items():
+            row.setVisible(not want if not uid else uid in shown)
+        for label, under in self.heads:
+            label.setVisible(any(u in shown for u in under))
+        if want and self.to not in shown:
+            for row in self.rows.values():
+                row.setAutoExclusive(False)
+                row.setChecked(False)
+                row.setAutoExclusive(True)
+            self._pick(shown[0] if shown else None)
+        elif not want and self.to is None:
+            self._pick("")
 
     def open(self):
         super().open()
-        self.text.setFocus()
+        (self.find if not self.find.isHidden() else self.text).setFocus()
 
     def _go(self):
+        if self.to is None:
+            return
         q, to, then = self.text.text().strip(), self.to, self._then
         self.close()
         if then is not None:

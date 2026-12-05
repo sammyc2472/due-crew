@@ -8,7 +8,6 @@ from aqt.utils import tooltip
 from .. import app
 from .. import board
 from .. import cards as crew_cards
-from .. import chat_flow
 from .. import errs
 from .. import plan_flow
 from .. import rooms
@@ -84,16 +83,6 @@ def _on_js(handled, message, context):
             crew_cards.on_message(parts[1], parts, from_card_page=card_page)
         except Exception:
             oops()
-        return (True, None)
-    if message.startswith("duecrew:chat"):
-        # 3.11.0: messages while studying: the top bar's socket and its pill. Never a card's page: what a
-        # card's script sends as one is dropped here (none of these is a card page's command)
-        if not card_page:
-            try:
-                parts = message.split(":")
-                chat_flow.on_message(parts[1], parts, raw=message.partition("chatin:")[2])
-            except Exception:
-                oops()
         return (True, None)
     if message.startswith("duecrew:room"):
         # 2.12: study rooms answer from the top bar and the review screen too

@@ -1040,21 +1040,17 @@ The riskiest of 3.9.1, the parts only a live Anki can show, in order:
 - [ ] Onigiri's sidebar settings: show "Due Crew" (new entries start archived): clicking it brings the board into view.
 - [ ] Disable Onigiri, restart: the board is on Anki's Decks screen as before.
 
-## 3.11.0: an ask for one person, messages while studying
+## 3.12.0: an ask for one person (messages while studying are gone)
 
-Two Ankis, two accounts in each other's crew, sharing a deck. The Worker deployed first, and both accounts added to the messages beta (duecrew.com/admin, the account's page); refresh each board once after.
+Two Ankis, two accounts in each other's crew, sharing a deck. The Worker deployed first.
 
-- [ ] Reviewer → More → "This one's getting me": the window offers everyone with the card, or one crewmate who has it. Pick one, type a question, Ask.
-- [ ] The other Anki, on the Decks screen after a refresh: one line, "<name> asked you about 1 card", with Answer and Not now. Not now takes it off; a new ask brings it back.
+- [ ] Nothing of messages is left: no crew part on the Fifteen chip, no Messages row in Settings › Study, no button on the admin page's account view.
+- [ ] Reviewer → More → "This one's getting me": a panel opens inside Anki's window (full screen too: Anki stays full screen and on the card). Everyone with this card, then Knows this card, then Has the card, each with their Pip.
+- [ ] Only crew who share the card's deck (or have it down) are listed. A crewmate who shares no deck with you isn't.
+- [ ] With seven or more listed: a Find box. Type part of a name: the list narrows and the first match is picked. A name nobody has: "No one by that name.", Ask greyed.
+- [ ] Drag the panel by its top bar: it follows, and stops at the window's edges. Close it, ask again: it opens where you left it. Make Anki's window small: the panel stays inside it.
+- [ ] Type 1, 2, space in the box: the card doesn't answer. Esc closes it and space shows the answer again.
+- [ ] Click a knower's Pip on a card's answer side: the ask opens with them picked.
+- [ ] Pick one person, type a question, Ask. The other Anki, on the Decks screen after a refresh: one line with the asker's Pip, "<name> asked about a card", Answer and ×.
 - [ ] Answer opens the card; the chip says "<name> asked you". Write a tip: it asks whether it's for them alone or for everyone stuck on the card.
 - [ ] A third crewmate with the same deck never sees the ask for one person.
-- [ ] Both study. After each has answered a card, the Fifteen chip in the top bar gains a part: the other's Pip and "1". Click it: their Pip and name. Pick it, say something.
-- [ ] The other Anki: on the question side the chip shows the sender's Pip with a dot and no words; on the answer side, the first words. Click: the conversation, their Pip on top, bubbles. Answer.
-- [ ] An ask for one person while both study arrives as a message "about a card".
-- [ ] Stop studying in one Anki for five minutes: its part of the chip goes and its conversation window closes. A message from the other now rests their Pip, says they stopped studying, and the box goes.
-- [ ] 3.11.1, Anki in full screen (macOS: the green button): Ask on a card, the crew part of the chip, a name in its list. Each opens as a panel under the top bar; Anki stays full screen and on the card. Type 1, 2, space in the box: the card doesn't answer. Esc closes it and space shows the answer again.
-- [ ] 3.11.1: click a knower's Pip on a card's answer side: the ask opens with them picked. 3.11.2: click someone in the studying list: the conversation, always.
-- [ ] An account not in the beta: no Messages row in Settings › Study, no pill, and a message to it says they stopped studying.
-- [ ] Settings › Study › Messages while studying (beta) off: no pill, nothing connects. On again: back at the next answered card.
-- [ ] Mute a crewmate: their messages don't arrive, and yours to them say they stopped studying.
-- [ ] Start a Fifteen, take a break, open a room: the crew part stays joined to the chip through each. Fifteen's chip off in Settings: the crew part stands alone at that end. Room chip on the left: both on the left.
