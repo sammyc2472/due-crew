@@ -201,16 +201,16 @@ def _float():
     _watch()
     if _Run.top is None and lay.indexOf(top) >= 0:
         _top_patch(top)
-        _Run.top = lay.indexOf(top)
+        _Run.top = True
         lay.removeWidget(top)
         if getattr(top, "hidden", False):
             top.hide()
     want = _low_wanted()
     if want and _Run.low is None and lay.indexOf(bottom) >= 0:
-        _Run.low = lay.indexOf(bottom)
+        _Run.low = True
         lay.removeWidget(bottom)
     elif not want and _Run.low is not None:
-        lay.insertWidget(_Run.low, bottom)
+        _back(lay, bottom, last=True)
         _Run.low = None
     _place()
 
@@ -243,19 +243,27 @@ def _place():
         _Run.placing = False
 
 
+def _back(lay, bar, last):
+    """A bar into Anki's layout where Anki has it: the top one first, the bottom one last, whatever else
+    stands there (never by a remembered place: another add-on may have moved things since). Once."""
+    if lay.indexOf(bar) >= 0:
+        lay.removeWidget(bar)
+    lay.insertWidget(lay.count() if last else 0, bar)
+
+
 def _land():
-    """The bars back in Anki's layout, where they stood."""
+    """The bars back in Anki's layout, where they stood: top, the page, bottom."""
     top, bottom = _bars()
     lay = getattr(mw, "mainLayout", None)
     low, _Run.low = _Run.low, None
     was, _Run.top = _Run.top, None
     if lay is None:
         return
-    if low is not None and bottom is not None:
-        lay.insertWidget(low, bottom)
-    if was is not None and top is not None:
+    if bottom is not None and (low is not None or lay.indexOf(bottom) != lay.count() - 1):
+        _back(lay, bottom, last=True)
+    if top is not None and (was is not None or lay.indexOf(top) != 0):
         from aqt.qt import QWidget
-        lay.insertWidget(was, top)
+        _back(lay, top, last=False)
         QWidget.setVisible(top, True)
         type(top).show(top)  # Anki's own show: nothing of "put away" is left on its page
 
@@ -301,10 +309,14 @@ def _draw():
 def _undo():
     """Everything put back as Anki had it."""
     was, _Run.on, _Run.ground = _Run.on, False, None
+    try:
+        if was or _Run.top is not None or _Run.low is not None:
+            _land()
+    except Exception:
+        oops()
     if not was:
         return
     try:
-        _land()
         top, bottom = _top(), _bottom()
         if top is not None and mw.state == "review":
             top.show()  # the switch went off mid-review; leaving the review, Anki shows it itself

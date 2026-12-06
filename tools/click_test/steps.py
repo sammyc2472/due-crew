@@ -1377,6 +1377,27 @@ class Run:
         self.check("quiet: and both bars stand in Anki's layout as they did, top, page, bottom",
                    [mw.mainLayout.indexOf(w) for w in (mw.toolbarWeb, mw.web, mw.bottomWeb)] == [0, 1, 2] and mw.toolbarWeb.isVisible(),
                    [mw.mainLayout.indexOf(w) for w in (mw.toolbarWeb, mw.web, mw.bottomWeb)])
+        probe.step = "quiet: a second review, a narrow window, and out again"
+        order = lambda: [mw.mainLayout.indexOf(w) for w in (mw.toolbarWeb, mw.web, mw.bottomWeb)]  # noqa: E731
+        yield self.r.do(enter)
+        yield self.r.until(lambda: mw.state == "review" and mw.reviewer.card is not None and self.anki_idle() and quiet_flow._Run.low, 15, "a card")
+        size = mw.size()
+        yield self.r.do(lambda: mw.resize(700, size.height()))
+        yield self.r.do(quiet_flow.apply)
+        narrow = order()
+        yield self.r.do(lambda: mw.resize(size))
+        yield self.r.do(quiet_flow.apply)
+        wide = order()
+        yield self.r.do(lambda: mw.moveToState("overview"))
+        yield self.r.pause(300)
+        mid = order()
+        yield self.r.do(lambda: mw.moveToState("deckBrowser"))
+        yield from self.wait_board("the board after a second quiet review")
+        self.check("quiet: in a narrow window the answers stand under the card; wide again they float; and after any of it "
+                   "the bars are where Anki has them (Overview, Decks)",
+                   narrow == [-1, 0, 1] and wide == [-1, 0, -1] and mid == [0, 1, 2] and order() == [0, 1, 2]
+                   and mw.toolbarWeb.isVisible() and mw.bottomWeb.isVisible(),
+                   {"narrow": narrow, "wide": wide, "overview": mid, "decks": order()})
         c = app.cfg()
         for k in ("quiet", "quiet_counts", "hold_keys"):
             c.pop(k, None)
