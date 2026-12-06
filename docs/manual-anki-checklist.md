@@ -1069,7 +1069,7 @@ Two Ankis, two accounts in each other's crew, sharing a deck. The Worker deploye
 - [ ] A card you type the answer into, a card with audio, a card with its own buttons: each works as before.
 - [ ] Another add-on's button or pill on the review screen is still where it was (one that lives in Anki's top bar goes with the bar, and comes back with it).
 - [ ] A thin line grows across the top of the card as you answer.
-- [ ] Session rail on: a strip at the side with a ▶ (press: a Fifteen starts and the ring counts down), the cards left, and a crewmate's Pip when one is studying. Room chip on the left: the rail is on the right.
+- [ ] Session rail on: a strip at the side with a ▶ (press: a Fifteen starts and the ring counts down), a crewmate's Pip when one is studying, and at the bottom the three counts as Anki shows them: new in blue, learning in red, reviews in green, the current one underlined. Room chip on the left: the rail is on the right.
 - [ ] Leave the review: the top bar is back, the window is its full width, no strip.
 - [ ] Hold Ctrl or ⌘ for a card's actions on. While reviewing, hold ⌘ about half a second: the window, each action with its key. Let go: gone. Click Suspend card: suspended (Undo brings it back). ⌘Z, ⌘-Tab and typing in the ask never show it.
 - [ ] Full screen: all of the above stays on the card.

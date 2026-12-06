@@ -1255,8 +1255,10 @@ class Run:
                    on and line and away(), {"bar": on, "line": line})
         self.check("quiet: the rail stands beside the card, in room the window made for it",
                    rail is not None and not rail.isWindow() and rail.width() == WIDTH and rail.height() == mw.centralWidget().height()
-                   and (m1.left() - base[0]) + (m1.right() - base[2]) == WIDTH and rail.count.text().isdigit(),
-                   {"margins": (m1.left(), m1.right()), "left": rail.count.text() if rail else None})
+                   and (m1.left() - base[0]) + (m1.right() - base[2]) == WIDTH
+                   and [int(c.text()) for c in rail.counts] == list(mw.reviewer._v3.counts()[1]),
+                   {"margins": (m1.left(), m1.right()), "left": [c.text() for c in rail.counts] if rail else None,
+                    "anki": list(mw.reviewer._v3.counts()[1])})
         yield from self.snap("54-quiet-question")
         probe.step = "quiet: Anki's own buttons still answer"
         cid = mw.reviewer.card.id
@@ -1269,15 +1271,16 @@ class Run:
         card_bg = yield has(mw.reviewer.web, "getComputedStyle(document.body).backgroundColor")
         self.check("quiet: the answers stand on the card's own ground", grounds == card_bg, {"bar": grounds, "card": card_bg})
         yield from self.snap("55-quiet-answer")
-        left0 = int(rail.count.text())
+        left0 = sum(int(c.text()) for c in rail.counts)
         yield self.js("(function(){var b=document.querySelector('button[data-ease=\"3\"]');if(b){b.click();return 1}return 0})()", bottom)
         yield self.r.until(lambda: mw.state != "review" or (mw.reviewer.card and mw.reviewer.card.id != cid and mw.reviewer.state == "question"),
                            10, "the next card")
         yield self.r.until(self.anki_idle, 10, "the next card's page")
         wide = yield has(mw.reviewer.web, "(function(){var l=document.getElementById('dc-quiet-line');return l?parseFloat(l.firstChild.style.width):-1})()")
         self.check("quiet: Good answers the card; the line moves on and the rail counts down",
-                   mw.state == "review" and float(wide or 0) > 0 and int(rail.count.text()) <= left0 and away(),
-                   {"line": wide, "left": (left0, rail.count.text())})
+                   mw.state == "review" and float(wide or 0) > 0 and sum(int(c.text()) for c in rail.counts) <= left0
+                   and [int(c.text()) for c in rail.counts] == list(mw.reviewer._v3.counts()[1]) and away(),
+                   {"line": wide, "left": (left0, [c.text() for c in rail.counts])})
         probe.step = "quiet: the bar comes back"
         from aqt.qt import QEvent as _QEvent
         from aqt.qt import QWidget as _QWidget

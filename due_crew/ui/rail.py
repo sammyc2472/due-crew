@@ -1,14 +1,18 @@
 """3.11.3, the session rail (Quiet review's, behind its own switch): a slim strip at the side of the review
-screen with the three things a sitting is about: the Fifteen's clock, the cards left, and which crewmates
-are studying. A child of Anki's window, beside the card (the window's margin makes its room: the card is
+screen with the three things a sitting is about: the Fifteen's clock, which crewmates are studying, and
+at its foot the cards left as Anki counts them: new in blue, learning in red, reviews in green, the one
+the card up now belongs to underlined. A child of Anki's window, beside the card (the window's margin makes its room: the card is
 narrower by the rail, and otherwise as it was). Its clock is a press: the Fifteen's card, or a new Fifteen."""
 
 from aqt.qt import QColor, QFrame, QLabel, QPainter, QPen, QRectF, Qt, QTimer, QVBoxLayout, QWidget
 
-from . import _svg_pixmap, note, styled, tone
-from ..words import t as _t, tn as _tn
+from . import _night, _svg_pixmap, styled, tone
+from ..words import later as _later, t as _t, tn as _tn
 
 WIDTH = 58
+# Anki's own colours for what's left (new, learning, to review), light and dark
+COUNT_INK = (("#2563eb", "#93c5fd"), ("#dc2626", "#f87171"), ("#16a34a", "#4ade80"))
+COUNT_NAMES = (_later("New"), _later("Learning"), _later("To review"))  # said with _t where shown
 
 
 class Ring(QWidget):
@@ -86,20 +90,23 @@ class Rail(QFrame):
         col.setSpacing(12)
         self.ring = Ring(press)
         col.addWidget(self.ring, 0, Qt.AlignmentFlag.AlignHCenter)
-        self.count = QLabel("")
-        self.count.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        self.count.setStyleSheet(f"color: {tone('ink')}; font-weight: 700;")
-        self.count_word = note(QLabel(_t("left")))
-        self.count_word.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        box = QVBoxLayout()
-        box.setSpacing(0)
-        box.addWidget(self.count)
-        box.addWidget(self.count_word)
-        col.addLayout(box)
         self.crew = QVBoxLayout()
         self.crew.setSpacing(4)
         col.addLayout(self.crew)
         col.addStretch(1)
+        # what's left, at the foot: new, learning, reviews, top to bottom
+        night = 1 if _night() else 0
+        self.counts = []
+        box = QVBoxLayout()
+        box.setSpacing(2)
+        for ink, name in zip(COUNT_INK, COUNT_NAMES):
+            label = QLabel("")
+            label.setAlignment(Qt.AlignmentFlag.AlignCenter)
+            label.setStyleSheet(f"color: {ink[night]}; font-weight: 700;")
+            label.setToolTip(_t(name))
+            box.addWidget(label)
+            self.counts.append(label)
+        col.addLayout(box)
         self.faces = []
         self._clock = None
         self._tick = QTimer(self)
@@ -125,8 +132,9 @@ class Rail(QFrame):
             self.place()
         return False
 
-    def show_state(self, clock=None, left=None, crew=()):
-        """clock: {left, total, state} (seconds) or None; left: cards left or None; crew: [(name, svg or None)]."""
+    def show_state(self, clock=None, counts=None, at=None, crew=()):
+        """clock: {left, total, state} (seconds) or None; counts: (new, learning, reviews) left, or None
+        (Anki isn't showing them); at: which of the three the card up now is; crew: [(name, svg or None)]."""
         import time
         self._clock = dict(clock, at=time.monotonic()) if clock else None
         self.ring.set(clock)
@@ -135,9 +143,14 @@ class Rail(QFrame):
                 self._tick.start()
         else:
             self._tick.stop()
-        self.count.setText("" if left is None else str(int(left)))
-        self.count.setVisible(left is not None)
-        self.count_word.setVisible(left is not None)
+        for i, label in enumerate(self.counts):
+            label.setVisible(counts is not None)
+            if counts is not None:
+                label.setText(str(int(counts[i])))
+                font = label.font()
+                font.setUnderline(at == i)  # as Anki underlines it
+                label.setFont(font)
+                label.setAccessibleName(f"{_t(COUNT_NAMES[i])}: {int(counts[i])}")
         for face in self.faces:
             face.setParent(None)
             face.deleteLater()

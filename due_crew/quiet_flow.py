@@ -42,13 +42,27 @@ def _accent():
     return accent_pair(cfg().get("accent"))
 
 
-def _left():
-    """Cards left in this sitting, as Anki's own counts say; None when it doesn't."""
+def _counts():
+    """What's left in this sitting as Anki's own counts say: (which of the three the card up now is,
+    (new, learning, reviews)); None when it doesn't say."""
     try:
-        _idx, counts = mw.reviewer._v3.counts()
-        return int(sum(counts))
+        idx, counts = mw.reviewer._v3.counts()
+        return int(idx), tuple(int(n) for n in counts[:3])
     except Exception:
         return None
+
+
+def _left():
+    got = _counts()
+    return sum(got[1]) if got else None
+
+
+def _shown():
+    """Whether Anki shows the remaining counts at all (its own preference): off, the rail has none either."""
+    try:
+        return bool(mw.col.conf.get("dueCounts", True))
+    except Exception:
+        return True
 
 
 def _top():
@@ -127,7 +141,8 @@ def _rail(left=None):
         room = rooms.my_room()
         ph = room_model.phase(room) if room else None
         _Run.rail.show_state(clock=({"left": ph["left"], "total": ph.get("total") or 0, "state": ph["state"]} if ph and ph["state"] != "done" else None),
-                             left=_left() if left is None else left, crew=_studying())
+                             counts=(_counts() or (None, None))[1] if _shown() else None, at=(_counts() or (None, None))[0],
+                             crew=_studying())
     except Exception:
         oops()
 
