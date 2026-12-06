@@ -1889,11 +1889,11 @@ def test_quiet_review_v3113():
           "dc-quiet-css" in on and "classList.add('dc-quiet')" in on and "#111" in on and "#eee" in on
           and "remove()" in off and "classList.remove('dc-quiet')" in off)
     check("quiet: the answers are Anki's own buttons, restyled where they stand: an interval in brackets beside each, "
-          "Edit and More beside them, none marked out; nothing of ours answers a card or sends a command",
+          "Edit and More there on a hover, no answer marked out (Show Answer has its line); nothing of ours answers a card or sends a command",
           '.nobold::before { content: "("; }' in quiet.BAR_CSS and "text-transform" not in quiet.BAR_CSS
-          and "border-radius: 999px" in quiet.BAR_CSS and 'button[data-ease="1"]:hover' in quiet.BAR_CSS and "defease" not in quiet.BAR_CSS
-          and "--dc-quiet-w" in quiet.bar_js(True, wide=412) and "},413);" in quiet.bar_js(True, wide=412.6).replace(" ", "")
-          and "getBoundingClientRect" in quiet.PILL_JS and "pycmd" not in quiet.PILL_JS and "pycmd" not in open(os.path.join(REPO, "due_crew", "quiet.py")).read().split('"""', 2)[2])
+          and ".stat > button { opacity: 0" in quiet.BAR_CSS and 'button[data-ease="1"]:hover' in quiet.BAR_CSS
+          and "defease" not in quiet.BAR_CSS and "button#ansbut { border-bottom-color: currentColor" in quiet.BAR_CSS
+          and "#dc2626" in quiet.bar_js(True) and "pycmd" not in open(os.path.join(REPO, "due_crew", "quiet.py")).read().split('"""', 2)[2])
     plain = quiet.card_js(0.5)
     check("quiet: the line and the pill on the card's page send nothing and are taken off whole",
           "pycmd" not in quiet._CARD_JS and "dc-quiet-pill" in quiet.CARD_OFF and "dc-quiet-line" in quiet.CARD_OFF
@@ -1909,7 +1909,8 @@ def test_quiet_review_v3113():
           '"end": 1700000000000' in timed and '"total": 900.0' in timed and '"say": "{n} min left"' in timed and plain.rstrip().endswith("null, 0);"))
     check("quiet: the answers float over the middle of the card's foot only where a corner each side stays free for the Pips; "
           "the page leaves them room and a Pip's bubble stands above them",
-          not quiet.floats(907, 500) and quiet.floats(908, 500) and not quiet.floats(2000, 0)
+          quiet.bar_width(839) is None and quiet.bar_width(840) == 440 and quiet.bar_width(1000) == 600 and quiet.bar_width(3000) == 2600
+          and "dc-quiet-foot" in quiet._CARD_JS and "background-color:inherit" in quiet._CARD_JS and "dc-quiet-foot" in quiet.CARD_OFF
           and quiet.card_js(0.5, pad=52).rstrip().endswith("null, 52);") and "--dc-quiet-lift" in quiet._CARD_JS
           and "dc-quiet-pad" in quiet.CARD_OFF and "--dc-quiet-lift" in quiet.CARD_OFF
           and "var(--dc-quiet-lift, 0px)" in open(os.path.join(REPO, "due_crew", "cards.py")).read())
@@ -1918,7 +1919,7 @@ def test_quiet_review_v3113():
           "and the line's left end is today's answers in this deck, not this sitting's",
           ".stattxt { display: none" in quiet.BAR_CSS and "(MODE === 'pill' || CLOCK) && C" in quiet._CARD_JS
           and "_Run.done = _done_today()" in flow and "day_cutoff" in flow and "_back(lay, top, last=False)" in flow and "_back(lay, bottom, last=True)" in flow
-          and "bottom.setMask(" in flow and "bottom.clearMask()" in flow
+          and "setMask" not in flow and "for ms in (250, 900):" in flow
           and "queryKeyboardModifiers" in open(os.path.join(REPO, "due_crew", "hold_flow.py")).read()
           and "_on_answers()" in flow and "if colour != _Run.ground" not in flow)
     good = quiet.ground_js("rgb(255, 255, 255)")

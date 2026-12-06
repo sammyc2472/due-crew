@@ -20,7 +20,7 @@ class _Run:
     done = 0            # answers given today in this deck (what the line's left end is)
     ground = None       # the card's ground, as the bottom bar last took it
     low = None          # set while the bottom bar floats (out of Anki's layout)
-    pill = None         # where the answers' capsule stands in the bar's page: (left, top, width, height), widget px
+    tall = None         # how tall the floating bar was when the card's page last drew its strip
     watch = None        # the filter that keeps the floating bars in place
     placing = False
 
@@ -124,11 +124,12 @@ def _done_today():
         return 0
 
 
-# While the review is quiet the card's page is the whole window but for the answers: Anki's top bar, put
-# away, gives up its room (and takes it back while it's out: it never lies over the card), and the bottom
-# bar, drawn as one capsule, floats over the foot of the page, as wide as the capsule and cut to its
-# shape, so a Pip comes up from the window's foot beside it. Both are Anki's own widgets; the bottom one
-# is taken out of Anki's layout and put back last, where Anki has it.
+# While the review is quiet the card's page is the whole window: Anki's top bar, put away, gives up its
+# room (and takes it back while it's out: it never lies over the card), and the bottom bar floats over
+# the middle of the page's foot, the card's colour, a corner each side left free. The page draws the rest
+# of the bar's strip itself (quiet.card_js, pad), so it reads as one whole bar and a Pip comes up from
+# the window's foot in front of it. Both are Anki's own widgets; the bottom one is taken out of Anki's
+# layout and put back last, where Anki has it.
 def _bars():
     return getattr(mw, "toolbarWeb", None), getattr(mw, "bottomWeb", None)
 
@@ -189,7 +190,7 @@ def _low_wanted():
             return False  # Anki folds its bottom bar away itself: left to it
     except Exception:
         pass
-    return host is not None and _Run.pill is not None and quiet.floats(host.width(), _Run.pill[2])
+    return host is not None and quiet.bar_width(host.width()) is not None
 
 
 def _float():
@@ -208,54 +209,29 @@ def _float():
         lay.removeWidget(bottom)
     elif not want and _Run.low is not None:
         _Run.low = None
-        bottom.clearMask()
         _back(lay, bottom, last=True)
     _place()
 
 
 def _place():
-    if _Run.placing or _Run.low is None or _Run.pill is None:
+    if _Run.placing or _Run.low is None:
         return
     _Run.placing = True
     try:
-        from aqt.qt import QPainterPath, QRect, QRectF, QRegion
+        from aqt.qt import QRect
         bottom, host = _bars()[1], _host()
-        left, up, wide, tall = _Run.pill
-        w, h = int(wide) + quiet.PILL_ROOM, bottom.height()
-        # the capsule's foot stands where the counts' pill does, a little off the window's edge
-        at = QRect((host.width() - w) // 2, host.height() - int(up + tall) - quiet.PILL_FOOT, w, h)
+        w, h = quiet.bar_width(host.width()) or host.width(), bottom.height()
+        at = QRect((host.width() - w) // 2, host.height() - h, w, h)
         if bottom.geometry() != at:
             bottom.setGeometry(at)
-        # cut to the capsule (a hair wider, so its own smooth edge is whole): nothing square lies over the card
-        shape = QPainterPath()
-        shape.addRoundedRect(QRectF((w - wide) / 2.0 - 1, up - 1, wide + 2, tall + 2), tall / 2.0 + 1, tall / 2.0 + 1)
-        bottom.setMask(QRegion(shape.toFillPolygon().toPolygon()))
+            if _Run.on and h != _Run.tall:
+                _Run.tall = h
+                _redraw_card()  # the strip under it is as tall as it is
         bottom.raise_()
     except Exception:
         oops()
     finally:
         _Run.placing = False
-
-
-def _measure(bottom):
-    """Ask the bar's page where its capsule stands; the widget takes its width and shape. The capsule keeps
-    the widest it has been this review (its four answers), so it doesn't jump between question and answer."""
-    def got(box, bar=bottom):
-        try:
-            if not _Run.on or not box or len(box) < 4:
-                return
-            zoom = float(bar.zoomFactor() or 1)
-            left, up, wide, tall = (float(n) * zoom for n in box[:4])
-            was = _Run.pill
-            wide = max(wide, was[2] if was else 0)
-            _Run.pill = (left, up, wide, tall)
-            if was is None or abs(was[2] - wide) > 0.5 or abs(was[3] - tall) > 0.5 or abs(was[1] - up) > 0.5:
-                bar.eval(quiet.bar_js(True, _accent(), wide=wide / zoom))
-                _float()
-                _redraw_card()
-        except Exception:
-            oops()
-    bottom.evalWithCallback(quiet.PILL_JS, got)
 
 
 def _back(lay, bar, last):
@@ -270,13 +246,11 @@ def _land():
     """The bars as Anki has them: the bottom one last in its layout and whole, the top one there to see."""
     top, bottom = _bars()
     lay = getattr(mw, "mainLayout", None)
-    _Run.low, _Run.pill = None, None
+    _Run.low, _Run.tall = None, None
     if lay is None:
         return
-    if bottom is not None:
-        bottom.clearMask()
-        if lay.indexOf(bottom) != lay.count() - 1:
-            _back(lay, bottom, last=True)
+    if bottom is not None and lay.indexOf(bottom) != lay.count() - 1:
+        _back(lay, bottom, last=True)
     if top is not None:
         from aqt.qt import QWidget
         if lay.indexOf(top) != 0:
@@ -289,9 +263,7 @@ def _land():
 def _pad():
     """How much of the card's foot the floating answers cover."""
     bottom = _bars()[1]
-    if _Run.low is None or _Run.pill is None or bottom is None:
-        return 0
-    return int(_Run.pill[3]) + 2 * quiet.PILL_FOOT
+    return int(bottom.height()) if _Run.low is not None and bottom is not None else 0
 
 
 def _draw():
@@ -303,8 +275,7 @@ def _draw():
         _hide_top()  # switched on mid-review: now, not at the pointer's next move
     _float()
     if bottom is not None:
-        bottom.eval(quiet.bar_js(True, _accent(), wide=(_Run.pill[2] / float(bottom.zoomFactor() or 1)) if _Run.pill else 0))
-        _measure(bottom)
+        bottom.eval(quiet.bar_js(True, _accent()))
     if web is not None and bottom is not None:
         # the card's own ground under the answers (asked of its page)
         # (said again at every card: Anki loads the bar's page afresh after an edit or an undo, and it must
@@ -316,7 +287,19 @@ def _draw():
                     bar.eval(quiet.ground_js(colour))
                 except Exception:
                     pass
-        web.evalWithCallback("getComputedStyle(document.body).backgroundColor", ground)
+        ask = "getComputedStyle(document.body).backgroundColor"
+        web.evalWithCallback(ask, ground)
+
+        # and again once the card has settled: Anki puts the card's class on its page a moment after the
+        # question is asked for, and the first card's colour isn't there to read till then
+        def again(page=web):
+            try:
+                if _Run.on and mw.state == "review":
+                    page.evalWithCallback(ask, ground)
+            except Exception:
+                pass
+        for ms in (250, 900):
+            mw.progress.single_shot(ms, again, False)
     _redraw_card()
 
 

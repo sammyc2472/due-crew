@@ -1268,17 +1268,19 @@ class Run:
         host, low = mw.form.centralwidget, mw.bottomWeb
         yield self.r.until(lambda: quiet_flow._Run.low is not None, 5, "the answers to float")
         yield self.r.pause(200)
+        foot = yield has(mw.reviewer.web, "(function(){var f=document.getElementById('dc-quiet-foot');if(!f){return ''}var s=getComputedStyle(f),"
+                                          "r=f.getBoundingClientRect();return [s.backgroundColor,Math.round(r.width)==innerWidth,Math.round(r.height),"
+                                          "Math.round(r.bottom)==innerHeight,s.zIndex].join('|')})()")
         lift = yield has(mw.reviewer.web, "getComputedStyle(document.documentElement).getPropertyValue('--dc-quiet-lift').trim()"
                                           " + '|' + (document.getElementById('dc-quiet-pad') || {offsetHeight: 0}).offsetHeight")
-        pill = quiet_flow._Run.pill
-        self.check("quiet: the card's page is the whole window (the top bar put away gives up its room); the answers are one capsule "
-                   "floating over the middle of its foot, the widget no wider than it and cut to its shape; the page leaves them room",
+        self.check("quiet: the card's page is the whole window (the top bar put away gives up its room); the answers float over the "
+                   "middle of its foot, a corner each side left free; the page draws the bar's strip edge to edge in the card's colour, "
+                   "under where a Pip stands, and leaves the answers room",
                    mw.web.geometry() == host.rect() and mw.mainLayout.indexOf(low) < 0 and mw.mainLayout.indexOf(mw.toolbarWeb) == 0
-                   and low.x() >= 200 and not mw.toolbarWeb.isVisible()
-                   and pill is not None and low.width() <= pill[2] + 9 and not low.mask().isEmpty()
-                   and host.height() - (low.y() + pill[1] + pill[3]) == 10
-                   and lift == "%dpx|%d" % (quiet_flow._pad(), quiet_flow._pad()) and quiet_flow._pad() > 30,
-                   {"web": mw.web.geometry(), "low": low.geometry(), "pill": pill, "lift": lift})
+                   and low.x() == 200 and low.geometry().bottom() == host.rect().bottom() and not mw.toolbarWeb.isVisible()
+                   and lift == "%dpx|%d" % (low.height(), low.height())
+                   and foot == "rgb(209, 207, 206)|true|%d|true|50" % low.height(),
+                   {"web": mw.web.geometry(), "low": low.geometry(), "lift": lift, "foot": foot})
         yield from self.snap("54-quiet-question")
         probe.step = "quiet: Anki's own buttons still answer"
         cid = mw.reviewer.card.id
@@ -1394,7 +1396,7 @@ class Run:
         yield self.r.do(enter)
         yield self.r.until(lambda: mw.state == "review" and mw.reviewer.card is not None and self.anki_idle() and quiet_flow._Run.low, 15, "a card")
         size = mw.size()
-        yield self.r.do(lambda: mw.resize(560, size.height()))
+        yield self.r.do(lambda: mw.resize(700, size.height()))
         yield self.r.do(quiet_flow.apply)
         narrow = order()
         yield self.r.do(lambda: mw.resize(size))
@@ -1408,7 +1410,7 @@ class Run:
         self.check("quiet: in a narrow window the answers stand under the card; wide again they float; and after any of it "
                    "the bars are where Anki has them (Overview, Decks)",
                    narrow == [0, 1, 2] and wide == [0, 1, -1] and mid == [0, 1, 2] and order() == [0, 1, 2]
-                   and mw.toolbarWeb.isVisible() and mw.bottomWeb.isVisible() and mw.bottomWeb.mask().isEmpty(),
+                   and mw.toolbarWeb.isVisible() and mw.bottomWeb.isVisible(),
                    {"narrow": narrow, "wide": wide, "overview": mid, "decks": order()})
         c = app.cfg()
         for k in ("quiet", "quiet_counts", "hold_keys"):

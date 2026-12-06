@@ -3,11 +3,12 @@
 A switch, off by default (Settings › Study). On, while I review: Anki's top bar is put away by Anki's own
 means (it comes back when the pointer leaves the card for the window's edge, as its "hide the top bar"
 setting does: the bar takes its room back while it's out, and never covers the card); the bottom bar
-is one small capsule (Edit, the answers as plain words each with its interval in brackets, More), the
-all in one ink, each answer in its own colour under the pointer; Anki's
-counts are not on it (they have their home below); and one thin line across the very top says how far
-through today's cards in this deck I am. The capsule floats over the foot of the card's page
-(quiet_flow), so a Pip comes up from the window's foot beside it. What's left (Anki's three counts: new, learning, to review) has one of two
+loses its line and takes the card's own ground, its answer buttons plain words in one ink, each with its
+interval in brackets and its own colour under the pointer; Edit and More are there when the pointer is
+over the bar; Anki's counts are not on it (they have their home below); and one thin line across the
+very top says how far through today's cards in this deck I am. The bar floats over the middle of the
+page's foot (quiet_flow) and the page draws the rest of its strip itself, edge to edge in the card's
+colour: it reads as one whole bar, and a Pip comes up from the window's foot in front of it. What's left (Anki's three counts: new, learning, to review) has one of two
 homes, mine to choose (`quiet_counts`): a small glass pill at the bottom left, opposite the Pips; or
 the line itself, cut in what's done and what's left of each, with the numbers only when I point at it. The card itself is never touched: its template, its fonts,
 its layout are its own. Pips come up from the corner as they always do.
@@ -22,51 +23,43 @@ from .words import later as _later
 # Anki's bottom bar (reviewer._bottomHTML): #outer > #innertable: td.stat (Edit), td#middle (the answer
 # buttons; .nobold their intervals, .stattxt the counts and the timer), td.stat (More).
 BAR_CSS = """
-body.dc-quiet { background: var(--dc-quiet-bg, var(--canvas, transparent)) !important; overflow: hidden !important; }
-body.dc-quiet #outer { background: transparent !important; border-top: 0 !important; box-shadow: none !important; padding: 4px 0 6px !important; }
-body.dc-quiet #innertable { box-sizing: border-box !important; width: auto !important; min-width: var(--dc-quiet-w, 0px); margin: 0 auto; border-collapse: separate;
-  background: __BG__; border: 1px solid __LINE__; border-radius: 999px; padding: 1px 12px; }
-body.dc-quiet .stat, body.dc-quiet #middle td { display: table-cell !important; padding-top: 0 !important; vertical-align: middle !important; }
-body.dc-quiet #middle br, body.dc-quiet #middle .spacer, body.dc-quiet #middle .spacer2, body.dc-quiet .stattxt { display: none !important; }
-body.dc-quiet button { appearance: none; -webkit-appearance: none; background: transparent !important; border: 0 !important;
+body.dc-quiet, body.dc-quiet #outer { background: var(--dc-quiet-bg, var(--canvas, transparent)) !important; border-top: 0 !important; box-shadow: none !important; }
+body.dc-quiet .stat > button { opacity: 0; transition: opacity .15s; }
+body.dc-quiet:hover .stat > button, body.dc-quiet .stat > button:focus-visible { opacity: 1; }
+body.dc-quiet #middle button { appearance: none; -webkit-appearance: none; background: transparent !important; border: 0 !important;
   border-bottom: 2px solid transparent !important; border-radius: 0 !important; box-shadow: none !important; min-width: 0 !important;
-  margin: 0 8px !important; padding: 5px 2px 3px !important; font-weight: 500; color: __INK__ !important; cursor: pointer; }
-body.dc-quiet .stat > button { font-size: 12px; font-weight: 400; color: __MUT__ !important; margin: 0 4px !important; }
-body.dc-quiet button:hover { color: __FG__ !important; }
+  margin: 0 8px !important; padding: 4px 2px !important; font-weight: 500; color: var(--fg-subtle, #68685f) !important; cursor: pointer; }
+body.dc-quiet #middle button:hover { color: var(--fg, #2b2b28) !important; }
 body.dc-quiet #middle button[data-ease="1"]:hover, body.dc-quiet #middle button[data-ease="1"]:active { color: __E1__ !important; border-bottom-color: __E1__ !important; }
 body.dc-quiet #middle button[data-ease="2"]:hover, body.dc-quiet #middle button[data-ease="2"]:active { color: __E2__ !important; border-bottom-color: __E2__ !important; }
 body.dc-quiet #middle button[data-ease="3"]:hover, body.dc-quiet #middle button[data-ease="3"]:active { color: __E3__ !important; border-bottom-color: __E3__ !important; }
 body.dc-quiet #middle button[data-ease="4"]:hover, body.dc-quiet #middle button[data-ease="4"]:active { color: __E4__ !important; border-bottom-color: __E4__ !important; }
-body.dc-quiet button:focus-visible { outline: 2px solid __ACC__ !important; outline-offset: 3px; }
+body.dc-quiet #middle button#ansbut { border-bottom-color: currentColor !important; }
+body.dc-quiet .stat { display: table-cell !important; }
+body.dc-quiet #middle button:focus-visible { outline: 2px solid __ACC__ !important; outline-offset: 3px; }
 body.dc-quiet #middle .nobold { position: static !important; display: inline !important; margin: 0 0 0 5px !important; padding: 0 !important;
-  transform: none !important; font-weight: 400 !important; opacity: .75; color: inherit !important; }
+  font-weight: 400 !important; opacity: .75; color: inherit !important; }
 body.dc-quiet #middle .nobold::before { content: "("; }
 body.dc-quiet #middle .nobold::after { content: ")"; }
+body.dc-quiet #middle .stattxt { display: none !important; }
 """
 
-# the capsule's own colours (light, dark): the board's card, its line, its inks; and an answer's, under the pointer
-BAR_INK = {"BG": ("#ffffff", "#2c2c2c"), "LINE": ("#e2e2da", "#3d403b"), "INK": ("#55554e", "#b9b9b2"), "MUT": ("#8a8a82", "#8c8c86"),
-           "FG": ("#222222", "#eeeeee"), "E1": ("#dc2626", "#f87171"), "E2": ("#b26a00", "#f0b45a"), "E3": ("#16a34a", "#4ade80"),
-           "E4": ("#2563eb", "#93c5fd")}
 
-# where the capsule stands in its page (left, top, width, height, in the page's px), asked after each draw
-PILL_JS = ("(function(){var t=document.getElementById('innertable');if(!t||!document.body.classList.contains('dc-quiet')){return null;}"
-           "var r=t.getBoundingClientRect();return [r.left,r.top,r.width,r.height];})()")
+# an answer's own colour, under the pointer (light, dark)
+BAR_INK = {"E1": ("#dc2626", "#f87171"), "E2": ("#b26a00", "#f0b45a"), "E3": ("#16a34a", "#4ade80"), "E4": ("#2563eb", "#93c5fd")}
 
 
-def bar_js(on, accent=("#2e7d32", "#7cc47f"), wide=0):
+def bar_js(on, accent=("#2e7d32", "#7cc47f")):
     """Put the quiet look on Anki's bottom bar, or take it off. It can be run again and again: one style
-    sheet, one class. accent: (light, dark). wide: the capsule's least width in px (it keeps the width of
-    its four answers while only Show Answer is in it, so it never jumps)."""
+    sheet, one class. accent: (light, dark)."""
     if not on:
         return ("(function(){var s=document.getElementById('dc-quiet-css');if(s){s.remove();}document.body.classList.remove('dc-quiet');"
-                "document.body.style.removeProperty('--dc-quiet-w');document.body.style.removeProperty('--dc-quiet-bg');})();")
+                "document.body.style.removeProperty('--dc-quiet-bg');})();")
     ink = dict({k: list(v) for k, v in BAR_INK.items()}, ACC=list(accent))
-    return ("(function(T,W){var n=/night/i.test(document.body.className)||document.documentElement.classList.contains('night-mode')?1:0,"
+    return ("(function(T){var n=/night/i.test(document.body.className)||document.documentElement.classList.contains('night-mode')?1:0,"
             "s=document.getElementById('dc-quiet-css');if(!s){s=document.createElement('style');s.id='dc-quiet-css';document.head.appendChild(s);}"
             "var css=%s.replace(/__([A-Z0-9]+)__/g,function(m,k){return T[k]?T[k][n]:m;});if(s.textContent!==css){s.textContent=css;}"
-            "document.body.classList.add('dc-quiet');document.body.style.setProperty('--dc-quiet-w',W+'px');})(%s,%d);"
-            % (json.dumps(BAR_CSS), json.dumps(ink), max(0, int(float(wide or 0) + 0.999))))
+            "document.body.classList.add('dc-quiet');})(%s);" % (json.dumps(BAR_CSS), json.dumps(ink)))
 
 
 def ground_js(colour):
@@ -89,13 +82,15 @@ COUNT_INK = (("#2563eb", "#93c5fd"), ("#dc2626", "#f87171"), ("#16a34a", "#4ade8
 COUNT_NAMES = (_later("New"), _later("Learning"), _later("To review"))  # said with _t where shown
 
 
-# the answers float over the card's foot as a capsule only where a corner each side stays free for the Pips
-CORNER, PILL_ROOM, PILL_FOOT = 200, 8, 10
+# the answers float over the middle of the card's foot, a corner each side left to the Pips
+BAR_NARROW, CORNER = 440, 200
 
 
-def floats(window, pill):
-    """Whether a window this wide has room for a capsule this wide between two corners."""
-    return int(pill or 0) > 0 and int(window or 0) >= int(pill) + PILL_ROOM + 2 * CORNER
+def bar_width(window):
+    """How wide the floating answers are in a window this wide; None when it's too narrow to leave the
+    corners free (then the bar stands under the card, as Anki has it)."""
+    window = int(window or 0)
+    return window - 2 * CORNER if window >= BAR_NARROW + 2 * CORNER else None
 
 
 def counts_mode(value):
@@ -129,8 +124,17 @@ _CARD_JS = r"""
   if (PAD > 0) {
     if (!pad) { pad = document.createElement('div'); pad.id = 'dc-quiet-pad'; pad.setAttribute('aria-hidden', 'true'); document.body.appendChild(pad); }
     pad.style.cssText = 'height:' + PAD + 'px;pointer-events:none;';
+    // the bar's strip, drawn here in the card's own colour from edge to edge: the answers stand on its
+    // middle, and a Pip comes up in front of it from the window's foot
+    var foot = document.getElementById('dc-quiet-foot');
+    if (!foot) { foot = document.createElement('div'); foot.id = 'dc-quiet-foot'; foot.setAttribute('aria-hidden', 'true'); document.body.appendChild(foot); }
+    foot.style.cssText = 'position:fixed;left:0;right:0;bottom:0;height:' + PAD + 'px;background-color:inherit;z-index:50;pointer-events:none;';
     document.documentElement.style.setProperty('--dc-quiet-lift', PAD + 'px');
-  } else { if (pad) { pad.remove(); } document.documentElement.style.removeProperty('--dc-quiet-lift'); }
+  } else {
+    if (pad) { pad.remove(); }
+    var gone = document.getElementById('dc-quiet-foot'); if (gone) { gone.remove(); }
+    document.documentElement.style.removeProperty('--dc-quiet-lift');
+  }
   if (window.dcQuietTick) { clearInterval(window.dcQuietTick); window.dcQuietTick = null; }
   var left = C ? C[0] + C[1] + C[2] : 0, cut = MODE === 'line' && C && left > 0 && !CLOCK;
   // the line: how far through, or (cut) what's done and what's left of each
@@ -185,7 +189,7 @@ _CARD_JS = r"""
 
 CARD_OFF = ("(function(){if(window.dcQuietTick){clearInterval(window.dcQuietTick);window.dcQuietTick=null;}"
             "document.documentElement.style.removeProperty('--dc-quiet-lift');"
-            "['dc-quiet-line','dc-quiet-nums','dc-quiet-pill','dc-quiet-pad'].forEach(function(i){var e=document.getElementById(i);if(e){e.remove();}});})();")
+            "['dc-quiet-line','dc-quiet-nums','dc-quiet-pill','dc-quiet-pad','dc-quiet-foot'].forEach(function(i){var e=document.getElementById(i);if(e){e.remove();}});})();")
 
 
 def card_js(frac, accent=("#2e7d32", "#7cc47f"), counts=None, at=None, mode="pill", names=COUNT_NAMES, clock=None, pad=0):
