@@ -63,6 +63,9 @@ def parse():
     return ap.parse_args()
 
 
+CLOSE_LIMIT = 30.0  # seconds Anki has to close in once the run is over
+
+
 def main():
     args = parse()
     out = os.path.abspath(args.out)
@@ -88,9 +91,13 @@ def main():
     def finished(result):
         code["exit"] = report.write(out, run, probe, world, result, time.time() - t0)
 
+        code["closing"] = time.time()
+
         def stuck():
-            time.sleep(60)
-            os._exit(code["exit"])  # Anki didn't close in a minute: the report is written, the verdict stands
+            time.sleep(CLOSE_LIMIT)
+            # Anki didn't close: on a person's computer it would be left running after Quit. Red, whatever else passed
+            print(f"FAILED TO CLOSE: Anki was still running {CLOSE_LIMIT:g} s after it was told to quit", flush=True)
+            os._exit(code["exit"] or 3)
         threading.Thread(target=stuck, daemon=True).start()
         aqt.mw.unloadProfileAndExit()
 
@@ -127,6 +134,8 @@ def main():
     try:
         aqt.run()
     finally:
+        if code.get("closing"):
+            print(f"Anki closed {time.time() - code['closing']:.1f} s after it was told to quit", flush=True)
         sys.stdout.flush()
         if not args.base:
             shutil.rmtree(base, ignore_errors=True)
