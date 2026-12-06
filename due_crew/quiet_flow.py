@@ -17,8 +17,12 @@ from .errs import oops
 class _Run:
     """What this review holds."""
     on = False          # the quiet look is up
-    done = 0            # cards answered since I sat down
+    done = 0            # answers given today in this deck (what the line's left end is)
     ground = None       # the card's ground, as the bottom bar last took it
+    top = None          # where the top bar stood in Anki's layout, while it floats
+    low = None          # the same for the bottom bar
+    watch = None        # the filter that keeps the floating bars in place
+    placing = False
 
 
 def wanted():
@@ -106,6 +110,149 @@ def _hide_top():
         top.hide_if_allowed()
 
 
+def _done_today():
+    """Answers given today (my Anki day) on this deck's cards: the line starts where I left off, however
+    many times I sit down."""
+    try:
+        from anki.utils import ids2str
+        col = mw.col
+        dids = ids2str(col.decks.deck_and_child_ids(col.decks.get_current_id()))
+        since = (int(col.sched.day_cutoff) - 86400) * 1000
+        return int(col.db.scalar("select count() from revlog r join cards c on c.id = r.cid where r.id > ? and r.ease > 0 "
+                                 "and (c.did in %s or c.odid in %s)" % (dids, dids), since) or 0)
+    except Exception:
+        return 0
+
+
+# Anki's two bars float over the card's page while the review is quiet: the page is the whole window, so
+# the line is its top edge and a Pip comes up from its foot. They are Anki's own widgets, taken out of its
+# layout and put back as they were; the top one is shown and put away at Anki's own moments.
+def _bars():
+    return getattr(mw, "toolbarWeb", None), getattr(mw, "bottomWeb", None)
+
+
+def _host():
+    return getattr(getattr(mw, "form", None), "centralwidget", None)
+
+
+def _top_patch(top):
+    """Anki's hide and show of the top bar, with the widget itself gone and back while it floats."""
+    if getattr(top, "_dc_quiet", False):
+        return
+    from aqt.qt import QWidget
+    kind = type(top)
+
+    def hide():
+        kind.hide(top)
+        if _Run.top is not None:
+            QWidget.setVisible(top, False)
+
+    def show():
+        kind.show(top)
+        QWidget.setVisible(top, True)
+        if _Run.top is not None:
+            top.raise_()
+    top.hide, top.show, top._dc_quiet = hide, show, True
+
+
+def _watch():
+    if _Run.watch is None:
+        from aqt.qt import QEvent, QObject
+
+        class Watch(QObject):
+            def eventFilter(self, obj, evt):
+                if evt.type() == QEvent.Type.Resize and (_Run.top is not None or _Run.low is not None):
+                    _place()
+                return False
+        _Run.watch = Watch(mw)
+        for w in (_host(),) + _bars():
+            if w is not None:
+                w.installEventFilter(_Run.watch)
+
+
+def _low_wanted():
+    host = _host()
+    try:
+        if mw.pm.hide_bottom_bar():
+            return False  # Anki folds its bottom bar away itself: left to it
+    except Exception:
+        pass
+    return host is not None and quiet.bar_width(host.width()) is not None
+
+
+def _float():
+    """The bars out of Anki's layout (each once), and where they stand."""
+    top, bottom = _bars()
+    host, lay = _host(), getattr(mw, "mainLayout", None)
+    if host is None or lay is None or top is None or bottom is None:
+        return
+    _watch()
+    if _Run.top is None and lay.indexOf(top) >= 0:
+        _top_patch(top)
+        _Run.top = lay.indexOf(top)
+        lay.removeWidget(top)
+        if getattr(top, "hidden", False):
+            top.hide()
+    want = _low_wanted()
+    if want and _Run.low is None and lay.indexOf(bottom) >= 0:
+        _Run.low = lay.indexOf(bottom)
+        lay.removeWidget(bottom)
+    elif not want and _Run.low is not None:
+        lay.insertWidget(_Run.low, bottom)
+        _Run.low = None
+    _place()
+
+
+def _place():
+    if _Run.placing:
+        return
+    _Run.placing = True
+    try:
+        from aqt.qt import QRect
+        top, bottom = _bars()
+        host = _host()
+        wide, tall = host.width(), host.height()
+        if _Run.top is not None:
+            at = QRect(0, 0, wide, top.height())
+            if top.geometry() != at:
+                top.setGeometry(at)
+            top.raise_()
+        if _Run.low is not None:
+            w = quiet.bar_width(wide) or wide
+            at = QRect((wide - w) // 2, tall - bottom.height(), w, bottom.height())
+            if bottom.geometry() != at:
+                bottom.setGeometry(at)
+            bottom.raise_()
+            if _Run.top is not None and top.isVisible():
+                top.raise_()
+    except Exception:
+        oops()
+    finally:
+        _Run.placing = False
+
+
+def _land():
+    """The bars back in Anki's layout, where they stood."""
+    top, bottom = _bars()
+    lay = getattr(mw, "mainLayout", None)
+    low, _Run.low = _Run.low, None
+    was, _Run.top = _Run.top, None
+    if lay is None:
+        return
+    if low is not None and bottom is not None:
+        lay.insertWidget(low, bottom)
+    if was is not None and top is not None:
+        from aqt.qt import QWidget
+        lay.insertWidget(was, top)
+        QWidget.setVisible(top, True)
+
+
+def _pad():
+    """How much of the card's foot the floating answers cover."""
+    bottom = _bars()[1]
+    return int(bottom.height()) if _Run.low is not None and bottom is not None else 0
+
+
 def _draw():
     """The quiet look, as things stand (run at every question and answer: each part is put once)."""
     bottom, web = _bottom(), getattr(mw.reviewer, "web", None)
@@ -113,6 +260,7 @@ def _draw():
     if not _Run.on:
         _Run.on = True
         _hide_top()  # switched on mid-review: now, not at the pointer's next move
+    _float()
     if bottom is not None:
         bottom.eval(quiet.bar_js(True, _accent()))
     if web is not None and bottom is not None:
@@ -132,7 +280,7 @@ def _draw():
         web.eval(quiet.card_js(quiet.progress(_Run.done, left) if left is not None else 0.0, _accent(),
                                counts=got[1] if got else None, at=got[0] if got else None,
                                mode=quiet.counts_mode(cfg().get("quiet_counts")), names=[_t(n) for n in quiet.COUNT_NAMES],
-                               clock=_clock()))
+                               clock=_clock(), pad=_pad()))
 
 
 def _undo():
@@ -141,6 +289,7 @@ def _undo():
     if not was:
         return
     try:
+        _land()
         top, bottom = _top(), _bottom()
         if top is not None and mw.state == "review":
             top.show()  # the switch went off mid-review; leaving the review, Anki shows it itself
@@ -166,7 +315,7 @@ def apply(*_args):
 
 def on_state(new, old):
     if new == "review" and old != "review":
-        _Run.done = 0
+        _Run.done = _done_today()
     apply()
 
 

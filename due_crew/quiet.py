@@ -4,8 +4,9 @@ A switch, off by default (Settings › Study). On, while I review: Anki's top ba
 means (it comes back when the pointer leaves the card for the window's edge, as its "hide the top bar"
 setting does); the bottom bar loses its ground, and its answer buttons are plain words, each with its
 interval in brackets beside it, the one Anki would press on Space marked; Edit, More and the counts are
-there when the pointer is over the bar; and one thin line across the top of the card's page says how far
-through this sitting I am. What's left (Anki's three counts: new, learning, to review) has one of two
+there when the pointer is over the bar (Anki's counts are not: they have their home below); and one thin
+line across the very top says how far through today's cards in this deck I am. Both of Anki's bars float
+over the card's page while it's on (quiet_flow): the line is the window's top edge, and a Pip comes up from its foot. What's left (Anki's three counts: new, learning, to review) has one of two
 homes, mine to choose (`quiet_counts`): a small glass pill at the bottom left, opposite the Pips; or
 the line itself, cut in what's done and what's left of each, with the numbers only when I point at it. The card itself is never touched: its template, its fonts,
 its layout are its own. Pips come up from the corner as they always do.
@@ -33,8 +34,7 @@ body.dc-quiet #middle .nobold { position: static !important; display: inline !im
   font-weight: 400 !important; opacity: .75; color: inherit !important; }
 body.dc-quiet #middle .nobold::before { content: "("; }
 body.dc-quiet #middle .nobold::after { content: ")"; }
-body.dc-quiet #middle .stattxt { opacity: 0; transition: opacity .15s; }
-body.dc-quiet:hover #middle .stattxt { opacity: 1; }
+body.dc-quiet #middle .stattxt { display: none !important; }
 """
 
 
@@ -69,12 +69,23 @@ COUNT_INK = (("#2563eb", "#93c5fd"), ("#dc2626", "#f87171"), ("#16a34a", "#4ade8
 COUNT_NAMES = (_later("New"), _later("Learning"), _later("To review"))  # said with _t where shown
 
 
+# the answers floating over the card's foot: how wide, with a corner each side left to the Pips
+BAR_WIDE, BAR_NARROW, CORNER = 720, 440, 200
+
+
+def bar_width(window):
+    """How wide the floating answers are in a window this wide; None when it's too narrow to leave the
+    corners free (then the bar stands under the card, as Anki has it)."""
+    window = int(window or 0)
+    return min(BAR_WIDE, window - 2 * CORNER) if window >= BAR_NARROW + 2 * CORNER else None
+
+
 def counts_mode(value):
     return value if value in COUNTS else COUNTS[0]
 
 
 _CARD_JS = r"""
-(function (F, A, C, AT, MODE, INK, NAMES, CLOCK) {
+(function (F, A, C, AT, MODE, INK, NAMES, CLOCK, PAD) {
   var night = /night/i.test(document.body.className) || document.documentElement.classList.contains('night-mode') ? 1 : 0;
   function el(id, css) {
     var e = document.getElementById(id);
@@ -94,13 +105,21 @@ _CARD_JS = r"""
     into.appendChild(i);
   }
   F = Math.max(0, Math.min(1, F));
+  // the answers float over the foot of this page (PAD, their height): the card can scroll clear of them, and
+  // a Pip's bubble stands above them (cards.py reads --dc-quiet-lift)
+  var pad = document.getElementById('dc-quiet-pad');
+  if (PAD > 0) {
+    if (!pad) { pad = document.createElement('div'); pad.id = 'dc-quiet-pad'; pad.setAttribute('aria-hidden', 'true'); document.body.appendChild(pad); }
+    pad.style.cssText = 'height:' + PAD + 'px;pointer-events:none;';
+    document.documentElement.style.setProperty('--dc-quiet-lift', PAD + 'px');
+  } else { if (pad) { pad.remove(); } document.documentElement.style.removeProperty('--dc-quiet-lift'); }
   if (window.dcQuietTick) { clearInterval(window.dcQuietTick); window.dcQuietTick = null; }
   var left = C ? C[0] + C[1] + C[2] : 0, cut = MODE === 'line' && C && left > 0 && !CLOCK;
   // the line: how far through, or (cut) what's done and what's left of each
   var line = el('dc-quiet-line', 'position:fixed;left:0;top:0;right:0;z-index:2147483000;display:flex;height:' + (cut ? 4 : 3) + 'px;'
     + 'pointer-events:' + (cut ? 'auto;padding-bottom:5px;' : 'none;') + (cut ? 'gap:2px;' : ''));
   if (cut) {
-    bit(line, F, night ? '#aaaaaa' : '#777777', 0.35);
+    bit(line, F, night ? '#aaaaaa' : '#777777', 0.5);
     for (var k = 0; k < 3; k++) { if (C[k] > 0) { bit(line, (1 - F) * C[k] / left, INK[k][night], 1); } }
     line.firstChild.style.flex = '1 1 auto';  // the gaps come out of what's done
     var say = el('dc-quiet-nums', 'position:fixed;right:10px;top:9px;z-index:2147483000;display:none;gap:9px;padding:2px 9px;border-radius:8px;'
@@ -134,7 +153,7 @@ _CARD_JS = r"""
     bit(line, F, A[night], 1);
   }
   // the pill: the three counts on glass, bottom left, opposite the Pips; it takes no clicks
-  if (MODE === 'pill' && C) {
+  if ((MODE === 'pill' || CLOCK) && C) {
     var pill = el('dc-quiet-pill', 'position:fixed;left:12px;bottom:12px;z-index:2147482999;display:flex;gap:9px;padding:4px 12px;border-radius:999px;'
       + 'font:12.5px system-ui,-apple-system,"Segoe UI",sans-serif;font-variant-numeric:tabular-nums;pointer-events:none;'
       + 'background:' + (night ? 'rgba(52,52,52,.55)' : 'rgba(255,255,255,.6)') + ';'
@@ -147,21 +166,23 @@ _CARD_JS = r"""
 """
 
 CARD_OFF = ("(function(){if(window.dcQuietTick){clearInterval(window.dcQuietTick);window.dcQuietTick=null;}"
-            "['dc-quiet-line','dc-quiet-nums','dc-quiet-pill'].forEach(function(i){var e=document.getElementById(i);if(e){e.remove();}});})();")
+            "document.documentElement.style.removeProperty('--dc-quiet-lift');"
+            "['dc-quiet-line','dc-quiet-nums','dc-quiet-pill','dc-quiet-pad'].forEach(function(i){var e=document.getElementById(i);if(e){e.remove();}});})();")
 
 
-def card_js(frac, accent=("#2e7d32", "#7cc47f"), counts=None, at=None, mode="pill", names=COUNT_NAMES, clock=None):
+def card_js(frac, accent=("#2e7d32", "#7cc47f"), counts=None, at=None, mode="pill", names=COUNT_NAMES, clock=None, pad=0):
     """The card's page: the line across its top, and the pill (decoration: neither sends anything; the
     pill takes no clicks, the line only a hover). frac None takes them off. counts: (new, learning, to
     review) left, or None when Anki isn't showing them: then the line is plain and there's no pill.
     names: the three counts' names, as said here. clock: a Fifteen is running: {end: when its round (or
     break) ends, in ms since 1970; total: its length in seconds; brk; say: "{n} min left" as said here}:
-    then the line is its clock, and what's left stays on the pill (or is asked of Anki's own bar)."""
+    then the line is its clock, and what's left is on the pill whichever home I chose. pad: the height of
+    the answers floating over the page's foot, in px (0: they stand under it, as Anki has them)."""
     if frac is None:
         return CARD_OFF
     counts = [max(0, int(n)) for n in counts[:3]] if counts is not None and len(counts) >= 3 else None
     args = [float(frac), list(accent), counts, at if at in (0, 1, 2) else None, counts_mode(mode),
             [list(c) for c in COUNT_INK], [str(n) for n in names][:3],
             ({"end": int(clock["end"]), "total": float(clock.get("total") or 0), "brk": bool(clock.get("brk")),
-              "say": str(clock.get("say") or "{n}")} if clock else None)]
+              "say": str(clock.get("say") or "{n}")} if clock else None), max(0, int(pad or 0))]
     return _CARD_JS.replace("__ARGS__", ", ".join(json.dumps(a) for a in args))

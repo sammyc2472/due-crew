@@ -523,9 +523,9 @@ _FLOAT_JS = """(function () {
   // 3.9.12 (the maintainer: "add a tip come up with your pip on the bottom left like how the friends who know it pop up
   // on the right"): what's mine (my tip, the way to add one) peeks in from the left with my own Pip
   var left = !!(peek && peek.side === 'left');
-  var box = peek ? el('div', 'position:fixed;' + (left ? 'left' : 'right') + ':16px;bottom:' + (withPip ? '0' : '14px') + ';display:flex;' +
+  var box = peek ? el('div', 'position:fixed;' + (left ? 'left' : 'right') + ':16px;bottom:' + (withPip ? '0' : 'calc(14px + var(--dc-quiet-lift, 0px))') + ';display:flex;' +
       (left ? 'flex-direction:row-reverse;' : '') + 'align-items:flex-end;gap:8px;z-index:60;' + font)
-    : el('div', 'position:fixed;right:12px;bottom:12px;max-width:260px;box-sizing:border-box;display:grid;gap:6px;padding:9px 12px;' +
+    : el('div', 'position:fixed;right:12px;bottom:calc(12px + var(--dc-quiet-lift, 0px));max-width:260px;box-sizing:border-box;display:grid;gap:6px;padding:9px 12px;' +
       'border-radius:12px;' + card + font + 'z-index:60;');
   box.id = 'dc-knows-card';
   // 3.9.0: a tip's, an ask's or a plan note's words wait for Show, so
@@ -596,7 +596,7 @@ _FLOAT_JS = """(function () {
     // because it is folded"): the note is clipped to its shape and its shadow is its holder's, which follows the cut
     var edge = note ? 'position:relative;border:1px solid ' + tint + ';background:color-mix(in srgb, ' + tint + ' 13%, ' + c.bg + ');box-shadow:none;' +
       'clip-path:polygon(0 0, calc(100% - 14px) 0, 100% 14px, 100% 100%, 0 100%);' : '';
-    var lift = 'margin-bottom:' + (withPip ? '26px' : '0') + ';';
+    var lift = 'margin-bottom:' + (withPip ? 'max(26px, var(--dc-quiet-lift, 0px))' : '0') + ';';
     bub = el('div', (note ? '' : lift) + 'max-width:220px;display:grid;gap:4px;padding:8px 11px;' +
       'border-radius:' + (note ? '4px' : withPip ? (left ? '12px 12px 12px 4px' : '12px 12px 4px 12px') : '12px') + ';transform-origin:' + (left ? '0' : '100%') + ' 100%;' + card + edge);
     if (note) {

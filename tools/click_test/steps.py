@@ -1258,6 +1258,15 @@ class Run:
         self.check("quiet: what's left is Anki's three counts on a pill, bottom left, the card's own underlined; it takes no clicks",
                    pill.get("n") == anki() and pill.get("pe") == "none" and pill.get("l", 99) <= 16 and pill.get("b", 99) <= 16
                    and pill.get("u", [""] * 3)[mw.reviewer._v3.counts()[0]] == "underline", {"pill": pill, "anki": anki()})
+        host, low = mw.form.centralwidget, mw.bottomWeb
+        lift = yield has(mw.reviewer.web, "getComputedStyle(document.documentElement).getPropertyValue('--dc-quiet-lift').trim()"
+                                          " + '|' + (document.getElementById('dc-quiet-pad') || {offsetHeight: 0}).offsetHeight")
+        self.check("quiet: the card's page is the whole window, the answers float over the middle of its foot (corners left to the Pips), "
+                   "and the page leaves them room",
+                   mw.web.geometry() == host.rect() and mw.mainLayout.indexOf(low) < 0 and mw.mainLayout.indexOf(mw.toolbarWeb) < 0
+                   and low.x() >= 200 and low.geometry().bottom() == host.rect().bottom() and not mw.toolbarWeb.isVisible()
+                   and lift == "%dpx|%d" % (low.height(), low.height()),
+                   {"web": mw.web.geometry(), "low": low.geometry(), "lift": lift})
         yield from self.snap("54-quiet-question")
         probe.step = "quiet: Anki's own buttons still answer"
         cid = mw.reviewer.card.id
@@ -1318,11 +1327,12 @@ class Run:
         for w in inner:
             QApplication.sendEvent(w, _QEvent(_QEvent.Type.Leave))  # the pointer leaves the card for the window's edge
         yield self.r.pause(200)
-        back = not away()
+        back = not away() and mw.toolbarWeb.isVisible()
         for w in inner:
             QApplication.sendEvent(w, _QEvent(_QEvent.Type.Enter))
         yield self.r.until(lambda: away(), 6, "the top bar to go again")
         self.check("quiet: the pointer leaving the card brings Anki's bar back, and coming back puts it away (Anki's own way)", back)
+        self.check("quiet: put away, the floating top bar is gone from over the card", not mw.toolbarWeb.isVisible())
         probe.step = "quiet: the held key"
         yield self.r.do(lambda: (mw.activateWindow(), mw.web.setFocus()))
         yield self.r.pause(100)
@@ -1364,6 +1374,9 @@ class Run:
         yield from self.wait_board("the board after a quiet review")
         gone = yield self.js("!document.getElementById('dc-quiet-line') && !document.getElementById('dc-quiet-pill')")
         self.check("quiet: as the review ends, the top bar is back and nothing of the quiet screen is left on the page", not away() and gone)
+        self.check("quiet: and both bars stand in Anki's layout as they did, top, page, bottom",
+                   [mw.mainLayout.indexOf(w) for w in (mw.toolbarWeb, mw.web, mw.bottomWeb)] == [0, 1, 2] and mw.toolbarWeb.isVisible(),
+                   [mw.mainLayout.indexOf(w) for w in (mw.toolbarWeb, mw.web, mw.bottomWeb)])
         c = app.cfg()
         for k in ("quiet", "quiet_counts", "hold_keys"):
             c.pop(k, None)

@@ -1904,7 +1904,18 @@ def test_quiet_review_v3113():
           and "pointer-events:none" in quiet._CARD_JS and "backdrop-filter" in quiet._CARD_JS)
     timed = quiet.card_js(0.25, counts=(20, 0, 27), mode="line", clock={"end": 1700000000000, "total": 900, "brk": False, "say": "{n} min left"})
     check("quiet: a Fifteen makes the line its clock (when it ends, how long it is, the minutes said), and no clock, none",
-          '"end": 1700000000000' in timed and '"total": 900.0' in timed and '"say": "{n} min left"' in timed and plain.rstrip().endswith("null);"))
+          '"end": 1700000000000' in timed and '"total": 900.0' in timed and '"say": "{n} min left"' in timed and plain.rstrip().endswith("null, 0);"))
+    check("quiet: the answers float over the middle of the card's foot only where a corner each side stays free for the Pips; "
+          "the page leaves them room and a Pip's bubble stands above them",
+          quiet.bar_width(839) is None and quiet.bar_width(840) == 440 and quiet.bar_width(1000) == 600 and quiet.bar_width(3000) == 720
+          and quiet.card_js(0.5, pad=52).rstrip().endswith("null, 52);") and "--dc-quiet-lift" in quiet._CARD_JS
+          and "dc-quiet-pad" in quiet.CARD_OFF and "--dc-quiet-lift" in quiet.CARD_OFF
+          and "var(--dc-quiet-lift, 0px)" in open(os.path.join(REPO, "due_crew", "cards.py")).read())
+    flow = open(os.path.join(REPO, "due_crew", "quiet_flow.py")).read()
+    check("quiet: Anki's own counts are not on its bar, hover or no (they have their home); in a Fifteen that home is the pill; "
+          "and the line's left end is today's answers in this deck, not this sitting's",
+          ".stattxt { display: none" in quiet.BAR_CSS and "(MODE === 'pill' || CLOCK) && C" in quiet._CARD_JS
+          and "_Run.done = _done_today()" in flow and "day_cutoff" in flow and "lay.insertWidget(was, top)" in flow)
     good = quiet.ground_js("rgb(255, 255, 255)")
     check("quiet: the bar takes the card's ground only when it's a colour the page computed",
           "rgb(255, 255, 255)" in good and all('""' in quiet.ground_js(bad) for bad in
