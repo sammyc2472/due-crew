@@ -892,7 +892,7 @@ def test_wrapped_flow_v390():
     js = open(os.path.join(REPO, "site", "public", "cards.js"), encoding="utf-8").read()
     check("the year card can carry Pip (Wrapped's picture), and cards.js draws it the same",
           any(o[0] == "sev" for o in ops) and not any(o[0] == "sev" for o in S.draw("year", "story", dict(d, sev=False), {}, "light", lambda s, px, w: 1)[2])
-          and "if (d.sev) { const img = await sevImg(pal.g); if (img) c.drawImage(img, W - P - YEAR_SEV, 446 - YEAR_SEV * SEV_FEET, YEAR_SEV, YEAR_SEV); }" in js
+          and "if (d.sev) { const img = await sevImg(d.pip || pal.g); if (img) c.drawImage(img, W - P - YEAR_SEV, 446 - YEAR_SEV * SEV_FEET, YEAR_SEV, YEAR_SEV); }" in js
           and "YEAR_SEV = 220" in js and S.YEAR_SEV == 220)
 
 

@@ -1400,7 +1400,7 @@ class Run:
                    "middle of its foot, a corner each side left free; the page draws the bar's strip edge to edge in the card's colour, "
                    "under where a Pip stands, and leaves the answers room",
                    mw.web.geometry() == host.rect() and mw.mainLayout.indexOf(low) < 0 and mw.mainLayout.indexOf(mw.toolbarWeb) < 0
-                   and low.x() == 200 and low.geometry().bottom() == host.rect().bottom() and not mw.toolbarWeb.isVisible()
+                   and low.x() == 110 and low.geometry().right() == host.width() - 201 and low.geometry().bottom() == host.rect().bottom() and not mw.toolbarWeb.isVisible()
                    and lift == "%dpx|%d" % (low.height() + 14, low.height())
                    and foot == "rgb(209, 207, 206)|true|%d|true|50" % low.height(),
                    {"web": mw.web.geometry(), "low": low.geometry(), "lift": lift, "foot": foot})
@@ -1421,10 +1421,19 @@ class Run:
         asked_at = yield has(bottom, spot % "'ansbut'")
         yield self.js("(function(){var b=document.getElementById('ansbut');if(b){b.click();return 1}return 0})()", bottom)
         yield self.r.until(lambda: mw.reviewer.state == "answer" and self.anki_idle(), 10, "the answer")
-        yield self.r.pause(150)
+        yield self.r.pause(700)  # (past the bar's own balance, which runs again 400 ms on: it used to take the row back to the middle)
         good_at = yield has(bottom, spot % "'defease'")
         self.check("quiet: Good stands exactly where Show Answer stood, its line in the same place on the screen",
                    bool(asked_at) and asked_at == good_at, {"show answer": asked_at, "good": good_at})
+        # with long intervals, as an old deck has them: the row is wider, and still Good is on the spot
+        yield self.js("(function(){[].forEach.call(document.querySelectorAll('#middle .nobold'),function(n){n.textContent='12.5mo'});"
+                      "window.dcQuietFit();return 1})()", bottom)
+        yield self.js("window.dcBarBalance&&window.dcBarBalance();1", bottom)
+        yield self.r.pause(600)
+        long_at = yield has(bottom, spot % "'defease'")
+        edge = yield has(bottom, "Math.round(document.querySelector('#middle table').getBoundingClientRect().left)")
+        self.check("quiet: with long intervals the row is wider and Good is still on the spot, the row inside the bar",
+                   long_at == asked_at and int(edge or -1) >= 2, {"show answer": asked_at, "good": long_at, "row starts": edge})
         look = yield has(bottom, "(function(){var b=document.querySelector('#middle button[data-ease=\"3\"]');if(!b){return ''}"
                                  "var s=getComputedStyle(b);return [s.borderTopWidth,s.backgroundColor,b.id].join('|')})()")
         self.check("quiet: the answers are plain words, Anki's own buttons underneath", str(look).startswith("0px|rgba(0, 0, 0, 0)"), look)

@@ -1913,6 +1913,9 @@ def test_quiet_review_v3113():
     check("quiet: the answers float over the middle of the card's foot only where a corner each side stays free for the Pips; "
           "the page leaves them room and a Pip's bubble stands above them",
           quiet.bar_width(839) is None and quiet.bar_width(840) == 440 and quiet.bar_width(1000) == 600 and quiet.bar_width(3000) == 2600
+          and quiet.bar_box(839) is None and quiet.bar_box(1000) == (110, 690, 90) and "--dc-quiet-inset" in quiet.BAR_CSS
+          and "ResizeObserver" in quiet._ANCHOR_JS
+          and "if (window.dcQuietFit) { window.dcQuietFit(); }" in open(os.path.join(REPO, "due_crew", "bar_balance.js")).read()
           and "dc-quiet-foot" in quiet._CARD_JS and "background-color:var(--dc-quiet-ground" in quiet._CARD_JS
           and "__FIND__" not in quiet.card_js(0.5, pad=52) and "document.documentElement,document.getElementById('qa')" in quiet.GROUND_FIND
           and "pycmd" not in quiet.GROUND_FIND and "page.evalWithCallback(quiet.GROUND_FIND, ground)" in open(os.path.join(REPO, "due_crew", "quiet_flow.py")).read() and "dc-quiet-foot" in quiet.CARD_OFF
@@ -2094,3 +2097,23 @@ def test_asks_land_v3113():
           and "SELECT 1 FROM notes WHERE guid = ? LIMIT 1" in csrc and "cards.asked_dot()" in srcs.due_src("rooms.py")
           and "_crew_cards.asked_dot()" in srcs.glue_src() and "cards.asked_dot()" in srcs.due_src("together.py")
           and "if not from_card_page:  # the top bar's dot" in csrc)
+
+
+def test_share_picture_pip_colour_v3113():
+    """3.11.3: Pip on a picture I share is my own colour, not the card's green."""
+    from due_crew import sharecard as S
+    measure = lambda s, px, weight: len(s) * px * 0.5  # noqa: E731
+    days = {"2026-10-12": (80, 20 * 60000), "2026-10-13": (60, 15 * 60000), "2026-10-14": (60, 20 * 60000)}
+    wk = S.week(days, "2026-10-14", False, {}, 4, 2, sev=True)
+    pips = lambda ops: [o[5] for o in ops if o[0] == "sev"]  # noqa: E731
+    mine = pips(S.draw("week", "story", dict(wk, pip="#1e5fb4"), {}, "light", measure)[2])
+    check("a picture's Pip wears the colour it's given; none given, or one that isn't a colour, the card's green",
+          mine == ["#1e5fb4"] and pips(S.draw("week", "story", wk, {}, "light", measure)[2]) == [S.LOOKS["light"]["g"]]
+          and pips(S.draw("week", "story", dict(wk, pip="url(x)"), {}, "dark", measure)[2]) == [S.LOOKS["dark"]["g"]], mine)
+    check("the window that paints it gives it my accent, in the card's look; the site's twin takes one the same way",
+          'pip=accent_pair(cfg().get("accent"))[1 if look == "dark" else 0]' in open(os.path.join(REPO, "due_crew", "ui", "share_card_dialog.py")).read()
+          and "sevImg(d.pip || pal.g" in open(os.path.join(REPO, "site", "public", "cards.js")).read()
+          and "sevImg(pal.g" not in open(os.path.join(REPO, "site", "public", "cards.js")).read()
+          and "sevImg(pip || pal.g)" in open(os.path.join(REPO, "site", "public", "cards.js")).read()
+          and open(os.path.join(REPO, "site", "public", "cards.js")).read().count(", pal, d.pip);") == 2)
+

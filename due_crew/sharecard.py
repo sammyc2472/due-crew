@@ -271,6 +271,9 @@ def draw(kind, size, d, on, look, measure):
         size = "story"
     W, H = SIZES[size]
     o = _Ops(measure, LOOKS[look])
+    # 3.11.3: Pip on a picture is its person's own colour (d["pip"], from whoever draws it); the card's green otherwise
+    pip = d.get("pip") if isinstance(d, dict) else None
+    o.pip = pip if isinstance(pip, str) and len(pip) in (4, 7) and pip.startswith("#") else o.pal["g"]
     {"today": _week, "week": _week, "year": _year, "alltime": _alltime, "plan": _plan}[kind](o, W, H, size, d, on)
     return W, H, o.ops
 
@@ -355,7 +358,7 @@ def _hop(o, hp):
         return
     for x, y in hp["dots"]:
         o.dot(x, y, hp["r"], o.pal["g"])
-    o.sev("hop", *hp["sev"], o.pal["g"])
+    o.sev("hop", *hp["sev"], o.pip)
 
 
 def _week(o, W, H, size, d, on):
@@ -430,7 +433,7 @@ def _year(o, W, H, size, d, on):
     o.text(_plural(d["studied"], "day"), P, 380, 132, pal["ink"], 700)
     o.text(f"studied, since {d['since']}" if d["since"] else f"studied in {d['year']}", P, 446, 38, pal["mut"])
     if d.get("sev"):  # 3.9.0: Pip hops at the right, its feet on the line under the days (cards.js the same)
-        o.sev("hop", W - P - YEAR_SEV, 446 - YEAR_SEV * SEV_FEET, YEAR_SEV, pal["g"])
+        o.sev("hop", W - P - YEAR_SEV, 446 - YEAR_SEV * SEV_FEET, YEAR_SEV, o.pip)
     w, cols, gap = W - 2 * P, d["cols"], 4
     s = (w - (cols - 1) * gap) / cols
     for i, c in enumerate(d["cells"]):
@@ -575,7 +578,7 @@ def _plan(o, W, H, size, d, on):
         for x, y in hp["dots"]:
             o.dot(x, y, hp["r"], pal["g"])
         cap = d["cap"] if "cap" in d else str(d.get("brow") or "Finished") == "Finished"  # the builder's says nothing: finished
-        o.sev("hop", *hp["sev"], pal["g"], ("gradcap",) if cap else ())
+        o.sev("hop", *hp["sev"], o.pip, ("gradcap",) if cap else ())
     o.eyebrow(str(d.get("brow") or "Finished"), P, 790, 30)
     s, z = o.fit(str(d.get("name") or ""), W - 2 * P, 96, 60, 700)
     o.text(s, P, 902, z, pal["ink"], 700)
