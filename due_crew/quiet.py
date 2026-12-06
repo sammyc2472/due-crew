@@ -28,7 +28,7 @@ body.dc-quiet #middle button { appearance: none; -webkit-appearance: none; backg
   border-bottom: 2px solid transparent !important; border-radius: 0 !important; box-shadow: none !important; min-width: 0 !important;
   margin: 0 8px !important; padding: 4px 2px !important; font-weight: 500; color: var(--fg-subtle, #68685f) !important; cursor: pointer; }
 body.dc-quiet #middle button:hover { color: var(--fg, #2b2b28) !important; }
-body.dc-quiet #middle button#defease, body.dc-quiet #middle button#ansbut { color: __ACC__ !important; font-weight: 700; border-bottom-color: __ACC__ !important; }
+body.dc-quiet #middle button#defease, body.dc-quiet #middle button#ansbut { border-bottom-color: currentColor !important; }
 body.dc-quiet #middle button:focus-visible { outline: 2px solid __ACC__ !important; outline-offset: 3px; }
 body.dc-quiet #middle .nobold { position: static !important; display: inline !important; margin: 0 0 0 5px !important; padding: 0 !important;
   font-weight: 400 !important; opacity: .75; color: inherit !important; }

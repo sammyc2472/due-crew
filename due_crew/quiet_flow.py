@@ -148,11 +148,23 @@ def _top_patch(top):
             QWidget.setVisible(top, False)
 
     def show():
+        if _Run.top is not None and _Run.low is not None and mw.state == "review" and _on_answers():
+            return  # the pointer went to the answers, not for the bar: it stays away, the card's top uncovered
         kind.show(top)
         QWidget.setVisible(top, True)
         if _Run.top is not None:
             top.raise_()
     top.hide, top.show, top._dc_quiet = hide, show, True
+
+
+def _on_answers():
+    """Whether the pointer is over the floating answers."""
+    try:
+        from aqt.qt import QCursor
+        bottom = _bars()[1]
+        return bottom.rect().contains(bottom.mapFromGlobal(QCursor.pos()))
+    except Exception:
+        return False
 
 
 def _watch():
@@ -245,6 +257,7 @@ def _land():
         from aqt.qt import QWidget
         lay.insertWidget(was, top)
         QWidget.setVisible(top, True)
+        type(top).show(top)  # Anki's own show: nothing of "put away" is left on its page
 
 
 def _pad():
@@ -264,9 +277,11 @@ def _draw():
     if bottom is not None:
         bottom.eval(quiet.bar_js(True, _accent()))
     if web is not None and bottom is not None:
-        # the card's own ground under the answers (asked of its page; set only when it changes)
+        # the card's own ground under the answers (asked of its page)
+        # (said again at every card: Anki loads the bar's page afresh after an edit or an undo, and it must
+        # never stand on Anki's own ground once it floats over the card)
         def ground(colour, bar=bottom):
-            if colour != _Run.ground and _Run.on:
+            if _Run.on:
                 _Run.ground = colour
                 try:
                     bar.eval(quiet.ground_js(colour))

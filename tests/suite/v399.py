@@ -1915,7 +1915,8 @@ def test_quiet_review_v3113():
     check("quiet: Anki's own counts are not on its bar, hover or no (they have their home); in a Fifteen that home is the pill; "
           "and the line's left end is today's answers in this deck, not this sitting's",
           ".stattxt { display: none" in quiet.BAR_CSS and "(MODE === 'pill' || CLOCK) && C" in quiet._CARD_JS
-          and "_Run.done = _done_today()" in flow and "day_cutoff" in flow and "lay.insertWidget(was, top)" in flow)
+          and "_Run.done = _done_today()" in flow and "day_cutoff" in flow and "lay.insertWidget(was, top)" in flow
+          and "_on_answers()" in flow and "if colour != _Run.ground" not in flow)
     good = quiet.ground_js("rgb(255, 255, 255)")
     check("quiet: the bar takes the card's ground only when it's a colour the page computed",
           "rgb(255, 255, 255)" in good and all('""' in quiet.ground_js(bad) for bad in
