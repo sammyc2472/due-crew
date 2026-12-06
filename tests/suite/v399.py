@@ -1907,7 +1907,9 @@ def test_quiet_review_v3113():
     check("quiet: the answers float over the middle of the card's foot only where a corner each side stays free for the Pips; "
           "the page leaves them room and a Pip's bubble stands above them",
           quiet.bar_width(839) is None and quiet.bar_width(840) == 440 and quiet.bar_width(1000) == 600 and quiet.bar_width(3000) == 2600
-          and "dc-quiet-foot" in quiet._CARD_JS and "background-color:inherit" in quiet._CARD_JS and "dc-quiet-foot" in quiet.CARD_OFF
+          and "dc-quiet-foot" in quiet._CARD_JS and "background-color:var(--dc-quiet-ground" in quiet._CARD_JS
+          and "__FIND__" not in quiet.card_js(0.5, pad=52) and "document.documentElement,document.getElementById('qa')" in quiet.GROUND_FIND
+          and "pycmd" not in quiet.GROUND_FIND and "ask = quiet.GROUND_FIND" in open(os.path.join(REPO, "due_crew", "quiet_flow.py")).read() and "dc-quiet-foot" in quiet.CARD_OFF
           and quiet.card_js(0.5, pad=52).rstrip().endswith("null, 52);") and "--dc-quiet-lift" in quiet._CARD_JS
           and "dc-quiet-pad" in quiet.CARD_OFF and "--dc-quiet-lift" in quiet.CARD_OFF
           and "var(--dc-quiet-lift, 0px)" in open(os.path.join(REPO, "due_crew", "cards.py")).read())

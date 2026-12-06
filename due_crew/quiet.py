@@ -7,8 +7,8 @@ loses its line and takes the card's own ground, its answer buttons plain words i
 interval in brackets and its own colour under the pointer; Edit and More are there when the pointer is
 over the bar; Anki's counts are not on it (they have their home below); and one thin line across the
 very top says how far through today's cards in this deck I am. The bar floats over the middle of the
-page's foot (quiet_flow) and the page draws the rest of its strip itself, edge to edge in the card's
-colour: it reads as one whole bar, and a Pip comes up from the window's foot in front of it. What's left (Anki's three counts: new, learning, to review) is the
+page's foot (quiet_flow) and the page draws the rest of its strip itself, edge to edge, solid, in the card's
+colour (GROUND_FIND): it reads as one whole bar, and a Pip comes up from the window's foot in front of it. What's left (Anki's three counts: new, learning, to review) is the
 line itself: cut in what's done (grey, at the left) and what's left of each, in Anki's colours, with the
 numbers when I point at it. (A pill for the counts was a second home, a choice in Settings: taken out.) The card itself is never touched: its template, its fonts,
 its layout are its own. Pips come up from the corner as they always do.
@@ -60,6 +60,17 @@ def bar_js(on, accent=("#2e7d32", "#7cc47f")):
             "s=document.getElementById('dc-quiet-css');if(!s){s=document.createElement('style');s.id='dc-quiet-css';document.head.appendChild(s);}"
             "var css=%s.replace(/__([A-Z0-9]+)__/g,function(m,k){return T[k]?T[k][n]:m;});if(s.textContent!==css){s.textContent=css;}"
             "document.body.classList.add('dc-quiet');})(%s);" % (json.dumps(BAR_CSS), json.dumps(ink)))
+
+
+# The card's own ground, as its page has it: the first of the page's body, its root, the card's holder
+# and the card that has a colour of its own (a note type may put it on any of them); none, and it's
+# Anki's. The page keeps it (--dc-quiet-ground: the strip it draws under the answers is that colour,
+# solid) and says it, for the bar.
+GROUND_FIND = ("(function(){var c='',e=[document.body,document.documentElement,document.getElementById('qa'),document.querySelector('.card')];"
+               "for(var i=0;i<e.length&&!c;i++){if(!e[i]){continue;}var g=getComputedStyle(e[i]).backgroundColor;"
+               "if(g&&g!=='transparent'&&!/,\\s*0\\)$/.test(g)){c=g;}}"
+               "if(c){document.documentElement.style.setProperty('--dc-quiet-ground',c);}"
+               "else{document.documentElement.style.removeProperty('--dc-quiet-ground');}return c;})()")
 
 
 def ground_js(colour):
@@ -123,12 +134,14 @@ _CARD_JS = r"""
     // middle, and a Pip comes up in front of it from the window's foot
     var foot = document.getElementById('dc-quiet-foot');
     if (!foot) { foot = document.createElement('div'); foot.id = 'dc-quiet-foot'; foot.setAttribute('aria-hidden', 'true'); document.body.appendChild(foot); }
-    foot.style.cssText = 'position:fixed;left:0;right:0;bottom:0;height:' + PAD + 'px;background-color:inherit;z-index:50;pointer-events:none;';
+    foot.style.cssText = 'position:fixed;left:0;right:0;bottom:0;height:' + PAD + 'px;background-color:var(--dc-quiet-ground, var(--canvas, #f5f5f5));z-index:50;pointer-events:none;';
+    __FIND__;
     document.documentElement.style.setProperty('--dc-quiet-lift', PAD + 'px');
   } else {
     if (pad) { pad.remove(); }
     var gone = document.getElementById('dc-quiet-foot'); if (gone) { gone.remove(); }
     document.documentElement.style.removeProperty('--dc-quiet-lift');
+    document.documentElement.style.removeProperty('--dc-quiet-ground');
   }
   if (window.dcQuietTick) { clearInterval(window.dcQuietTick); window.dcQuietTick = null; }
   var left = C ? C[0] + C[1] + C[2] : 0, cut = C && left > 0 && !CLOCK;
@@ -179,7 +192,7 @@ _CARD_JS = r"""
 """
 
 CARD_OFF = ("(function(){if(window.dcQuietTick){clearInterval(window.dcQuietTick);window.dcQuietTick=null;}"
-            "document.documentElement.style.removeProperty('--dc-quiet-lift');"
+            "document.documentElement.style.removeProperty('--dc-quiet-lift');document.documentElement.style.removeProperty('--dc-quiet-ground');"
             "['dc-quiet-line','dc-quiet-nums','dc-quiet-pad','dc-quiet-foot'].forEach(function(i){var e=document.getElementById(i);if(e){e.remove();}});})();")
 
 
@@ -198,4 +211,4 @@ def card_js(frac, accent=("#2e7d32", "#7cc47f"), counts=None, at=None, names=COU
             [list(c) for c in COUNT_INK], [str(n) for n in names][:3],
             ({"end": int(clock["end"]), "total": float(clock.get("total") or 0), "brk": bool(clock.get("brk")),
               "say": str(clock.get("say") or "{n}")} if clock else None), max(0, int(pad or 0))]
-    return _CARD_JS.replace("__ARGS__", ", ".join(json.dumps(a) for a in args))
+    return _CARD_JS.replace("__FIND__", GROUND_FIND).replace("__ARGS__", ", ".join(json.dumps(a) for a in args))

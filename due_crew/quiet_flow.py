@@ -364,7 +364,7 @@ def _draw():
                     bar.eval(quiet.ground_js(colour))
                 except Exception:
                     pass
-        ask = "getComputedStyle(document.body).backgroundColor"
+        ask = quiet.GROUND_FIND
         web.evalWithCallback(ask, ground)
 
         # and again once the card has settled: Anki puts the card's class on its page a moment after the
