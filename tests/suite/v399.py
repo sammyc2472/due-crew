@@ -1746,6 +1746,11 @@ def test_ask_window_v3113():
     is dragged by its top bar and opens where it was left."""
     from due_crew import cards
     from due_crew.app import _state
+    src = srcs.due_src("cards.py")
+    check("the ask and the chip read who knows a card the same way (the last sync's answer, or the morning's for one missed "
+          "today for the first time): one function, and neither reads the session's cards by itself",
+          src.count("card_info(card)") >= 3 and src.count('sess["cards_due"][guid]') == 1
+          and 'info = (client().session.get("cards") or {}).get(guid) or {}' not in src)
     check("same deck: the same name, or one inside the other, whatever the case; never two different decks",
           cards.same_deck("Big Deck::Cardio", "big deck") and cards.same_deck("Big Deck", "Big Deck::Renal")
           and cards.same_deck("A", "a") and not cards.same_deck("Big Deck", "Big Deck 2")

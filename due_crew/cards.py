@@ -792,6 +792,20 @@ def _accent():
         return ["#2e7d32", "#7cc47f"]
 
 
+def card_info(card):
+    """What my crew has on this card (who knows it, their tips), or None: the stuck cards' answer from the
+    last sync, or, for one missed today for the first time, the morning's answer for the cards due today
+    (3.9.0). One reading for the chip and the ask (3.11.3: the ask read the first alone, and listed nobody
+    under Knows this card on a card whose Pips had just said who does)."""
+    sess = client().session
+    guid = card.note().guid
+    info = (sess.get("cards") or {}).get(guid)
+    if info is None and guid in (sess.get("cards_due") or {}) and sess.get("due_day") == log_today(mw.col) \
+            and stuck_now(mw.col, card, mw.col.sched.day_cutoff):
+        info = sess["cards_due"][guid]
+    return info
+
+
 def on_answer(card, opened=False):
     """reviewer_did_show_answer: the chip, when this card is one I'm stuck on
     and someone knows it or left a tip. 3.9.0: the stuck cards' answer from
@@ -809,11 +823,7 @@ def on_answer(card, opened=False):
         asks.sort(key=lambda a: not a[3])  # 3.11.0: one sent to me first
         from .together import _today
         mine = any(f["guid"] == guid for f in clean_tricky(client().session.get("tricky"), _today()))
-        sess = client().session
-        info = (sess.get("cards") or {}).get(guid)
-        if info is None and guid in (sess.get("cards_due") or {}) and sess.get("due_day") == log_today(mw.col) \
-                and stuck_now(mw.col, card, mw.col.sched.day_cutoff):
-            info = sess["cards_due"][guid]  # 3.9.0: missed today for the first time, known since the morning
+        info = card_info(card)
         names, tips = names_by_uid(), local_tips(guid)
         pips = pips_by_uid(only=chip_people(info, tips, names, asks))
         from . import hooks as _hooks
@@ -1051,7 +1061,7 @@ def ask(card=None, to=None):
         return
     guid = card.note().guid
     names = names_by_uid()
-    info = (client().session.get("cards") or {}).get(guid) or {}
+    info = card_info(card) or {}
     who = [names[u][0].split(" ")[0] for u in info.get("knows") or [] if u in names]
     if who:
         lead = " " + (_t("{who} has it down.", who=who[0]) if len(who) == 1
