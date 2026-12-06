@@ -620,9 +620,9 @@ class FakeWorker:
             b = body or {}
             g, text = b.get("guid"), b.get("text")
             if not set(b) <= {"guid", "text"} or not isinstance(g, str) or not g or len(g) > 64 \
-                    or not isinstance(text, str) or len(text) > 80:
+                    or not isinstance(text, str) or len(text) > self.TIP_MAX:
                 raise Bad(400, "bad_hook")
-            text = " ".join(text.split())[:80]
+            text = " ".join(text.split())[:self.TIP_MAX]
             if not text:
                 self.tips.pop((g, me), None)
                 self.helped = {k for k in self.helped if not (k[0] == g and k[1] == me)}
@@ -856,6 +856,8 @@ class FakeWorker:
                "settingsAt": (self.settings.get(me) or {}).get("at") or ""}
         if self.takes_errs:
             out["errs"] = True  # 3.9.9: a sync may carry error counts
+        if getattr(self, "takes_tip_max", True):
+            out["tipMax"] = self.TIP_MAX  # 3.11.3: a tip may be a paragraph
         if getattr(self, "takes_ask_sq", True):
             out["askSq"] = True  # 3.11.3: an ask may name one squad of mine
         if getattr(self, "takes_ask_to", True):
@@ -916,6 +918,7 @@ class FakeWorker:
                 if to == me and frm in self.users and not self._muted_by(me, frm)]
 
     TRICKY_MAX = 12  # validate.ts (3.11.0; it was 3)
+    TIP_MAX = 400    # validate.ts (3.11.3): a tip on a card
 
     @staticmethod
     def _week_for(week, reader, squads=()):
@@ -1368,7 +1371,8 @@ class FakeWorker:
     def _cheer(self, me, to, body):
         if not set(body) <= {"emoji", "note", "luck", "guid", "doodle"} or not _is_emoji(body.get("emoji")):
             raise Bad(400, "bad_cheer")
-        if body.get("note") is not None and (not isinstance(body["note"], str) or len(body["note"]) > 80):
+        most = self.TIP_MAX if body.get("guid") else 80  # 3.11.3: a tip on a card may be a paragraph
+        if body.get("note") is not None and (not isinstance(body["note"], str) or len(body["note"]) > most):
             raise Bad(400, "bad_note")
         if "luck" in body and not isinstance(body["luck"], bool):
             raise Bad(400, "bad_luck")
@@ -1391,7 +1395,7 @@ class FakeWorker:
         self.cheers[(to, me)] = {"emoji": body["emoji"], "note": body.get("note"), "luck": body.get("luck") is True,
                                  "guid": body.get("guid"), "doodle": doodle, "at": _now(), "n": self._next_cheer()}
         if body.get("guid") and body.get("note"):  # 3.2: a tip with words stays on its card
-            self.tips[(body["guid"], me)] = {"text": " ".join(body["note"].split())[:80], "at": len(self.tips) + 1}
+            self.tips[(body["guid"], me)] = {"text": " ".join(body["note"].split())[:self.TIP_MAX], "at": len(self.tips) + 1}
             self._count("tips")
         # 3.0.1: a tip from someone the flag was shown to takes it down
         if body.get("guid") and (me, to) in self.friends and to in self.weeks:

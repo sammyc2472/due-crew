@@ -27,7 +27,7 @@ chip's place, its clicks and the requests in cards.py.
 import os
 
 from . import store
-from .backend.shapes import clean_note
+from .backend.shapes import TIP_MAX, clean_note
 from .words import t as _t
 
 KEEP = 3000            # hooks kept (the oldest go first)
@@ -65,7 +65,7 @@ def _one(guid):
 
 def get(guid):
     """My hook on this card, or ""."""
-    return clean_note(_one(guid).get("t"))
+    return clean_note(_one(guid).get("t"), TIP_MAX)
 
 
 def shared(guid):
@@ -74,14 +74,14 @@ def shared(guid):
     return bool(h.get("s", True)) if h else bool(_data().get("share", True))
 
 
-def put(guid, words, day, share=True):
+def put(guid, words, day, share=True, most=TIP_MAX):
     """Keep (or change) my hook on a card; no words takes it off. What it
     is now. What the server should have is noted in `out`: the words when
     it's shared, "" (take it down) when it was there and is now private or gone."""
     d = _data()
     by, g = d["by"], str(guid)
     was = _one(g)
-    text = clean_note(words)
+    text = clean_note(words, most)  # most: as long as the server it is shared to takes (api.tip_max)
     if text:
         by[g] = {"t": text, "at": str(day or ""), "s": bool(share), "up": bool(was.get("up"))}
         d["share"] = bool(share)

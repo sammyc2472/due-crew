@@ -45,7 +45,9 @@ def _play_cheers():
     else:
         text = f"{' '.join(list(dict.fromkeys(emojis))[:3])} " + _t("{who} sent cheers", who=board.and_more(names))
     back = (cheers[0]["from"], cheers[0]["emoji"]) if len(cheers) == 1 else None
-    notes = [ch["note"] if len(cheers) == 1 else f"{ch['name']}: {ch['note']}"
+    # 3.11.3: a tip may be a paragraph: the banner says its start (the card has all of it, when it comes up)
+    short = lambda n: n if len(n) <= 120 else n[:117].rstrip() + "\u2026"  # noqa: E731
+    notes = [short(ch["note"]) if len(cheers) == 1 else f"{ch['name']}: {short(ch['note'])}"
              for ch in cheers if ch.get("note")]
     today = _state["labels"][0] if _state["labels"] else None
     try:

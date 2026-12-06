@@ -57,6 +57,7 @@ def _exam_value(iso, today_label):
 
 
 NOTE_MAX = 80
+TIP_MAX = 400  # 3.11.3: a tip on a card: a paragraph, one run of words (validate.ts TIP_MAX)
 
 
 def printable(ch):

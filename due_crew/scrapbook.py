@@ -78,7 +78,7 @@ def clean_one(x):
         out["w"] = x.get("w") if x.get("w") in WHATS else ""
         return out if out["head"] else None
     out["from"], out["name"] = str(x.get("from") or "")[:64], _text(x.get("name") or "?", 60)
-    out["n"] = clean_note(x.get("n"))
+    out["n"] = clean_note(x.get("n"), 400)  # 3.11.3: a tip kept here may be a paragraph
     if k == "pz":
         d = clean_doodle(x.get("d"))
         if not d:

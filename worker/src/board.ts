@@ -217,6 +217,7 @@ export async function board(req: Request, s: Session, env: Env): Promise<Respons
     friends, cheers, cheersAt, knocks: await listKnocks(env, s.uid),
     notice: await N.forBoard(env, me.client_version ?? null),  // 3.2.1
     settingsAt: me.sat || "",  // 3.7.1: an add-on pulls a save it hasn't seen
+    tipMax: V.TIP_MAX,  // 3.11.3: a tip may be this long; an add-on writes longer than a line only after it reads this
     askSq: true,  // 3.11.3: an ask may name one squad of mine; an add-on sends one only after it reads this
     askTo: V.TRICKY_MAX,  // 3.11.0: an ask may name who it's for, and this many stay open; an add-on asks one person only after it reads this
     errs: true,  // 3.9.9: a sync may carry error counts (field.ts); an add-on sends none till it reads this

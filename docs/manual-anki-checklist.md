@@ -1051,6 +1051,11 @@ Two Ankis, two accounts in each other's crew, sharing a deck. The Worker deploye
 - [ ] Drag the panel by its top bar: it follows, and stops at the window's edges. Close it, ask again: it opens where you left it. Make Anki's window small: the panel stays inside it.
 - [ ] Type 1, 2, space in the box: the card doesn't answer. Esc closes it and space shows the answer again.
 - [ ] Click a knower's Pip on a card's answer side: the ask opens with them picked.
+- [ ] More → "Due Crew: add a tip…": a panel, not a window. Write a few sentences (up to 400 characters), Enter: saved. Open it again: it's all there, with Take it off.
+- [ ] A crewmate's long tip on a card: the note Pip holds shows six lines and "Read it all"; that opens the tips panel with all of it, their Pip, Helped and Hide. Helped turns to "✓ Helped" in one press.
+- [ ] "This helped" on the note itself opens the same panel (it no longer asks in a window).
+- [ ] Answer an ask from a card's chip: a panel named "Send a tip", with their question above the box.
+- [ ] Each of these in full screen: Anki stays full screen and on the card.
 - [ ] Pick one person, type a question, Ask. The other Anki, on the Decks screen after a refresh: one line with the asker's Pip, "<name> asked about a card", Answer and ×.
 - [ ] Answer opens the card; the chip says "<name> asked you". Write a tip: it asks whether it's for them alone or for everyone stuck on the card.
 - [ ] A third crewmate with the same deck never sees the ask for one person.

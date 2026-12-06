@@ -208,7 +208,7 @@ describe("tips stay on the card", () => {
     expect((await sam.call("POST", "/sync", { stuck: ["g9"] })).body.cards).toEqual({});
     expect(await db().prepare("SELECT COUNT(*) AS n FROM tip_helped WHERE guid = 'g9'").first<number>("n")).toBe(0);
     // shapes: a guid and one line, nothing else; signed in
-    expect(await dre.status("PUT", "/hooks", { guid: "g9", text: "x".repeat(81) })).toBe(400);
+    expect(await dre.status("PUT", "/hooks", { guid: "g9", text: "x".repeat(401) })).toBe(400);
     expect(await dre.status("PUT", "/hooks", { guid: "", text: "x" })).toBe(400);
     expect(await dre.status("PUT", "/hooks", { guid: "g9", text: "x", front: "the card" })).toBe(400);
     // the ceiling a tip has: a new one has no room past it, an old one still changes

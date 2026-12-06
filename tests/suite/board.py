@@ -2319,23 +2319,24 @@ def test_together_v210():
           and "bulb.innerHTML" not in fj  # 3.9.0, : no lightbulb
           and "dc-knows-card" in crew_cards.float_js(None) and "dcKnowsOff(true)" in crew_cards.float_js(None)
           and len(crew_cards.float_js(None)) < 400 and len(crew_cards.chip_js(None)) < 300)  # 3.9.1: a remover, not the whole chip
-    from due_crew import ui as _ui
-    calls, asked = [], []
-    real_toggle, real_ask = crew_cards.helped_toggle, _ui.confirm
+    calls, shown = [], []
+    real_toggle, real_show = crew_cards.helped_toggle, crew_cards.show_tips
     crew_cards.helped_toggle = calls.append
     real_tip = crew_cards._tip_from
     crew_cards._tip_from = lambda uid: {"name": "Eve Park", "helped": False, "from": uid}
     try:
-        _ui.confirm = lambda parent, title, q, yes: asked.append(q) or False
+        crew_cards.show_tips = lambda: shown.append(1)
         crew_cards.on_message("knowshelped", ["duecrew", "knowshelped", "eve"], from_card_page=True)
         no = list(calls)
-        _ui.confirm = lambda parent, title, q, yes: asked.append(q) or True
-        crew_cards.on_message("knowshelped", ["duecrew", "knowshelped", "eve"], from_card_page=True)
+        crew_cards._tip_from = lambda uid: None
+        crew_cards.on_message("knowshelped", ["duecrew", "knowshelped", "zed"], from_card_page=True)
+        crew_cards._tip_from = lambda uid: {"name": "Eve Park", "helped": False, "from": uid}
         crew_cards.on_message("knowshelped", ["duecrew", "knowshelped", "eve"])
     finally:
-        crew_cards.helped_toggle, _ui.confirm, crew_cards._tip_from = real_toggle, real_ask, real_tip
-    check("ask card: This helped from the review screen asks first; from the bar it doesn't",
-          no == [] and calls == ["eve", "eve"] and len(asked) == 2 and "Eve" in asked[0], str((calls, asked)))
+        crew_cards.helped_toggle, crew_cards.show_tips, crew_cards._tip_from = real_toggle, real_show, real_tip
+    check("ask card: This helped from the review screen never thanks anyone itself: it opens the tips' pane, where Helped "
+          "is mine to press (3.11.3; it was a window asking), and only for a tip that's there; from the bar it thanks",
+          no == [] and calls == ["eve"] and shown == [1], str((calls, shown)))
     old_style = crew_cards.chip_view(None, [("Eve", "S3 = Kentucky")], {})
     check("tips: a tip kept before 3.5.0 still shows, without This helped (no one to thank)",
           old_style["text"] == "\U0001F4A1 Eve: S3 = Kentucky" and "act" not in old_style)

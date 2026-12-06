@@ -989,32 +989,86 @@ def main(out):
         dlg.close()
 
     def hook():
-        # 3.9.11: my hook on the card up now: one line, Share with my crew, Take it off once there's one
-        from due_crew.ui.hook_dialog import HookDialog
-        dlg = HookDialog(None)
+        # 3.11.3: my tip on the card up now, a pane inside Anki's window: a few lines, Share with my crew, Take it
+        # off once there's one; and the tips on a card, each with its writer's Pip, Helped and Hide
+        from due_crew import sev
+        from due_crew.ui import panes
+        got = []
+        dlg = panes.TipPane(None, then=lambda w, s: got.append((w, s)))
+        dlg.open()
         settle()
         if dlg.save_btn.isEnabled() or not dlg.remove_btn.isHidden() or not dlg.share.isChecked():
             raise RuntimeError("tip: a new one starts empty, shared, nothing to take off")
         shoot(dlg, os.path.join(out, "hook-new.png"))
-        dlg = HookDialog(None, "LOOP = thick ascending loop <b>", shared=False)
-        dlg.show()
+        dlg._save()
+        if got:
+            raise RuntimeError("tip: nothing typed, nothing saved")
+        long = ("Loop diuretics block the Na-K-2Cl pump in the thick ascending limb, so calcium that would have followed the "
+                "positive lumen leaves in the urine: loops lose calcium. Thiazides do the opposite in the distal tubule, "
+                "which is why they help with stones. <b>")
+        dlg = panes.TipPane(None, long, shared=False, then=lambda w, s: got.append((w, s)))
+        dlg.open()
         settle()
-        if dlg.text.text() != "LOOP = thick ascending loop <b>" or dlg.share.isChecked() or dlg.remove_btn.isHidden():
-            raise RuntimeError("tip: the one there, its tick, Take it off")
+        if dlg.text.words() != long or dlg.share.isChecked() or dlg.remove_btn.isHidden():
+            raise RuntimeError("tip: the one there (a paragraph, as text), its tick, Take it off")
         shoot(dlg, os.path.join(out, "hook-mine.png"))
+        dlg.text.setPlainText("two\nlines   and  " + "x" * 500)
+        settle()
+        if len(dlg.text.toPlainText()) != 400 or "\n" in dlg.text.words() or "  " in dlg.text.words():
+            raise RuntimeError(f"tip: never past 400 characters, and one run of words {len(dlg.text.toPlainText())}")
+        dlg.text.setPlainText(long)
         dlg.share.setChecked(True)
-        dlg.save_btn.click()
-        if (dlg.result_words, dlg.result_shared) != ("LOOP = thick ascending loop <b>", True):
-            raise RuntimeError(f"tip: saved {dlg.result_words!r} {dlg.result_shared!r}")
-        dlg = HookDialog(None, "mine", signed_in=False)
-        dlg.show()
+        from PyQt6.QtTest import QTest
+        QTest.keyClick(dlg.text, QtCore.Qt.Key.Key_Return)
+        if got != [(long, True)]:
+            raise RuntimeError(f"tip: Enter saves it, once {got!r}")
+        dlg = panes.TipPane(None, "mine", signed_in=False, then=lambda w, s: got.append((w, s)))
+        dlg.open()
         settle()
         if dlg.share.isEnabled() or dlg.share.isChecked():
             raise RuntimeError("tip: signed out, nothing to share with")
         shoot(dlg, os.path.join(out, "hook-signed-out.png"))
         dlg.remove_btn.click()
-        if dlg.result_words != "":
+        if got[-1] != ("", False):
             raise RuntimeError("tip: Take it off")
+        dlg = panes.TipPane(None, then=lambda w, s: got.append((w, s)), heading="Send a tip", about="Dre asks: \u201cwhy <b>proximal</b>?\u201d", yes="Send")
+        dlg.open()
+        settle()
+        if not dlg.share.isHidden() or not dlg.remove_btn.isHidden() or dlg.save_btn.text() != "Send":
+            raise RuntimeError("tip for an ask: nothing to share or take off; the button says Send")
+        shoot(dlg, os.path.join(out, "tip-answer.png"))
+        seen = []
+        tips = [{"from": "dre", "name": "Dre Ng", "text": long, "helped": False, "svg": sev.still("again", "#1e5fb4")},
+                {"from": "maya", "name": "Maya <i>", "text": "First stop after the filter", "helped": True, "svg": sev.still("again", "#6b3fb5")},
+                {"from": "", "name": "Old", "text": "kept before tips had writers", "helped": False, "svg": None}]
+        dlg = panes.TipsPane(None, tips, lambda u, on: seen.append(("helped", u, on)), lambda u: seen.append(("hide", u)), mine=False,
+                             add=lambda: seen.append(("add",)))
+        dlg.open()
+        settle()
+        r = dlg.rows
+        if r["dre"]["words"].text() != long or r["dre"]["words"].textFormat() != QtCore.Qt.TextFormat.PlainText \
+                or r["maya"]["who"].text() != "Maya" or r["maya"]["helped"].text() != "\u2713 Helped" or r["dre"]["helped"].text() != "Helped" \
+                or r[""]["helped"] is not None or dlg.add_btn.text() != "Add yours":
+            raise RuntimeError("tips: each with its words as text, whether it helped, and nothing to thank on one with no writer")
+        if r["dre"]["words"].height() < 60:
+            raise RuntimeError(f"tips: a long tip wraps, all of it there {r['dre']['words'].height()}")
+        shoot(dlg, os.path.join(out, "tips.png"))
+        r["dre"]["helped"].click()
+        r["maya"]["helped"].click()
+        if seen != [("helped", "dre", True), ("helped", "maya", False)] or r["dre"]["helped"].text() != "\u2713 Helped" or r["maya"]["helped"].text() != "Helped":
+            raise RuntimeError(f"tips: Helped is one press, and says so; pressed again it's taken back {seen}")
+        r["maya"]["hide"].click()
+        dlg = panes.TipsPane(None, tips[:1], None, None, mine=True, add=lambda: seen.append(("add",)))
+        dlg.open()
+        settle()
+        one = dlg.rows["dre"]
+        low = one["helped"].mapTo(dlg.area.viewport(), QtCore.QPoint(0, one["helped"].height())).y()
+        if dlg.area.verticalScrollBar().isVisible() or low > dlg.area.viewport().height():
+            raise RuntimeError(f"tips: one long tip fits whole, its buttons too, with nothing to scroll {low} > {dlg.area.viewport().height()}")
+        shoot(dlg, os.path.join(out, "tips-one.png"))
+        dlg.add_btn.click()
+        if seen[-2:] != [("hide", "maya"), ("add",)] or dlg.add_btn.text() != "Your tip":
+            raise RuntimeError(f"tips: Hide and the way to mine {seen}")
 
     def ask_one():
         # 3.11.3: the ask as a pane: Everyone, who knows the card, who has it; a box to find one in a big crew
@@ -1027,6 +1081,12 @@ def main(out):
         dlg = panes.AskPane(None, people, lead=" Dre has it down.", then=lambda q, to: got.append((q, to)), pip=pip)
         dlg.open()
         settle()
+        solo = panes.AskPane(None, [], then=None)
+        solo.open()
+        settle()
+        if solo.area.height() > solo.rows[""].height() + 14:
+            raise RuntimeError(f"ask: nobody to name, the list is one row tall, no gap {solo.area.height()}")
+        shoot(solo, os.path.join(out, "ask-solo.png"))
         if dlg.to != "" or "everyone in your crew" not in dlg.why.text() or list(dlg.rows) != ["", "dre", "maya", "mo", "noah"] \
                 or not dlg.rows[""].isChecked() or not dlg.find.isHidden() or [h.text() for h, _u in dlg.heads] != ["Knows this card", "Has the card"]:
             raise RuntimeError("ask: it opens on everyone; who knows it first, then who has it; a small crew has no Find box")

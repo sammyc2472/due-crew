@@ -1,4 +1,4 @@
-"""3.11.1, a panel inside Anki's own window: the ask about a card.
+"""3.11.1, panels inside Anki's own window: the ask about a card; 3.11.3: my tip on it, and the tips on it.
 
 A window of its own takes a full-screen Anki out of its screen (macOS gives it a space, the review goes),
 and a native menu isn't ours to draw. A pane is a child of Anki's window, in the board's look, and nothing
@@ -9,11 +9,11 @@ one never reaches Anki's shortcuts (`Line`).
 time (`pos`, `moved`: whoever opens it keeps the place). It never leaves the window: a place is fitted
 to the window as it is now, and again when the window is resized."""
 
-from aqt.qt import (QEvent, QFrame, QHBoxLayout, QLabel, QLineEdit, QPoint, QPushButton, QScrollArea, Qt,
-                    QVBoxLayout, QWidget, pyqtSignal)
+from aqt.qt import (QCheckBox, QEvent, QFrame, QHBoxLayout, QLabel, QLineEdit, QPlainTextEdit, QPoint, QPushButton,
+                    QScrollArea, Qt, QVBoxLayout, QWidget, pyqtSignal)
 
 from . import _svg_pixmap, note, styled, title, tone
-from ..words import t as _t, tn as _tn
+from ..words import later as _later, t as _t, tn as _tn
 
 WIDTH = 320
 FIND_FROM = 7   # people before the list gets its Find box: a small crew is read at a glance
@@ -304,7 +304,7 @@ class AskPane(Pane):
         self.area.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
         self.area.setStyleSheet("QScrollArea, QScrollArea > QWidget > QWidget { background: transparent; }")
         self.area.setWidget(page)
-        self.area.setFixedHeight(min(LIST_TALL, 44 * len(self.rows) + 26 * len(self.heads) + 6))
+        self.area.setFixedHeight(min(LIST_TALL, page.sizeHint().height() + 4))  # as tall as its rows, then it scrolls
         self.find.setVisible(len(people) + len(self._squads) >= FIND_FROM)
         self.root.addWidget(self.area)
         self.text = Line()
@@ -366,3 +366,213 @@ class AskPane(Pane):
         self.close()
         if then is not None:
             then(q, to)
+
+
+SHARE_WORDS = _later("Share with my crew")  # said with _t where shown
+SHARE_NOTE = _later("Friends who have this card see your tip when they miss it. Only the tip is sent.")
+
+
+class Box(QPlainTextEdit):
+    """A few lines to type in, its keys its own (as Line's). Enter is go(): a tip is one run of words, so a
+    line break in it would only be a space. It never holds more than `most` characters."""
+
+    def __init__(self, text="", most=400, go=None):
+        super().__init__()
+        self._most, self._go = int(most), go
+        self.setPlainText(str(text or "")[:self._most])
+        self.setTabChangesFocus(True)
+        self.setLineWrapMode(QPlainTextEdit.LineWrapMode.WidgetWidth)
+        self.setFixedHeight(92)
+        self.textChanged.connect(self._trim)
+
+    def words(self):
+        return " ".join(self.toPlainText().split())
+
+    def _trim(self):
+        text = self.toPlainText()
+        if len(text) > self._most:
+            cur = self.textCursor()
+            at = min(cur.position(), self._most)
+            self.blockSignals(True)
+            self.setPlainText(text[:self._most])
+            self.blockSignals(False)
+            cur.setPosition(at)
+            self.setTextCursor(cur)
+
+    def event(self, ev):
+        if ev.type() == QEvent.Type.ShortcutOverride and ev.key() != Qt.Key.Key_Escape:
+            ev.accept()
+            return True
+        return super().event(ev)
+
+    def keyPressEvent(self, ev):
+        if ev.key() in (Qt.Key.Key_Return, Qt.Key.Key_Enter):
+            if self._go is not None:
+                self._go()
+            ev.accept()
+            return
+        if ev.key() == Qt.Key.Key_Escape:
+            ev.ignore()  # the pane's: it closes
+            return
+        super().keyPressEvent(ev)
+
+
+class TipPane(Pane):
+    """My tip on the card up now: a few lines, and whether my crew reads it. words: the tip the card has
+    ("" for none); then(words, shared) on Save, then("", shared) on Take it off; nothing on × or Esc."""
+
+    def __init__(self, host, words="", shared=True, signed_in=True, then=None, most=400, side="right", pos=None, moved=None,
+                 heading=None, about=None, yes=None):
+        """heading, about, yes: a tip for someone who asked (together.send_tip): the pane's name, a line
+        above the box (who asked what), the button's word; then there's nothing to share or take off."""
+        super().__init__(host, side, pos=pos, moved=moved)
+        self._then, answer = then, heading is not None
+        self.head(title(heading if answer else _t("Your tip") if words else _t("Add a tip")))
+        if about:
+            said = note(QLabel(str(about)))
+            said.setTextFormat(Qt.TextFormat.PlainText)
+            self.root.addWidget(said)
+        self.text = Box(words, most, self._save)
+        self.text.setPlaceholderText(_t("What makes this card stick?"))
+        self.root.addWidget(self.text)
+        self.share = QCheckBox(_t(SHARE_WORDS))
+        self.share.setChecked(bool(shared) and bool(signed_in))
+        self.share.setEnabled(bool(signed_in))
+        self.root.addWidget(self.share)
+        why = note(QLabel(_t(SHARE_NOTE) if signed_in else _t("Kept on this computer. Sign in to share tips with your crew.")))
+        self.root.addWidget(why)
+        self.share.setVisible(not answer)
+        why.setVisible(not answer)
+        row = QHBoxLayout()
+        self.remove_btn = QPushButton(_t("Take it off"))
+        self.remove_btn.clicked.connect(lambda: self._finish(""))
+        self.remove_btn.setVisible(bool(words) and not answer)
+        row.addWidget(self.remove_btn)
+        row.addStretch(1)
+        self.save_btn = QPushButton(yes or _t("Save"))
+        self.save_btn.setProperty("dc", "go")
+        self.save_btn.clicked.connect(self._save)
+        row.addWidget(self.save_btn)
+        self.root.addLayout(row)
+        self.text.textChanged.connect(self._ready)
+        self._ready()
+
+    def _ready(self):
+        self.save_btn.setEnabled(bool(self.text.words()))
+
+    def _save(self):
+        if self.text.words():
+            self._finish(self.text.words())
+
+    def _finish(self, words):
+        shared, then = self.share.isChecked(), self._then
+        self.close()
+        if then is not None:
+            then(str(words), shared)
+
+    def open(self):
+        super().open()
+        self.text.setFocus()
+        cur = self.text.textCursor()
+        cur.movePosition(cur.MoveOperation.End)
+        self.text.setTextCursor(cur)
+
+
+class TipsPane(Pane):
+    """The tips on the card up now. tips: [{from, name, text, helped, svg}] (svg: their Pip, or None);
+    helped(uid, on) and hide(uid) as they're pressed; mine: whether I have a tip here; add(): mine, opened.
+    A tip's words are plain text, and a long one wraps."""
+
+    def __init__(self, host, tips, helped=None, hide=None, mine=False, add=None, side="right", pos=None, moved=None):
+        super().__init__(host, side, pos=pos, moved=moved)
+        self._helped, self._hide, self._add = helped, hide, add
+        self.head(title(_t("Tips on this card")))
+        page = QWidget()
+        col = QVBoxLayout(page)
+        col.setContentsMargins(0, 0, 0, 0)
+        col.setSpacing(10)
+        self.rows = {}
+        for t in tips:
+            uid = str(t.get("from") or "")
+            row = QHBoxLayout()
+            row.setAlignment(Qt.AlignmentFlag.AlignTop)
+            pix = _svg_pixmap(t.get("svg"), 30, 30) if t.get("svg") else None
+            if pix is not None:
+                fig = QLabel()
+                fig.setFixedSize(30, 30)
+                fig.setPixmap(pix)
+                row.addWidget(fig, 0, Qt.AlignmentFlag.AlignTop)
+            said = QVBoxLayout()
+            said.setSpacing(2)
+            who = QLabel(str(t.get("name") or "?").split(" ")[0])
+            who.setTextFormat(Qt.TextFormat.PlainText)
+            who.setStyleSheet(f"color: {tone('ink')}; font-weight: 600;")
+            words = QLabel(str(t.get("text") or ""))
+            words.setTextFormat(Qt.TextFormat.PlainText)
+            words.setWordWrap(True)
+            words.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
+            said.addWidget(who)
+            said.addWidget(words)
+            acts = QHBoxLayout()
+            acts.setSpacing(6)
+            yes, gone = None, None
+            if uid:  # a crewmate's: mine has nothing to thank or hide
+                yes = QPushButton()
+                yes.setCheckable(True)
+                yes.setChecked(bool(t.get("helped")))
+                yes.setStyleSheet(f"QPushButton:checked {{ border: 1px solid {tone('accent')}; color: {tone('accent')}; }}")
+                yes.clicked.connect(lambda on=False, u=uid, b=yes: self._thank(u, on, b))
+                gone = QPushButton(_t("Hide"))
+                gone.setFlat(True)
+                gone.setToolTip(_t("Hide this tip"))
+                gone.clicked.connect(lambda _=False, u=uid: self._gone(u))
+                acts.addWidget(yes)
+                acts.addWidget(gone)
+                acts.addStretch(1)
+                said.addLayout(acts)
+                self._word(yes)
+            row.addLayout(said, 1)
+            col.addLayout(row)
+            self.rows[uid] = {"words": words, "who": who, "helped": yes, "hide": gone}
+        col.addStretch(1)
+        self.area = QScrollArea()
+        self.area.setWidgetResizable(True)
+        self.area.setFrameShape(QFrame.Shape.NoFrame)
+        self.area.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        self.area.setStyleSheet("QScrollArea, QScrollArea > QWidget > QWidget { background: transparent; }")
+        self.area.setWidget(page)
+        # as tall as its tips at the width they wrap at (a size hint doesn't know a long tip wraps: one tip
+        # got a scrollbar and its buttons cut off); past 300, it scrolls
+        inner = WIDTH - 44
+        page.setFixedWidth(inner)
+        tall = col.totalHeightForWidth(inner) if col.hasHeightForWidth() else page.sizeHint().height()
+        self.area.setFixedHeight(max(60, min(300, max(tall, page.sizeHint().height()) + 8)))
+        self.root.addWidget(self.area)
+        foot = QHBoxLayout()
+        foot.addStretch(1)
+        self.add_btn = QPushButton(_t("Your tip") if mine else _t("Add yours"))
+        self.add_btn.clicked.connect(self._mine)
+        self.add_btn.setVisible(add is not None)
+        foot.addWidget(self.add_btn)
+        self.root.addLayout(foot)
+
+    @staticmethod
+    def _word(button):
+        button.setText(("✓ " if button.isChecked() else "") + _t("Helped"))
+
+    def _thank(self, uid, on, button):
+        self._word(button)
+        if self._helped is not None:
+            self._helped(uid, bool(on))
+
+    def _gone(self, uid):
+        hide = self._hide
+        self.close()
+        if hide is not None:
+            hide(uid)
+
+    def _mine(self):
+        add = self._add
+        self.close()
+        if add is not None:
+            add()

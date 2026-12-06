@@ -28,7 +28,7 @@ from .. import errs as _errs
 from ..room_model import clean_room, is_fifteen, is_over
 from ..songs import clean as clean_song
 from .shapes import (
-    AuthError, REPORT_NOTE_MAX, TransportError, TIMEOUT, WEEK_WINDOW, _clean_day, _clean_decks, _clean_member,
+    AuthError, NOTE_MAX, REPORT_NOTE_MAX, TIP_MAX, TransportError, TIMEOUT, WEEK_WINDOW, _clean_day, _clean_decks, _clean_member,
     _exam_value, _live_room, _week_days, away_range, clean_accent, clean_days, clean_doodle, clean_look, clean_emoji, clean_squad_name, clean_note, clean_offer, clean_authored, clean_plan, clean_sched, clean_recap, clean_cards, clean_notice,
     TRICKY_MAX, clean_tricky, day_doc, friend_code_from, invite_code_from, live_now, normalize_code,
     clean_team_view, clean_teams, clean_plan_invites,
@@ -346,6 +346,9 @@ class ApiClient:
         # 3.11.0: a Worker that hands an ask to the one person it names says so (and how many stay open);
         # until one does, an ask goes to everyone as before and none names a person
         ask_to = data.get("askTo") if isinstance(data.get("askTo"), int) and not isinstance(data.get("askTo"), bool) else 0
+        tip_max = data.get("tipMax") if isinstance(data.get("tipMax"), int) and not isinstance(data.get("tipMax"), bool) else 0
+        if tip_max != (self.session.get("tip_max") or 0):
+            self.session["tip_max"] = tip_max  # 3.11.3: how long a tip this Worker takes; none said, a line
         if (data.get("askSq") is True) != (self.session.get("ask_sq") is True):
             self.session["ask_sq"] = data.get("askSq") is True  # 3.11.3: an ask may name one squad of mine
         if ask_to != (self.session.get("ask_to") or 0):
@@ -403,7 +406,8 @@ class ApiClient:
                 continue
             cheers.append({"from": str(c["from"]), "name": str(sender.get("name") or "?"),
                            "emoji": emoji, "at": str(c.get("at") or ""),
-                           "note": clean_note(c.get("note")), "luck": c.get("luck") is True,
+                           "note": clean_note(c.get("note"), TIP_MAX if c.get("guid") else NOTE_MAX),  # 3.11.3: a tip may be a paragraph
+                           "luck": c.get("luck") is True,
                            "guid": str(c.get("guid") or "")[:40],
                            "doodle": clean_doodle(c.get("doodle"))})  # 3.9.1
         friends = [str(f.get("uid")) for f in data.get("friends") or [] if f.get("uid")]
@@ -799,6 +803,10 @@ class ApiClient:
         # True: there; None: refused for good (its shape, or no room), not worth sending again; False: try later
         return True if status == 200 else (None if status in (400, 409) else False)
 
+    def tip_max(self):
+        """How long a tip may be: what the Worker says it takes (3.11.3), never past ours; an older one, a line."""
+        return max(NOTE_MAX, min(int(self.session.get("tip_max") or 0), TIP_MAX))
+
     def tip_helped(self, guid, from_uid, helped=True):
         """3.2: "This helped" on a crewmate's tip. One request, on a click."""
         status, _ = self._call("POST", "/tips/helped", {"guid": str(guid), "from": str(from_uid), "helped": bool(helped)})
@@ -928,7 +936,7 @@ class ApiClient:
         if not emoji:
             return False  # nothing that isn't one emoji is ever sent
         body = {"emoji": emoji}
-        note = clean_note(note)
+        note = clean_note(note, self.tip_max() if guid else NOTE_MAX)  # 3.11.3: a tip as long as this server takes
         if note:
             body["note"] = note
         if luck:

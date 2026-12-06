@@ -1772,7 +1772,7 @@ def test_ask_window_v3113():
           "if u not in knows and u in have" in src and "have = with_deck(card)" in src)
     check("the pane is dragged by its top bar, stays inside Anki's window, and its place is kept on this computer",
           "class _Grip" in panes and "def _fit" in panes and 'c["ask_pos"] = [int(x), int(y)]' in src
-          and 'pos=_cfg().get("ask_pos"), moved=_ask_moved' in src)
+          and '"pos": c.get("ask_pos"), "moved": _ask_moved' in src and "**_pane_at()" in src)
     from due_crew import account
     check("where the ask sits is this computer's, not the account's", "ask_pos" not in account.ACCOUNT_KEYS)
 
@@ -1830,3 +1830,48 @@ def test_ask_a_squad_v3113():
     src = srcs.due_src("cards.py")
     check("squad ask: the flag carries the squad and no person; asked before, the ask opens on that squad",
           'entry["sq"], to = squad, ""' in src and 'was = ("sq:" + asked["sq"]) if (asked or {}).get("sq")' in src)
+
+
+def test_longer_tips_v3113():
+    """3.11.3: a tip may be a paragraph (400 characters, one run of words), where the server takes one; my
+    tip, the tips on a card and an answer to an ask are panes inside Anki's window."""
+    from due_crew import hooks as H, cards as K
+    from due_crew.backend import shapes
+    store = world({"sam": "Sammy", "dre": "Dre"}, {"sam": ["dre"], "dre": ["sam"]})
+    labels = [(TODAY - datetime.timedelta(days=i)).isoformat() for i in range(7)]
+    tomorrow = (TODAY + datetime.timedelta(days=1)).isoformat()
+    sam, dre = new_client(store, "sam", "Sammy"), new_client(store, "dre", "Dre")
+    check("longer tips: before the server says, a tip is a line", sam.tip_max() == 80)
+    sam.fetch_board(labels, tomorrow=tomorrow)
+    check("longer tips: the server says how long, and it's never past ours", sam.tip_max() == 400 == shapes.TIP_MAX)
+    para = "Loops lose calcium.\n\n  Thiazides " + "x" * 360
+    check("longer tips: my tip goes up whole, its line breaks as spaces; one past the ceiling is refused",
+          sam.put_hook("g1", para) is True and store.tips[("g1", "sam")]["text"] == " ".join(para.split())
+          and sam.put_hook("g1", "y" * 401) is None, store.tips.get(("g1", "sam")))
+    sam.send_cheer("dre", "\U0001F4A1", "z" * 400 + "tail", guid="g2")
+    check("longer tips: an answer to an ask is a tip too: a paragraph, cut at the ceiling",
+          store.tips[("g2", "sam")]["text"] == "z" * 400, store.tips.get(("g2", "sam")))
+    got = dre.fetch_board(labels, tomorrow=tomorrow)["cheers"]
+    check("longer tips: it's read whole on the other side; a cheer's own note stays a line",
+          [len(c["note"]) for c in got if c.get("guid")] == [400]
+          and len(shapes.clean_note("n" * 200)) == 80)
+    store.takes_tip_max = False
+    sam.fetch_board(labels, tomorrow=tomorrow)
+    sam.send_cheer("dre", "\U0001F4A1", "w" * 300, guid="g3")
+    check("longer tips: to a server that doesn't say, a tip is sent as the line it takes",
+          sam.tip_max() == 80 and store.tips[("g3", "sam")]["text"] == "w" * 80)
+    store.takes_tip_max = True
+    kept = H.put("gx", "a  b\n" + "c" * 500, "2026-12-06", share=False, most=400)
+    check("longer tips: kept here as one run of words, at most what I'm given", kept == "a b " + "c" * 396 and H.get("gx") == kept, kept)
+    H.put("gx", "", "2026-12-06")
+    src = srcs.due_src("cards.py")
+    panes = open(os.path.join(REPO, "due_crew", "ui", "panes.py")).read()
+    check("longer tips: my tip is as long as this server takes, asked in a pane; the note on the card says when there's more",
+          "most=client().tip_max()" in src and "panes.TipPane(mw" in src and "W('Read it all')" in src
+          and "-webkit-line-clamp:6" in src and "class Box(QPlainTextEdit)" in panes)
+    check("the tips on a card are a pane, not a system menu; the tip's window is gone",
+          "panes.TipsPane(mw" in src and "QMenu" not in src and not os.path.exists(os.path.join(REPO, "due_crew", "ui", "hook_dialog.py")))
+    check("an answer on the review screen is a pane too (a sheet needs the board)",
+          'if mw.state == "review":' in open(os.path.join(REPO, "due_crew", "together.py")).read()
+          and "heading=_t(\"Send a tip\")" in open(os.path.join(REPO, "due_crew", "together.py")).read())
+    check("the review screen's This helped never thanks anyone from the card's page", "confirm(mw" not in src and K.on_message is not None)

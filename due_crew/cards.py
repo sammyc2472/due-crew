@@ -467,7 +467,7 @@ _CHIP_JS = """(function () {
 
 
 # 3.10.0: the words the chip's own scripts say (the view's are said in Python, as it's made)
-CHIP_WORDS = (_later("Show"), _later("Not now"), _later("Tip"), _later("+{n} more"))
+CHIP_WORDS = (_later("Show"), _later("Not now"), _later("Tip"), _later("+{n} more"), _later("Read it all"))
 
 
 def chip_words():
@@ -531,7 +531,7 @@ _FLOAT_JS = """(function () {
   // 3.9.0: a tip's, an ask's or a plan note's words wait for Show, so
   // nothing gives away what a one-by-one card still hides; who knows it never folds (it names people)
   var folded = !!(D.fold && !D.open);
-  var words = el('div', 'font-weight:600;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;', '');
+  var words = el('div', 'font-weight:600;display:-webkit-box;-webkit-line-clamp:6;-webkit-box-orient:vertical;overflow:hidden;', '');
   var head = words;
   words.onclick = function () { if (folded) { open(); } else if (D.cmd) { send(D.cmd); } };
   if (D.pip && !peek) {  // 3.8.22: who it is, as their Pip, before the words
@@ -554,6 +554,15 @@ _FLOAT_JS = """(function () {
       if (D.more) { link(W('+{n} more').replace('{n}', D.more), c.mut, false, function () { send('knowstip'); }); }
     }
     link('Not now', c.mut, false, function () { off(true); });
+    // 3.11.3: a tip may be a paragraph: past six lines the note says so, and the rest is a click away (the tips' pane)
+    if (!folded && D.cmd === 'knowstip') {
+      setTimeout(function () {
+        if (gone || folded || words.scrollHeight <= words.clientHeight + 2 || acts.querySelector('[data-all]')) { return; }
+        var last = acts.lastChild, all = link(W('Read it all'), acc, true, function () { send('knowstip'); });
+        all.setAttribute('data-all', '1');
+        acts.insertBefore(all, last);  // before Not now
+      }, 0);
+    }
   }
   function open() {  // Show: the words, and what to do with them; the room under the card grows to match
     var grow = bub || box, b0 = !still && grow.animate ? grow.getBoundingClientRect() : null;
@@ -922,26 +931,37 @@ def _with_hook(view, card, guid):
 
 
 def hook_edit(card=None):
-    """Add or change my hook on the card up now (the chip, or the reviewer's
-    More menu): one line, and whether my crew reads it; Take it off removes
-    it. Kept here; shared, it goes to the server (flush_hooks)."""
+    """Add or change my hook on the card up now (the chip, the tips' pane, or the reviewer's More menu): a
+    few lines, and whether my crew reads it; Take it off removes it. Kept here; shared, it goes to the
+    server (flush_hooks). 3.11.3: asked in a pane inside Anki's window, so what it says comes back later."""
     card = card or _card()
     if card is None:
         return
     from . import hooks
-    from .ui.hook_dialog import HookDialog
     guid = card.note().guid
     have = hooks.get(guid)
-    dlg = HookDialog(mw, have, hooks.shared(guid), signed_in=client().signed_in)
-    dlg.exec()
-    if dlg.result_words is None:
-        return
-    now = hooks.put(guid, dlg.result_words, log_today(mw.col), share=dlg.result_shared and client().signed_in)
-    tooltip((_t("Tip saved, for you and your crew.") if hooks.shared(guid) else _t("Tip saved.")) if now
-            else (_t("Tip removed.") if have else _t("Nothing saved.")))
-    flush_hooks()
-    if _card() is card and getattr(mw.reviewer, "state", "") == "answer":
-        on_answer(card, opened=True)
+
+    def then(words, shared):
+        now = hooks.put(guid, words, log_today(mw.col), share=shared and client().signed_in, most=client().tip_max())
+        tooltip((_t("Tip saved, for you and your crew.") if hooks.shared(guid) else _t("Tip saved.")) if now
+                else (_t("Tip removed.") if have else _t("Nothing saved.")))
+        flush_hooks()
+        if _card() is card and getattr(mw.reviewer, "state", "") == "answer":
+            on_answer(card, opened=True)
+
+    _hook_pane(have, hooks.shared(guid), client().signed_in, then)
+
+
+def _pane_at():
+    """Where a pane opens: the chip's side of the top bar, or where I left the last one (this computer's)."""
+    c = app.cfg()
+    return {"side": "left" if c.get("room_chip_side", "right") == "left" else "right", "pos": c.get("ask_pos"), "moved": _ask_moved}
+
+
+def _hook_pane(words, shared, signed_in, then):
+    """The tip's pane (ui/panes.py): then(words, shared) on Save, then("", shared) on Take it off."""
+    from .ui import panes
+    panes.swap(panes.TipPane(mw, words, shared, signed_in, then, most=client().tip_max(), **_pane_at()))
 
 
 def flush_hooks():
@@ -1082,12 +1102,9 @@ def _ask_one(people, to, q, lead, then, squads=()):
     """The ask, as a pane in Anki's own window (ui/panes.py; 3.11.1: a window of its own took a full-screen
     Anki out of its screen): then(my line, the uid it's for or "" for everyone) on Ask. Each person is
     their Pip and their name."""
-    from .app import cfg as _cfg
     from .ui import panes
-    pip = (lambda uid: _still(uid, "idle")) if _cfg().get("sev", True) else None
-    side = "left" if _cfg().get("room_chip_side", "right") == "left" else "right"
-    panes.swap(panes.AskPane(mw, people, to=to, q=q, lead=lead, then=then, pip=pip, side=side,
-                             pos=_cfg().get("ask_pos"), moved=_ask_moved, squads=squads))
+    pip = (lambda uid: _still(uid, "idle")) if app.cfg().get("sev", True) else None
+    panes.swap(panes.AskPane(mw, people, to=to, q=q, lead=lead, then=then, pip=pip, squads=squads, **_pane_at()))
 
 
 def _ask_moved(x, y):
@@ -1175,24 +1192,25 @@ def _tips_here(guid):
 
 
 def show_tips():
-    """The chip's tips, all of them, above the bar: each with This helped."""
+    """The card's tips, all of them, in a pane inside Anki's window (3.11.3; it was a system menu): each
+    with its writer's Pip, Helped and Hide, and the way to mine."""
     card = _card()
     if card is None:
         return
     guid = card.note().guid
-    from aqt.qt import QCursor, QMenu
-    menu = QMenu(mw)
-    for t in _tips_here(guid):
-        head = menu.addAction(f"{t['name'].split(' ')[0]}: {t['text']}")
-        head.setEnabled(False)
-        if t["from"]:
-            act = menu.addAction(("    \u2713 " if t["helped"] else "    ") + _t("This helped"))
-            act.triggered.connect(lambda _c=False, t=t: helped(guid, t["from"], not t["helped"]))
-            hide = menu.addAction("    " + _t("Hide this tip"))  # 3.9.11: it never shows here again
-            hide.triggered.connect(lambda _c=False, t=t: hide_hook(guid, t["from"]))
-    if not menu.actions():
+    tips = _tips_here(guid)
+    if not tips:
         return
-    menu.exec(QCursor.pos())
+    from . import hooks
+    sev = app.cfg().get("sev", True)
+    _tips_pane([dict(t, svg=_still(t["from"], "again") if sev and t["from"] else None) for t in tips],
+               lambda uid, on: helped(guid, uid, on), lambda uid: hide_hook(guid, uid), bool(hooks.get(guid)),
+               lambda: hook_edit(card))
+
+
+def _tips_pane(tips, thank, hide, mine, add):
+    from .ui import panes
+    panes.swap(panes.TipsPane(mw, tips, thank, hide, mine, add, **_pane_at()))
 
 
 def helped(guid, from_uid, on=True):
@@ -1244,14 +1262,14 @@ def on_message(cmd, parts=(), from_card_page=False):
     elif cmd == "knowsbar":
         to_bar(len(parts) > 2 and parts[2] == "open")
     elif cmd == "hookadd":
-        hook_edit()  # (opens its own window: nothing a card's script could do with it but ask)
+        hook_edit()  # (opens a pane: nothing a card's script could do with it but ask)
     elif cmd == "knowshelped" and len(parts) > 2:
         if from_card_page:
-            # the review screen runs the card's script too: a thanks is sent only on a yes
-            from .ui import confirm  # in the board's colours (3.9.1); the review screen has no board for a sheet
-            tip = _tip_from(parts[2])
-            if tip is None or (not tip["helped"] and not confirm(mw, _t("This helped"), _t("Tell {name} this tip helped?", name=tip['name'].split(' ')[0]), _t("Tell them"))):
-                return True
+            # the review screen runs the card's script too: a thanks is never sent from its page. 3.11.3: it
+            # opens the tips' pane (ours, inside Anki's window), where Helped is mine to press; it was a window asking
+            if _tip_from(parts[2]) is not None:
+                show_tips()
+            return True
         helped_toggle(parts[2])
     elif cmd == "knowsreply" and len(parts) > 3:
         # the ask on the card up now, found again by its guid: the index the

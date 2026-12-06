@@ -10,6 +10,8 @@ type Obj = Record<string, unknown>;
 export const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 export const NAME_MAX = 60;
 export const NOTE_MAX = 80;
+/** 3.11.3: a tip on a card has room to explain: a paragraph, still one run of words (no line breaks kept). */
+export const TIP_MAX = 400;
 export const EMOJI_MAX = 16;      // UTF-16 units, as the rules' size() counted them
 export const GUID_MAX = 40;
 export const TRICKY_MAX = 12;  // 3.11.0: asks go to one person too, so more of them stay open (it was 3)
@@ -278,14 +280,16 @@ export function cheer(v: unknown) {
   if (!isObj(v)) throw bad("cheer");
   for (const k of Object.keys(v)) if (!["emoji", "note", "luck", "guid", "doodle"].includes(k)) throw bad("cheer");
   if (!isEmoji(v.emoji)) throw bad("emoji");
-  if ("note" in v && v.note !== null && !isStr(v.note, NOTE_MAX)) throw bad("note");
+  // 3.11.3: a note on a card (a tip: it has a guid) may be a paragraph; any other stays a line
+  const most = v.guid ? TIP_MAX : NOTE_MAX;
+  if ("note" in v && v.note !== null && !isStr(v.note, most)) throw bad("note");
   if ("luck" in v && typeof v.luck !== "boolean") throw bad("luck");
   if ("guid" in v && v.guid !== null && !isStr(v.guid, GUID_MAX)) throw bad("guid");
   const d = "doodle" in v && v.doodle !== null ? doodle(v.doodle) : null;
   if (d && (v.luck === true || v.guid)) throw bad("doodle");  // a tip and a good-luck line are words
   return {
     emoji: v.emoji,
-    note: v.note ? oneLine(v.note as string, NOTE_MAX) || null : null,
+    note: v.note ? oneLine(v.note as string, most) || null : null,
     luck: v.luck === true ? 1 : null,
     guid: (v.guid as string | undefined) || null,
     doodle: d,

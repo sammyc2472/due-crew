@@ -1077,6 +1077,7 @@ class Run:
                 raise
             if i == 0:
                 yield from self.snap("52-answer")
+                yield from self.panes()
             yield self.js("(function(){var b=document.querySelector('button[data-ease=\"3\"]');"
                           "if(b){b.click();return 1}return 0})()", mw.reviewer.bottom.web)
             yield self.r.until(lambda: mw.state != "review" or (mw.reviewer.card and mw.reviewer.card.id != cid
@@ -1088,6 +1089,14 @@ class Run:
         self.timings["answers_ms"] = answers
         self.check("study: five cards answered (Show Answer, Good)", len(answers) == 5, answers)
         probe.step = "study: back to Decks"
+        if mw.state == "review":  # 3.11.3: a pane open as the review ends goes with it
+            from due_crew import cards as _cards
+            from due_crew.ui import panes as _panes
+            yield self.r.do(lambda: _cards.hook_edit())
+            yield self.r.until(lambda: _panes.current() is not None, 5, "a pane before leaving")
+            yield self.r.do(lambda: mw.moveToState("deckBrowser"))
+            yield self.r.until(lambda: mw.state == "deckBrowser", 10, "the Decks screen")
+            self.check("panes: a pane open as the review ends goes with it", _panes.current() is None)
         yield self.r.do(lambda: mw.moveToState("deckBrowser"))
         yield from self.wait_board("the board after studying")
         yield from self.snap("53-board-after")
@@ -1103,6 +1112,105 @@ class Run:
             self.check(f"study: after a review, {it['cmd']} still reaches its handler", rec["verdict"] == "ok", rec["why"])
             if mw.state != "deckBrowser":
                 yield from self.to_base()
+
+    # ---- the review screen's panes (3.11.3): the ask, my tip, the tips on a card ----
+    def panes(self):
+        """On a card's answer side, as a person would: each opens inside Anki's window (never a window of its
+        own: that took a full-screen Mac out of the review), typing in one never answers the card, what it
+        says is kept, it drags and comes back where it was left, and it goes when the review does."""
+        import due_crew.words
+        from aqt.qt import QApplication, QPoint, Qt
+        from PyQt6.QtTest import QTest
+        from due_crew import app, cards, hooks
+        from due_crew.ui import panes
+        mw, probe = self.mw, self.probe
+        probe.step = "panes: the ask"
+        card = mw.reviewer.card
+        guid = card.note().guid
+        # the windows a person would see (a tooltip is Anki's own passing word, not a window)
+        tops = lambda: sorted(type(w).__name__ for w in QApplication.topLevelWidgets()  # noqa: E731
+                              if w.isVisible() and w.windowType() != Qt.WindowType.ToolTip)
+        before = tops()
+        same = lambda: mw.state == "review" and mw.reviewer.card is not None and mw.reviewer.card.id == card.id \
+            and mw.reviewer.state == "answer"  # noqa: E731
+        app.client().session["ask_to"] = app.client().session.get("ask_to") or 12
+        yield self.r.do(lambda: cards.ask())
+        yield self.r.until(lambda: panes.current() is not None, 5, "the ask's pane")
+        pane = panes.current()
+        self.check("panes: the ask opens inside Anki's window, not as a window of its own",
+                   not pane.isWindow() and pane.window() is mw and tops() == before and mw.rect().contains(pane.geometry()),
+                   {"windows": tops(), "before": before, "at": str(pane.geometry())})
+        yield from self.snap("52a-ask")
+        QTest.keyClicks(pane.text, "why 1 2 3 4")
+        QTest.keyClick(pane.text, Qt.Key.Key_Space)
+        yield self.r.pause(200)
+        self.check("panes: typing in the ask (1-4, Space) never answers the card", same() and pane.text.text() == "why 1 2 3 4 ",
+                   {"state": mw.state, "typed": pane.text.text()})
+        home = QPoint(pane.pos())
+        QTest.mousePress(pane.grip, Qt.MouseButton.LeftButton, pos=QPoint(60, 10))
+        QTest.mouseMove(pane.grip, QPoint(60 - 180, 10 + 90))
+        QTest.mouseRelease(pane.grip, Qt.MouseButton.LeftButton, pos=QPoint(60, 10))
+        yield self.r.pause(100)
+        left = QPoint(pane.pos())
+        self.check("panes: dragged by its top bar, it moves and stays inside the window",
+                   left != home and mw.rect().contains(pane.geometry()) and app.cfg().get("ask_pos") == [left.x(), left.y()],
+                   {"from": str(home), "to": str(left), "kept": app.cfg().get("ask_pos")})
+        QTest.keyClick(pane.text, Qt.Key.Key_Return)
+        yield self.r.until(lambda: panes.current() is None, 5, "the ask to go")
+        yield self.r.until(self.anki_idle, 10, "the ask's sync")
+        flags = [f for f in app.client().session.get("tricky") or [] if f.get("guid") == guid]
+        self.check("panes: Enter asks: the card is flagged with my line, the pane is gone and the card is still up",
+                   len(flags) == 1 and flags[0].get("q") == "why 1 2 3 4" and same(), {"flags": flags, "state": mw.state})
+        probe.step = "panes: my tip"
+        yield self.r.do(lambda: cards.hook_edit())
+        yield self.r.until(lambda: panes.current() is not None, 5, "the tip's pane")
+        pane = panes.current()
+        self.check("panes: the tip opens inside Anki's window, where the ask was left",
+                   not pane.isWindow() and tops() == before and (pane.x(), pane.y()) == (left.x(), left.y()),
+                   {"windows": tops(), "at": str(pane.pos()), "left": str(left)})
+        words = ("Loop diuretics block the pump in the thick ascending limb, so calcium that would have followed the positive "
+                 "lumen leaves in the urine: loops lose calcium. Thiazides do the opposite in the distal tubule.")
+        QTest.keyClicks(pane.text, words + " 1 2")
+        yield self.r.pause(200)
+        yield from self.snap("52b-tip")
+        self.check("panes: typing a tip never answers the card either", same())
+        QTest.keyClick(pane.text, Qt.Key.Key_Return)
+        yield self.r.until(lambda: panes.current() is None, 5, "the tip to go")
+        yield self.r.until(self.anki_idle, 10, "the tip's send")
+        self.check("panes: a tip of a paragraph is kept whole", hooks.get(guid) == words + " 1 2" and same(),
+                   {"kept": hooks.get(guid)})
+        probe.step = "panes: the tips on a card"
+        crew = next((e["user_id"] for e in app._state["entries"] or [] if not e.get("you")), None)
+        if crew:
+            cl = app.client()
+            cl.session.setdefault("cards", {})[guid] = {"knows": [], "tips": [{"from": crew, "text": words, "helped": False}]}
+            yield self.r.do(lambda: cards.show_tips())
+            yield self.r.until(lambda: panes.current() is not None, 5, "the tips' pane")
+            pane = panes.current()
+            row = pane.rows.get(crew)
+            self.check("panes: the tips open inside Anki's window, each tip whole, with Helped and Hide and the way to mine",
+                       not pane.isWindow() and tops() == before and row is not None and row["words"].text() == words
+                       and row["helped"] is not None and pane.add_btn.text() == due_crew.words.t("Your tip"),
+                       {"windows": tops(), "rows": list(pane.rows), "add": pane.add_btn.text(),
+                        "words": row["words"].text()[:60] if row else None, "window": pane.isWindow()})
+            yield from self.snap("52c-tips")
+            QTest.keyClick(pane, Qt.Key.Key_Escape)
+            yield self.r.until(lambda: panes.current() is None, 5, "Esc to close the tips")
+            self.check("panes: Esc closes a pane and the card is as it was", same())
+            cl.session["cards"].pop(guid, None)
+        yield self.r.do(lambda: cards.hook_edit())
+        yield self.r.until(lambda: panes.current() is not None, 5, "the tip's pane again")
+        pane = panes.current()
+        self.check("panes: my tip comes back as I wrote it, with Take it off", pane.text.words() == words + " 1 2" and not pane.remove_btn.isHidden())
+        pane.remove_btn.click()
+        yield self.r.until(lambda: panes.current() is None, 5, "the tip to go")
+        yield self.r.until(self.anki_idle, 10, "the tip's taking down")
+        self.check("panes: Take it off takes it off", hooks.get(guid) == "" and same())
+        app.client().session["tricky"] = [f for f in app.client().session.get("tricky") or [] if f.get("guid") != guid]
+        c = app.cfg()
+        c.pop("ask_pos", None)
+        app.save_cfg(c)
+        del due_crew
 
     # ---- energy ----
     def energy(self):

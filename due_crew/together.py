@@ -183,13 +183,23 @@ def send_tip(uid, index):
     from . import sheets
 
     def go(words):
-        tip = clean_note(words)
+        tip = clean_note(words, client().tip_max())  # 3.11.3: a paragraph, where the server takes one
         if tip:
             _send_cheer(uid, entry["name"], TIP_EMOJI, tip, guid=flag["guid"],
                         then=lambda ok: ok and (hide_tipped(uid, flag["guid"]), _tip_for_all(flag["guid"], tip, first)))
+    if mw.state == "review":
+        # 3.11.3: on the review screen it's a pane inside Anki's window (a sheet needs the board; a window
+        # of its own took a full-screen Anki out of its screen). The ask is a crewmate's: plain text
+        from . import cards
+        from .ui import panes
+        panes.swap(panes.TipPane(mw, then=lambda words, _shared: go(words), most=client().tip_max(), heading=_t("Send a tip"),
+                                 about=(_t("{name} asks: “{q}”", name=first, q=flag['q']) if flag.get("q")
+                                        else _t("{name} sees it when the card comes up.", name=first)),
+                                 yes=_t("Send"), **cards._pane_at()))
+        return
     # plain text: the card's words are this computer's own, the ask a crewmate's
     sheets.ask_text(_t("Send a tip"), (_t("On “{text}”.", text=text) if text else _t("On “this card”.")) + q + "\n\n"
-                    + _t("One line; {name} sees it when the card comes up.", name=first), go, yes=_t("Send"))
+                    + _t("{name} sees it when the card comes up.", name=first), go, yes=_t("Send"), most=client().tip_max())
 
 
 def _tip_for_all(guid, tip, first):
