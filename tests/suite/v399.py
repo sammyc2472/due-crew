@@ -1963,3 +1963,23 @@ def test_quiet_review_v3113():
     check("quiet: the Fifteen has one clock on the card, the line: its chip waits in the top bar; a Fifteen starting or ending redraws it",
           'if quiet_flow.active():\n        return "chip"' in rooms_src and "quiet.apply()" in rooms_src
           and not os.path.exists(os.path.join(REPO, "due_crew", "ui", "rail.py")))
+
+
+def test_streak_marks_v3113():
+    """3.11.3: a crewmate's streak mark is said on the day their streak is it, once: never the marks a
+    streak well past them crosses again after being sent low for a moment."""
+    from due_crew import social
+    from due_crew.app import STREAK_MILESTONES as M
+    check("streak marks: reached from below on the day it's the mark, a missed refresh or two allowed",
+          social.streak_hits(99, 100, M) == [100] and social.streak_hits(6, 7, M) == [7] and social.streak_hits(97, 100, M) == [100]
+          and social.streak_hits(0, 30, M) == [30])
+    check("streak marks: a streak sent low and then right again is no mark at all, however many it passes",
+          social.streak_hits(0, 151, M) == [] and social.streak_hits(1, 400, M) == [] and social.streak_hits(99, 101, M) == []
+          and social.streak_hits(150, 151, M) == [] and social.streak_hits(151, 0, M) == [])
+    check("streak marks: once a session each; nothing before I've seen them, and nothing from what isn't a number",
+          social.streak_hits(0, 100, M, said={100}) == [] and social.streak_hits(None, 100, M) == []
+          and social.streak_hits(99, None, M) == [] and social.streak_hits(True, 100, M) == [])
+    src = srcs.glue_src()
+    check("streak marks: the refresh asks it, and remembers what it said",
+          "social.streak_hits(old, streak_val, STREAK_MILESTONES, said)" in src and "old < t <= streak_val" not in src)
+

@@ -435,3 +435,14 @@ def _report(uid, name):
                 else _t("Couldn't send the report. {name} is muted.", name=html.escape(name)))
 
     _bg(lambda: cl.report(uid, reason, note), done)
+
+
+def streak_hits(old, now, marks, said=()):
+    """The streak marks a crewmate reached with this refresh: [mark]. old: their streak as I last saw it
+    this session (None: not seen yet), now: as it is. A mark is reached on the day the streak IS it, seen
+    from below, once (said: the marks already announced for them this session). 3.11.3: it was any mark
+    between old and now, and a streak sent low for a moment (their phone's reviews not on their computer
+    yet, a new computer) then right again was every mark below it, reached all over again."""
+    if not isinstance(old, int) or not isinstance(now, int) or isinstance(old, bool) or isinstance(now, bool):
+        return []
+    return [t for t in marks if old < t and now == t and t not in said]
