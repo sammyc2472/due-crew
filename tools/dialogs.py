@@ -1070,6 +1070,46 @@ def main(out):
         if seen[-2:] != [("hide", "maya"), ("add",)] or dlg.add_btn.text() != "Your tip":
             raise RuntimeError(f"tips: Hide and the way to mine {seen}")
 
+    def stray(make):
+        """Every window that shows while make(host) builds and opens a pane inside host, but host: there
+        must be none (a part shown before it's the pane's is a window for a moment)."""
+        host = QtWidgets.QWidget()
+        host.resize(900, 700)
+        host.show()
+        settle()
+        seen = []
+
+        class Watch(QtCore.QObject):
+            def eventFilter(self, obj, ev):
+                if ev.type() == QtCore.QEvent.Type.Show and isinstance(obj, QtWidgets.QWidget) and obj.isWindow() and obj is not host:
+                    seen.append(type(obj).__name__)
+                return False
+        watch = Watch()
+        app.installEventFilter(watch)
+        try:
+            pane = make(host)
+            pane.open()
+            settle()
+            inside = not pane.isWindow()
+            pane.close()
+        finally:
+            app.removeEventFilter(watch)
+            host.close()
+        if seen or not inside:
+            raise RuntimeError(f"a pane opened a window of its own: {seen or 'the pane itself'}")
+
+    def no_stray():
+        # 3.11.3: a pane, opened, is the only thing that shows, and it's inside Anki's window: the ask with a big
+        # crew (its Find box) and squads, my tip with one written, a card's tips
+        from due_crew.ui import panes
+        crowd = [("u%d" % i, "Name %d" % i, i < 2) for i in range(12)]
+        stray(lambda host: panes.AskPane(host, crowd, squads=[("s1", "Block 2", 5)]))
+        stray(lambda host: panes.AskPane(host, crowd[:3]))
+        stray(lambda host: panes.TipPane(host, "sodium follows", True, True))
+        stray(lambda host: panes.TipPane(host, heading="A tip for Dre", about="Dre asked: why?", yes="Send"))
+        stray(lambda host: panes.TipsPane(host, [{"from": "dre", "name": "Dre", "text": "t", "helped": False, "svg": None}],
+                                          lambda *a: None, lambda *a: None, True, lambda: None))
+
     def ask_one():
         # 3.11.3: the ask as a pane: Everyone, who knows the card, who has it; a box to find one in a big crew
         from due_crew import sev
@@ -1478,7 +1518,7 @@ def main(out):
                          ("welcome", welcome), ("logo", logo), ("room", room), ("emoji", emoji),
                          ("report", report), ("plans", plans), ("schedule", schedule), ("map card", map_card),
                          ("share card", share_card), ("why", why), ("plan tags", plan_tags), ("open cards", open_cards),
-                         ("remark", remark), ("hook", hook), ("ask", ask_one), ("held back", held), ("welcome back", away), ("planner", planner),
+                         ("remark", remark), ("hook", hook), ("ask", ask_one), ("no stray window", no_stray), ("held back", held), ("welcome back", away), ("planner", planner),
                          ("ai app", ai_app)):
         if os.environ.get("DC_ONLY") and label not in os.environ["DC_ONLY"].split(","):
             continue  # DC_ONLY=planner,plans: just those (while working on them)

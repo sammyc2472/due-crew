@@ -183,6 +183,9 @@ class Pane(QFrame):
                 pass
 
     def open(self):
+        # Nothing in a pane is shown before it's the pane's own: a widget with no parent that is told to
+        # show is a window for a moment, and on a full-screen Mac a window takes Anki off its screen and
+        # back (3.11.3: the ask's Find box did, with seven or more to ask; tools/dialogs.py's `stray` checks)
         self.place()
         self.show()
         self.raise_()
@@ -266,8 +269,7 @@ class AskPane(Pane):
         self.find.setClearButtonEnabled(True)
         self.find.textChanged.connect(self._filter)
         self.find.returnPressed.connect(lambda: self.text.setFocus())
-        self.find.setVisible(len(people) >= FIND_FROM)
-        self.root.addWidget(self.find)
+        self.root.addWidget(self.find)  # (shown or not below, once it's the pane's: see Pane.open)
         page = QWidget()
         col = QVBoxLayout(page)
         col.setContentsMargins(0, 0, 0, 0)
@@ -444,10 +446,10 @@ class TipPane(Pane):
         self.share.setVisible(not answer)
         why.setVisible(not answer)
         row = QHBoxLayout()
-        self.remove_btn = QPushButton(_t("Take it off"))
+        self.remove_btn = QPushButton(_t("Take it off"), self)
         self.remove_btn.clicked.connect(lambda: self._finish(""))
-        self.remove_btn.setVisible(bool(words) and not answer)
         row.addWidget(self.remove_btn)
+        self.remove_btn.setVisible(bool(words) and not answer)
         row.addStretch(1)
         self.save_btn = QPushButton(yes or _t("Save"))
         self.save_btn.setProperty("dc", "go")
@@ -550,10 +552,10 @@ class TipsPane(Pane):
         self.root.addWidget(self.area)
         foot = QHBoxLayout()
         foot.addStretch(1)
-        self.add_btn = QPushButton(_t("Your tip") if mine else _t("Add yours"))
+        self.add_btn = QPushButton(_t("Your tip") if mine else _t("Add yours"), self)
         self.add_btn.clicked.connect(self._mine)
-        self.add_btn.setVisible(add is not None)
         foot.addWidget(self.add_btn)
+        self.add_btn.setVisible(add is not None)
         self.root.addLayout(foot)
 
     @staticmethod
