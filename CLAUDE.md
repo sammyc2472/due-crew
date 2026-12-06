@@ -177,6 +177,7 @@ version (`docs/history.md` is its index). Read a feature's entry there before ch
   `scrapbook.json`, by account, kept through sign-out).
   3.9.11: my hooks (`hooks.json`: my own line on a card I keep missing, by note guid; one I
   share is my tip on that card on the server, read by mutual friends stuck on it, never the card's text).
+  3.11.3: what my tips have done and the asks I've looked at or been reminded of (wrap.json: `helped`, `thanked`, `answered`, `asked_nudged`).
   3.9.2: Reviews ahead, its track record and the pause it asks for, and
   the leeches view (plans.json: `new_off`, `ahead_trust`, `ahead_line_x`,
   `leech_out`); my exam's scope rides my settings (`exam_last`, `exam_since`).

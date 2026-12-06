@@ -286,6 +286,15 @@ def _data(room, side=None, **kw):
                                   sev=sev_on(), brk_pose=_brk_pose(), look=my_look(), **kw)
 
 
+def _asked_dot():
+    """3.11.3: the count of asks waiting for me rides the chip (cards.asked_dot), drawn again with it."""
+    try:
+        from . import cards
+        cards.asked_dot()
+    except Exception:
+        oops()
+
+
 def refresh_widgets():
     """Put the room where it belongs for the screen Anki is on, or take it
     down. Cheap: a few evals, no collection access, no network. 3.8.1: in
@@ -309,6 +318,7 @@ def refresh_widgets():
                 compact=bool(c.get("room_compact")), look=my_look(), sit=_sit())))
         b.append(room_model.BAR_BALANCE)
         _draw(top, t), _draw(main, m), _draw(bottom, b)
+        _asked_dot()
         return
     _habits(lambda hf: hf.hold_sitting())  # 3.9.5: the Fifteen at 35 counts from the end of this one
     data = _data(room)
@@ -317,6 +327,7 @@ def refresh_widgets():
     b += [room_model.widget_js("bottom", data if where == "bottom" else None), room_model.BAR_BALANCE]
     m.append(room_model.widget_js("gutter", data if where == "gutter" else None))
     drawn = {"chip": _draw(top, t), "bottom": _draw(bottom, b), "gutter": _draw(main, m)}
+    _asked_dot()
     if _state.get("room_card"):
         if _state["room_card"] == where:
             if drawn[where]:

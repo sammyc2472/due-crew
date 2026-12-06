@@ -31,7 +31,7 @@ from aqt.utils import tooltip
 from . import app
 from .app import _bg, _state, client
 from .backend.shapes import TRICKY_MAX, clean_note, clean_tricky
-from .words import later as _later, t as _t
+from .words import later as _later, t as _t, tn as _tn
 
 KNOWN_IVL = 21
 CLEAN_DAYS = 30
@@ -834,20 +834,7 @@ def on_answer(card, opened=False):
             view = remark_view(client().session.get("plans"), guid, card.ord) or view  # 3.8.1
         view = _with_hook(view, card, guid)  # 3.9.11: my own hook, or the way to add one
         if view and view.get("peek"):
-            peek = dict(view["peek"])
-            # each Pip waving, in their look and colour; none (Pip off): the bubble alone
-            from .sev import blink
-            uids = peek.pop("uids", None) or []
-            drawn = [{"svg": peek_pip(u), "a": pips[u]["a"], **({"u": u} if view.get("kind") == "knows" else {})}
-                     for u in uids if u in pips]
-            if view.get("kind") == "tip":  # 3.9.12: waving while the note is folded, the note in hand once it's opened
-                for p, u in zip(drawn, [u for u in uids if u in pips]):
-                    p["held"] = peek_pip(u, "again")
-            if uids == [ME]:  # 3.9.12: what's mine peeks in with my own Pip, in my colour and look
-                drawn = [p for p in [my_peek_pip()] if p]
-            # each blinking on its own clock, as a room's seats
-            peek["pips"] = [dict(p, b=blink(i)[0], d=blink(i)[1]) for i, p in enumerate(p for p in drawn if p["svg"])]
-            view["peek"] = peek
+            _peek_pips(view, pips)
     except Exception:
         view = None
     if view:
@@ -1029,12 +1016,136 @@ def hook_thanks(thanks):
         lines = hooks.thanks_lines(thanks, names, part)
         for line in lines:
             scrap_flow.moment("hook", line, "", "cheer")
+        # 3.11.3: and each waits on the board, brought by the Pip of who it helped, till I've seen it
+        first = {}
+        for guid, uid in thanks:
+            first.setdefault(str(guid), str(uid))
+        from . import together
+        together.thanked_add(list(zip(first.values(), lines)))
         if lines:
             import html
             tooltip("<br>".join(html.escape(x) for x in lines[:3]), period=6000)
     except Exception:
         from .errs import oops
         oops()
+
+
+class _Arrive:
+    """The asks a Pip has brought this session: (uid, guid), each once."""
+    said = set()
+
+
+def arrival_view(ask, who, has_pip):
+    """3.11.3: someone asked me alone about a card, and I'm reviewing another: their Pip brings it, with
+    Answer (the tip's pane, on my own copy of that card) and Not now. ask: together.asked_new()'s. Pure."""
+    q = str(ask.get("q") or "")
+    head = (_t("{who} asked you: {q}", who=who, q="\u201c" + q + "\u201d") if q else _t("{who} asked you about a card", who=who))
+    return {"kind": "asked", "text": head, "short": _t("{who} asked you", who=who), "ask": False,
+            "cmd": f"knowsanswer:{ask['uid']}:{int(ask['index'])}", "act": _t("Answer"),
+            "peek": {"uids": [ask["uid"]] if has_pip else [], "head": head, "act": _t("Answer")}}
+
+
+def _peek_pips(view, pips):
+    """A view's peek, drawn: each Pip waving, in their look and colour, blinking on its own clock; none
+    (Pip off): the bubble alone."""
+    peek = dict(view["peek"])
+    from .sev import blink
+    uids = peek.pop("uids", None) or []
+    drawn = [{"svg": peek_pip(u), "a": pips[u]["a"], **({"u": u} if view.get("kind") == "knows" else {})}
+             for u in uids if u in pips]
+    if view.get("kind") == "tip":  # 3.9.12: waving while the note is folded, the note in hand once it's opened
+        for p, u in zip(drawn, [u for u in uids if u in pips]):
+            p["held"] = peek_pip(u, "again")
+    if uids == [ME]:  # 3.9.12: what's mine peeks in with my own Pip, in my colour and look
+        drawn = [p for p in [my_peek_pip()] if p]
+    peek["pips"] = [dict(p, b=blink(i)[0], d=blink(i)[1]) for i, p in enumerate(p for p in drawn if p["svg"])]
+    view["peek"] = peek
+
+
+def _arrive(card):
+    """A new ask for me, brought to the card I'm on (once each; never the card it's about: that one says so
+    itself). Only a card I have: the ask is answered on my own copy."""
+    if not client().signed_in:
+        return
+    from . import together
+    here = card.note().guid
+    new = [a for a in together.asked_new() if (a["uid"], a["guid"]) not in _Arrive.said and a["guid"] != here]
+    names = names_by_uid()
+    new = [a for a in new if a["uid"] in names]
+    if not new:
+        return
+    ask = new[0]
+    _Arrive.said.add((ask["uid"], ask["guid"]))
+    if not mw.col.db.scalar("SELECT 1 FROM notes WHERE guid = ? LIMIT 1", ask["guid"]):
+        return
+    pips = pips_by_uid(only=[ask["uid"]])
+    view = arrival_view(ask, names[ask["uid"]][0].split(" ")[0], ask["uid"] in pips)
+    _peek_pips(view, pips)
+    view["accent"] = _accent()
+    _show(view)
+
+
+ASKED_DOT = r"""(function (N, A, KEY, TITLE, SIDE) {
+  var old = document.getElementById('dc-asked-dot'); if (old) { old.remove(); }
+  if (!N) { return; }
+  var night = /night/i.test(document.body.className) || document.documentElement.classList.contains('night-mode') ? 1 : 0;
+  var host = document.getElementById('dc-room-chip') || document.getElementById('dc-room-start');
+  var d = document.createElement('span');
+  d.id = 'dc-asked-dot'; d.textContent = N > 9 ? '9+' : String(N); d.title = TITLE; d.setAttribute('role', 'button'); d.tabIndex = 0;
+  d.style.cssText = 'min-width:17px;height:17px;border-radius:9px;box-sizing:border-box;padding:0 4px;display:inline-flex;align-items:center;'
+    + 'justify-content:center;font:700 10.5px -apple-system,Segoe UI,sans-serif;line-height:1;cursor:pointer;z-index:100;'
+    + 'background:' + A[night] + ';color:' + (night ? '#111' : '#fff') + ';border:2px solid var(--canvas, ' + (night ? '#2c2c2c' : '#fff') + ');'
+    + (host ? 'position:absolute;left:17px;top:-8px;' : 'position:fixed;' + SIDE + ':10px;top:50%;transform:translateY(-50%);');
+  function go(e) { e.stopPropagation(); e.preventDefault(); try { pycmd('duecrew:knowsasked|' + KEY); } catch (x) {} }
+  d.onclick = go;
+  d.onkeydown = function (e) { if (e.key === 'Enter' || e.key === ' ') { go(e); } };
+  (host || document.body).appendChild(d);
+})(__ARGS__);"""
+
+
+def asked_dot_js(n, accent, side="right", title=""):
+    """3.11.3, the top bar's count of asks waiting for me, on my Pip's chip (alone at the chip's end of the
+    bar when there's no chip); none, and it's taken off. A click opens them (knowsasked). Our own markup."""
+    import json
+    from .room_model import CMD_KEY, chip_side
+    args = [max(0, int(n or 0)), list(accent), CMD_KEY, str(title), chip_side(side)]
+    return ASKED_DOT.replace("__ARGS__", ", ".join(json.dumps(a) for a in args))
+
+
+def asked_dot():
+    """Draw the count where it stands now (after a refresh, an ask looked at, the bar redrawn)."""
+    try:
+        top = getattr(getattr(mw, "toolbar", None), "web", None)
+        if top is None:
+            return
+        n = 0
+        if client().signed_in:
+            from . import together
+            n = len(together.asked_new())
+        top.eval(asked_dot_js(n, _accent(), app.cfg().get("room_chip_side"),
+                              _tn("{n} ask waiting for you", "{n} asks waiting for you", n) if n else ""))
+    except Exception:
+        from .errs import oops
+        oops()
+
+
+def asked_open():
+    """The dot, clicked: the first ask waiting. Reviewing, its tip's pane (on my own copy of the card);
+    anywhere else, the board's Asked of you."""
+    from . import together
+    new = together.asked_new()
+    if not new:
+        asked_dot()
+        return
+    if mw.state == "review":
+        together.send_tip(new[0]["uid"], new[0]["index"])
+        together.asked_seen(new[0]["uid"])
+        return
+    import sys
+    together.asked_seen(new[0]["uid"])
+    if mw.state != "deckBrowser":
+        mw.moveToState("deckBrowser")
+    sys.modules[__package__]._cmd_period(app.cfg(), ["duecrew", "period", "decks"])
 
 
 def on_question(card):
@@ -1045,6 +1156,11 @@ def on_question(card):
             _put(web, where, None)
         except Exception:
             pass
+    try:
+        _arrive(card)  # 3.11.3: an ask for me that came since, brought by its asker's Pip
+    except Exception:
+        from .errs import oops
+        oops()
 
 
 def _card():
@@ -1267,6 +1383,18 @@ def on_message(cmd, parts=(), from_card_page=False):
         # 3.11.1: a knower's Pip, clicked, is an ask for them (their uid checked against my crew in ask())
         who = parts[2] if len(parts) > 2 else None
         ask(to=who if who in names_by_uid() and client().session.get("ask_to") else None)
+    elif cmd == "knowsanswer" and len(parts) > 3:
+        # 3.11.3: Answer on an ask a Pip brought: that person's ask for me, by its place in their week, checked
+        entry = next((e for e in _state["entries"] or [] if e["user_id"] == parts[2] and not e.get("you")), None)
+        asks = (entry or {}).get("tricky") or []
+        if parts[3].isdigit() and int(parts[3]) < len(asks) and asks[int(parts[3])].get("mine"):
+            from . import together
+            _show(None)  # its bubble has done its work
+            together.send_tip(parts[2], int(parts[3]))
+            together.asked_seen(parts[2])
+    elif cmd == "knowsasked":
+        if not from_card_page:  # the top bar's dot: never a card's script
+            asked_open()
     elif cmd == "knowstip":
         show_tips()
     elif cmd == "knowsbar":

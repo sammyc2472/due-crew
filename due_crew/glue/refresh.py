@@ -404,6 +404,7 @@ def _commit(data, c, labels, tomorrow, knocks=None, gone=(), failed=False):
     # 3.9.11, hooks: who mine helped (said once), and any of mine still owed to the server
     from .. import cards as _crew_cards
     _crew_cards.hook_thanks(data.get("thanks"))
+    _crew_cards.asked_dot()  # 3.11.3: an ask for me that came with this refresh is counted in the top bar
     _crew_cards.flush_hooks()
 
     if knocks is not None:

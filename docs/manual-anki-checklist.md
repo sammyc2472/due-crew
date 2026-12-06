@@ -1061,6 +1061,13 @@ Two Ankis, two accounts in each other's crew, sharing a deck. The Worker deploye
 - [ ] A third crewmate with the same deck never sees the ask for one person.
 - [ ] In a squad with a crewmate who has the card (after the day's first refresh): the ask lists the squad under Squads with how many it reaches. Ask it: that crewmate sees the line; a crewmate outside the squad doesn't; a squad member who isn't in your crew doesn't.
 
+## 3.11.3: an ask that's hard to miss (two accounts; about 5 minutes)
+
+- [ ] B asks A alone about a card A has. A, reviewing another card, refreshes (or waits for one): at the next question B's Pip comes up with "B asked you: …", Answer and Not now. Answer: the tip's pane, inside Anki's window, naming the card by A's own copy; Send. Full screen stays full screen.
+- [ ] Before answering, A's Pip in the top bar wears a small count, on Decks, Overview and the review screen. A click while reviewing opens the same pane; on Decks it opens Crew › Decks' Asked of you. Answered or put off, the count goes.
+- [ ] A presses Not now on the board's line. Next day (A's Anki day): one line, "B is still stuck on a … card · asked yesterday", with Answer and ×. The day after: nothing.
+- [ ] B presses This helped on A's tip. A's next refresh: B's Pip on the board says "Your tip on a … card helped B" till ×; Crew › Decks says "1 tip of yours helped", and "1 ask answered this week".
+
 ## 3.11.3: Quiet review
 
 - [ ] All three are off after the update: the review screen is Anki's own.

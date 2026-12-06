@@ -221,6 +221,9 @@ def _board_html(c):
                         live=together.is_live(),
                         tricky=together.tricky_view() if c.get("period") == "decks" else None,
                         asked=None if c.get("period") == "decks" else together.asked_of_me(),
+                        # 3.11.3: an ask I put off yesterday, once more; a tip of mine that helped; and the tally
+                        again=None if c.get("period") == "decks" else together.asked_again(),
+                        thanked=together.thanked(), helped=together.helped_tally() if c.get("period") == "decks" else None,
                         asks=together.my_asks_view() if c.get("period") == "decks" else None,
                         milestones=None if show_up else _state["milestones"],
                         milestone_sev=None if show_up else rooms.milestone_sevs(_state["milestones"][:2]),

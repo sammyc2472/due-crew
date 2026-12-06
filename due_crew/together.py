@@ -186,15 +186,17 @@ def send_tip(uid, index):
         tip = clean_note(words, client().tip_max())  # 3.11.3: a paragraph, where the server takes one
         if tip:
             _send_cheer(uid, entry["name"], TIP_EMOJI, tip, guid=flag["guid"],
-                        then=lambda ok: ok and (hide_tipped(uid, flag["guid"]), _tip_for_all(flag["guid"], tip, first)))
+                        then=lambda ok: ok and (answered_note(), hide_tipped(uid, flag["guid"]), _tip_for_all(flag["guid"], tip, first)))
     if mw.state == "review":
         # 3.11.3: on the review screen it's a pane inside Anki's window (a sheet needs the board; a window
         # of its own took a full-screen Anki out of its screen). The ask is a crewmate's: plain text
         from . import cards
         from .ui import panes
+        # (the card may not be the one up now, 3.11.3: an ask a Pip brought. Its words, from my own copy, say which)
+        on = (_t("On “{text}”.", text=text if len(text) <= 160 else text[:159] + "…") + "\n") if text else ""
         panes.swap(panes.TipPane(mw, then=lambda words, _shared: go(words), most=client().tip_max(), heading=_t("Send a tip"),
-                                 about=(_t("{name} asks: “{q}”", name=first, q=flag['q']) if flag.get("q")
-                                        else _t("{name} sees it when the card comes up.", name=first)),
+                                 about=on + (_t("{name} asks: “{q}”", name=first, q=flag['q']) if flag.get("q")
+                                             else _t("{name} sees it when the card comes up.", name=first)),
                                  yes=_t("Send"), **cards._pane_at()))
         return
     # plain text: the card's words are this computer's own, the ask a crewmate's
@@ -459,6 +461,139 @@ def asked_of_me():
     return out[:3]
 
 
+def asked_new():
+    """Asks for me alone that I haven't looked at: [{uid, index, guid, q}], as the board has them (no query,
+    no request). What a Pip brings to the review screen, and what the top bar's dot counts."""
+    seen = _wrap_data().get("asked_seen") or {}
+    out = []
+    for e in _state["entries"] or []:
+        if e.get("you"):
+            continue
+        got = set(seen.get(e["user_id"]) or [])
+        out += [{"uid": e["user_id"], "index": i, "guid": t["guid"], "q": str(t.get("q") or "")}
+                for i, t in enumerate(e.get("tricky") or []) if t.get("mine") and t["guid"] not in got]
+    return out
+
+
+def second_look(entries, seen, nudged, today):
+    """3.11.3, a gentle second look: asks for me alone that I looked at (or put off) on an earlier day and
+    never answered, each brought back once: [{uid, name, deck, days, guid, accent, look}], two at most.
+    seen: {uid: [guids]} I looked at; nudged: {uid: {guid: the day it came back}}: one that came back on
+    another day never does again. Pure."""
+    import datetime
+    out = []
+    for e in entries or []:
+        if e.get("you"):
+            continue
+        uid = e["user_id"]
+        back = (nudged or {}).get(uid) or {}
+        for t in e.get("tricky") or []:
+            at = str(t.get("at") or "")
+            if not t.get("mine") or t["guid"] not in ((seen or {}).get(uid) or []) or not at or at >= today:
+                continue
+            if back.get(t["guid"]) not in (None, today):
+                continue
+            try:
+                days = (datetime.date.fromisoformat(today) - datetime.date.fromisoformat(at)).days
+            except ValueError:
+                continue
+            out.append({"uid": uid, "name": str(e.get("name") or "?").split(" ")[0], "deck": str(t.get("deck") or ""),
+                        "days": days, "guid": t["guid"], "accent": e.get("accent"), "look": e.get("look")})
+            break  # one line a person
+    return out[:2]
+
+
+def asked_again():
+    """The asks that come back today (second_look), remembered as having come back: tomorrow they're quiet."""
+    from .wrap import _save_wrap
+    w = _wrap_data()
+    today = _today()
+    nudged = w.get("asked_nudged") if isinstance(w.get("asked_nudged"), dict) else {}
+    out = second_look(_state["entries"], w.get("asked_seen") or {}, nudged, today)
+    new = [a for a in out if (nudged.get(a["uid"]) or {}).get(a["guid"]) != today]
+    if new:
+        for a in new:
+            mine = nudged.setdefault(a["uid"], {})
+            mine[a["guid"]] = today
+            for g in list(mine)[:-ASKED_SEEN]:
+                mine.pop(g)
+        w["asked_nudged"] = nudged
+        _save_wrap()
+    return out
+
+
+def asked_again_off(uid):
+    """× on a second look: it's gone now, not at midnight."""
+    from .wrap import _save_wrap
+    w = _wrap_data()
+    nudged = w.get("asked_nudged") if isinstance(w.get("asked_nudged"), dict) else {}
+    for g in nudged.get(uid) or {}:
+        nudged[uid][g] = "x"
+    w["asked_nudged"] = nudged
+    _save_wrap()
+
+
+HELPED_KEPT = 200  # the people my tips helped, kept to count them
+THANKED_SHOWN = 3  # thank-yous waiting on the board
+
+
+def thanked_add(lines):
+    """3.11.3: tips of mine helped someone (cards.hook_thanks): a line each waits on the board till I've
+    seen it, and the tally grows. lines: [(uid, words)]. Mine alone, in wrap.json: never sent."""
+    if not lines:
+        return
+    from .wrap import _save_wrap
+    w = _wrap_data()
+    w["thanked"] = ([t for t in w.get("thanked") or [] if isinstance(t, dict)] + [{"uid": str(u), "line": str(s)} for u, s in lines])[-THANKED_SHOWN:]
+    tally = w.get("helped") if isinstance(w.get("helped"), dict) else {}
+    tally["n"] = int(tally.get("n") or 0) + len(lines)
+    who = [u for u in tally.get("who") or [] if isinstance(u, str)]
+    tally["who"] = (who + [str(u) for u, _s in lines if str(u) not in who])[-HELPED_KEPT:]
+    w["helped"] = tally
+    _save_wrap()
+
+
+def thanked():
+    """The thank-yous waiting: [{uid, line, name, accent, look}] (their Pip brings each)."""
+    by = {e["user_id"]: e for e in _state["entries"] or []}
+    return [dict(t, name=str((by.get(t["uid"]) or {}).get("name") or ""), accent=(by.get(t["uid"]) or {}).get("accent"),
+                 look=(by.get(t["uid"]) or {}).get("look"))
+            for t in _wrap_data().get("thanked") or [] if isinstance(t, dict)]
+
+
+def thanked_off(index):
+    from .wrap import _save_wrap
+    w = _wrap_data()
+    had = [t for t in w.get("thanked") or [] if isinstance(t, dict)]
+    if 0 <= index < len(had):
+        had.pop(index)
+        w["thanked"] = had
+        _save_wrap()
+
+
+def answered_note():
+    """I sent a tip to someone who asked: counted by day, for this week's tally."""
+    from .wrap import _save_wrap
+    w = _wrap_data()
+    w["answered"] = ([d for d in w.get("answered") or [] if isinstance(d, str)] + [_today()])[-120:]
+    _save_wrap()
+
+
+def helped_tally():
+    """{n: tips of mine that helped, who: how many people, week: asks I answered in the last seven days},
+    or None with nothing to say yet."""
+    import datetime
+    w = _wrap_data()
+    tally = w.get("helped") if isinstance(w.get("helped"), dict) else {}
+    try:
+        since = (datetime.date.fromisoformat(_today()) - datetime.timedelta(days=6)).isoformat()
+    except ValueError:
+        since = ""
+    week = sum(1 for d in w.get("answered") or [] if isinstance(d, str) and d >= since)
+    n = int(tally.get("n") or 0)
+    return {"n": n, "who": len(tally.get("who") or []), "week": week} if n or week else None
+
+
 def asked_seen(uid):
     """Answer or Not now on their line: those asks are looked at; the line comes back with a new one."""
     from .wrap import _save_wrap
@@ -471,6 +606,11 @@ def asked_seen(uid):
     seen[uid] = (had + [t["guid"] for t in entry.get("tricky") or [] if t.get("mine") and t["guid"] not in had])[-ASKED_SEEN:]
     w["asked_seen"] = seen
     _save_wrap()
+    try:
+        from . import cards
+        cards.asked_dot()  # the top bar's count goes with them
+    except Exception:
+        pass
 
 
 def my_asks_view():

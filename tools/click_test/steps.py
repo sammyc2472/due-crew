@@ -1100,6 +1100,7 @@ class Run:
         yield self.r.do(lambda: mw.moveToState("deckBrowser"))
         yield from self.wait_board("the board after studying")
         yield from self.snap("53-board-after")
+        yield from self.asked_board()
         # the board's clicks after a review (3.9.1's release blocker: the Decks page's key): each still lands
         for cmd in ("period:week", "profile:dre", "refresh", "settings", "setclose", "duetab:upcoming", "duetick:"):
             items = yield from self.controls()
@@ -1210,7 +1211,128 @@ class Run:
         c = app.cfg()
         c.pop("ask_pos", None)
         app.save_cfg(c)
+        yield from self.asked_lands(card, same)
         del due_crew
+
+    def asked_lands(self, card, same):
+        """3.11.3: a crewmate asks me alone about another card of mine while I review: the top bar counts it,
+        their Pip brings it to the card I'm on, Answer opens the tip's pane on my own copy (inside Anki's
+        window), and looked at, the count goes. The dot, clicked, does the same."""
+        from aqt.qt import Qt
+        from PyQt6.QtTest import QTest
+        from due_crew import cards, room_model, rooms, together
+        from due_crew.app import _state
+        from due_crew.ui import panes
+        from due_crew.words import t as _w  # (an earlier part may have left another language on)
+        mw, probe = self.mw, self.probe
+        probe.step = "asked: a crewmate's ask arrives"
+        who = next((e for e in _state["entries"] or [] if not e.get("you")), None)
+        other = mw.col.db.scalar("SELECT guid FROM notes WHERE guid != ? LIMIT 1", card.note().guid)
+        if who is None or not other:
+            self.check("asked: a crewmate and another card to ask about", False)
+            return
+        w = together._wrap_data()
+        was_seen, was_tricky = w.get("asked_seen"), list(who.get("tricky") or [])
+        w.pop("asked_seen", None)
+        who["tricky"] = was_tricky + [{"guid": other, "mine": True, "q": "why this one?", "deck": "Course", "at": "2020-01-01"}]
+        idx = len(who["tricky"]) - 1
+        cards._Arrive.said.clear()
+        top = mw.toolbar.web
+        dot_js = "(function(){var d=document.getElementById('dc-asked-dot');return d?d.textContent+'|'+(d.parentElement.id||'body'):''})()"
+        try:
+            yield self.r.do(rooms.refresh_widgets)
+            yield self.r.pause(200)
+            dot = yield self.js(dot_js, top)
+            self.check("asked: the top bar counts what's waiting for me, on my Pip's chip", str(dot).startswith("1|"), dot)
+            yield from self.snap("52d-asked-dot")
+            yield self.r.do(lambda: cards._arrive(mw.reviewer.card))
+            said_js = "(function(){var c=document.getElementById('dc-knows-card');return c?c.textContent:''})()"
+            yield self.r.until(lambda: True, 1, "")
+            yield self.r.pause(400)
+            said = yield self.js(said_js, mw.reviewer.web)
+            first = str(who.get("name") or "").split(" ")[0]
+            self.check("asked: their Pip brings it to the card I'm on: who asked, what, Answer and Not now",
+                       first in str(said) and "why this one?" in str(said) and _w("Answer") in str(said) and _w("Not now") in str(said)
+                       and (who["user_id"], other) in cards._Arrive.said, said)
+            yield from self.snap("52e-asked-arrives")
+            yield self.js("pycmd('duecrew:knowsanswer:%s:%d|%s');1" % (who["user_id"], idx, room_model.CMD_KEY), mw.reviewer.web)
+            yield self.r.until(lambda: panes.current() is not None, 5, "the tip's pane for the ask")
+            pane = panes.current()
+            words = " ".join(x.text() for x in pane.findChildren(type(pane.findChildren(__import__("aqt").qt.QLabel)[0])))
+            self.check("asked: Answer opens the tip's pane inside Anki's window, saying whose ask and which card (my own copy's words)",
+                       not pane.isWindow() and "why this one?" in words and words.count("\u201c") >= 2 and same(), words)
+            yield self.r.pause(150)
+            dot = yield self.js(dot_js, top)
+            self.check("asked: looked at, the count goes", dot == "", dot)
+            yield from self.snap("52f-asked-answer")
+            QTest.keyClick(pane, Qt.Key.Key_Escape)
+            yield self.r.until(lambda: panes.current() is None, 5, "Esc to close the answer")
+            probe.step = "asked: the dot, clicked"
+            w.pop("asked_seen", None)
+            yield self.r.do(cards.asked_dot)
+            yield self.r.pause(150)
+            yield self.js("(function(){var d=document.getElementById('dc-asked-dot');if(d){d.click();return 1}return 0})()", top)
+            yield self.r.until(lambda: panes.current() is not None, 5, "the dot's pane")
+            self.check("asked: the dot, clicked while reviewing, opens the same pane; the card stays", panes.current() is not None and same())
+            QTest.keyClick(panes.current(), Qt.Key.Key_Escape)
+            yield self.r.until(lambda: panes.current() is None, 5, "Esc to close it")
+        finally:
+            who["tricky"] = was_tricky
+            if was_seen is None:
+                w.pop("asked_seen", None)
+            else:
+                w["asked_seen"] = was_seen
+            yield self.r.do(cards.asked_dot)
+
+    def asked_board(self):
+        """3.11.3, on the board: a tip of mine that helped is said by the Pip of who it helped till I've seen
+        it, and an ask I put off on an earlier day comes back once; each has its way off."""
+        from due_crew import app, together
+        from due_crew.app import _state
+        from due_crew.words import t as _w
+        probe = self.probe
+        probe.step = "asked: the board's lines"
+        who = next((e for e in _state["entries"] or [] if not e.get("you")), None)
+        if who is None:
+            return
+        w = together._wrap_data()
+        kept = {k: w.get(k) for k in ("asked_seen", "asked_nudged", "thanked", "helped")}
+        was = list(who.get("tricky") or [])
+        try:
+            for k in kept:
+                w.pop(k, None)
+            who["tricky"] = was + [{"guid": "robot-guid-1", "mine": True, "deck": "Course", "at": "2020-01-01"}]
+            w["asked_seen"] = {who["user_id"]: ["robot-guid-1"]}
+            together.thanked_add([(who["user_id"], "Your tip on a Course card helped a robot.")])
+            c = app.cfg()
+            if c.get("period") == "decks":
+                c["period"] = "today"
+            yield self.r.do(lambda: app.swap(app.cfg()))
+            yield from self.wait_board("the board with its lines")
+            text = yield self.js("document.getElementById('due-crew').textContent")
+            self.check("asked: the board says a tip of mine helped, and brings back an ask I put off",
+                       "helped a robot" in str(text)
+                       and _w("{who} is still stuck on a {deck} card", who=str(who.get("name") or "").split(" ")[0], deck="Course") in str(text),
+                       str(text)[:300])
+            yield from self.snap("53a-asked-board")
+            for cmd in ("thankx:0", "askedagainx:" + who["user_id"]):
+                yield self.js("(function(){var a=[].filter.call(document.querySelectorAll('#due-crew a'),function(x){"
+                              "return (x.getAttribute('onclick')||'').indexOf(%s)>=0})[0];if(a){a.click();return 1}return 0})()" % json.dumps(cmd))
+                yield self.r.pause(300)
+                yield from self.wait_board("the board after " + cmd)
+            text = yield self.js("document.getElementById('due-crew').textContent")
+            self.check("asked: × takes each line off, and they stay off",
+                       "helped a robot" not in str(text) and together.thanked() == []
+                       and together.asked_again() == [], str(text)[:300])
+        finally:
+            who["tricky"] = was
+            for k, v in kept.items():
+                if v is None:
+                    w.pop(k, None)
+                else:
+                    w[k] = v
+            yield self.r.do(lambda: app.swap(app.cfg()))
+            yield from self.wait_board("the board as it was")
 
     # ---- Quiet review, its rail, and Hold for a card's actions (3.11.3) ----
     def quiet(self):

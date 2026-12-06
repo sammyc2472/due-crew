@@ -1996,3 +1996,95 @@ def test_words_take_any_name_v3113():
           [p.kind for p in inspect.signature(words.t).parameters.values()][0] == inspect.Parameter.POSITIONAL_ONLY
           and all(p.kind == inspect.Parameter.POSITIONAL_ONLY for p in list(inspect.signature(words.tn).parameters.values())[:3]))
 
+
+
+def test_asks_land_v3113():
+    """3.11.3: an ask for me is hard to miss: its asker's Pip brings it to the card I'm on, the top bar counts
+    what's waiting, one I put off comes back once the next day, and a tip of mine that helped is said on
+    the board and counted. None of it is a request, and the tally is mine alone."""
+    from due_crew import cards, room_model, together
+    from due_crew.app import _state
+    from due_crew.board import crew
+    day = lambda n: (datetime.date(2026, 12, 6) + datetime.timedelta(days=n)).isoformat()  # noqa: E731
+    entries = [{"user_id": "sam", "name": "Sammy <b>", "you": False, "accent": "blue",
+                "tricky": [{"guid": "g1", "mine": True, "q": "why?", "deck": "Renal", "at": day(-1)},
+                           {"guid": "g2", "deck": "Cardio", "at": day(-1)},
+                           {"guid": "g3", "mine": True, "deck": "Pharm", "at": day(0)}]},
+               {"user_id": "dre", "name": "Dre", "you": True, "tricky": [{"guid": "g7", "mine": True, "at": day(-3)}]}]
+    saved, w = dict(_state), together._wrap_data()
+    kept = {k: w.get(k) for k in ("asked_seen", "asked_nudged", "thanked", "helped", "answered")}
+    try:
+        for k in kept:
+            w.pop(k, None)
+        _state["entries"], _state["labels"] = entries, [day(0)]
+        new = together.asked_new()
+        check("asks for me, not looked at: each with whose it is and its place in their week; never one for everyone, never mine",
+              [(a["uid"], a["index"], a["guid"], a["q"]) for a in new] == [("sam", 0, "g1", "why?"), ("sam", 2, "g3", "")], new)
+        view = cards.arrival_view(new[0], "Sammy", True)
+        check("a Pip brings it: who asked and what, Answer on that person's ask, their Pip; with Pip off, the bubble alone",
+              view["kind"] == "asked" and view["cmd"] == "knowsanswer:sam:0" and view["act"] == "Answer"
+              and view["peek"] == {"uids": ["sam"], "head": "Sammy asked you: “why?”", "act": "Answer"}
+              and cards.arrival_view(new[1], "Sammy", False)["peek"]["uids"] == []
+              and cards.arrival_view(new[1], "Sammy", False)["text"] == "Sammy asked you about a card")
+        check("Answer on one a Pip brought is the card page's to send (keyed), the top bar's dot is not",
+              "knowsanswer" in room_model.CARD_PAGE_CMDS and "knowsasked" not in room_model.CARD_PAGE_CMDS)
+        dot = cards.asked_dot_js(2, ("#111", "#eee"), "left", "2 asks waiting for you")
+        check("the dot: how many, on my Pip's chip (or alone at the chip's end of the bar), a click opens them; none, it's taken off",
+              dot.rstrip().endswith('(2, ["#111", "#eee"], "%s", "2 asks waiting for you", "left");' % room_model.CMD_KEY)
+              and "dc-room-chip" in cards.ASKED_DOT and "dc-room-start" in cards.ASKED_DOT and "duecrew:knowsasked|" in cards.ASKED_DOT
+              and "if (!N) { return; }" in cards.ASKED_DOT and cards.asked_dot_js(-3, ("#1", "#2")).rstrip().startswith("(function")
+              and '(0, ["#1", "#2"]' in cards.asked_dot_js(-3, ("#1", "#2")))
+        # a second look
+        seen = {"sam": ["g1", "g3"]}
+        look = together.second_look(entries, seen, {}, day(0))
+        check("a second look: one I looked at on an earlier day and never answered, once, a line a person; today's, an ask "
+              "for everyone and one not looked at yet, never",
+              [(a["uid"], a["name"], a["deck"], a["days"], a["guid"]) for a in look] == [("sam", "Sammy", "Renal", 1, "g1")]
+              and together.second_look(entries, {}, {}, day(0)) == []
+              and together.second_look(entries, seen, {"sam": {"g1": day(0)}}, day(0)) == look
+              and together.second_look(entries, seen, {"sam": {"g1": day(-1)}}, day(0)) == []
+              and together.second_look(entries, seen, {"sam": {"g1": "x"}}, day(0)) == [], look)
+        together.asked_seen("sam")
+        again = together.asked_again()
+        check("it comes back the day after, is remembered as having come back, and × is the end of it",
+              [a["guid"] for a in again] == ["g1"] and w["asked_nudged"] == {"sam": {"g1": day(0)}}
+              and [a["guid"] for a in together.asked_again()] == ["g1"]
+              and (together.asked_again_off("sam") or together.asked_again() == []), (again, w.get("asked_nudged")))
+        # thanks
+        check("nothing helped yet: no tally", together.helped_tally() is None and together.thanked() == [])
+        together.thanked_add([("sam", "Your tip on a Renal card helped Sammy."), ("zed", "Your tip on a card helped a crewmate.")])
+        together.thanked_add([("sam", "Your tip on a Pharm card helped Sammy.")])
+        together.answered_note()
+        got = together.thanked()
+        check("a tip of mine helped: a line each waits on the board with the Pip of who it helped, and the tally counts tips, "
+              "people and this week's answers",
+              [(t["uid"], t["name"]) for t in got] == [("sam", "Sammy <b>"), ("zed", ""), ("sam", "Sammy <b>")]
+              and together.helped_tally() == {"n": 3, "who": 2, "week": 1}, (got, together.helped_tally()))
+        together.thanked_off(1)
+        check("seen, a line goes; the tally stays", [t["line"][-6:] for t in together.thanked()] == ["Sammy.", "Sammy."]
+              and together.helped_tally()["n"] == 3 and (together.thanked_off(9) or len(together.thanked()) == 2))
+        html = crew._helped_html({"n": 3, "who": 2, "week": 1})
+        check("the tally is said where asks are answered; nothing to say, nothing drawn",
+              "<b>3</b> tips of yours helped" in html and "2 people" in html and "1 ask answered this week" in html
+              and crew._helped_html(None) == "" and crew._helped_html({"n": 0, "who": 0, "week": 0}) == ""
+              and "people" not in crew._helped_html({"n": 1, "who": 1, "week": 0}))
+    finally:
+        _state.clear()
+        _state.update(saved)
+        for k, v in kept.items():
+            if v is None:
+                w.pop(k, None)
+            else:
+                w[k] = v
+        from due_crew.wrap import _save_wrap
+        _save_wrap()
+    draw, table, csrc = srcs.due_src("board/draw.py"), srcs.due_src("glue/table.py"), srcs.due_src("cards.py")
+    check("the board's lines: a second look and a thank-you, names and words escaped, each with its way off; their commands have handlers",
+          '_pycmd("askedagainx:" + str(a.get("uid") or ""))' in draw and '_pycmd("thankx:" + str(i))' in draw
+          and '_html.escape(str(t.get("line") or ""))' in draw and '"askedagainx": (1, None' in table and '"thankx": (1, lambda p: p[2].isdigit()' in table)
+    check("a Pip brings an ask at the next question, once, never the card it's about, only a card I have; the dot is drawn with the "
+          "chip, after a refresh and when an ask is looked at",
+          "_arrive(card)" in csrc and "(a[\"uid\"], a[\"guid\"]) not in _Arrive.said and a[\"guid\"] != here" in csrc
+          and "SELECT 1 FROM notes WHERE guid = ? LIMIT 1" in csrc and "cards.asked_dot()" in srcs.due_src("rooms.py")
+          and "_crew_cards.asked_dot()" in srcs.glue_src() and "cards.asked_dot()" in srcs.due_src("together.py")
+          and "if not from_card_page:  # the top bar's dot" in csrc)

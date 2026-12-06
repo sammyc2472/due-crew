@@ -443,8 +443,23 @@ def _tricky_html(tricky, mine=None):
     return out
 
 
-def _decks_html(data, deltas=None, tricky=None, plans=None, mine=None, sticking=None, pick="", cfg=None):
-    return _decks_body(data, deltas, sticking, pick, _tricky_html(tricky, mine), cfg)
+def _helped_html(helped):
+    """3.11.3: what my tips have done, said where asks are answered: how many helped, how many people, and
+    the asks I answered this week. Mine alone (wrap.json). "" with nothing to say yet."""
+    if not helped:
+        return ""
+    bits = []
+    if helped.get("n"):
+        bits.append(_tn("{n} tip of yours helped", "{n} tips of yours helped", int(helped["n"]), n=f'<b>{int(helped["n"]):,}</b>'))
+    if int(helped.get("who") or 0) > 1:
+        bits.append(_tn("{n} person", "{n} people", int(helped["who"])))
+    if helped.get("week"):
+        bits.append(_tn("{n} ask answered this week", "{n} asks answered this week", int(helped["week"])))
+    return f'<div class="dc-helped">{" &middot; ".join(bits)}</div>' if bits else ""
+
+
+def _decks_html(data, deltas=None, tricky=None, plans=None, mine=None, sticking=None, pick="", cfg=None, helped=None):
+    return _decks_body(data, deltas, sticking, pick, _tricky_html(tricky, mine) + _helped_html(helped), cfg)
 
 
 # 3.7.1, I6: a key drawn like the bars, no words about hovering

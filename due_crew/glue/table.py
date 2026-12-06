@@ -85,6 +85,9 @@ BOARD_CMDS = {
     # 3.11.0: someone asked me alone about a card: Answer (the Decks tab's Asked of you) and Not now
     "askedsee": (1, None, lambda c, p: (together.asked_seen(p[2]), _cmd_period(c, ["duecrew", "period", "decks"]))),
     "askedx": (1, None, lambda c, p: (together.asked_seen(p[2]), _swap(cfg()))),
+    # 3.11.3: an ask that came back once (× on it), and a thank-you seen
+    "askedagainx": (1, None, lambda c, p: (together.asked_again_off(p[2]), _swap(cfg()))),
+    "thankx": (1, lambda p: p[2].isdigit(), lambda c, p: (together.thanked_off(int(p[2])), _swap(cfg()))),
     "refresh": (0, None, _cmd_refresh),
     "friends": (0, None, lambda c, p: open_friends()),
     "livetold": (0, None, lambda c, p: (together.live_told(), _swap(cfg()))),  # 3.9.10: the foot's note on the dot, Got it
