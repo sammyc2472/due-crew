@@ -519,7 +519,7 @@ _FLOAT_JS = """(function () {
   // side by side (three at most), no light bulb drawn; with Pip off the same bubble in the same place, without them
   var peek = D.peek || null, withPip = !!(peek && peek.pips && peek.pips.length);
   var font = 'font:12.5px/1.35 -apple-system,Segoe UI,sans-serif;text-align:left;';
-  var card = 'border:1px solid ' + c.line + ';background:' + c.bg + ';color:' + c.ink + ';box-shadow:0 6px 18px rgba(0,0,0,.22);';
+  var card = 'border:1px solid ' + c.line + ';background:' + c.bg + ';color:' + c.ink + ';box-shadow:var(--dc-quiet-shadow, 0 6px 18px rgba(0,0,0,.22));';
   // 3.9.12 (the maintainer: "add a tip come up with your pip on the bottom left like how the friends who know it pop up
   // on the right"): what's mine (my tip, the way to add one) peeks in from the left with my own Pip
   var left = !!(peek && peek.side === 'left');

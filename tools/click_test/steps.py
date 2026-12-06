@@ -1399,15 +1399,17 @@ class Run:
         self.check("quiet: the card's page is the whole window (the top bar put away gives up its room); the answers float over the "
                    "middle of its foot, a corner each side left free; the page draws the bar's strip edge to edge in the card's colour, "
                    "under where a Pip stands, and leaves the answers room",
-                   mw.web.geometry() == host.rect() and mw.mainLayout.indexOf(low) < 0 and mw.mainLayout.indexOf(mw.toolbarWeb) == 0
+                   mw.web.geometry() == host.rect() and mw.mainLayout.indexOf(low) < 0 and mw.mainLayout.indexOf(mw.toolbarWeb) < 0
                    and low.x() == 200 and low.geometry().bottom() == host.rect().bottom() and not mw.toolbarWeb.isVisible()
-                   and lift == "%dpx|%d" % (low.height() + 28, low.height())
+                   and lift == "%dpx|%d" % (low.height() + 14, low.height())
                    and foot == "rgb(209, 207, 206)|true|%d|true|50" % low.height(),
                    {"web": mw.web.geometry(), "low": low.geometry(), "lift": lift, "foot": foot})
         yield from self.snap("54-quiet-question")
         probe.step = "quiet: a card at rest"
         from . import cpu
-        yield self.r.pause(3000)  # the card's settled: its colour asked again, the bar's slide done
+        # the card's settled (its colour asked again, the bar's slide done) and a Pip on it has gone to rest
+        # (sev.REST_JS, 12 s after the last input), as on the board
+        yield self.r.pause(14000)
         c0 = cpu.sample()
         yield self.r.pause(12000)
         used = cpu.percent(c0, cpu.sample())
@@ -1483,14 +1485,23 @@ class Run:
         for w in inner:
             QApplication.sendEvent(w, _QEvent(_QEvent.Type.Leave))  # the pointer leaves the card for the window's edge
         yield self.r.pause(200)
-        back = not away() and mw.toolbarWeb.isVisible()
+        yield self.r.pause(300)  # its slide
+        down = yield has(mw.reviewer.web, "document.documentElement.classList.contains('dc-quiet-out') + '|' + "
+                                          "getComputedStyle(document.getElementById('qa')).paddingTop + '|' + "
+                                          "getComputedStyle(document.documentElement).getPropertyValue('--dc-quiet-top').trim()")
+        back = not away() and mw.toolbarWeb.isVisible() and mw.toolbarWeb.pos().y() == 0 \
+            and mw.web.geometry() == mw.form.centralwidget.rect() \
+            and down == "true|%dpx|%dpx" % (mw.toolbarWeb.height(), mw.toolbarWeb.height())
+        yield from self.snap("55d-quiet-top-bar-out")
         for w in inner:
             QApplication.sendEvent(w, _QEvent(_QEvent.Type.Enter))
         yield self.r.until(lambda: away(), 6, "the top bar to go again")
-        self.check("quiet: the pointer leaving the card brings Anki's bar back, and coming back puts it away (Anki's own way)", back)
+        self.check("quiet: the pointer leaving the card brings Anki's bar down over the page, the card's words stepping down under it "
+                   "(the page itself never resized); coming back puts it away (Anki's own way)", back, down)
         yield self.r.until(lambda: not mw.toolbarWeb.isVisible(), 3, "the top bar's slide away")
-        self.check("quiet: put away, the top bar slides off and gives its room back to the card",
-                   not mw.toolbarWeb.isVisible() and mw.web.geometry() == mw.form.centralwidget.rect())
+        up = yield has(mw.reviewer.web, "document.documentElement.classList.contains('dc-quiet-out')")
+        self.check("quiet: put away, the top bar slides off and the card's words are back at the top",
+                   not mw.toolbarWeb.isVisible() and mw.web.geometry() == mw.form.centralwidget.rect() and not up)
         probe.step = "quiet: leaving"
         yield self.r.do(lambda: mw.moveToState("deckBrowser"))
         yield from self.wait_board("the board after a quiet review")
@@ -1517,7 +1528,7 @@ class Run:
         yield from self.wait_board("the board after a second quiet review")
         self.check("quiet: in a narrow window the answers stand under the card; wide again they float; and after any of it "
                    "the bars are where Anki has them (Overview, Decks)",
-                   narrow == [0, 1, 2] and wide == [0, 1, -1] and mid == [0, 1, 2] and order() == [0, 1, 2]
+                   narrow == [-1, 0, 1] and wide == [-1, 0, -1] and mid == [0, 1, 2] and order() == [0, 1, 2]
                    and mw.toolbarWeb.isVisible() and mw.bottomWeb.isVisible(),
                    {"narrow": narrow, "wide": wide, "overview": mid, "decks": order()})
         c = app.cfg()

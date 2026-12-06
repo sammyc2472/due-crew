@@ -3,8 +3,9 @@
 A switch, off by default (Settings › Study). On, while I review: Anki's top bar is put away by Anki's own
 means (it comes back when the pointer leaves the card for the window's edge, as its "hide the top bar"
 setting does: the bar takes its room back while it's out, and never covers the card); the bottom bar
-loses its line and takes the card's own ground, its answer buttons plain words in one ink, each with its
-interval in brackets and its own colour under the pointer; Edit and More are there when the pointer is
+loses its line and takes the card's own ground, its answer buttons plain words, each with its
+interval in brackets and its own colour under the pointer, the one Space presses (Good, or Show Answer) in
+my colour with a line under it; Edit and More are there when the pointer is
 over the bar; Anki's counts are not on it (they have their home below); and one thin line across the
 very top says how far through today's cards in this deck I am. The bar floats over the middle of the
 page's foot (quiet_flow) and the page draws the rest of its strip itself, edge to edge, solid, in the card's
@@ -35,7 +36,7 @@ body.dc-quiet #middle button[data-ease="1"]:hover, body.dc-quiet #middle button[
 body.dc-quiet #middle button[data-ease="2"]:hover, body.dc-quiet #middle button[data-ease="2"]:active { color: __E2__ !important; border-bottom-color: __E2__ !important; }
 body.dc-quiet #middle button[data-ease="3"]:hover, body.dc-quiet #middle button[data-ease="3"]:active { color: __E3__ !important; border-bottom-color: __E3__ !important; }
 body.dc-quiet #middle button[data-ease="4"]:hover, body.dc-quiet #middle button[data-ease="4"]:active { color: __E4__ !important; border-bottom-color: __E4__ !important; }
-body.dc-quiet #middle button#ansbut { border-bottom-color: currentColor !important; }
+body.dc-quiet #middle button#defease, body.dc-quiet #middle button#ansbut { color: __ACC__ !important; font-weight: 700; border-bottom-color: __ACC__ !important; }
 body.dc-quiet .stat { display: table-cell !important; }
 body.dc-quiet.dc-quiet-pic button { color: var(--fg, #222) !important; text-shadow: 0 0 2px var(--canvas, #fff), 0 0 6px var(--canvas, #fff); }
 body.dc-quiet #middle button:focus-visible { outline: 2px solid __ACC__ !important; outline-offset: 3px; }
@@ -141,7 +142,26 @@ COUNT_NAMES = (_later("New"), _later("Learning"), _later("To review"))  # said w
 
 # the answers float over the middle of the card's foot, a corner each side left to the Pips
 BAR_NARROW, CORNER = 440, 200
-BUBBLE_SHADE = 28  # how far under a Pip's bubble its shadow reaches (cards._FLOAT_JS: 0 6px 18px), and a little
+BUBBLE_SHADE = 14  # how far over the bar a Pip's bubble stands: its shadow's reach here (BUBBLE_SHADOW), and a little
+BUBBLE_SHADOW = "0 2px 10px rgba(0,0,0,.2)"  # a bubble's shadow on the quiet screen: close, so it ends above the bar
+
+
+# The top bar slides over the card's page (quiet_flow._slide) and the card's own words step down from
+# under it at the same pace: the page is never resized, so nothing stutters. px: how far down (the bar's
+# height in the page's px; 0: it's away). Only while the bar is out is the card's holder touched (its top
+# padding), and the line goes down with it. still: Reduce motion, no easing.
+_TOP_JS = ("(function(PX,MS,STILL){var r=document.documentElement,s=document.getElementById('dc-quiet-topcss');"
+           "if(!s){s=document.createElement('style');s.id='dc-quiet-topcss';document.head.appendChild(s);}"
+           "var e=STILL?'none':MS+'ms cubic-bezier(.215,.61,.355,1)',"
+           "css='#qa{transition:padding-top '+e+';}#dc-quiet-line,#dc-quiet-nums{transition:margin-top '+e+';}'"
+           "+'html.dc-quiet-out #qa{padding-top:var(--dc-quiet-top,0px) !important;}'"
+           "+'html.dc-quiet-out #dc-quiet-line,html.dc-quiet-out #dc-quiet-nums{margin-top:var(--dc-quiet-top,0px);}';"
+           "if(s.textContent!==css){s.textContent=css;void r.offsetHeight;}"
+           "r.style.setProperty('--dc-quiet-top',PX+'px');r.classList.toggle('dc-quiet-out',PX>0);})(%s,%d,%s);")
+
+
+def top_js(px, ms=260, still=False):
+    return _TOP_JS % (json.dumps(round(max(0.0, float(px or 0)), 2)), max(0, int(ms)), "true" if still else "false")
 
 
 def bar_width(window):
@@ -152,7 +172,7 @@ def bar_width(window):
 
 
 _CARD_JS = r"""
-(function (F, A, C, AT, INK, NAMES, CLOCK, PAD, SHADE) {
+(function (F, A, C, AT, INK, NAMES, CLOCK, PAD, SHADE, SHADOW) {
   var night = /night/i.test(document.body.className) || document.documentElement.classList.contains('night-mode') ? 1 : 0;
   function el(id, css) {
     var e = document.getElementById(id);
@@ -184,13 +204,15 @@ _CARD_JS = r"""
     if (!foot) { foot = document.createElement('div'); foot.id = 'dc-quiet-foot'; foot.setAttribute('aria-hidden', 'true'); document.body.appendChild(foot); }
     foot.style.cssText = 'position:fixed;left:0;right:0;bottom:0;height:' + PAD + 'px;background-color:var(--dc-quiet-ground, var(--canvas, #f5f5f5));z-index:50;pointer-events:none;';
     __FIND__;
-    // (a bubble's shadow falls 24px below it: lifted that much more, none of it runs under the bar, where
-    // it would be cut in a straight line)
+    // (a bubble stands just over the bar, its shadow close (SHADOW): none of it runs under the bar, where it
+    // would be cut in a straight line; lifted by a full shadow's reach it stood far above its Pip)
     document.documentElement.style.setProperty('--dc-quiet-lift', (PAD + SHADE) + 'px');
+    document.documentElement.style.setProperty('--dc-quiet-shadow', SHADOW);
   } else {
     if (pad) { pad.remove(); }
     var gone = document.getElementById('dc-quiet-foot'); if (gone) { gone.remove(); }
     document.documentElement.style.removeProperty('--dc-quiet-lift');
+    document.documentElement.style.removeProperty('--dc-quiet-shadow');
     document.documentElement.style.removeProperty('--dc-quiet-ground');
   }
   if (window.dcQuietTick) { clearInterval(window.dcQuietTick); window.dcQuietTick = null; }
@@ -242,8 +264,9 @@ _CARD_JS = r"""
 """
 
 CARD_OFF = ("(function(){if(window.dcQuietTick){clearInterval(window.dcQuietTick);window.dcQuietTick=null;}"
-            "document.documentElement.style.removeProperty('--dc-quiet-lift');document.documentElement.style.removeProperty('--dc-quiet-ground');"
-            "['dc-quiet-line','dc-quiet-nums','dc-quiet-pad','dc-quiet-foot'].forEach(function(i){var e=document.getElementById(i);if(e){e.remove();}});})();")
+            "['--dc-quiet-lift','--dc-quiet-ground','--dc-quiet-shadow','--dc-quiet-top'].forEach(function(v){document.documentElement.style.removeProperty(v);});"
+            "document.documentElement.classList.remove('dc-quiet-out');"
+            "['dc-quiet-line','dc-quiet-nums','dc-quiet-pad','dc-quiet-foot','dc-quiet-topcss'].forEach(function(i){var e=document.getElementById(i);if(e){e.remove();}});})();")
 
 
 def card_js(frac, accent=("#2e7d32", "#7cc47f"), counts=None, at=None, names=COUNT_NAMES, clock=None, pad=0):
@@ -260,5 +283,5 @@ def card_js(frac, accent=("#2e7d32", "#7cc47f"), counts=None, at=None, names=COU
     args = [float(frac), list(accent), counts, at if at in (0, 1, 2) else None,
             [list(c) for c in COUNT_INK], [str(n) for n in names][:3],
             ({"end": int(clock["end"]), "total": float(clock.get("total") or 0), "brk": bool(clock.get("brk")),
-              "say": str(clock.get("say") or "{n}")} if clock else None), max(0, int(pad or 0)), BUBBLE_SHADE]
+              "say": str(clock.get("say") or "{n}")} if clock else None), max(0, int(pad or 0)), BUBBLE_SHADE, BUBBLE_SHADOW]
     return _CARD_JS.replace("__FIND__", GROUND_FIND).replace("__ARGS__", ", ".join(json.dumps(a) for a in args))
