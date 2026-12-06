@@ -141,6 +141,7 @@ COUNT_NAMES = (_later("New"), _later("Learning"), _later("To review"))  # said w
 
 # the answers float over the middle of the card's foot, a corner each side left to the Pips
 BAR_NARROW, CORNER = 440, 200
+BUBBLE_SHADE = 28  # how far under a Pip's bubble its shadow reaches (cards._FLOAT_JS: 0 6px 18px), and a little
 
 
 def bar_width(window):
@@ -151,7 +152,7 @@ def bar_width(window):
 
 
 _CARD_JS = r"""
-(function (F, A, C, AT, INK, NAMES, CLOCK, PAD) {
+(function (F, A, C, AT, INK, NAMES, CLOCK, PAD, SHADE) {
   var night = /night/i.test(document.body.className) || document.documentElement.classList.contains('night-mode') ? 1 : 0;
   function el(id, css) {
     var e = document.getElementById(id);
@@ -183,7 +184,9 @@ _CARD_JS = r"""
     if (!foot) { foot = document.createElement('div'); foot.id = 'dc-quiet-foot'; foot.setAttribute('aria-hidden', 'true'); document.body.appendChild(foot); }
     foot.style.cssText = 'position:fixed;left:0;right:0;bottom:0;height:' + PAD + 'px;background-color:var(--dc-quiet-ground, var(--canvas, #f5f5f5));z-index:50;pointer-events:none;';
     __FIND__;
-    document.documentElement.style.setProperty('--dc-quiet-lift', PAD + 'px');
+    // (a bubble's shadow falls 24px below it: lifted that much more, none of it runs under the bar, where
+    // it would be cut in a straight line)
+    document.documentElement.style.setProperty('--dc-quiet-lift', (PAD + SHADE) + 'px');
   } else {
     if (pad) { pad.remove(); }
     var gone = document.getElementById('dc-quiet-foot'); if (gone) { gone.remove(); }
@@ -257,5 +260,5 @@ def card_js(frac, accent=("#2e7d32", "#7cc47f"), counts=None, at=None, names=COU
     args = [float(frac), list(accent), counts, at if at in (0, 1, 2) else None,
             [list(c) for c in COUNT_INK], [str(n) for n in names][:3],
             ({"end": int(clock["end"]), "total": float(clock.get("total") or 0), "brk": bool(clock.get("brk")),
-              "say": str(clock.get("say") or "{n}")} if clock else None), max(0, int(pad or 0))]
+              "say": str(clock.get("say") or "{n}")} if clock else None), max(0, int(pad or 0)), BUBBLE_SHADE]
     return _CARD_JS.replace("__FIND__", GROUND_FIND).replace("__ARGS__", ", ".join(json.dumps(a) for a in args))

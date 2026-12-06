@@ -1279,7 +1279,7 @@ class Run:
                    "under where a Pip stands, and leaves the answers room",
                    mw.web.geometry() == host.rect() and mw.mainLayout.indexOf(low) < 0 and mw.mainLayout.indexOf(mw.toolbarWeb) == 0
                    and low.x() == 200 and low.geometry().bottom() == host.rect().bottom() and not mw.toolbarWeb.isVisible()
-                   and lift == "%dpx|%d" % (low.height(), low.height())
+                   and lift == "%dpx|%d" % (low.height() + 28, low.height())
                    and foot == "rgb(209, 207, 206)|true|%d|true|50" % low.height(),
                    {"web": mw.web.geometry(), "low": low.geometry(), "lift": lift, "foot": foot})
         yield from self.snap("54-quiet-question")

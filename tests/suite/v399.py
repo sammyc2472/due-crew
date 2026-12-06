@@ -1908,14 +1908,14 @@ def test_quiet_review_v3113():
           "[20, 0, 27], 2, [[" in cut and "null, null, [[" in quiet.card_js(0.25, counts=None) and "backdrop-filter" not in quiet._CARD_JS)
     timed = quiet.card_js(0.25, counts=(20, 0, 27), clock={"end": 1700000000000, "total": 900, "brk": False, "say": "{n} min left"})
     check("quiet: a Fifteen makes the line its clock (when it ends, how long it is, the minutes said), and no clock, none",
-          '"end": 1700000000000' in timed and '"total": 900.0' in timed and '"say": "{n} min left"' in timed and plain.rstrip().endswith("null, 0);"))
+          '"end": 1700000000000' in timed and '"total": 900.0' in timed and '"say": "{n} min left"' in timed and plain.rstrip().endswith("null, 0, 28);"))
     check("quiet: the answers float over the middle of the card's foot only where a corner each side stays free for the Pips; "
           "the page leaves them room and a Pip's bubble stands above them",
           quiet.bar_width(839) is None and quiet.bar_width(840) == 440 and quiet.bar_width(1000) == 600 and quiet.bar_width(3000) == 2600
           and "dc-quiet-foot" in quiet._CARD_JS and "background-color:var(--dc-quiet-ground" in quiet._CARD_JS
           and "__FIND__" not in quiet.card_js(0.5, pad=52) and "document.documentElement,document.getElementById('qa')" in quiet.GROUND_FIND
           and "pycmd" not in quiet.GROUND_FIND and "page.evalWithCallback(quiet.GROUND_FIND, ground)" in open(os.path.join(REPO, "due_crew", "quiet_flow.py")).read() and "dc-quiet-foot" in quiet.CARD_OFF
-          and quiet.card_js(0.5, pad=52).rstrip().endswith("null, 52);") and "--dc-quiet-lift" in quiet._CARD_JS
+          and quiet.card_js(0.5, pad=52).rstrip().endswith("null, 52, 28);") and "(PAD + SHADE) + 'px'" in quiet._CARD_JS and "--dc-quiet-lift" in quiet._CARD_JS
           and "dc-quiet-pad" in quiet.CARD_OFF and "--dc-quiet-lift" in quiet.CARD_OFF
           and "var(--dc-quiet-lift, 0px)" in open(os.path.join(REPO, "due_crew", "cards.py")).read())
     flow = open(os.path.join(REPO, "due_crew", "quiet_flow.py")).read()
@@ -1982,4 +1982,17 @@ def test_streak_marks_v3113():
     src = srcs.glue_src()
     check("streak marks: the refresh asks it, and remembers what it said",
           "social.streak_hits(old, streak_val, STREAK_MILESTONES, said)" in src and "old < t <= streak_val" not in src)
+
+
+def test_words_take_any_name_v3113():
+    """3.11.3: a phrase is given by place, so it may name anything, {text} and {n} too: sending a tip from
+    the board said t("On “{text}”.", text=...) and raised instead."""
+    from due_crew import words
+    check("words: a phrase with {text} in it is said, not a TypeError; a count's phrase may bring its own n",
+          words.t("On “{text}”.", text="the loop of Henle") == "On “the loop of Henle”."
+          and words.tn("{n} set", "{n} sets", 2, n="two") == "two sets" and words.tn("{n} set", "{n} sets", 1) == "1 set")
+    import inspect
+    check("words: t and tn take their phrases by place alone",
+          [p.kind for p in inspect.signature(words.t).parameters.values()][0] == inspect.Parameter.POSITIONAL_ONLY
+          and all(p.kind == inspect.Parameter.POSITIONAL_ONLY for p in list(inspect.signature(words.tn).parameters.values())[:3]))
 
