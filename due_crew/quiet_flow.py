@@ -20,7 +20,6 @@ class _Run:
     done = 0            # answers given today in this deck (what the line's left end is)
     ground = None       # the card's ground, as the bottom bar last took it
     low = None          # set while the bottom bar floats (out of Anki's layout)
-    inset = None        # how much of the floating bottom bar's left is room (its page was last told)
     high = None         # set while the top bar floats: it slides over the page, the card's words stepping down
     tall = None         # how tall the floating bar was when the card's page last drew its strip
     watch = None        # the filter that keeps the floating bars in place
@@ -315,8 +314,7 @@ def _float():
         _Run.low = True
         lay.removeWidget(bottom)
     elif not want and _Run.low is not None:
-        _Run.low, _Run.inset = None, None
-        bottom.eval("document.body.style.removeProperty('--dc-quiet-inset');if(window.dcQuietFit){window.dcQuietFit();}")
+        _Run.low = None
         _back(lay, bottom, last=True)
     _place()
 
@@ -332,14 +330,10 @@ def _place():
         if _Run.high is not None and top.isVisible() and top.width() != host.width():
             top.resize(host.width(), top.height())
         if _Run.low is not None:
-            x, w, inset = quiet.bar_box(host.width()) or (0, host.width(), 0)
-            h = bottom.height()
-            at = QRect(x, host.height() - h, w, h)
-            if bottom.geometry() != at or inset != _Run.inset:
+            w, h = quiet.bar_width(host.width()) or host.width(), bottom.height()
+            at = QRect((host.width() - w) // 2, host.height() - h, w, h)
+            if bottom.geometry() != at:
                 bottom.setGeometry(at)
-                _Run.inset = inset  # the bar's words stay centred in the window: its page is told how much of it is room
-                bottom.eval("document.body.style.setProperty('--dc-quiet-inset', '%gpx');if(window.dcQuietFit){window.dcQuietFit();}"
-                            % (inset / float(bottom.zoomFactor() or 1)))
                 if _Run.on and h != _Run.tall:
                     _Run.tall = h
                     _redraw_card()  # the strip under it is as tall as it is
@@ -365,7 +359,7 @@ def _land():
     """The bars as Anki has them: the bottom one last in its layout and whole, the top one there to see."""
     top, bottom = _bars()
     lay = getattr(mw, "mainLayout", None)
-    _Run.low, _Run.tall, _Run.high, _Run.inset = None, None, None, None
+    _Run.low, _Run.tall, _Run.high = None, None, None
     if lay is None:
         return
     if bottom is not None and lay.indexOf(bottom) != lay.count() - 1:

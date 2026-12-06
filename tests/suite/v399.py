@@ -1898,8 +1898,7 @@ def test_quiet_review_v3113():
           '.nobold::before { content: "("; }' in quiet.BAR_CSS and "text-transform" not in quiet.BAR_CSS
           and ".stat > button { opacity: 0" in quiet.BAR_CSS and 'button[data-ease="1"]:hover' in quiet.BAR_CSS
           and "button#defease, body.dc-quiet #middle button#ansbut { color: __ACC__ !important; font-weight: 700; border-bottom-color: __ACC__" in quiet.BAR_CSS
-          and "#dc2626" in quiet.bar_js(True) and quiet.bar_js(True).endswith(quiet._ANCHOR_JS)
-          and "dcQuietAnchor" in quiet.bar_js(False) and "pycmd" not in quiet._ANCHOR_JS and "pycmd" not in open(os.path.join(REPO, "due_crew", "quiet.py")).read().split('"""', 2)[2])
+          and "#dc2626" in quiet.bar_js(True) and "dcQuietFit" not in quiet.bar_js(True) and "pycmd" not in open(os.path.join(REPO, "due_crew", "quiet.py")).read().split('"""', 2)[2])
     plain = quiet.card_js(0.5)
     check("quiet: the line on the card's page sends nothing and is taken off whole",
           "pycmd" not in quiet._CARD_JS and "dc-quiet-nums" in quiet.CARD_OFF and "dc-quiet-line" in quiet.CARD_OFF
@@ -1913,9 +1912,6 @@ def test_quiet_review_v3113():
     check("quiet: the answers float over the middle of the card's foot only where a corner each side stays free for the Pips; "
           "the page leaves them room and a Pip's bubble stands above them",
           quiet.bar_width(839) is None and quiet.bar_width(840) == 440 and quiet.bar_width(1000) == 600 and quiet.bar_width(3000) == 2600
-          and quiet.bar_box(839) is None and quiet.bar_box(1000) == (110, 690, 90) and "--dc-quiet-inset" in quiet.BAR_CSS
-          and "ResizeObserver" in quiet._ANCHOR_JS
-          and "if (window.dcQuietFit) { window.dcQuietFit(); }" in open(os.path.join(REPO, "due_crew", "bar_balance.js")).read()
           and "dc-quiet-foot" in quiet._CARD_JS and "background-color:var(--dc-quiet-ground" in quiet._CARD_JS
           and "__FIND__" not in quiet.card_js(0.5, pad=52) and "document.documentElement,document.getElementById('qa')" in quiet.GROUND_FIND
           and "pycmd" not in quiet.GROUND_FIND and "page.evalWithCallback(quiet.GROUND_FIND, ground)" in open(os.path.join(REPO, "due_crew", "quiet_flow.py")).read() and "dc-quiet-foot" in quiet.CARD_OFF

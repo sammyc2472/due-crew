@@ -93,9 +93,6 @@
     if (ls && ms[0] + dx < ls[1] + gap) { dx = ls[1] + gap - ms[0]; }        // never under a side's buttons
     if (rs && ms[1] + dx > rs[0] - gap) { dx = Math.min(dx, rs[0] - gap - ms[1]); }
     if (Math.abs(dx) >= 1) { [].forEach.call(m.children, function (x) { x.style.transform = 'translateX(' + Math.round(dx) + 'px)'; }); }
-    // 3.11.3, Quiet review: the row is centred as above while Show Answer is up (that's the spot), and when
-    // the answers come quiet.py's fit has the last word: Good goes where Show Answer stood, not the row to the middle
-    if (window.dcQuietFit) { window.dcQuietFit(); }
   };
   if (!window.dcBarResize) {
     window.dcBarResize = true;

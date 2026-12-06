@@ -25,8 +25,7 @@ from .words import later as _later
 # buttons; .nobold their intervals, .stattxt the counts and the timer), td.stat (More).
 BAR_CSS = """
 body.dc-quiet { background: var(--dc-quiet-bg, var(--canvas, transparent)) !important; }
-body.dc-quiet #outer { background: transparent !important; border-top: 0 !important; box-shadow: none !important;
-  padding-left: var(--dc-quiet-inset, 0px) !important; box-sizing: border-box; }
+body.dc-quiet #outer { background: transparent !important; border-top: 0 !important; box-shadow: none !important; }
 body.dc-quiet .stat > button { opacity: 0; transition: opacity .15s; }
 body.dc-quiet:hover .stat > button, body.dc-quiet .stat > button:focus-visible { opacity: 1; }
 body.dc-quiet #middle button { appearance: none; -webkit-appearance: none; background: transparent !important; border: 0 !important;
@@ -53,43 +52,18 @@ body.dc-quiet #middle .stattxt { display: none !important; }
 BAR_INK = {"E1": ("#dc2626", "#f87171"), "E2": ("#b26a00", "#f0b45a"), "E3": ("#16a34a", "#4ade80"), "E4": ("#2563eb", "#93c5fd")}
 
 
-# The one Space presses stays put: Show Answer's place on the bar is kept (where its middle is across the
-# bar, how far its foot is from the bar's), and when the answers come the row is moved so Good stands
-# exactly there, its line where Show Answer's was. Never past the bar's edges; redone when the bar's size
-# changes.
-_ANCHOR_JS = ("(function(){function fit(){var m=document.getElementById('middle');"
-              "if(!m||!document.body.classList.contains('dc-quiet')){return;}"
-              "var t=m.querySelector('table');if(!t){return;}"
-              "var a=document.getElementById('ansbut'),d=document.getElementById('defease');"
-              # (Show Answer is measured where it stands, centred by the bar's own balance, bar_balance.js, which
-              # calls this when it's done; the answers' row is then put by this alone)
-              "if(a){var r=a.getBoundingClientRect();window.dcQuietAnchor=[(r.left+r.width/2)/innerWidth,innerHeight-r.bottom];return;}"
-              "var k=window.dcQuietAnchor;if(!d||!k){return;}t.style.transform='';"
-              "var q=d.getBoundingClientRect(),b=t.getBoundingClientRect(),dx=k[0]*innerWidth-(q.left+q.width/2),dy=(innerHeight-q.bottom)-k[1];"
-              "dx=Math.max(2-b.left,Math.min(innerWidth-2-b.right,dx));"
-              "t.style.transform='translate('+dx.toFixed(1)+'px,'+dy.toFixed(1)+'px)';}"
-              "window.dcQuietFit=fit;if(!window.dcQuietFitOn){window.dcQuietFitOn=1;"
-              "var again=function(){if(window.dcQuietFit){window.dcQuietFit();}};addEventListener('resize',again);"
-              # (and when anything else changes the bar after this: a chip put beside Edit, another add-on's button)
-              "if(window.ResizeObserver){var o=new ResizeObserver(again);['outer','innertable','middle'].forEach(function(i){"
-              "var e=document.getElementById(i);if(e){o.observe(e);}});}}"
-              "fit();setTimeout(fit,60);setTimeout(fit,300);})();")
-
-
 def bar_js(on, accent=("#2e7d32", "#7cc47f")):
     """Put the quiet look on Anki's bottom bar, or take it off. It can be run again and again: one style
     sheet, one class. accent: (light, dark)."""
     if not on:
         return ("(function(){var s=document.getElementById('dc-quiet-css');if(s){s.remove();}document.body.classList.remove('dc-quiet');"
                 "document.body.style.removeProperty('--dc-quiet-bg');var d=document.getElementById('dc-quiet-bg');if(d){d.remove();}"
-                "document.body.classList.remove('dc-quiet-pic');window.dcQuietFit=null;window.dcQuietAnchor=null;"
-                "document.body.style.removeProperty('--dc-quiet-inset');"
-                "var t=document.querySelector('#middle table');if(t){t.style.transform='';}})();")
+                "document.body.classList.remove('dc-quiet-pic');})();")
     ink = dict({k: list(v) for k, v in BAR_INK.items()}, ACC=list(accent))
     return ("(function(T){var n=/night/i.test(document.body.className)||document.documentElement.classList.contains('night-mode')?1:0,"
             "s=document.getElementById('dc-quiet-css');if(!s){s=document.createElement('style');s.id='dc-quiet-css';document.head.appendChild(s);}"
             "var css=%s.replace(/__([A-Z0-9]+)__/g,function(m,k){return T[k]?T[k][n]:m;});if(s.textContent!==css){s.textContent=css;}"
-            "document.body.classList.add('dc-quiet');})(%s);" % (json.dumps(BAR_CSS), json.dumps(ink))) + _ANCHOR_JS
+            "document.body.classList.add('dc-quiet');})(%s);" % (json.dumps(BAR_CSS), json.dumps(ink)))
 
 
 # The card's own ground, as its page has it: the first of the page's body, its root, the card's holder
@@ -190,23 +164,11 @@ def top_js(px, ms=260, still=False):
     return _TOP_JS % (json.dumps(round(max(0.0, float(px or 0)), 2)), max(0, int(ms)), "true" if still else "false")
 
 
-LEFT = 110  # the left corner needs less: my own Pip stands there, one, and its bubble is over the bar
-
-
 def bar_width(window):
-    """How wide the bar's own part is in a window this wide (what its words are centred in: the window's
-    middle); None when it's too narrow to leave the corners free (then the bar stands under the card, as
-    Anki has it)."""
+    """How wide the floating answers are in a window this wide; None when it's too narrow to leave the
+    corners free (then the bar stands under the card, as Anki has it)."""
     window = int(window or 0)
     return window - 2 * CORNER if window >= BAR_NARROW + 2 * CORNER else None
-
-
-def bar_box(window):
-    """Where the floating bar stands: (x, width, inset), or None (bar_width). It starts further left than
-    its own part (inset: that much of it is room, not bar), so the answers' row can move left to put Good
-    where Show Answer stood without running off its page; its words stay centred in the window."""
-    w = bar_width(window)
-    return (LEFT, w + CORNER - LEFT, CORNER - LEFT) if w is not None else None
 
 
 _CARD_JS = r"""
