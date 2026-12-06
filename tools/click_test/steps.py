@@ -1226,6 +1226,13 @@ class Run:
         away = lambda: bool(getattr(mw.toolbarWeb, "hidden", False))  # noqa: E731  (Anki folds its bar away; the widget stays)
         probe.step = "quiet: off, nothing changes"
 
+        def grey():  # a card with a ground of its own, as a big shared deck's has: the answers must stand on it
+            for m in mw.col.models.all():
+                if "#D1CFCE" not in m["css"]:
+                    m["css"] += "\n.card { background-color: #D1CFCE; }\n"
+                    mw.col.models.update_dict(m)
+        yield self.r.do(grey)
+
         def enter():
             did = mw.col.decks.id_for_name("Course")
             mw.col.decks.select(did)
@@ -1259,14 +1266,19 @@ class Run:
                    pill.get("n") == anki() and pill.get("pe") == "none" and pill.get("l", 99) <= 16 and pill.get("b", 99) <= 16
                    and pill.get("u", [""] * 3)[mw.reviewer._v3.counts()[0]] == "underline", {"pill": pill, "anki": anki()})
         host, low = mw.form.centralwidget, mw.bottomWeb
+        yield self.r.until(lambda: quiet_flow._Run.low is not None, 5, "the answers to float")
+        yield self.r.pause(200)
         lift = yield has(mw.reviewer.web, "getComputedStyle(document.documentElement).getPropertyValue('--dc-quiet-lift').trim()"
                                           " + '|' + (document.getElementById('dc-quiet-pad') || {offsetHeight: 0}).offsetHeight")
-        self.check("quiet: the card's page is the whole window, the answers float over the middle of its foot (corners left to the Pips), "
-                   "and the page leaves them room",
-                   mw.web.geometry() == host.rect() and mw.mainLayout.indexOf(low) < 0 and mw.mainLayout.indexOf(mw.toolbarWeb) < 0
-                   and low.x() >= 200 and low.geometry().bottom() == host.rect().bottom() and not mw.toolbarWeb.isVisible()
-                   and lift == "%dpx|%d" % (low.height(), low.height()),
-                   {"web": mw.web.geometry(), "low": low.geometry(), "lift": lift})
+        pill = quiet_flow._Run.pill
+        self.check("quiet: the card's page is the whole window (the top bar put away gives up its room); the answers are one capsule "
+                   "floating over the middle of its foot, the widget no wider than it and cut to its shape; the page leaves them room",
+                   mw.web.geometry() == host.rect() and mw.mainLayout.indexOf(low) < 0 and mw.mainLayout.indexOf(mw.toolbarWeb) == 0
+                   and low.x() >= 200 and not mw.toolbarWeb.isVisible()
+                   and pill is not None and low.width() <= pill[2] + 9 and not low.mask().isEmpty()
+                   and host.height() - (low.y() + pill[1] + pill[3]) == 10
+                   and lift == "%dpx|%d" % (quiet_flow._pad(), quiet_flow._pad()) and quiet_flow._pad() > 30,
+                   {"web": mw.web.geometry(), "low": low.geometry(), "pill": pill, "lift": lift})
         yield from self.snap("54-quiet-question")
         probe.step = "quiet: Anki's own buttons still answer"
         cid = mw.reviewer.card.id
@@ -1332,7 +1344,7 @@ class Run:
             QApplication.sendEvent(w, _QEvent(_QEvent.Type.Enter))
         yield self.r.until(lambda: away(), 6, "the top bar to go again")
         self.check("quiet: the pointer leaving the card brings Anki's bar back, and coming back puts it away (Anki's own way)", back)
-        self.check("quiet: put away, the floating top bar is gone from over the card", not mw.toolbarWeb.isVisible())
+        self.check("quiet: put away, the top bar gives its room back to the card", not mw.toolbarWeb.isVisible())
         probe.step = "quiet: the held key"
         yield self.r.do(lambda: (mw.activateWindow(), mw.web.setFocus()))
         yield self.r.pause(100)
@@ -1382,7 +1394,7 @@ class Run:
         yield self.r.do(enter)
         yield self.r.until(lambda: mw.state == "review" and mw.reviewer.card is not None and self.anki_idle() and quiet_flow._Run.low, 15, "a card")
         size = mw.size()
-        yield self.r.do(lambda: mw.resize(700, size.height()))
+        yield self.r.do(lambda: mw.resize(560, size.height()))
         yield self.r.do(quiet_flow.apply)
         narrow = order()
         yield self.r.do(lambda: mw.resize(size))
@@ -1395,8 +1407,8 @@ class Run:
         yield from self.wait_board("the board after a second quiet review")
         self.check("quiet: in a narrow window the answers stand under the card; wide again they float; and after any of it "
                    "the bars are where Anki has them (Overview, Decks)",
-                   narrow == [-1, 0, 1] and wide == [-1, 0, -1] and mid == [0, 1, 2] and order() == [0, 1, 2]
-                   and mw.toolbarWeb.isVisible() and mw.bottomWeb.isVisible(),
+                   narrow == [0, 1, 2] and wide == [0, 1, -1] and mid == [0, 1, 2] and order() == [0, 1, 2]
+                   and mw.toolbarWeb.isVisible() and mw.bottomWeb.isVisible() and mw.bottomWeb.mask().isEmpty(),
                    {"narrow": narrow, "wide": wide, "overview": mid, "decks": order()})
         c = app.cfg()
         for k in ("quiet", "quiet_counts", "hold_keys"):

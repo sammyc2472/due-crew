@@ -1066,7 +1066,7 @@ Two Ankis, two accounts in each other's crew, sharing a deck. The Worker deploye
 - [ ] All three are off after the update: the review screen is Anki's own.
 - [ ] Quiet review on, a wide window: the line is the window's very top edge; a Pip (Add a tip, who knows it) comes up from the window's bottom corner, its bubble above the answers; the pointer on the answers shows Edit and More, never Anki's counts. A long card scrolls clear of the answers. A window under 840 px wide: the answers stand under the card as Anki has them. Leave the review: Decks looks as ever, top bar and all. *Mac, full screen too.*
 - [ ] Study twenty cards, go to Decks, come back to the same deck: the line starts where it was, not at nothing.
-- [ ] Settings › Study › Quiet review on, then study. No top bar; the answers are words with their intervals in brackets, Good underlined; the bar stands on the card's own colour. Space, Enter and 1-4 answer as ever.
+- [ ] Settings › Study › Quiet review on, then study. No top bar; the answers are words with their intervals in brackets, in one capsule at the foot, each in its colour under the pointer. Space, Enter and 1-4 answer as ever.
 - [ ] Move the pointer off the card to the top of the window: Anki's bar comes back; back on the card, it goes after a moment. Pointer over the bottom: Edit, More and the counts.
 - [ ] A card you type the answer into, a card with audio, a card with its own buttons: each works as before.
 - [ ] Another add-on's button or pill on the review screen is still where it was (one that lives in Anki's top bar goes with the bar, and comes back with it).

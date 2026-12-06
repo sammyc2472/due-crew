@@ -19,8 +19,8 @@ class _Run:
     on = False          # the quiet look is up
     done = 0            # answers given today in this deck (what the line's left end is)
     ground = None       # the card's ground, as the bottom bar last took it
-    top = None          # where the top bar stood in Anki's layout, while it floats
-    low = None          # the same for the bottom bar
+    low = None          # set while the bottom bar floats (out of Anki's layout)
+    pill = None         # where the answers' capsule stands in the bar's page: (left, top, width, height), widget px
     watch = None        # the filter that keeps the floating bars in place
     placing = False
 
@@ -124,9 +124,11 @@ def _done_today():
         return 0
 
 
-# Anki's two bars float over the card's page while the review is quiet: the page is the whole window, so
-# the line is its top edge and a Pip comes up from its foot. They are Anki's own widgets, taken out of its
-# layout and put back as they were; the top one is shown and put away at Anki's own moments.
+# While the review is quiet the card's page is the whole window but for the answers: Anki's top bar, put
+# away, gives up its room (and takes it back while it's out: it never lies over the card), and the bottom
+# bar, drawn as one capsule, floats over the foot of the page, as wide as the capsule and cut to its
+# shape, so a Pip comes up from the window's foot beside it. Both are Anki's own widgets; the bottom one
+# is taken out of Anki's layout and put back last, where Anki has it.
 def _bars():
     return getattr(mw, "toolbarWeb", None), getattr(mw, "bottomWeb", None)
 
@@ -136,7 +138,7 @@ def _host():
 
 
 def _top_patch(top):
-    """Anki's hide and show of the top bar, with the widget itself gone and back while it floats."""
+    """Anki's hide and show of the top bar, with the widget's room given up and taken back with it."""
     if getattr(top, "_dc_quiet", False):
         return
     from aqt.qt import QWidget
@@ -144,16 +146,14 @@ def _top_patch(top):
 
     def hide():
         kind.hide(top)
-        if _Run.top is not None:
+        if _Run.on:
             QWidget.setVisible(top, False)
 
     def show():
-        if _Run.top is not None and _Run.low is not None and mw.state == "review" and _on_answers():
-            return  # the pointer went to the answers, not for the bar: it stays away, the card's top uncovered
+        if _Run.on and _Run.low is not None and mw.state == "review" and _on_answers():
+            return  # the pointer went to the answers, not for the bar: it stays away
         kind.show(top)
         QWidget.setVisible(top, True)
-        if _Run.top is not None:
-            top.raise_()
     top.hide, top.show, top._dc_quiet = hide, show, True
 
 
@@ -173,11 +173,11 @@ def _watch():
 
         class Watch(QObject):
             def eventFilter(self, obj, evt):
-                if evt.type() == QEvent.Type.Resize and (_Run.top is not None or _Run.low is not None):
+                if evt.type() == QEvent.Type.Resize and _Run.low is not None:
                     _place()
                 return False
         _Run.watch = Watch(mw)
-        for w in (_host(),) + _bars():
+        for w in (_host(), _bars()[1]):
             if w is not None:
                 w.installEventFilter(_Run.watch)
 
@@ -189,58 +189,73 @@ def _low_wanted():
             return False  # Anki folds its bottom bar away itself: left to it
     except Exception:
         pass
-    return host is not None and quiet.bar_width(host.width()) is not None
+    return host is not None and _Run.pill is not None and quiet.floats(host.width(), _Run.pill[2])
 
 
 def _float():
-    """The bars out of Anki's layout (each once), and where they stand."""
+    """The bottom bar out of Anki's layout (once) or back in it, as the window has room; and where it stands."""
     top, bottom = _bars()
     host, lay = _host(), getattr(mw, "mainLayout", None)
     if host is None or lay is None or top is None or bottom is None:
         return
     _watch()
-    if _Run.top is None and lay.indexOf(top) >= 0:
-        _top_patch(top)
-        _Run.top = True
-        lay.removeWidget(top)
-        if getattr(top, "hidden", False):
-            top.hide()
+    _top_patch(top)
+    if getattr(top, "hidden", False) and top.isVisible():
+        top.hide()
     want = _low_wanted()
     if want and _Run.low is None and lay.indexOf(bottom) >= 0:
         _Run.low = True
         lay.removeWidget(bottom)
     elif not want and _Run.low is not None:
-        _back(lay, bottom, last=True)
         _Run.low = None
+        bottom.clearMask()
+        _back(lay, bottom, last=True)
     _place()
 
 
 def _place():
-    if _Run.placing:
+    if _Run.placing or _Run.low is None or _Run.pill is None:
         return
     _Run.placing = True
     try:
-        from aqt.qt import QRect
-        top, bottom = _bars()
-        host = _host()
-        wide, tall = host.width(), host.height()
-        if _Run.top is not None:
-            at = QRect(0, 0, wide, top.height())
-            if top.geometry() != at:
-                top.setGeometry(at)
-            top.raise_()
-        if _Run.low is not None:
-            w = quiet.bar_width(wide) or wide
-            at = QRect((wide - w) // 2, tall - bottom.height(), w, bottom.height())
-            if bottom.geometry() != at:
-                bottom.setGeometry(at)
-            bottom.raise_()
-            if _Run.top is not None and top.isVisible():
-                top.raise_()
+        from aqt.qt import QPainterPath, QRect, QRectF, QRegion
+        bottom, host = _bars()[1], _host()
+        left, up, wide, tall = _Run.pill
+        w, h = int(wide) + quiet.PILL_ROOM, bottom.height()
+        # the capsule's foot stands where the counts' pill does, a little off the window's edge
+        at = QRect((host.width() - w) // 2, host.height() - int(up + tall) - quiet.PILL_FOOT, w, h)
+        if bottom.geometry() != at:
+            bottom.setGeometry(at)
+        # cut to the capsule (a hair wider, so its own smooth edge is whole): nothing square lies over the card
+        shape = QPainterPath()
+        shape.addRoundedRect(QRectF((w - wide) / 2.0 - 1, up - 1, wide + 2, tall + 2), tall / 2.0 + 1, tall / 2.0 + 1)
+        bottom.setMask(QRegion(shape.toFillPolygon().toPolygon()))
+        bottom.raise_()
     except Exception:
         oops()
     finally:
         _Run.placing = False
+
+
+def _measure(bottom):
+    """Ask the bar's page where its capsule stands; the widget takes its width and shape. The capsule keeps
+    the widest it has been this review (its four answers), so it doesn't jump between question and answer."""
+    def got(box, bar=bottom):
+        try:
+            if not _Run.on or not box or len(box) < 4:
+                return
+            zoom = float(bar.zoomFactor() or 1)
+            left, up, wide, tall = (float(n) * zoom for n in box[:4])
+            was = _Run.pill
+            wide = max(wide, was[2] if was else 0)
+            _Run.pill = (left, up, wide, tall)
+            if was is None or abs(was[2] - wide) > 0.5 or abs(was[3] - tall) > 0.5 or abs(was[1] - up) > 0.5:
+                bar.eval(quiet.bar_js(True, _accent(), wide=wide / zoom))
+                _float()
+                _redraw_card()
+        except Exception:
+            oops()
+    bottom.evalWithCallback(quiet.PILL_JS, got)
 
 
 def _back(lay, bar, last):
@@ -252,26 +267,31 @@ def _back(lay, bar, last):
 
 
 def _land():
-    """The bars back in Anki's layout, where they stood: top, the page, bottom."""
+    """The bars as Anki has them: the bottom one last in its layout and whole, the top one there to see."""
     top, bottom = _bars()
     lay = getattr(mw, "mainLayout", None)
-    low, _Run.low = _Run.low, None
-    was, _Run.top = _Run.top, None
+    _Run.low, _Run.pill = None, None
     if lay is None:
         return
-    if bottom is not None and (low is not None or lay.indexOf(bottom) != lay.count() - 1):
-        _back(lay, bottom, last=True)
-    if top is not None and (was is not None or lay.indexOf(top) != 0):
+    if bottom is not None:
+        bottom.clearMask()
+        if lay.indexOf(bottom) != lay.count() - 1:
+            _back(lay, bottom, last=True)
+    if top is not None:
         from aqt.qt import QWidget
-        _back(lay, top, last=False)
-        QWidget.setVisible(top, True)
-        type(top).show(top)  # Anki's own show: nothing of "put away" is left on its page
+        if lay.indexOf(top) != 0:
+            _back(lay, top, last=False)
+        if not top.isVisible():
+            QWidget.setVisible(top, True)
+            type(top).show(top)  # Anki's own show: nothing of "put away" is left on its page
 
 
 def _pad():
     """How much of the card's foot the floating answers cover."""
     bottom = _bars()[1]
-    return int(bottom.height()) if _Run.low is not None and bottom is not None else 0
+    if _Run.low is None or _Run.pill is None or bottom is None:
+        return 0
+    return int(_Run.pill[3]) + 2 * quiet.PILL_FOOT
 
 
 def _draw():
@@ -283,7 +303,8 @@ def _draw():
         _hide_top()  # switched on mid-review: now, not at the pointer's next move
     _float()
     if bottom is not None:
-        bottom.eval(quiet.bar_js(True, _accent()))
+        bottom.eval(quiet.bar_js(True, _accent(), wide=(_Run.pill[2] / float(bottom.zoomFactor() or 1)) if _Run.pill else 0))
+        _measure(bottom)
     if web is not None and bottom is not None:
         # the card's own ground under the answers (asked of its page)
         # (said again at every card: Anki loads the bar's page afresh after an edit or an undo, and it must
@@ -296,6 +317,12 @@ def _draw():
                 except Exception:
                     pass
         web.evalWithCallback("getComputedStyle(document.body).backgroundColor", ground)
+    _redraw_card()
+
+
+def _redraw_card():
+    """The card's page: the line, what's left, and the room it leaves the floating answers."""
+    web = getattr(mw.reviewer, "web", None)
     got = _counts() if _shown() else None
     left = _left()
     if web is not None:
@@ -310,7 +337,7 @@ def _undo():
     """Everything put back as Anki had it."""
     was, _Run.on, _Run.ground = _Run.on, False, None
     try:
-        if was or _Run.top is not None or _Run.low is not None:
+        if was or _Run.low is not None:
             _land()
     except Exception:
         oops()

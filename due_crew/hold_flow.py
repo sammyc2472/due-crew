@@ -4,6 +4,9 @@ One watcher on the application's events, there only while the switch is on (`hol
 It does nothing but on the review screen, with Anki's window in front and no box being typed in: Ctrl
 (Command) pressed alone and held HOLD_MS shows the window; anything else at all (another key, a click
 elsewhere, the key let go, Anki losing the front) takes it away. A shortcut's quick press never shows it.
+The key is known two ways: by its press and release as Qt hands them on, and, since a Mac doesn't always
+hand a modifier pressed alone to a page that has the keys, by asking the keyboard itself a few times a
+second while a card is up (`_look`: nothing but that one question, and only on the review screen).
 Main thread; no requests."""
 
 from aqt import mw
@@ -17,6 +20,9 @@ class _Run:
     watch = None      # the event filter, while the switch is on
     pane = None       # ui.hold_pane.HoldPane, while it shows
     timer = None
+    look = None       # the timer that asks the keyboard, while a card is up
+    since = None      # when the keyboard first said "the key alone", by that asking
+    spoiled = False   # another key went down while it was held: a shortcut, never the window
 
 
 def wanted():
@@ -71,6 +77,7 @@ def show():
 def run(tile):
     """A tile, pressed: the action itself, as Anki (or Due Crew) does it. One that this Anki doesn't have is nothing."""
     hide()
+    _Run.spoiled = True  # the key is still down: not again till it's let go
     what = str(tile.get("run") or "")
     try:
         if what.startswith("mw."):
@@ -96,6 +103,47 @@ def run(tile):
         oops()
 
 
+LOOK_MS = 120
+
+
+def _look():
+    """The keyboard itself: Ctrl (Command) down and nothing else, long enough, shows the window; let go,
+    it goes (only if this asking is what showed it: a press Qt handed on is ended by its own release)."""
+    try:
+        import time
+        from aqt.qt import QApplication, Qt
+        mods = QApplication.queryKeyboardModifiers()
+        alone = mods == Qt.KeyboardModifier.ControlModifier
+        if alone and not _Run.spoiled and _may():
+            now = time.monotonic()
+            if _Run.since is None:
+                _Run.since = now
+            elif (now - _Run.since) * 1000 >= hold_keys.HOLD_MS and _Run.pane is None:
+                show()
+        else:
+            if _Run.since is not None:
+                _Run.since = None
+                hide()
+            if not (mods & Qt.KeyboardModifier.ControlModifier):
+                _Run.spoiled = False
+    except Exception:
+        oops()
+
+
+def _looking(on):
+    from aqt.qt import QTimer
+    if on and _Run.look is None:
+        _Run.look = QTimer(mw)
+        _Run.look.setInterval(LOOK_MS)
+        _Run.look.timeout.connect(_look)
+    if _Run.look is not None:
+        if on and not _Run.look.isActive():
+            _Run.look.start()
+        elif not on and _Run.look.isActive():
+            _Run.look.stop()
+            _Run.since, _Run.spoiled = None, False
+
+
 def _watcher():
     from aqt.qt import QEvent, QObject, Qt, QTimer
 
@@ -112,6 +160,7 @@ def _watcher():
                             _Run.timer.timeout.connect(show)
                         _Run.timer.start(hold_keys.HOLD_MS)
                 elif not alone:
+                    _Run.spoiled = True
                     hide()  # a shortcut, or typing: never the window
             elif kind == QEvent.Type.KeyRelease:
                 if ev.key() == Qt.Key.Key_Control and not ev.isAutoRepeat():
@@ -124,6 +173,7 @@ def _watcher():
                 except Exception:
                     inside = False
                 if not inside:
+                    _Run.spoiled = True
                     hide()
             return False
 
@@ -137,14 +187,18 @@ def apply(*_args):
         if wanted() and _Run.watch is None:
             _Run.watch = _watcher()
             QApplication.instance().installEventFilter(_Run.watch)
+            _looking(mw.state == "review")
         elif not wanted() and _Run.watch is not None:
             QApplication.instance().removeEventFilter(_Run.watch)
             _Run.watch = None
+            _looking(False)
             hide()
     except Exception:
         oops()
 
 
 def on_state(new, old):
+    if _Run.watch is not None:
+        _looking(new == "review")
     if new != "review":
         hide()
