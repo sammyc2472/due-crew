@@ -52,18 +52,36 @@ body.dc-quiet #middle .stattxt { display: none !important; }
 BAR_INK = {"E1": ("#dc2626", "#f87171"), "E2": ("#b26a00", "#f0b45a"), "E3": ("#16a34a", "#4ade80"), "E4": ("#2563eb", "#93c5fd")}
 
 
+# The one Space presses stays put: Show Answer's place on the bar is kept (where its middle is across the
+# bar, how far its foot is from the bar's), and when the answers come the row is moved so Good stands
+# exactly there, its line where Show Answer's was. Never past the bar's edges; redone when the bar's size
+# changes.
+_ANCHOR_JS = ("(function(){function fit(){var m=document.getElementById('middle');"
+              "if(!m||!document.body.classList.contains('dc-quiet')){return;}"
+              "var t=m.querySelector('table');if(!t){return;}t.style.transform='';"
+              "var a=document.getElementById('ansbut'),d=document.getElementById('defease');"
+              "if(a){var r=a.getBoundingClientRect();window.dcQuietAnchor=[(r.left+r.width/2)/innerWidth,innerHeight-r.bottom];return;}"
+              "var k=window.dcQuietAnchor;if(!d||!k){return;}"
+              "var q=d.getBoundingClientRect(),b=t.getBoundingClientRect(),dx=k[0]*innerWidth-(q.left+q.width/2),dy=(innerHeight-q.bottom)-k[1];"
+              "dx=Math.max(2-b.left,Math.min(innerWidth-2-b.right,dx));"
+              "t.style.transform='translate('+dx.toFixed(1)+'px,'+dy.toFixed(1)+'px)';}"
+              "window.dcQuietFit=fit;if(!window.dcQuietFitOn){window.dcQuietFitOn=1;"
+              "addEventListener('resize',function(){if(window.dcQuietFit){window.dcQuietFit();}});}fit();})();")
+
+
 def bar_js(on, accent=("#2e7d32", "#7cc47f")):
     """Put the quiet look on Anki's bottom bar, or take it off. It can be run again and again: one style
     sheet, one class. accent: (light, dark)."""
     if not on:
         return ("(function(){var s=document.getElementById('dc-quiet-css');if(s){s.remove();}document.body.classList.remove('dc-quiet');"
                 "document.body.style.removeProperty('--dc-quiet-bg');var d=document.getElementById('dc-quiet-bg');if(d){d.remove();}"
-                "document.body.classList.remove('dc-quiet-pic');})();")
+                "document.body.classList.remove('dc-quiet-pic');window.dcQuietFit=null;window.dcQuietAnchor=null;"
+                "var t=document.querySelector('#middle table');if(t){t.style.transform='';}})();")
     ink = dict({k: list(v) for k, v in BAR_INK.items()}, ACC=list(accent))
     return ("(function(T){var n=/night/i.test(document.body.className)||document.documentElement.classList.contains('night-mode')?1:0,"
             "s=document.getElementById('dc-quiet-css');if(!s){s=document.createElement('style');s.id='dc-quiet-css';document.head.appendChild(s);}"
             "var css=%s.replace(/__([A-Z0-9]+)__/g,function(m,k){return T[k]?T[k][n]:m;});if(s.textContent!==css){s.textContent=css;}"
-            "document.body.classList.add('dc-quiet');})(%s);" % (json.dumps(BAR_CSS), json.dumps(ink)))
+            "document.body.classList.add('dc-quiet');})(%s);" % (json.dumps(BAR_CSS), json.dumps(ink))) + _ANCHOR_JS
 
 
 # The card's own ground, as its page has it: the first of the page's body, its root, the card's holder

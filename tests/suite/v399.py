@@ -1898,7 +1898,8 @@ def test_quiet_review_v3113():
           '.nobold::before { content: "("; }' in quiet.BAR_CSS and "text-transform" not in quiet.BAR_CSS
           and ".stat > button { opacity: 0" in quiet.BAR_CSS and 'button[data-ease="1"]:hover' in quiet.BAR_CSS
           and "button#defease, body.dc-quiet #middle button#ansbut { color: __ACC__ !important; font-weight: 700; border-bottom-color: __ACC__" in quiet.BAR_CSS
-          and "#dc2626" in quiet.bar_js(True) and "pycmd" not in open(os.path.join(REPO, "due_crew", "quiet.py")).read().split('"""', 2)[2])
+          and "#dc2626" in quiet.bar_js(True) and quiet.bar_js(True).endswith(quiet._ANCHOR_JS)
+          and "dcQuietAnchor" in quiet.bar_js(False) and "pycmd" not in quiet._ANCHOR_JS and "pycmd" not in open(os.path.join(REPO, "due_crew", "quiet.py")).read().split('"""', 2)[2])
     plain = quiet.card_js(0.5)
     check("quiet: the line on the card's page sends nothing and is taken off whole",
           "pycmd" not in quiet._CARD_JS and "dc-quiet-nums" in quiet.CARD_OFF and "dc-quiet-line" in quiet.CARD_OFF

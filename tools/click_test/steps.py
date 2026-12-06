@@ -1417,8 +1417,14 @@ class Run:
                    "(nothing of ours runs on a clock there)", used["total"] <= CPU_REST_MAX, used)
         probe.step = "quiet: Anki's own buttons still answer"
         cid = mw.reviewer.card.id
+        spot = "(function(){var b=document.getElementById(%s);if(!b){return ''}var r=b.getBoundingClientRect();return Math.round(r.left+r.width/2)+'|'+Math.round(innerHeight-r.bottom)})()"
+        asked_at = yield has(bottom, spot % "'ansbut'")
         yield self.js("(function(){var b=document.getElementById('ansbut');if(b){b.click();return 1}return 0})()", bottom)
         yield self.r.until(lambda: mw.reviewer.state == "answer" and self.anki_idle(), 10, "the answer")
+        yield self.r.pause(150)
+        good_at = yield has(bottom, spot % "'defease'")
+        self.check("quiet: Good stands exactly where Show Answer stood, its line in the same place on the screen",
+                   bool(asked_at) and asked_at == good_at, {"show answer": asked_at, "good": good_at})
         look = yield has(bottom, "(function(){var b=document.querySelector('#middle button[data-ease=\"3\"]');if(!b){return ''}"
                                  "var s=getComputedStyle(b);return [s.borderTopWidth,s.backgroundColor,b.id].join('|')})()")
         self.check("quiet: the answers are plain words, Anki's own buttons underneath", str(look).startswith("0px|rgba(0, 0, 0, 0)"), look)
