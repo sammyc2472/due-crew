@@ -20,6 +20,7 @@ one per yes, one to stop). Pip, if on, keeps me company through it.
 """
 
 import datetime
+import sys
 import html
 import time
 
@@ -289,6 +290,9 @@ def refresh_widgets():
     """Put the room where it belongs for the screen Anki is on, or take it
     down. Cheap: a few evals, no collection access, no network. 3.8.1: in
     no room, ▶ Fifteen? sits at the chip's end of the top bar."""
+    quiet = sys.modules.get(__package__ + ".quiet_flow")
+    if quiet is not None:
+        quiet.apply()  # 3.11.3: a Fifteen started or ended: Quiet review's line is its clock
     top, main, bottom = _webs()
     signed = client().signed_in
     room = my_room() if signed else None
@@ -378,10 +382,9 @@ def _where():
     if mw.state != "review":
         return "chip"
     from . import quiet_flow
-    if quiet_flow.rail_on():
-        return "rail"  # 3.11.3: Quiet review's rail has the Fifteen's clock: no second one below
-    # 3.11.3: Quiet review puts the top bar away, as Anki's own setting does: the chip goes below
-    return room_model.placement(_bar_hidden("top") or quiet_flow.active(), _bar_hidden("bottom"))
+    if quiet_flow.active():
+        return "chip"  # 3.11.3: Quiet review's line is the Fifteen's clock; its chip waits in the top bar, a pointer's move away
+    return room_model.placement(_bar_hidden("top"), _bar_hidden("bottom"))
 
 
 def _card_web():

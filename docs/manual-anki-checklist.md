@@ -1061,7 +1061,7 @@ Two Ankis, two accounts in each other's crew, sharing a deck. The Worker deploye
 - [ ] A third crewmate with the same deck never sees the ask for one person.
 - [ ] In a squad with a crewmate who has the card (after the day's first refresh): the ask lists the squad under Squads with how many it reaches. Ask it: that crewmate sees the line; a crewmate outside the squad doesn't; a squad member who isn't in your crew doesn't.
 
-## 3.11.3: Quiet review, the session rail, Hold for a card's actions
+## 3.11.3: Quiet review, Hold for a card's actions
 
 - [ ] All three are off after the update: the review screen is Anki's own.
 - [ ] Settings › Study › Quiet review on, then study. No top bar; the answers are words with their intervals in brackets, Good underlined; the bar stands on the card's own colour. Space, Enter and 1-4 answer as ever.
@@ -1069,7 +1069,8 @@ Two Ankis, two accounts in each other's crew, sharing a deck. The Worker deploye
 - [ ] A card you type the answer into, a card with audio, a card with its own buttons: each works as before.
 - [ ] Another add-on's button or pill on the review screen is still where it was (one that lives in Anki's top bar goes with the bar, and comes back with it).
 - [ ] A thin line grows across the top of the card as you answer.
-- [ ] Session rail on: a strip at the side with a ▶ (press: a Fifteen starts and the ring counts down), a crewmate's Pip when one is studying, and at the bottom the three counts as Anki shows them: new in blue, learning in red, reviews in green, the current one underlined. Room chip on the left: the rail is on the right.
-- [ ] Leave the review: the top bar is back, the window is its full width, no strip.
+- [ ] The three counts sit on a small pill at the bottom left, in Anki's colours, the current one underlined, and match Anki's own (hover the bottom to compare). Settings › Study › Cards left › Line: the pill goes, the top line is cut in grey, blue, red and green; point at it: the numbers.
+- [ ] Start a Fifteen (hold ⌘ › Start a Fifteen, or from the top bar): the top line becomes its clock with "15 min left" at its end and counts down; no chip sits on the card. On a break it's amber. When it ends the line is the sitting's again.
+- [ ] Leave the review: the top bar is back and no line or pill is left on the next screen.
 - [ ] Hold Ctrl or ⌘ for a card's actions on. While reviewing, hold ⌘ about half a second: the window, each action with its key. Let go: gone. Click Suspend card: suspended (Undo brings it back). ⌘Z, ⌘-Tab and typing in the ask never show it.
 - [ ] Full screen: all of the above stays on the card.

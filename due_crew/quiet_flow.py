@@ -1,8 +1,8 @@
-"""3.11.3, Quiet review: the glue for quiet.py, and the session rail beside it.
+"""3.11.3, Quiet review: the glue for quiet.py.
 
 On only when its switch is (`quiet`, off by default) and I'm reviewing; everything it does is undone as
 the review ends or the switch goes off: the top bar shown again, the bottom bar's look taken off, the
-line off the card's page, the rail gone and the window's margin back. Main thread throughout; nothing
+line and the pill off the card's page. Main thread throughout; nothing
 here makes a request."""
 
 import sys
@@ -10,8 +10,7 @@ import sys
 from aqt import mw
 
 from . import quiet
-from .app import _state, cfg
-from .backend.shapes import live_now
+from .app import cfg
 from .errs import oops
 
 
@@ -19,8 +18,6 @@ class _Run:
     """What this review holds."""
     on = False          # the quiet look is up
     done = 0            # cards answered since I sat down
-    rail = None         # ui.rail.Rail, while it's up
-    margins = None      # the window's own margins, to put back
     ground = None       # the card's ground, as the bottom bar last took it
 
 
@@ -31,10 +28,6 @@ def wanted():
 def active():
     """Whether the review screen is quiet now (rooms.py asks: with the top bar away, its chip goes below)."""
     return wanted() and mw.state == "review"
-
-
-def rail_on():
-    return active() and bool(cfg().get("quiet_rail", False))
 
 
 def _accent():
@@ -55,6 +48,22 @@ def _counts():
 def _left():
     got = _counts()
     return sum(got[1]) if got else None
+
+
+def _clock():
+    """A Fifteen (or a room) in a round or a break: the line is its clock. None otherwise."""
+    try:
+        import time
+        from . import rooms, room_model
+        from .words import t as _t
+        room = rooms.my_room()
+        ph = room_model.phase(room) if room else None
+        if not ph or ph["state"] not in ("round", "break"):
+            return None
+        return {"end": int(time.time() * 1000 + float(ph["left"]) * 1000), "total": float(ph.get("total") or 0),
+                "brk": ph["state"] == "break", "say": _t("{n} min left")}
+    except Exception:
+        return None
 
 
 def _shown():
@@ -116,71 +125,19 @@ def _draw():
                 except Exception:
                     pass
         web.evalWithCallback("getComputedStyle(document.body).backgroundColor", ground)
+    got = _counts() if _shown() else None
     left = _left()
     if web is not None:
-        web.eval(quiet.card_js(quiet.progress(_Run.done, left) if left is not None else 0.0, _accent()))
-    _rail(left)
-
-
-def _rail(left=None):
-    """The session rail: up while Quiet review and its own switch are on, gone otherwise."""
-    if not rail_on():
-        _rail_off()
-        return
-    from . import rooms, room_model
-    try:
-        if _Run.rail is None:
-            from .ui.rail import WIDTH, Rail
-            lay = mw.centralWidget().layout()
-            m = lay.contentsMargins()
-            _Run.margins = (m.left(), m.top(), m.right(), m.bottom())
-            side = "right" if cfg().get("room_chip_side", "right") == "left" else "left"  # the chip's panes open at the other end
-            lay.setContentsMargins(m.left() + (WIDTH if side == "left" else 0), m.top(), m.right() + (WIDTH if side == "right" else 0), m.bottom())
-            _Run.rail = Rail(mw.centralWidget(), side, lambda: rooms.on_message("roomcard" if rooms.my_room() else "room15", ["duecrew", "room"]))
-            _Run.rail.open()
-        room = rooms.my_room()
-        ph = room_model.phase(room) if room else None
-        _Run.rail.show_state(clock=({"left": ph["left"], "total": ph.get("total") or 0, "state": ph["state"]} if ph and ph["state"] != "done" else None),
-                             counts=(_counts() or (None, None))[1] if _shown() else None, at=(_counts() or (None, None))[0],
-                             crew=_studying())
-    except Exception:
-        oops()
-
-
-def _studying():
-    """Crewmates studying now: [(first name, their Pip's SVG or None)], three at most."""
-    out = []
-    sev_on = cfg().get("sev", True)
-    for e in _state["entries"] or []:
-        if e.get("you") or e.get("paused") or not live_now(e.get("live_until")):
-            continue
-        svg = None
-        if sev_on:
-            from .cards import _still
-            svg = _still(e["user_id"], "focus")
-        out.append((str(e.get("name") or "?").split(" ")[0], svg))
-    return out[:3]
-
-
-def _rail_off():
-    rail, _Run.rail = _Run.rail, None
-    if rail is not None:
-        try:
-            rail.close()
-        except Exception:
-            pass
-    if _Run.margins is not None:
-        try:
-            mw.centralWidget().layout().setContentsMargins(*_Run.margins)
-        except Exception:
-            pass
-        _Run.margins = None
+        from .words import t as _t
+        web.eval(quiet.card_js(quiet.progress(_Run.done, left) if left is not None else 0.0, _accent(),
+                               counts=got[1] if got else None, at=got[0] if got else None,
+                               mode=quiet.counts_mode(cfg().get("quiet_counts")), names=[_t(n) for n in quiet.COUNT_NAMES],
+                               clock=_clock()))
 
 
 def _undo():
     """Everything put back as Anki had it."""
     was, _Run.on, _Run.ground = _Run.on, False, None
-    _rail_off()
     if not was:
         return
     try:
@@ -218,7 +175,7 @@ def on_answered(*_args):
 
 
 def switched():
-    """Settings: Quiet review or its rail went on or off. The Fifteen's chip moves with the top bar."""
+    """Settings: Quiet review went on or off, or its counts moved. The Fifteen's chip moves with the top bar."""
     apply()
     rooms = sys.modules.get(__package__ + ".rooms")
     if rooms is not None and mw.state == "review":

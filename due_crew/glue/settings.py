@@ -206,7 +206,7 @@ def _apply_settings(changed, focus=None):
         rooms.refresh_widgets()
     if "shortcuts" in changed or "magic_search" in changed:
         _apply_keys()
-    if "quiet" in changed or "quiet_rail" in changed:
+    if "quiet" in changed or "quiet_counts" in changed:
         from .. import quiet_flow
         quiet_flow.switched()  # 3.11.3: the review screen as its switch says, now
     if "hold_keys" in changed:

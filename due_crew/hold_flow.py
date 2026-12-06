@@ -58,7 +58,11 @@ def show():
         is_mac = False
     try:
         from .ui.hold_pane import HoldPane
-        _Run.pane = HoldPane(mw, hold_keys.tiles(mac=is_mac, crew=bool(client().signed_in)), run)
+        fifteen = None
+        if client().signed_in and cfg().get("fifteen", True):
+            from . import rooms
+            fifteen = "on" if rooms.my_room() else "start"
+        _Run.pane = HoldPane(mw, hold_keys.tiles(mac=is_mac, crew=bool(client().signed_in), fifteen=fifteen), run)
         _Run.pane.open()
     except Exception:
         oops()
@@ -78,6 +82,9 @@ def run(tile):
         elif what == "dc.ask":
             from . import cards
             fn = cards.ask
+        elif what == "dc.fifteen":
+            from . import rooms
+            fn = lambda: rooms.on_message("roomcard" if rooms.my_room() else "room15", ["duecrew", "room"])  # noqa: E731
         elif what == "dc.tip":
             from . import cards
             fn = cards.hook_edit

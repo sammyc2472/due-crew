@@ -23,6 +23,7 @@ ACTIONS = (
     ("mark", _later("Mark note"), "*", "reviewer.toggle_mark_on_current_note"),
     ("due", _later("Set due date"), "Ctrl+Shift+D", "reviewer.on_set_due"),
     ("options", _later("Deck options"), "O", "reviewer.onOptions"),
+    ("fifteen", _later("Start a Fifteen"), "", "dc.fifteen"),
     ("ask", _later("Ask your crew"), "", "dc.ask"),
     ("tip", _later("Add a tip"), "", "dc.tip"),
 )
@@ -41,14 +42,20 @@ def key_words(key, mac=False):
     return "+".join(parts)
 
 
-def tiles(mac=False, crew=True, ask_key=""):
-    """The window's tiles: [{id, name (a phrase for words.t), key, run}]. crew False: without Due Crew's two
-    (signed out, there's no one to ask). ask_key: my own shortcut for asking, when I've set one."""
+FIFTEEN_ON = _later("Your fifteen")  # the Fifteen's tile while one is running: its card (the break, stopping it)
+
+
+def tiles(mac=False, crew=True, fifteen="start"):
+    """The window's tiles: [{id, name (a phrase for words.t), key, run}]. crew False: signed out, there's no
+    one to ask. fifteen: "start" (none running), "on" (one is: the tile opens its card), or None (Fifteens
+    are switched off: no tile)."""
     out = []
     for aid, name, key, run in ACTIONS:
-        if run.startswith("dc.") and not crew and aid == "ask":
+        if aid == "ask" and not crew:
             continue
-        if aid == "ask" and ask_key:
-            key = ask_key
+        if aid == "fifteen":
+            if not fifteen:
+                continue
+            name = FIFTEEN_ON if fifteen == "on" else name
         out.append({"id": aid, "name": name, "key": key_words(key, mac), "run": run})
     return out

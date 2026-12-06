@@ -1071,36 +1071,9 @@ def main(out):
             raise RuntimeError(f"tips: Hide and the way to mine {seen}")
 
     def quiet_parts():
-        # 3.11.3: Quiet review's session rail, and the window a held Ctrl (Command) shows
-        from due_crew import hold_keys, sev
+        # 3.11.3: the window a held Ctrl (Command) shows
+        from due_crew import hold_keys
         from due_crew.ui.hold_pane import HoldPane
-        from due_crew.ui.rail import WIDTH, Rail
-        pressed = []
-        rail = Rail(None, "left", lambda: pressed.append("clock"))
-        rail.show_state(clock={"left": 11 * 60 + 5, "total": 15 * 60, "state": "round"}, counts=(12, 3, 47), at=2,
-                        crew=[("Dre <b>", sev.still("focus", "#1e5fb4")), ("Maya", sev.still("focus", "#6b3fb5")), ("Noah", None)])
-        rail.open()
-        settle()
-        tops = [c.mapTo(rail, QtCore.QPoint(0, 0)).y() for c in rail.counts]
-        if [c.text() for c in rail.counts] != ["12", "3", "47"] or tops != sorted(tops) or tops[0] < rail.height() // 2 \
-                or [c.font().underline() for c in rail.counts] != [False, False, True] \
-                or len({c.palette().color(c.foregroundRole()).name() for c in rail.counts}) != 3:
-            raise RuntimeError(f"rail: what's left at its foot: new, learning, reviews, each its colour, the card's own underlined {tops}")
-        if rail.ring._say != "12" or len(rail.faces) != 3 or rail.width() != WIDTH \
-                or rail.faces[0].toolTip() != "Dre <b> is studying" or rail.faces[2].text() != "N":
-            raise RuntimeError(f"rail: minutes left (rounded up), who's studying {rail.ring._say}")
-        shoot(rail, os.path.join(out, "rail.png"))
-        from PyQt6.QtTest import QTest
-        QTest.mouseClick(rail.ring, QtCore.Qt.MouseButton.LeftButton)
-        rail.show_state(clock=None, counts=None, crew=[])
-        settle()
-        if pressed != ["clock"] or rail.ring._say != "\u25b6" or not all(c.isHidden() for c in rail.counts) or rail.faces:
-            raise RuntimeError("rail: no Fifteen, a start mark; nothing left to count, no number; its clock is a press")
-        shoot(rail, os.path.join(out, "rail-idle.png"))
-        rail.show_state(clock={"left": 200, "total": 300, "state": "break"}, counts=(0, 0, 0), at=0, crew=[])
-        settle()
-        if rail.ring._say != "4" or [c.text() for c in rail.counts] != ["0", "0", "0"] or not rail.ring._brk:
-            raise RuntimeError("rail: a break counts down too")
         ran = []
         tiles = hold_keys.tiles(mac=True)
         pane = HoldPane(None, tiles, ran.append)
@@ -1117,9 +1090,12 @@ def main(out):
         pane.tiles["suspend"].click()
         if [t["id"] for t in ran] != ["suspend"] or not pane.isHidden():
             raise RuntimeError("hold: a tile is a press, and the window goes")
-        win = hold_keys.tiles(mac=False, crew=False)
-        if [t["key"] for t in win if t["id"] in ("undo", "due")] != ["Ctrl+Z", "Ctrl+Shift+D"] or any(t["id"] == "ask" for t in win):
-            raise RuntimeError("hold: elsewhere the keys are spelled out; signed out, no one to ask")
+        win = hold_keys.tiles(mac=False, crew=False, fifteen=None)
+        if [t["key"] for t in win if t["id"] in ("undo", "due")] != ["Ctrl+Z", "Ctrl+Shift+D"] or any(t["id"] in ("ask", "fifteen") for t in win):
+            raise RuntimeError("hold: elsewhere the keys are spelled out; signed out, no one to ask and no Fifteen")
+        if [t["name"] for t in hold_keys.tiles(fifteen="on") if t["id"] == "fifteen"] != ["Your fifteen"] \
+                or [t["name"] for t in tiles if t["id"] == "fifteen"] != ["Start a Fifteen"]:
+            raise RuntimeError("hold: the Fifteen's tile starts one, or opens the one running")
         pane = HoldPane(None, win, ran.append)
         pane.open()
         settle()
