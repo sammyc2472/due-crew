@@ -11,6 +11,7 @@ from aqt import mw
 
 from . import quiet
 from .app import cfg
+from .app import page_of as app_page
 from .errs import oops
 
 
@@ -20,6 +21,13 @@ class _Run:
     done = 0            # answers given today in this deck (what the line's left end is)
     ground = None       # the card's ground, as the bottom bar last took it
     low = None          # set while the bottom bar floats (out of Anki's layout)
+    bar_key = None      # (the bar's page, my colour) its look was last put on
+    card_page = None    # the card's page that has its drawing (quiet.card_def)
+    card_sent = None    # what it was last told to draw (quiet.card_args): the same again isn't sent
+    ground_sent = None  # (the bar's page, colour, picture, place) it was last told
+    ground_page = None  # the card's page whose colour has been read once it settled
+    ground_card = None  # the card whose colour has been asked
+    picture = False     # the card's page has a picture that runs through the bar
     slide = 0           # which slide of the top bar is the latest (an earlier one's timers stand down)
     high = None         # set while the top bar floats: it slides over the page, the card's words stepping down
     tall = None         # how tall the floating bar was when the card's page last drew its strip
@@ -66,7 +74,8 @@ def _clock():
         ph = room_model.phase(room) if room else None
         if not ph or ph["state"] not in ("round", "break"):
             return None
-        return {"end": int(time.time() * 1000 + float(ph["left"]) * 1000), "total": float(ph.get("total") or 0),
+        # (to the second: the same end is the same text, and a draw with nothing new isn't sent)
+        return {"end": int(round(time.time() + float(ph["left"]))) * 1000, "total": float(ph.get("total") or 0),
                 "brk": ph["state"] == "break", "say": _t("{n} min left")}
     except Exception:
         return None
@@ -334,7 +343,8 @@ def _place():
                 if _Run.on and h != _Run.tall:
                     _Run.tall = h
                     _redraw_card()  # the strip under it is as tall as it is
-                _ask_ground()  # and a picture behind it is set by where it stands
+                if _Run.picture:
+                    _ask_ground()  # a picture behind it is set by where the bar stands (a colour isn't)
             bottom.raise_()
         if _Run.high is not None and top.isVisible():
             top.raise_()
@@ -397,12 +407,40 @@ def _ask_ground():
                     if picture and _Run.low is not None:  # floating over the page: its picture runs through
                         zb = float(bar.zoomFactor() or 1)
                         at = (bar.x() / zb, bar.y() / zb, float(page.zoomFactor() or 1) / zb)
-                    bar.eval(quiet.ground_js(colour, picture, at))
+                    _Run.picture = bool(picture)
+                    key = (app_page(bar), colour, str(picture), at)
+                    if key != _Run.ground_sent:  # told only what's new (it's the same from card to card)
+                        _Run.ground_sent = key
+                        bar.eval(quiet.ground_js(colour, picture, at))
                 except Exception:
                     pass
         page.evalWithCallback(quiet.GROUND_FIND, ground)
     except Exception:
         oops()
+
+
+def _loaded(which):
+    """One of the two pages was loaded afresh (Anki does it after an edit, an undo, a Fifteen's start): what
+    it kept of ours is gone, so it's all sent again. (Asked of the page's own signal: a count read at the
+    time of a draw can be a moment behind the load that's just begun.)"""
+    if which == "card":
+        _Run.card_page = _Run.card_sent = _Run.ground_page = None
+        _Run.ground_card = None
+    else:
+        _Run.bar_key = _Run.ground_sent = None
+        _Run.ground_card = None
+    if _Run.on:
+        apply()
+
+
+def _hear_loads():
+    for web, which in ((getattr(getattr(mw, "reviewer", None), "web", None), "card"), (_bottom(), "bar")):
+        if web is not None and not getattr(web, "_dc_quiet_load", False):
+            try:
+                web.loadFinished.connect(lambda _ok=True, w=which: _loaded(w))
+                web._dc_quiet_load = True
+            except Exception:
+                pass
 
 
 def _draw():
@@ -413,13 +451,27 @@ def _draw():
         _Run.on = True
         _hide_top()  # switched on mid-review: now, not at the pointer's next move
     _float()
+    _hear_loads()
+    # 3.11.3, the efficiency pass: each part is sent when it's new, not at every question and answer. The
+    # bar's look once a page of its (Anki loads it afresh after an edit or an undo) and colour of mine
     if bottom is not None:
-        bottom.eval(quiet.bar_js(True, _accent()))
-    _ask_ground()
-    # and again once the card has settled: Anki puts the card's class on its page a moment after the
-    # question is asked for, and the first card's colour isn't there to read till then
-    for ms in (250, 900):
-        mw.progress.single_shot(ms, _ask_ground, False)
+        key = (app_page(bottom), _accent())
+        if key != _Run.bar_key:
+            _Run.bar_key = key
+            bottom.eval(quiet.bar_js(True, _accent()))
+    # the card's ground: asked at each question (a card of another note type may have another), not again
+    # at its answer; and asked again once the card has settled only on a page's first card (Anki puts the
+    # card's class on its page a moment after the question is asked for) or while there's no colour yet
+    web = getattr(mw.reviewer, "web", None)
+    card = getattr(getattr(mw.reviewer, "card", None), "id", None)
+    if card != _Run.ground_card or _Run.ground is None:
+        _Run.ground_card = card
+        _ask_ground()
+        page = app_page(web) if web is not None else None
+        if page != _Run.ground_page or not _Run.ground:
+            _Run.ground_page = page
+            for ms in (250, 900):
+                mw.progress.single_shot(ms, _ask_ground, False)
     _redraw_card()
 
 
@@ -430,15 +482,23 @@ def _redraw_card():
     left = _left()
     if web is not None:
         from .words import t as _t
-        web.eval(quiet.card_js(quiet.progress(_Run.done, left) if left is not None else 0.0, _accent(),
+        args = quiet.card_args(quiet.progress(_Run.done, left) if left is not None else 0.0, _accent(),
                                counts=got[1] if got else None, at=got[0] if got else None,
-                               names=[_t(n) for n in quiet.COUNT_NAMES],
-                               clock=_clock(), pad=_pad()))
+                               names=[_t(n) for n in quiet.COUNT_NAMES], clock=_clock(), pad=_pad())
+        page = app_page(web)
+        if page != _Run.card_page:  # a new page: its drawing, once, and the first draw
+            _Run.card_page, _Run.card_sent = page, args
+            web.eval(quiet.card_def() + quiet.card_call(args))
+        elif args != _Run.card_sent:  # only what changed (an answer side's is its question's: nothing)
+            _Run.card_sent = args
+            web.eval(quiet.card_call(args))
 
 
 def _undo():
     """Everything put back as Anki had it."""
     was, _Run.on, _Run.ground = _Run.on, False, None
+    _Run.bar_key = _Run.card_page = _Run.card_sent = _Run.ground_sent = _Run.ground_page = None
+    _Run.ground_card, _Run.picture = None, False
     try:
         if was or _Run.low is not None or _Run.high is not None:
             _land()

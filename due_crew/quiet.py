@@ -272,22 +272,42 @@ _CARD_JS = r"""
 CARD_OFF = ("(function(){if(window.dcQuietTick){clearInterval(window.dcQuietTick);window.dcQuietTick=null;}"
             "['--dc-quiet-lift','--dc-quiet-ground','--dc-quiet-shadow','--dc-quiet-top'].forEach(function(v){document.documentElement.style.removeProperty(v);});"
             "document.documentElement.classList.remove('dc-quiet-out');document.documentElement.classList.remove('dc-quiet-anim');"
+            "window.dcQuietCard=null;"
             "['dc-quiet-line','dc-quiet-nums','dc-quiet-pad','dc-quiet-foot','dc-quiet-topcss'].forEach(function(i){var e=document.getElementById(i);if(e){e.remove();}});})();")
 
 
-def card_js(frac, accent=("#2e7d32", "#7cc47f"), counts=None, at=None, names=COUNT_NAMES, clock=None, pad=0):
-    """The card's page: the line across its top (decoration: it sends nothing, and takes only a hover).
-    frac None takes it off. counts: (new, learning, to review) left, or None when Anki isn't showing
-    them: then the line is plain. names: the three counts' names, as said here. clock: a Fifteen is
-    running: {end: when its round (or break) ends, in ms since 1970; total: its length in seconds; brk;
-    say: "{n} min left" as said here}: then the line is its clock, and what's left is said at its end
-    when I point at it. pad: the height of the answers floating over the page's foot, in px (0: they
-    stand under it, as Anki has them)."""
-    if frac is None:
-        return CARD_OFF
+def card_args(frac, accent=("#2e7d32", "#7cc47f"), counts=None, at=None, names=COUNT_NAMES, clock=None, pad=0):
+    """What the card's page is told to draw, as the text of its arguments (compared, to send it only when
+    it changes). counts: (new, learning, to review) left, or None when Anki isn't showing them: then the
+    line is plain. names: the three counts' names, as said here. clock: a Fifteen is running: {end: when
+    its round (or break) ends, in ms since 1970; total: its length in seconds; brk; say: "{n} min left" as
+    said here}: then the line is its clock, and what's left is said at its end when I point at it. pad:
+    the height of the answers floating over the page's foot, in px (0: they stand under it, as Anki has
+    them)."""
     counts = [max(0, int(n)) for n in counts[:3]] if counts is not None and len(counts) >= 3 else None
     args = [float(frac), list(accent), counts, at if at in (0, 1, 2) else None,
             [list(c) for c in COUNT_INK], [str(n) for n in names][:3],
             ({"end": int(clock["end"]), "total": float(clock.get("total") or 0), "brk": bool(clock.get("brk")),
               "say": str(clock.get("say") or "{n}")} if clock else None), max(0, int(pad or 0)), BUBBLE_SHADE, BUBBLE_SHADOW]
-    return _CARD_JS.replace("__FIND__", GROUND_FIND).replace("__ARGS__", ", ".join(json.dumps(a) for a in args))
+    return ", ".join(json.dumps(a) for a in args)
+
+
+def card_def():
+    """The card's page's own drawing, as a function it keeps (window.dcQuietCard): sent once a page
+    (3.11.3, the efficiency pass: it was 7 KB sent and run again at every question and every answer)."""
+    body = _CARD_JS.strip().replace("__FIND__", GROUND_FIND)
+    assert body.endswith("(__ARGS__);")
+    return "window.dcQuietCard = " + body[:-len("(__ARGS__);")] + ";"
+
+
+def card_call(args):
+    """Draw with these (card_args): a line of script, for a page that has card_def."""
+    return "if(window.dcQuietCard){window.dcQuietCard(%s);}" % args
+
+
+def card_js(frac, accent=("#2e7d32", "#7cc47f"), counts=None, at=None, names=COUNT_NAMES, clock=None, pad=0):
+    """The card's page: the line across its top (decoration: it sends nothing, and takes only a hover),
+    whole: its drawing and one draw of it. frac None takes it off."""
+    if frac is None:
+        return CARD_OFF
+    return card_def() + card_call(card_args(frac, accent, counts, at, names, clock, pad))

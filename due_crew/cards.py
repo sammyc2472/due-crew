@@ -1068,10 +1068,12 @@ def _arrive(card):
     if not client().signed_in:
         return
     from . import together
+    new = [a for a in together.asked_new() if (a["uid"], a["guid"]) not in _Arrive.said]
+    if not new:
+        return  # (nearly every card: nothing else is looked up)
     here = card.note().guid
-    new = [a for a in together.asked_new() if (a["uid"], a["guid"]) not in _Arrive.said and a["guid"] != here]
     names = names_by_uid()
-    new = [a for a in new if a["uid"] in names]
+    new = [a for a in new if a["guid"] != here and a["uid"] in names]
     if not new:
         return
     ask = new[0]
@@ -1112,6 +1114,10 @@ def asked_dot_js(n, accent, side="right", title=""):
     return ASKED_DOT.replace("__ARGS__", ", ".join(json.dumps(a) for a in args))
 
 
+class _Dot:
+    key = None  # what the top bar's count was last drawn from
+
+
 def asked_dot():
     """Draw the count where it stands now (after a refresh, an ask looked at, the bar redrawn)."""
     try:
@@ -1122,6 +1128,13 @@ def asked_dot():
         if client().signed_in:
             from . import together
             n = len(together.asked_new())
+        # (drawn again only when it's new: this runs with every redraw of the bars. The chip it rides is
+        # drawn again when the bar's page or the chip itself is, which rooms._draw knows: its count says so)
+        from . import rooms
+        key = (app.page_of(top), rooms.drawn_count(top), n, _accent(), app.cfg().get("room_chip_side"), _t("Answer"))
+        if key == _Dot.key:
+            return
+        _Dot.key = key
         top.eval(asked_dot_js(n, _accent(), app.cfg().get("room_chip_side"),
                               _tn("{n} ask waiting for you", "{n} asks waiting for you", n) if n else ""))
     except Exception:
