@@ -1,0 +1,143 @@
+"""3.11.3, Hold for a card's actions: the glue (hold_keys.py says what it is).
+
+One watcher on the application's events, there only while the switch is on (`hold_keys`, off by default).
+It does nothing but on the review screen, with Anki's window in front and no box being typed in: Ctrl
+(Command) pressed alone and held HOLD_MS shows the window; anything else at all (another key, a click
+elsewhere, the key let go, Anki losing the front) takes it away. A shortcut's quick press never shows it.
+Main thread; no requests."""
+
+from aqt import mw
+
+from . import hold_keys
+from .app import cfg, client
+from .errs import oops
+
+
+class _Run:
+    watch = None      # the event filter, while the switch is on
+    pane = None       # ui.hold_pane.HoldPane, while it shows
+    timer = None
+
+
+def wanted():
+    return bool(cfg().get("hold_keys", False))
+
+
+def _typing():
+    from aqt.qt import QApplication, QLineEdit, QPlainTextEdit, QTextEdit
+    w = QApplication.focusWidget()
+    return isinstance(w, (QLineEdit, QPlainTextEdit, QTextEdit))
+
+
+def _may():
+    try:
+        return wanted() and mw.state == "review" and mw.isActiveWindow() and getattr(mw.reviewer, "card", None) is not None and not _typing()
+    except Exception:
+        return False
+
+
+def hide():
+    if _Run.timer is not None:
+        _Run.timer.stop()
+    pane, _Run.pane = _Run.pane, None
+    if pane is not None:
+        try:
+            pane.hide()
+            pane.deleteLater()
+        except Exception:
+            pass
+
+
+def show():
+    """The window, now (the key was held long enough, and nothing else happened since)."""
+    if not _may() or _Run.pane is not None:
+        return
+    try:
+        from anki.utils import is_mac
+    except Exception:
+        is_mac = False
+    try:
+        from .ui.hold_pane import HoldPane
+        _Run.pane = HoldPane(mw, hold_keys.tiles(mac=is_mac, crew=bool(client().signed_in)), run)
+        _Run.pane.open()
+    except Exception:
+        oops()
+
+
+def run(tile):
+    """A tile, pressed: the action itself, as Anki (or Due Crew) does it. One that this Anki doesn't have is nothing."""
+    hide()
+    what = str(tile.get("run") or "")
+    try:
+        if what.startswith("mw."):
+            fn = getattr(mw, what[3:], None)
+        elif what.startswith("reviewer."):
+            fn = getattr(mw.reviewer, what[9:], None)
+        elif what.startswith("flag:"):
+            fn = mw.reviewer.set_flag_func(int(what[5:])) if hasattr(mw.reviewer, "set_flag_func") else None
+        elif what == "dc.ask":
+            from . import cards
+            fn = cards.ask
+        elif what == "dc.tip":
+            from . import cards
+            fn = cards.hook_edit
+        else:
+            fn = None
+        if callable(fn) and mw.state == "review":
+            fn()
+    except Exception:
+        oops()
+
+
+def _watcher():
+    from aqt.qt import QEvent, QObject, Qt, QTimer
+
+    class Watch(QObject):
+        def eventFilter(self, obj, ev):
+            kind = ev.type()
+            if kind == QEvent.Type.KeyPress:
+                alone = ev.key() == Qt.Key.Key_Control and not (ev.modifiers() & ~Qt.KeyboardModifier.ControlModifier)
+                if alone and not ev.isAutoRepeat():
+                    if _Run.pane is None and _may():
+                        if _Run.timer is None:
+                            _Run.timer = QTimer(mw)
+                            _Run.timer.setSingleShot(True)
+                            _Run.timer.timeout.connect(show)
+                        _Run.timer.start(hold_keys.HOLD_MS)
+                elif not alone:
+                    hide()  # a shortcut, or typing: never the window
+            elif kind == QEvent.Type.KeyRelease:
+                if ev.key() == Qt.Key.Key_Control and not ev.isAutoRepeat():
+                    hide()
+            elif kind in (QEvent.Type.ApplicationDeactivate, QEvent.Type.WindowDeactivate):
+                hide()
+            elif kind == QEvent.Type.MouseButtonPress and _Run.pane is not None:
+                try:
+                    inside = obj is _Run.pane or _Run.pane.isAncestorOf(obj)
+                except Exception:
+                    inside = False
+                if not inside:
+                    hide()
+            return False
+
+    return Watch(mw)
+
+
+def apply(*_args):
+    """The switch as it stands: the watcher is there only while it's on."""
+    try:
+        from aqt.qt import QApplication
+        if wanted() and _Run.watch is None:
+            _Run.watch = _watcher()
+            QApplication.instance().installEventFilter(_Run.watch)
+        elif not wanted() and _Run.watch is not None:
+            QApplication.instance().removeEventFilter(_Run.watch)
+            _Run.watch = None
+            hide()
+    except Exception:
+        oops()
+
+
+def on_state(new, old):
+    if new != "review":
+        hide()

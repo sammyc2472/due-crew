@@ -1060,3 +1060,16 @@ Two Ankis, two accounts in each other's crew, sharing a deck. The Worker deploye
 - [ ] Answer opens the card; the chip says "<name> asked you". Write a tip: it asks whether it's for them alone or for everyone stuck on the card.
 - [ ] A third crewmate with the same deck never sees the ask for one person.
 - [ ] In a squad with a crewmate who has the card (after the day's first refresh): the ask lists the squad under Squads with how many it reaches. Ask it: that crewmate sees the line; a crewmate outside the squad doesn't; a squad member who isn't in your crew doesn't.
+
+## 3.11.3: Quiet review, the session rail, Hold for a card's actions
+
+- [ ] All three are off after the update: the review screen is Anki's own.
+- [ ] Settings › Study › Quiet review on, then study. No top bar; the answers are words with their intervals in brackets, Good underlined; the bar stands on the card's own colour. Space, Enter and 1-4 answer as ever.
+- [ ] Move the pointer off the card to the top of the window: Anki's bar comes back; back on the card, it goes after a moment. Pointer over the bottom: Edit, More and the counts.
+- [ ] A card you type the answer into, a card with audio, a card with its own buttons: each works as before.
+- [ ] Another add-on's button or pill on the review screen is still where it was (one that lives in Anki's top bar goes with the bar, and comes back with it).
+- [ ] A thin line grows across the top of the card as you answer.
+- [ ] Session rail on: a strip at the side with a ▶ (press: a Fifteen starts and the ring counts down), the cards left, and a crewmate's Pip when one is studying. Room chip on the left: the rail is on the right.
+- [ ] Leave the review: the top bar is back, the window is its full width, no strip.
+- [ ] Hold Ctrl or ⌘ for a card's actions on. While reviewing, hold ⌘ about half a second: the window, each action with its key. Let go: gone. Click Suspend card: suspended (Undo brings it back). ⌘Z, ⌘-Tab and typing in the ask never show it.
+- [ ] Full screen: all of the above stays on the card.

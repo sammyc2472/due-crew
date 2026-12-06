@@ -1875,3 +1875,61 @@ def test_longer_tips_v3113():
           'if mw.state == "review":' in open(os.path.join(REPO, "due_crew", "together.py")).read()
           and "heading=_t(\"Send a tip\")" in open(os.path.join(REPO, "due_crew", "together.py")).read())
     check("the review screen's This helped never thanks anyone from the card's page", "confirm(mw" not in src and K.on_message is not None)
+
+
+def test_quiet_review_v3113():
+    """3.11.3: Quiet review (the review screen with less on it), its session rail, and Hold for a card's
+    actions: each behind a switch that starts off, and none of them answers a card or touches its template."""
+    from due_crew import account, hold_keys, quiet, settings_model
+    check("quiet: how far through the sitting: answered, of answered and left",
+          quiet.progress(0, 50) == 0 and quiet.progress(10, 30) == 0.25 and quiet.progress(5, 0) == 1 and quiet.progress(0, 0) == 0
+          and quiet.progress(-3, None) == 0)
+    on, off = quiet.bar_js(True, ("#111", "#eee")), quiet.bar_js(False)
+    check("quiet: the bottom bar's look goes on as one style sheet and one class, and comes off whole",
+          "dc-quiet-css" in on and "classList.add('dc-quiet')" in on and "#111" in on and "#eee" in on
+          and "remove()" in off and "classList.remove('dc-quiet')" in off)
+    check("quiet: the answers are Anki's own buttons, restyled where they stand: an interval in brackets beside each, "
+          "Edit and More there on a hover; nothing of ours answers a card or sends a command",
+          '.nobold::before { content: "("; }' in quiet.BAR_CSS and "text-transform" not in quiet.BAR_CSS
+          and ".stat > button { opacity: 0" in quiet.BAR_CSS and "pycmd" not in open(os.path.join(REPO, "due_crew", "quiet.py")).read().split('"""', 2)[2])
+    check("quiet: the line on the card's page takes no clicks and is taken off whole",
+          "pointer-events:none" in quiet.card_js(0.5) and "50.00" not in quiet.card_js(0.5) and "0.5" in quiet.card_js(0.5)
+          and "remove()" in quiet.card_js(None))
+    good = quiet.ground_js("rgb(255, 255, 255)")
+    check("quiet: the bar takes the card's ground only when it's a colour the page computed",
+          "rgb(255, 255, 255)" in good and all('""' in quiet.ground_js(bad) for bad in
+                                              ("red;} body{display:none", "url(x)", None, 5, "rgba(0, 0, 0, 0)", "rgb(1,2,3);x")))
+    keys = [s if isinstance(s, str) else s[0] for s in settings_model.SWITCHES]
+    check("quiet: three switches of a person's own, each off till asked for",
+          all(k in keys and k in account.ACCOUNT_KEYS for k in ("quiet", "quiet_rail", "hold_keys"))
+          and "set:quiet:" in board.settings_html({"tab": "study", "signed_in": True}, {})
+          and "set:quiet_rail:" not in board.settings_html({"tab": "study", "signed_in": True}, {})
+          and "set:quiet_rail:" in board.settings_html({"tab": "study", "signed_in": True}, {"quiet": True})
+          and "set:hold_keys:" in board.settings_html({"tab": "study", "signed_in": True}, {}))
+    off_html = board.settings_html({"tab": "study", "signed_in": True}, {})
+    check("quiet: off by default: its switch and the held key's are drawn off",
+          re.search(r'set:quiet:1', off_html) is not None and re.search(r'set:hold_keys:1', off_html) is not None, None)
+    win, mac = hold_keys.tiles(mac=False), hold_keys.tiles(mac=True)
+    by = {t["id"]: t for t in win}
+    check("hold: Anki's own keys, as Anki has them: the window teaches the key, it doesn't replace it",
+          (by["edit"]["key"], by["suspend"]["key"], by["bury"]["key"], by["mark"]["key"], by["info"]["key"], by["options"]["key"],
+           by["replay"]["key"], by["undo"]["key"], by["due"]["key"], by["flag"]["key"])
+          == ("E", "@", "-", "*", "I", "O", "R", "Ctrl+Z", "Ctrl+Shift+D", "Ctrl+1"), by)
+    check("hold: on a Mac the keys are its own signs; Due Crew's two have no key and go last; signed out, no one to ask",
+          {t["id"]: t["key"] for t in mac}["due"] == "⌘⇧D" and [t["id"] for t in win][-2:] == ["ask", "tip"]
+          and by["ask"]["key"] == by["tip"]["key"] == "" and "ask" not in [t["id"] for t in hold_keys.tiles(crew=False)]
+          and "tip" in [t["id"] for t in hold_keys.tiles(crew=False)])
+    check("hold: held long enough that no shortcut's press shows it", 300 <= hold_keys.HOLD_MS <= 700)
+    flow = open(os.path.join(REPO, "due_crew", "hold_flow.py")).read()
+    qflow = open(os.path.join(REPO, "due_crew", "quiet_flow.py")).read()
+    check("hold: only on the review screen, Anki in front, no box being typed in; anything else takes it away",
+          'mw.state == "review" and mw.isActiveWindow()' in flow and "not _typing()" in flow and "ApplicationDeactivate" in flow
+          and "elif not alone:\n                    hide()" in flow)
+    check("quiet: Anki puts its own top bar away (its setting, asked for while quiet is on); what's changed is put back",
+          "pm.hide_top_bar = lambda: True if active() else hide()" in qflow and "setContentsMargins(*_Run.margins)" in qflow
+          and "quiet.bar_js(False)" in qflow)
+    rooms_src = srcs.due_src("rooms.py")
+    check("quiet: with the rail up the Fifteen has one clock, not two; with the bar away its chip goes below",
+          'return "rail"' in rooms_src and '_bar_hidden("top") or quiet_flow.active()' in rooms_src)
+    check("hold and quiet stand alone: neither reads the other, and hold reads nothing of a crew but who's signed in",
+          "quiet_flow" not in flow and "hold_flow" not in qflow and "hold_keys" not in qflow and "_state[" not in flow)

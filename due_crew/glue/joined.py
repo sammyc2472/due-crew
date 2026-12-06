@@ -3,6 +3,7 @@
 from aqt import gui_hooks
 from aqt import mw
 
+from .. import hold_flow, quiet_flow
 from .. import account
 from .. import ahead_flow
 from .. import app
@@ -53,6 +54,15 @@ gui_hooks.profile_will_close.append(_on_profile_close)
 gui_hooks.reviewer_will_show_context_menu.append(together.reviewer_menu)
 gui_hooks.reviewer_did_show_answer.append(crew_cards.on_answer)
 gui_hooks.reviewer_did_show_question.append(crew_cards.on_question)
+# 3.11.3: Quiet review (quiet_flow.py) and Hold for a card's actions (hold_flow.py): each behind its switch
+gui_hooks.reviewer_did_show_question.append(quiet_flow.apply)
+gui_hooks.reviewer_did_show_answer.append(quiet_flow.apply)
+if hasattr(gui_hooks, "reviewer_did_answer_card"):
+    gui_hooks.reviewer_did_answer_card.append(quiet_flow.on_answered)
+gui_hooks.state_did_change.append(quiet_flow.on_state)
+gui_hooks.state_did_change.append(hold_flow.on_state)
+gui_hooks.profile_did_open.append(hold_flow.apply)
+gui_hooks.profile_will_close.append(quiet_flow.reset)
 gui_hooks.state_did_change.append(crew_cards.panes_off)  # 3.11.1: the ask's pane is the review screen's
 
 

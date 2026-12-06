@@ -1070,6 +1070,56 @@ def main(out):
         if seen[-2:] != [("hide", "maya"), ("add",)] or dlg.add_btn.text() != "Your tip":
             raise RuntimeError(f"tips: Hide and the way to mine {seen}")
 
+    def quiet_parts():
+        # 3.11.3: Quiet review's session rail, and the window a held Ctrl (Command) shows
+        from due_crew import hold_keys, sev
+        from due_crew.ui.hold_pane import HoldPane
+        from due_crew.ui.rail import WIDTH, Rail
+        pressed = []
+        rail = Rail(None, "left", lambda: pressed.append("clock"))
+        rail.show_state(clock={"left": 11 * 60 + 5, "total": 15 * 60, "state": "round"}, left=62,
+                        crew=[("Dre <b>", sev.still("focus", "#1e5fb4")), ("Maya", sev.still("focus", "#6b3fb5")), ("Noah", None)])
+        rail.open()
+        settle()
+        if rail.ring._say != "12" or rail.count.text() != "62" or len(rail.faces) != 3 or rail.width() != WIDTH \
+                or rail.faces[0].toolTip() != "Dre <b> is studying" or rail.faces[2].text() != "N":
+            raise RuntimeError(f"rail: minutes left (rounded up), cards left, who's studying {rail.ring._say} {rail.count.text()}")
+        shoot(rail, os.path.join(out, "rail.png"))
+        from PyQt6.QtTest import QTest
+        QTest.mouseClick(rail.ring, QtCore.Qt.MouseButton.LeftButton)
+        rail.show_state(clock=None, left=None, crew=[])
+        settle()
+        if pressed != ["clock"] or rail.ring._say != "\u25b6" or not rail.count.isHidden() or rail.faces:
+            raise RuntimeError("rail: no Fifteen, a start mark; nothing left to count, no number; its clock is a press")
+        shoot(rail, os.path.join(out, "rail-idle.png"))
+        rail.show_state(clock={"left": 200, "total": 300, "state": "break"}, left=0, crew=[])
+        settle()
+        if rail.ring._say != "4" or rail.count.text() != "0" or not rail.ring._brk:
+            raise RuntimeError("rail: a break counts down too")
+        ran = []
+        tiles = hold_keys.tiles(mac=True)
+        pane = HoldPane(None, tiles, ran.append)
+        pane.open()
+        settle()
+        keys = {t["id"]: t["key"] for t in tiles}
+        if list(pane.tiles)[:4] != ["edit", "undo", "replay", "info"] or keys["undo"] != "\u2318Z" or keys["due"] != "\u2318\u21e7D" \
+                or keys["suspend"] != "@" or pane.tiles["tip"].key.isVisibleTo(pane) or len(pane.findChildren(QtWidgets.QLabel)) != 1 + 2 * len(tiles):
+            raise RuntimeError(f"hold: Anki's own keys, a Mac's signs, no key where there's none, and nothing said but its name {keys}")
+        cut = [i for i, b in pane.tiles.items() if b.label.width() < b.label.sizeHint().width()]
+        if cut:
+            raise RuntimeError(f"hold: every tile's name is whole {cut}")
+        shoot(pane, os.path.join(out, "hold-mac.png"))
+        pane.tiles["suspend"].click()
+        if [t["id"] for t in ran] != ["suspend"] or not pane.isHidden():
+            raise RuntimeError("hold: a tile is a press, and the window goes")
+        win = hold_keys.tiles(mac=False, crew=False)
+        if [t["key"] for t in win if t["id"] in ("undo", "due")] != ["Ctrl+Z", "Ctrl+Shift+D"] or any(t["id"] == "ask" for t in win):
+            raise RuntimeError("hold: elsewhere the keys are spelled out; signed out, no one to ask")
+        pane = HoldPane(None, win, ran.append)
+        pane.open()
+        settle()
+        shoot(pane, os.path.join(out, "hold.png"))
+
     def ask_one():
         # 3.11.3: the ask as a pane: Everyone, who knows the card, who has it; a box to find one in a big crew
         from due_crew import sev
@@ -1478,7 +1528,7 @@ def main(out):
                          ("welcome", welcome), ("logo", logo), ("room", room), ("emoji", emoji),
                          ("report", report), ("plans", plans), ("schedule", schedule), ("map card", map_card),
                          ("share card", share_card), ("why", why), ("plan tags", plan_tags), ("open cards", open_cards),
-                         ("remark", remark), ("hook", hook), ("ask", ask_one), ("held back", held), ("welcome back", away), ("planner", planner),
+                         ("remark", remark), ("hook", hook), ("ask", ask_one), ("quiet", quiet_parts), ("held back", held), ("welcome back", away), ("planner", planner),
                          ("ai app", ai_app)):
         if os.environ.get("DC_ONLY") and label not in os.environ["DC_ONLY"].split(","):
             continue  # DC_ONLY=planner,plans: just those (while working on them)

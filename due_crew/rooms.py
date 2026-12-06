@@ -375,8 +375,13 @@ def set_sound(kind):
 def _where():
     """Which little one shows the room now: the top bar's chip, or while
     reviewing the bottom bar's or the margin's."""
-    return (room_model.placement(_bar_hidden("top"), _bar_hidden("bottom"))
-            if mw.state == "review" else "chip")
+    if mw.state != "review":
+        return "chip"
+    from . import quiet_flow
+    if quiet_flow.rail_on():
+        return "rail"  # 3.11.3: Quiet review's rail has the Fifteen's clock: no second one below
+    # 3.11.3: Quiet review puts the top bar away, as Anki's own setting does: the chip goes below
+    return room_model.placement(_bar_hidden("top") or quiet_flow.active(), _bar_hidden("bottom"))
 
 
 def _card_web():
