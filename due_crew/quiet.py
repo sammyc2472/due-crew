@@ -3,9 +3,9 @@
 A switch, off by default (Settings › Study). On, while I review: Anki's top bar is put away by Anki's own
 means (it comes back when the pointer leaves the card for the window's edge, as its "hide the top bar"
 setting does: the bar takes its room back while it's out, and never covers the card); the bottom bar
-loses its line and takes the card's own ground, its answer buttons plain words, each with its
-interval in brackets and its own colour under the pointer, the one Space presses (Good, or Show Answer) in
-my colour with a line under it; Edit and More are there when the pointer is
+loses its line and takes the card's own ground, its answer buttons plain words, each in its
+own colour with its interval in brackets (a line under one only under the pointer); Show Answer in my
+colour with a line under it; Edit and More are there when the pointer is
 over the bar; Anki's counts are not on it (they have their home below); and one thin line across the
 very top says how far through today's cards in this deck I am. The bar floats over the middle of the
 page's foot (quiet_flow) and the page draws the rest of its strip itself, edge to edge, solid, in the card's
@@ -32,11 +32,15 @@ body.dc-quiet #middle button { appearance: none; -webkit-appearance: none; backg
   border-bottom: 2px solid transparent !important; border-radius: 0 !important; box-shadow: none !important; min-width: 0 !important;
   margin: 0 8px !important; padding: 4px 2px !important; font-weight: 500; color: var(--fg-subtle, #68685f) !important; cursor: pointer; }
 body.dc-quiet #middle button:hover { color: var(--fg, #2b2b28) !important; }
-body.dc-quiet #middle button[data-ease="1"]:hover, body.dc-quiet #middle button[data-ease="1"]:active { color: __E1__ !important; border-bottom-color: __E1__ !important; }
-body.dc-quiet #middle button[data-ease="2"]:hover, body.dc-quiet #middle button[data-ease="2"]:active { color: __E2__ !important; border-bottom-color: __E2__ !important; }
-body.dc-quiet #middle button[data-ease="3"]:hover, body.dc-quiet #middle button[data-ease="3"]:active { color: __E3__ !important; border-bottom-color: __E3__ !important; }
-body.dc-quiet #middle button[data-ease="4"]:hover, body.dc-quiet #middle button[data-ease="4"]:active { color: __E4__ !important; border-bottom-color: __E4__ !important; }
-body.dc-quiet #middle button#defease, body.dc-quiet #middle button#ansbut { color: __ACC__ !important; font-weight: 700; border-bottom-color: __ACC__ !important; }
+body.dc-quiet #middle button[data-ease="1"] { color: __E1__ !important; }
+body.dc-quiet #middle button[data-ease="1"]:hover, body.dc-quiet #middle button[data-ease="1"]:active { border-bottom-color: __E1__ !important; }
+body.dc-quiet #middle button[data-ease="2"] { color: __E2__ !important; }
+body.dc-quiet #middle button[data-ease="2"]:hover, body.dc-quiet #middle button[data-ease="2"]:active { border-bottom-color: __E2__ !important; }
+body.dc-quiet #middle button[data-ease="3"] { color: __E3__ !important; }
+body.dc-quiet #middle button[data-ease="3"]:hover, body.dc-quiet #middle button[data-ease="3"]:active { border-bottom-color: __E3__ !important; }
+body.dc-quiet #middle button[data-ease="4"] { color: __E4__ !important; }
+body.dc-quiet #middle button[data-ease="4"]:hover, body.dc-quiet #middle button[data-ease="4"]:active { border-bottom-color: __E4__ !important; }
+body.dc-quiet #middle button#ansbut { color: __ACC__ !important; font-weight: 700; border-bottom-color: __ACC__ !important; }
 body.dc-quiet .stat { display: table-cell !important; }
 body.dc-quiet.dc-quiet-pic button { color: var(--fg, #222) !important; text-shadow: 0 0 2px var(--canvas, #fff), 0 0 6px var(--canvas, #fff); }
 body.dc-quiet #middle button:focus-visible { outline: 2px solid __ACC__ !important; outline-offset: 3px; }
@@ -141,7 +145,7 @@ COUNT_NAMES = (_later("New"), _later("Learning"), _later("To review"))  # said w
 
 
 # the answers float over the middle of the card's foot, a corner each side left to the Pips
-BAR_NARROW, CORNER = 440, 200
+BAR_NARROW, BAR_WIDE, CORNER = 440, 600, 200  # the bar's least and most width; a corner's least
 BUBBLE_SHADE = 14  # how far over the bar a Pip's bubble stands: its shadow's reach here (BUBBLE_SHADOW), and a little
 BUBBLE_SHADOW = "0 2px 10px rgba(0,0,0,.2)"  # a bubble's shadow on the quiet screen: close, so it ends above the bar
 
@@ -174,11 +178,13 @@ def bar_width(window):
     """How wide the floating answers are in a window this wide; None when it's too narrow to leave the
     corners free (then the bar stands under the card, as Anki has it)."""
     window = int(window or 0)
-    return window - 2 * CORNER if window >= BAR_NARROW + 2 * CORNER else None
+    # (no wider than its words need, Edit and More at its ends: the rest of the foot is the corners', where a
+    # Pip's bubble can sit by its Pip)
+    return min(BAR_WIDE, window - 2 * CORNER) if window >= BAR_NARROW + 2 * CORNER else None
 
 
 _CARD_JS = r"""
-(function (F, A, C, AT, INK, NAMES, CLOCK, PAD, SHADE, SHADOW) {
+(function (F, A, C, AT, INK, NAMES, CLOCK, PAD, SHADE, SHADOW, CORNER) {
   var night = /night/i.test(document.body.className) || document.documentElement.classList.contains('night-mode') ? 1 : 0;
   function el(id, css) {
     var e = document.getElementById(id);
@@ -214,11 +220,13 @@ _CARD_JS = r"""
     // would be cut in a straight line; lifted by a full shadow's reach it stood far above its Pip)
     document.documentElement.style.setProperty('--dc-quiet-lift', (PAD + SHADE) + 'px');
     document.documentElement.style.setProperty('--dc-quiet-shadow', SHADOW);
+    document.documentElement.style.setProperty('--dc-quiet-corner', (CORNER || 0) + 'px');  // (cards.py: a bubble that fits a corner stays by its Pip)
   } else {
     if (pad) { pad.remove(); }
     var gone = document.getElementById('dc-quiet-foot'); if (gone) { gone.remove(); }
     document.documentElement.style.removeProperty('--dc-quiet-lift');
     document.documentElement.style.removeProperty('--dc-quiet-shadow');
+    document.documentElement.style.removeProperty('--dc-quiet-corner');
     document.documentElement.style.removeProperty('--dc-quiet-ground');
   }
   if (window.dcQuietTick) { clearInterval(window.dcQuietTick); window.dcQuietTick = null; }
@@ -270,25 +278,27 @@ _CARD_JS = r"""
 """
 
 CARD_OFF = ("(function(){if(window.dcQuietTick){clearInterval(window.dcQuietTick);window.dcQuietTick=null;}"
-            "['--dc-quiet-lift','--dc-quiet-ground','--dc-quiet-shadow','--dc-quiet-top'].forEach(function(v){document.documentElement.style.removeProperty(v);});"
+            "['--dc-quiet-lift','--dc-quiet-ground','--dc-quiet-shadow','--dc-quiet-top','--dc-quiet-corner'].forEach(function(v){document.documentElement.style.removeProperty(v);});"
             "document.documentElement.classList.remove('dc-quiet-out');document.documentElement.classList.remove('dc-quiet-anim');"
             "window.dcQuietCard=null;"
             "['dc-quiet-line','dc-quiet-nums','dc-quiet-pad','dc-quiet-foot','dc-quiet-topcss'].forEach(function(i){var e=document.getElementById(i);if(e){e.remove();}});})();")
 
 
-def card_args(frac, accent=("#2e7d32", "#7cc47f"), counts=None, at=None, names=COUNT_NAMES, clock=None, pad=0):
+def card_args(frac, accent=("#2e7d32", "#7cc47f"), counts=None, at=None, names=COUNT_NAMES, clock=None, pad=0, corner=0):
     """What the card's page is told to draw, as the text of its arguments (compared, to send it only when
     it changes). counts: (new, learning, to review) left, or None when Anki isn't showing them: then the
     line is plain. names: the three counts' names, as said here. clock: a Fifteen is running: {end: when
     its round (or break) ends, in ms since 1970; total: its length in seconds; brk; say: "{n} min left" as
     said here}: then the line is its clock, and what's left is said at its end when I point at it. pad:
     the height of the answers floating over the page's foot, in px (0: they stand under it, as Anki has
-    them)."""
+    them); corner: how wide the foot is beside them, each side, in px (a bubble that fits there sits by its
+    Pip)."""
     counts = [max(0, int(n)) for n in counts[:3]] if counts is not None and len(counts) >= 3 else None
     args = [float(frac), list(accent), counts, at if at in (0, 1, 2) else None,
             [list(c) for c in COUNT_INK], [str(n) for n in names][:3],
             ({"end": int(clock["end"]), "total": float(clock.get("total") or 0), "brk": bool(clock.get("brk")),
-              "say": str(clock.get("say") or "{n}")} if clock else None), max(0, int(pad or 0)), BUBBLE_SHADE, BUBBLE_SHADOW]
+              "say": str(clock.get("say") or "{n}")} if clock else None), max(0, int(pad or 0)), BUBBLE_SHADE, BUBBLE_SHADOW,
+            max(0, int(corner or 0))]
     return ", ".join(json.dumps(a) for a in args)
 
 
@@ -305,9 +315,9 @@ def card_call(args):
     return "if(window.dcQuietCard){window.dcQuietCard(%s);}" % args
 
 
-def card_js(frac, accent=("#2e7d32", "#7cc47f"), counts=None, at=None, names=COUNT_NAMES, clock=None, pad=0):
+def card_js(frac, accent=("#2e7d32", "#7cc47f"), counts=None, at=None, names=COUNT_NAMES, clock=None, pad=0, corner=0):
     """The card's page: the line across its top (decoration: it sends nothing, and takes only a hover),
     whole: its drawing and one draw of it. frac None takes it off."""
     if frac is None:
         return CARD_OFF
-    return card_def() + card_call(card_args(frac, accent, counts, at, names, clock, pad))
+    return card_def() + card_call(card_args(frac, accent, counts, at, names, clock, pad, corner))

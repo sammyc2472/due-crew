@@ -1400,11 +1400,43 @@ class Run:
                    "middle of its foot, a corner each side left free; the page draws the bar's strip edge to edge in the card's colour, "
                    "under where a Pip stands, and leaves the answers room",
                    mw.web.geometry() == host.rect() and mw.mainLayout.indexOf(low) < 0 and mw.mainLayout.indexOf(mw.toolbarWeb) < 0
-                   and low.x() == 200 and low.geometry().bottom() == host.rect().bottom() and not mw.toolbarWeb.isVisible()
+                   and low.x() == (host.width() - 600) // 2 and low.width() == 600 and low.geometry().bottom() == host.rect().bottom() and not mw.toolbarWeb.isVisible()
                    and lift == "%dpx|%d" % (low.height() + 14, low.height())
                    and foot == "rgb(209, 207, 206)|true|%d|true|50" % low.height(),
                    {"web": mw.web.geometry(), "low": low.geometry(), "lift": lift, "foot": foot})
         yield from self.snap("54-quiet-question")
+        probe.step = "quiet: a bubble by its Pip"
+        from due_crew import cards as _cards
+        seat_js = ("(function(){var c=document.getElementById('dc-knows-card');if(!c){return ''}var f=c.querySelector('[data-fig]'),"
+                   "b=[].filter.call(c.children,function(x){return x!==f})[0];if(!b||!f){return ''}var r=b.getBoundingClientRect(),"
+                   "p=f.getBoundingClientRect();return JSON.stringify({mb:getComputedStyle(b).marginBottom,right:Math.round(r.right),"
+                   "left:Math.round(r.left),gap:Math.round(p.top-r.bottom),w:innerWidth})})()")
+
+        def offer(words, side):
+            view = {"kind": "hook", "text": words, "short": words, "ask": False, "cmd": "hookadd", "act": "Add a tip",
+                    "peek": {"side": side, "uids": [_cards.ME], "head": words, "act": "Add a tip"}, "accent": list(_cards._accent())}
+            _cards._peek_pips(view, {})
+            _cards._show(view)
+        yield self.r.do(lambda: offer("Add a tip for next time", "left"))
+        yield self.r.pause(1200)
+        small = json.loads((yield has(mw.reviewer.web, seat_js)) or "{}")
+        small["bar"] = low.x()
+        yield from self.snap("54a-quiet-bubble")
+        yield self.r.do(lambda: mw.resize(900, mw.height()))  # a narrower window: the same bubble no longer fits its corner
+        yield self.r.do(quiet_flow.apply)
+        yield self.r.pause(300)
+        yield self.r.do(lambda: offer("Add a tip for next time", "left"))
+        yield self.r.pause(1200)
+        wide = json.loads((yield has(mw.reviewer.web, seat_js)) or "{}")
+        wide["bar"], wide["lift"] = low.x(), low.height() + 14
+        yield self.r.do(lambda: _cards._show(None))
+        yield self.r.do(lambda: mw.resize(1280, mw.height()))
+        yield self.r.do(quiet_flow.apply)
+        yield self.r.pause(300)
+        self.check("quiet: a bubble that fits its corner sits by its Pip, as on any card; one that would reach under the answers "
+                   "stands above them",
+                   small.get("mb") == "26px" and small.get("right", 999) <= small["bar"] - 8
+                   and wide.get("mb") == "%dpx" % wide["lift"] and wide.get("right", 0) > wide["bar"] - 8, {"small": small, "wide": wide})
         probe.step = "quiet: a card at rest"
         from . import cpu
         # the card's settled (its colour asked again, the bar's slide done) and a Pip on it has gone to rest

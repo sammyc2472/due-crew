@@ -1894,10 +1894,10 @@ def test_quiet_review_v3113():
           "dc-quiet-css" in on and "classList.add('dc-quiet')" in on and "#111" in on and "#eee" in on
           and "remove()" in off and "classList.remove('dc-quiet')" in off)
     check("quiet: the answers are Anki's own buttons, restyled where they stand: an interval in brackets beside each, "
-          "Edit and More there on a hover, the one Space presses (Good, Show Answer) in my colour with a line under it; nothing of ours answers a card or sends a command",
+          "Edit and More there on a hover, each answer in its own colour and none marked out (Show Answer in mine, with its line); nothing of ours answers a card or sends a command",
           '.nobold::before { content: "("; }' in quiet.BAR_CSS and "text-transform" not in quiet.BAR_CSS
-          and ".stat > button { opacity: 0" in quiet.BAR_CSS and 'button[data-ease="1"]:hover' in quiet.BAR_CSS
-          and "button#defease, body.dc-quiet #middle button#ansbut { color: __ACC__ !important; font-weight: 700; border-bottom-color: __ACC__" in quiet.BAR_CSS
+          and ".stat > button { opacity: 0" in quiet.BAR_CSS and 'button[data-ease="1"] { color: __E1__ !important; }' in quiet.BAR_CSS and 'button[data-ease="4"] { color: __E4__' in quiet.BAR_CSS
+          and "defease" not in quiet.BAR_CSS and "button#ansbut { color: __ACC__ !important; font-weight: 700; border-bottom-color: __ACC__" in quiet.BAR_CSS
           and "#dc2626" in quiet.bar_js(True) and "dcQuietFit" not in quiet.bar_js(True) and "pycmd" not in open(os.path.join(REPO, "due_crew", "quiet.py")).read().split('"""', 2)[2])
     plain = quiet.card_js(0.5)
     check("quiet: the line on the card's page sends nothing and is taken off whole",
@@ -1908,15 +1908,17 @@ def test_quiet_review_v3113():
           "[20, 0, 27], 2, [[" in cut and "null, null, [[" in quiet.card_js(0.25, counts=None) and "backdrop-filter" not in quiet._CARD_JS)
     timed = quiet.card_js(0.25, counts=(20, 0, 27), clock={"end": 1700000000000, "total": 900, "brk": False, "say": "{n} min left"})
     check("quiet: a Fifteen makes the line its clock (when it ends, how long it is, the minutes said), and no clock, none",
-          '"end": 1700000000000' in timed and '"total": 900.0' in timed and '"say": "{n} min left"' in timed and plain.rstrip().endswith('null, 0, 14, "0 2px 10px rgba(0,0,0,.2)");}'))
+          '"end": 1700000000000' in timed and '"total": 900.0' in timed and '"say": "{n} min left"' in timed and plain.rstrip().endswith('null, 0, 14, "0 2px 10px rgba(0,0,0,.2)", 0);}'))
     check("quiet: the answers float over the middle of the card's foot only where a corner each side stays free for the Pips; "
           "the page leaves them room and a Pip's bubble stands above them",
-          quiet.bar_width(839) is None and quiet.bar_width(840) == 440 and quiet.bar_width(1000) == 600 and quiet.bar_width(3000) == 2600
+          quiet.bar_width(839) is None and quiet.bar_width(840) == 440 and quiet.bar_width(1000) == 600 and quiet.bar_width(3000) == 600
           and "dc-quiet-foot" in quiet._CARD_JS and "background-color:var(--dc-quiet-ground" in quiet._CARD_JS
           and "__FIND__" not in quiet.card_js(0.5, pad=52) and "document.documentElement,document.getElementById('qa')" in quiet.GROUND_FIND
           and "pycmd" not in quiet.GROUND_FIND and "page.evalWithCallback(quiet.GROUND_FIND, ground)" in open(os.path.join(REPO, "due_crew", "quiet_flow.py")).read() and "dc-quiet-foot" in quiet.CARD_OFF
-          and quiet.card_js(0.5, pad=52).rstrip().endswith('null, 52, 14, "0 2px 10px rgba(0,0,0,.2)");}') and "(PAD + SHADE) + 'px'" in quiet._CARD_JS
-          and "--dc-quiet-shadow" in quiet._CARD_JS and "var(--dc-quiet-shadow, 0 6px 18px rgba(0,0,0,.22))" in open(os.path.join(REPO, "due_crew", "cards.py")).read() and "--dc-quiet-lift" in quiet._CARD_JS
+          and quiet.card_js(0.5, pad=52).rstrip().endswith('null, 52, 14, "0 2px 10px rgba(0,0,0,.2)", 0);}') and "(PAD + SHADE) + 'px'" in quiet._CARD_JS
+          and "--dc-quiet-shadow" in quiet._CARD_JS and "--dc-quiet-corner', (CORNER || 0) + 'px'" in quiet.card_def()
+          and quiet.card_js(0.5, pad=52, corner=320).rstrip().endswith(', 320);}')
+          and "function seat()" in open(os.path.join(REPO, "due_crew", "cards.py")).read() and "var(--dc-quiet-shadow, 0 6px 18px rgba(0,0,0,.22))" in open(os.path.join(REPO, "due_crew", "cards.py")).read() and "--dc-quiet-lift" in quiet._CARD_JS
           and "dc-quiet-pad" in quiet.CARD_OFF and "--dc-quiet-lift" in quiet.CARD_OFF
           and "var(--dc-quiet-lift, 0px)" in open(os.path.join(REPO, "due_crew", "cards.py")).read())
     flow = open(os.path.join(REPO, "due_crew", "quiet_flow.py")).read()

@@ -443,6 +443,14 @@ def _hear_loads():
                 pass
 
 
+def _corner():
+    """How wide the foot is beside the floating answers, each side (0: they stand under the card)."""
+    bottom, host = _bars()[1], _host()
+    if _Run.low is None or bottom is None or host is None:
+        return 0
+    return max(0, (host.width() - bottom.width()) // 2)
+
+
 def _draw():
     """The quiet look, as things stand (run at every question and answer: each part is put once)."""
     bottom = _bottom()
@@ -484,7 +492,7 @@ def _redraw_card():
         from .words import t as _t
         args = quiet.card_args(quiet.progress(_Run.done, left) if left is not None else 0.0, _accent(),
                                counts=got[1] if got else None, at=got[0] if got else None,
-                               names=[_t(n) for n in quiet.COUNT_NAMES], clock=_clock(), pad=_pad())
+                               names=[_t(n) for n in quiet.COUNT_NAMES], clock=_clock(), pad=_pad(), corner=_corner())
         page = app_page(web)
         if page != _Run.card_page:  # a new page: its drawing, once, and the first draw
             _Run.card_page, _Run.card_sent = page, args
