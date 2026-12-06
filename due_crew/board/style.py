@@ -337,6 +337,9 @@ def _css(cfg):
     #due-crew .dc-flag small {{ display: block; color: var(--dc-muted); font-size: 11px; }}
     #due-crew .dc-flag-h {{ font-size: 10.5px; font-weight: 700; letter-spacing: .05em;
       text-transform: uppercase; color: var(--dc-muted); margin: 2px 0 4px; }}
+    #due-crew .dc-helped {{ text-align: left; color: var(--dc-muted); font-size: 11.5px; margin: 6px 0 2px; }}
+    #due-crew .dc-helped b {{ color: var(--dc-ink); }}
+    #due-crew .dc-wrap .dc-when {{ color: var(--dc-muted); font-size: 11px; white-space: nowrap; }}
     #due-crew .dc-ask-st + a {{ margin-left: 0; }}
     #due-crew .dc-ask-st {{ margin-left: auto; align-self: center; font-size: 10.5px; font-weight: 700;
       border-radius: 5px; padding: 1px 6px; background: var(--dc-line); white-space: nowrap; }}

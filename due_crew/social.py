@@ -45,7 +45,9 @@ def _play_cheers():
     else:
         text = f"{' '.join(list(dict.fromkeys(emojis))[:3])} " + _t("{who} sent cheers", who=board.and_more(names))
     back = (cheers[0]["from"], cheers[0]["emoji"]) if len(cheers) == 1 else None
-    notes = [ch["note"] if len(cheers) == 1 else f"{ch['name']}: {ch['note']}"
+    # 3.11.3: a tip may be a paragraph: the banner says its start (the card has all of it, when it comes up)
+    short = lambda n: n if len(n) <= 120 else n[:117].rstrip() + "\u2026"  # noqa: E731
+    notes = [short(ch["note"]) if len(cheers) == 1 else f"{ch['name']}: {short(ch['note'])}"
              for ch in cheers if ch.get("note")]
     today = _state["labels"][0] if _state["labels"] else None
     try:
@@ -433,3 +435,14 @@ def _report(uid, name):
                 else _t("Couldn't send the report. {name} is muted.", name=html.escape(name)))
 
     _bg(lambda: cl.report(uid, reason, note), done)
+
+
+def streak_hits(old, now, marks, said=()):
+    """The streak marks a crewmate reached with this refresh: [mark]. old: their streak as I last saw it
+    this session (None: not seen yet), now: as it is. A mark is reached on the day the streak IS it, seen
+    from below, once (said: the marks already announced for them this session). 3.11.3: it was any mark
+    between old and now, and a streak sent low for a moment (their phone's reviews not on their computer
+    yet, a new computer) then right again was every mark below it, reached all over again."""
+    if not isinstance(old, int) or not isinstance(now, int) or isinstance(old, bool) or isinstance(now, bool):
+        return []
+    return [t for t in marks if old < t and now == t and t not in said]

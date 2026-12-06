@@ -1669,164 +1669,11 @@ def test_ask_one_person_v3110():
           and 'hooks.put(guid, tip, log_today(mw.col), share=True)' in srcs.due_src("together.py"))
 
 
-def test_messages_while_studying_v3110():
-    """3.11.0: two crewmates studying at once can say something. Nothing is kept: the server passes a
-    message on, a conversation lives in memory here and goes when I stop."""
-    from due_crew import chat, chat_flow, errs
-    from due_crew.app import _state
-    store = world({"sam": "Sammy", "dre": "Dre", "mo": "Mo", "zed": "Zed"},
-                  {"sam": ["dre", "mo"], "dre": ["sam"], "mo": ["sam"]})
-    labels = [(TODAY - datetime.timedelta(days=i)).isoformat() for i in range(7)]
-    tomorrow = (TODAY + datetime.timedelta(days=1)).isoformat()
-    sam = new_client(store, "sam", "Sammy")
-    sam.fetch_board(labels, tomorrow=tomorrow)
-    check("chat: the server says it passes messages on", sam.session.get("chat_ok") is True)
-    check("chat: the fake hands out no socket, so nothing connects in a test", sam.chat_ticket() == "")
-    store.chat_url = "https://api.example/chat/ws?t=x"
-    check("chat: a ticket's address is taken only as a wss:// one", sam.chat_ticket() == "")
-    store.chat_url = "wss://api.example/chat/ws?t=x"
-    check("chat: and then it is", sam.chat_ticket().startswith("wss://"))
-    store.chat_url = ""
-    store.chat_on = {"dre"}
-    check("chat: who is connected, of my crew only", sam.chat_who(["dre", "mo", "zed", "sam"]) == ["dre"])
-    check("chat: a message is passed on to someone connected, with its card as a guid, never kept in a week or a row",
-          sam.chat_send("dre", "  the  loop\nof Henle ", guid="g1") == "ok"
-          and store.chat_got == [{"to": "dre", "from": "sam", "text": "the loop of Henle", "guid": "g1"}])
-    check("chat: someone not connected is away, a stranger is no one; nothing went",
-          sam.chat_send("mo", "hi") == "away" and sam.chat_send("zed", "hi") == "no" and len(store.chat_got) == 1)
-    store.takes_chat = False
-    sam.fetch_board(labels, tomorrow=tomorrow)
-    check("chat: an older server says nothing, and messages stay off", not sam.session.get("chat_ok"))
-    store.takes_chat = True
-    # a beta: only who the admin added is told, and only they get a ticket or send
-    store.chat_for = {"dre"}
-    sam.fetch_board(labels, tomorrow=tomorrow)
-    check("chat (beta): someone not in it is told nothing, gets no ticket and sends nothing",
-          not sam.session.get("chat_ok") and sam.chat_ticket() == "" and sam.chat_send("dre", "hi") == "no" and len(store.chat_got) == 1)
-    store.chat_for = {"dre", "sam"}
-    sam.fetch_board(labels, tomorrow=tomorrow)
-    check("chat (beta): added, the next refresh says so", sam.session.get("chat_ok") is True)
-    store.chat_for = None
-    study = {"tab": "study", "signed_in": True}
-    check("chat (beta): its switch is in Settings only for who is in it, and says beta",
-          "set:chat:" not in board.settings_html(study, {}) and "set:chat:" in board.settings_html(dict(study, chat=True), {})
-          and "Messages while studying (beta)" in board.settings_html(dict(study, chat=True), {}))
-    # the pure part
-    check("chat: studying is the five minutes after my last card or message",
-          chat.WINDOW_S == 300 and chat.within(10, 310) and not chat.within(10, 311) and not chat.within(None, 5))
-    known = ["dre", "mo"]
-    ok = chat.incoming(json.dumps({"t": "m", "from": "dre", "text": " <b>hi</b>\n there ", "guid": "g1"}), known)
-    check("chat: what arrives is one line of text from someone on my board",
-          ok == {"from": "dre", "text": "<b>hi</b> there", "guid": "g1"}, ok)
-    check("chat: a stranger's, a muted person's, an empty one, another kind, or not JSON is dropped",
-          all(chat.incoming(raw, known, ["mo"]) is None for raw in (
-              json.dumps({"t": "m", "from": "zed", "text": "hi"}), json.dumps({"t": "m", "from": "mo", "text": "hi"}),
-              json.dumps({"t": "m", "from": "dre", "text": "  "}), json.dumps({"t": "x", "from": "dre", "text": "hi"}),
-              "not json", "[1]", json.dumps({"t": "m", "from": 5, "text": "hi"}))))
-    th = chat.Threads()
-    th.add("dre", "one", guid="g1")
-    th.add("dre", "two")
-    th.add("dre", "mine", me=True)
-    th.add("dre", "stopped", note=True)
-    check("chat: a conversation counts what I haven't read, and clears whole",
-          th.unread() == [("dre", 2)] and th.last_new() == ("dre", "two")
-          and (th.read("dre") or th.unread() == []) and (th.clear() or th.of("dre") == []))
-    for _ in range(chat.KEEP + 20):
-        th.add("mo", "x")
-    check("chat: a conversation's memory has a ceiling", len(th.of("mo")) == chat.KEEP)
-    check("chat: the chip's part is nothing with no one studying; who is there, as Pips and a count; a message is its "
-          "sender's Pip and a dot on the question side, its words only after the answer",
-          chat.pill([], [], None, True) is None
-          and chat.pill(["a", "b", "c", "d"], [], None, False) == {"who": ["a", "b", "c"], "n": 4, "text": "", "dot": False, "uid": ""}
-          and chat.pill(["dre"], [("dre", 1)], ("dre", "hi"), False) == {"who": ["dre"], "n": 0, "text": "", "dot": True, "uid": "dre"}
-          and chat.pill(["dre"], [("dre", 1)], ("dre", "hi"), True)["text"] == "hi")
-    js = chat.pill_js({"text": "</script><b>", "dot": False, "uid": "", "n": 0, "pips": [], "size": 18, "slot": [0.6, -0.2, -0.32],
-                       "side": "left", "ink": ["#000", "#fff"], "line": ["#000", "#fff"], "bg": ["#000", "#fff"], "label": "t"})
-    check("chat: the pill's words are set as text, and the socket only reads (a ping aside)",
-          "textContent" in js and "innerHTML" not in chat.PILL_JS + chat.SOCKET_JS and "dc-room-chip" in chat.PILL_JS and chat.SOCKET_JS.count(".send(") == 1)
-    check("chat: its routes are named for what went wrong", {"/chat/ticket", "/chat/who", "/chat/:id"} <= set(errs.ROUTES))
-    # the glue
-    import due_crew as dc
-    from due_crew.app import cfg, client
-    evals = []
-
-    class Web:
-        def eval(self, js):
-            evals.append(js)
-
-    from aqt import mw as _mw
-    saved, was_bar, was_state = dict(_state), getattr(_mw, "toolbar", None), getattr(_mw, "state", None)
-    was_session, was_chat = dict(client().session), cfg().get("chat", True)
-    R = chat_flow._Run
-    saved_tb = sys.modules.get("aqt.toolbar")
-    tb = types.ModuleType("aqt.toolbar")
-    tb.TopToolbar = type("TopToolbar", (), {"__init__": lambda self, toolbar=None: None})
-    tb.Toolbar = type("Toolbar", (), {})
-    sys.modules["aqt.toolbar"] = tb
-    bar = tb.TopToolbar()
-    try:
-        _mw.toolbar = type("Bar", (), {"web": Web()})()
-        _mw.state = "review"
-        live = (datetime.datetime.now(datetime.timezone.utc) + datetime.timedelta(minutes=30)).isoformat()
-        _state["entries"] = [{"user_id": "me", "name": "Me", "you": True},
-                             {"user_id": "dre", "name": "Dre <i>", "live_until": live},
-                             {"user_id": "mo", "name": "Mo"}]
-        client().session["chat_ok"] = True
-        cfg()["chat"] = True
-        client().session.pop("token", None)
-        check("chat: off when signed out", not chat_flow.on())
-        client().session["token"] = "t"
-        check("chat: on with the switch and a server that passes them", chat_flow.on())
-        R.up, R.side, R.last = True, "q", __import__("time").monotonic()
-        raw = "duecrew:chatin:" + __import__("urllib.parse").parse.quote(json.dumps({"t": "m", "from": "dre", "text": "it's the loop"}))
-        check("chat: the top bar's page hands a message over, and it's taken", dc._on_js((False, None), raw, bar)[0] is True
-              and R.threads.unread() == [("dre", 1)])
-        check("chat: on the question side the pill shows a count and a dot, never the words",
-              "it's the loop" not in evals[-1] and "dc-chat-pill" in evals[-1], evals[-1][-300:])
-        chat_flow.on_answer()
-        check("chat: once the card is answered, the words, with their Pip in their accent and never markup of theirs",
-              "it's the loop" in evals[-1] and "<svg" in evals[-1] and "Dre <i>" not in evals[-1])
-        dc._on_js((False, None), "duecrew:chatin:" + __import__("urllib.parse").parse.quote(
-            json.dumps({"t": "m", "from": "zed", "text": "spam"})), bar)
-        check("chat: someone not on my board is never shown", "zed" not in R.threads.by)
-        _mw.state = "deckBrowser"
-        chat_flow.draw()
-        check("chat: the pill is the review screen's", evals[-1].rstrip().endswith("(null);"), evals[-1][-40:])
-        chat_flow._tick()
-        check("chat: still studying, a tick changes nothing", R.up and R.threads.by)
-        R.last = __import__("time").monotonic() - chat.WINDOW_S - 1
-        chat_flow._tick()
-        check("chat: five minutes with nothing, the socket closes and my copy clears",
-              not R.up and R.last is None and R.threads.by == {} and any("dcChat.close" in e for e in evals))
-        n = len(evals)
-        chat_flow.ask_live("dre", "g1", "why?")
-        check("chat: an ask for one person goes live only while I'm connected", len(evals) == n and R.threads.by == {})
-    finally:
-        chat_flow.stop()
-        if saved_tb is None:
-            sys.modules.pop("aqt.toolbar", None)
-        else:
-            sys.modules["aqt.toolbar"] = saved_tb
-        _state.clear()
-        _state.update(saved)
-        _mw.toolbar, _mw.state = was_bar, was_state
-        client().session.clear()
-        client().session.update(was_session)
-        cfg()["chat"] = was_chat
-    card_page = dc._on_js((False, None), "duecrew:chatlist", type("Ctx", (), {})())
-    check("chat: a card's own page can't open a conversation or hand one a message",
-          card_page[0] is True and not R.windows)
-    from due_crew import account, settings_model
-    check("chat: the switch is a person's setting, on the server with the rest",
-          "chat" in account.ACCOUNT_KEYS and "chat" in [s if isinstance(s, str) else s[0] for s in settings_model.SWITCHES])
-
-
 def test_ask_from_a_pip_v3111():
-    """3.11.1: a knower's Pip on the card, clicked, is an ask for them. 3.11.2: who is studying, picked, is a
-    conversation (3.11.1 made it an ask too, and nothing in the chip led to messages any more).
+    """3.11.1: a knower's Pip on the card, clicked, is an ask for them.
     The ask, the list and a conversation are panes in Anki's own window (ui/panes.py), never windows."""
     import due_crew as dc
-    from due_crew import cards, chat_flow, room_model as rm
+    from due_crew import cards, room_model as rm
     from due_crew.app import _state, client
     saved, was = dict(_state), dict(client().session)
     asked, real = [], cards.ask
@@ -1844,9 +1691,6 @@ def test_ask_from_a_pip_v3111():
         client().session.pop("ask_to", None)
         dc._on_js((False, None), f"duecrew:knowsask:dre|{rm.CMD_KEY}", page)
         check("a server that hands no ask to one person: the Pip is the ask to everyone", asked[-1] is None)
-        flow = open(os.path.join(REPO, "due_crew", "chat_flow.py")).read()
-        check("3.11.2: someone picked from who is studying is a conversation, never an ask (the card's Pips are the ask)",
-              "for u in people], open_thread, _side())" in flow and "cards.ask" not in flow and not hasattr(chat_flow, "pick"))
     finally:
         cards.ask = real
         _state.clear()
@@ -1855,12 +1699,392 @@ def test_ask_from_a_pip_v3111():
         client().session.update(was)
     src = srcs.due_src("cards.py")
     panes = open(os.path.join(REPO, "due_crew", "ui", "panes.py")).read()
-    chat_win = open(os.path.join(REPO, "due_crew", "ui", "chat_dialog.py")).read()
     check("the card's Pips carry who they are only for who knows it, and the click is keyed",
           '**({"u": u} if view.get("kind") == "knows" else {})' in src and "send('knowsask:' + who)" in src)
-    check("the ask, who is studying and a conversation are panes inside Anki's window: no dialog, no menu, no exec",
-          "QDialog" not in panes + chat_win and "QMenu" not in open(os.path.join(REPO, "due_crew", "chat_flow.py")).read()
-          and ".exec()" not in panes + chat_win and "panes.swap(panes.AskPane(" in src
+    check("the ask is a pane inside Anki's window: no dialog, no menu, no exec",
+          "QDialog" not in panes and "QMenu" not in panes and ".exec()" not in panes and "panes.swap(panes.AskPane(" in src
           and not os.path.exists(os.path.join(REPO, "due_crew", "ui", "ask_dialog.py")))
     check("a pane's typing is its own (Anki's 1-4, Space and Enter stay out of it), and Esc closes it",
           "QEvent.Type.ShortcutOverride" in panes and "Key_Escape" in panes and "self._host.web.setFocus()" in panes)
+
+
+def test_no_messages_v3113():
+    """3.11.3: messages while studying are gone, everywhere: the add-on's parts, the Worker's routes and its
+    inbox object, the beta list. An ask for one person stays, and waits on their board as asks do."""
+    import glob
+    from due_crew import account, errs, settings_model
+    gone = [p for p in ("due_crew/chat.py", "due_crew/chat_flow.py", "due_crew/ui/chat_dialog.py", "worker/src/chat.ts",
+                        "worker/test/chat.test.ts") if os.path.exists(os.path.join(REPO, p))]
+    check("no messages: their files are gone", not gone, gone)
+    left = []
+    for path in glob.glob(os.path.join(REPO, "due_crew", "**", "*.py"), recursive=True) + glob.glob(os.path.join(REPO, "worker", "src", "*.ts")):
+        text = open(path).read()
+        if re.search(r"chat_flow|chat_ok|/chat/|INBOXES|CHAT_ALL|chat_ticket|duecrew:chat|FROM beta", text):
+            left.append(os.path.relpath(path, REPO))
+    check("no messages: nothing in the add-on or the Worker still reaches for them", not left, left)
+    toml = open(os.path.join(REPO, "worker", "wrangler.toml")).read()
+    check("no messages: the Worker deletes the inbox class it made (a migration that ran stays listed), and binds none",
+          'deleted_classes = ["Inbox"]' in toml and 'new_sqlite_classes = ["Inbox"]' in toml and "INBOXES" not in toml)
+    check("no messages: the beta list is dropped by a migration of its own, the one that made it untouched",
+          "DROP TABLE IF EXISTS beta" in open(os.path.join(REPO, "worker", "migrations", "0034_no_beta.sql")).read()
+          and "CREATE TABLE beta" in open(os.path.join(REPO, "worker", "migrations", "0033_beta.sql")).read())
+    check("no messages: no switch, no account key, no route named",
+          "chat" not in account.ACCOUNT_KEYS and "chat" not in [s if isinstance(s, str) else s[0] for s in settings_model.SWITCHES]
+          and not [r for r in errs.ROUTES if "chat" in r or r.endswith("/beta")])
+    check("no messages: the privacy page and the admin page say nothing of them",
+          "Messages while studying" not in open(os.path.join(REPO, "site", "public", "privacy.html")).read()
+          and "messages beta" not in open(os.path.join(REPO, "site", "public", "app.js")).read())
+    store = world({"sam": "Sammy", "dre": "Dre"}, {"sam": ["dre"], "dre": ["sam"]})
+    sam = new_client(store, "sam", "Sammy")
+    labels = [(TODAY - datetime.timedelta(days=i)).isoformat() for i in range(7)]
+    sam.fetch_board(labels, tomorrow=(TODAY + datetime.timedelta(days=1)).isoformat())
+    check("an ask for one person stays: the server still says it hands one over", sam.session.get("ask_to") == 12 and "chat_ok" not in sam.session)
+
+
+def test_ask_window_v3113():
+    """3.11.3: the ask lists only crew with the card (who has it down, then who shares its deck, A to Z),
+    is dragged by its top bar and opens where it was left."""
+    from due_crew import cards
+    from due_crew.app import _state
+    src = srcs.due_src("cards.py")
+    check("the ask and the chip read who knows a card the same way (the last sync's answer, or the morning's for one missed "
+          "today for the first time): one function, and neither reads the session's cards by itself",
+          src.count("card_info(card)") >= 3 and src.count('sess["cards_due"][guid]') == 1
+          and 'info = (client().session.get("cards") or {}).get(guid) or {}' not in src)
+    check("same deck: the same name, or one inside the other, whatever the case; never two different decks",
+          cards.same_deck("Big Deck::Cardio", "big deck") and cards.same_deck("Big Deck", "Big Deck::Renal")
+          and cards.same_deck("A", "a") and not cards.same_deck("Big Deck", "Big Deck 2")
+          and not cards.same_deck("A::B", "A::C") and not cards.same_deck("", "A") and not cards.same_deck("A", None))
+    saved = dict(_state)
+    from aqt import mw as _mw
+    was_col = getattr(_mw, "col", None)
+    try:
+        _state["entries"] = [{"user_id": "me", "name": "Me", "you": True, "decks": [{"name": "Big Deck"}]},
+                             {"user_id": "dre", "name": "Dre", "decks": [{"name": "Big Deck"}]},
+                             {"user_id": "mo", "name": "Mo", "decks": [{"name": "Other"}]},
+                             {"user_id": "zo", "name": "Zo"}]
+        _mw.col = types.SimpleNamespace(decks=types.SimpleNamespace(name=lambda did: {7: "Big Deck::Cardio"}[did]))
+        card = types.SimpleNamespace(did=3, odid=7)
+        check("with the card: crewmates who share its deck (a filtered deck's card by its home deck), never me",
+              cards.with_deck(card) == {"dre"}, cards.with_deck(card))
+        check("a deck that can't be named is nobody's", cards.with_deck(types.SimpleNamespace(did=99, odid=0)) == set())
+    finally:
+        _state.clear()
+        _state.update(saved)
+        _mw.col = was_col
+    src, panes = srcs.due_src("cards.py"), open(os.path.join(REPO, "due_crew", "ui", "panes.py")).read()
+    check("the ask's list is who knows the card, then who has it; no one else",
+          "if u not in knows and u in have" in src and "have = with_deck(card)" in src)
+    check("the pane is dragged by its top bar, stays inside Anki's window, and its place is kept on this computer",
+          "class _Grip" in panes and "def _fit" in panes and 'c["ask_pos"] = [int(x), int(y)]' in src
+          and '"pos": c.get("ask_pos"), "moved": _ask_moved' in src and "**_pane_at()" in src)
+    from due_crew import account
+    check("where the ask sits is this computer's, not the account's", "ask_pos" not in account.ACCOUNT_KEYS)
+
+
+def test_ask_a_squad_v3113():
+    """3.11.3: an ask may be for one squad of mine: its members who are my mutual friends are handed it,
+    and only squads where one of them has the card are offered."""
+    import fakes
+    from due_crew import cards
+    from due_crew.app import client
+    store = world({"sam": "Sammy", "dre": "Dre", "mo": "Mo", "zo": "Zo"},
+                  {"sam": ["dre", "mo"], "dre": ["sam"], "mo": ["sam"]})
+    labels = [(TODAY - datetime.timedelta(days=i)).isoformat() for i in range(7)]
+    tomorrow = (TODAY + datetime.timedelta(days=1)).isoformat()
+    sam, dre, mo, zo = (new_client(store, u, n) for u, n in (("sam", "Sammy"), ("dre", "Dre"), ("mo", "Mo"), ("zo", "Zo")))
+    sq = sam.create_squad("MS2")
+    for other in (dre, zo):
+        other.join_squad(sq["id"], sq["code"])
+    sam.fetch_board(labels, tomorrow=tomorrow, with_decks=True)
+    check("squad ask: the server says it takes one, and who each of my squads reaches: its members in my crew",
+          sam.session.get("ask_sq") is True and sam.session.get("squad_crew") == {sq["id"]: ["dre"]}, sam.session.get("squad_crew"))
+    sam.session["tricky"] = [{"guid": "g1", "text": "S3", "deck": "Cardio", "at": labels[0], "q": "why?", "sq": sq["id"]}]
+    sam.push(labels, {})
+    kept = json.loads(store.weeks["sam"][0])["tricky"]
+    check("squad ask: it rides my week with its squad, never the card's text", kept == [{"guid": "g1", "deck": "Cardio", "at": labels[0], "q": "why?", "sq": sq["id"]}], kept)
+    see = lambda who: next((e for e in who.fetch_board(labels, tomorrow=tomorrow)["entries"] if e["user_id"] == "sam"), {}).get("tricky") or []  # noqa: E731
+    check("squad ask: a member in my crew is handed it, marked theirs; a friend outside the squad isn't; "
+          "a member who isn't my friend gets no week of mine at all",
+          [(t["guid"], t.get("mine"), "sq" in t) for t in see(dre)] == [("g1", True, False)] and see(mo) == [] and see(zo) == [])
+    store.takes_ask_sq = False
+    sam.fetch_board(labels, tomorrow=tomorrow)
+    sam.push(labels, {})
+    check("squad ask: a server that wouldn't hand it to a squad is never sent one (it stays here)",
+          "tricky" not in json.loads(store.weeks["sam"][0]) and sam.session["tricky"][0].get("sq") == sq["id"])
+    store.takes_ask_sq = True
+    bad = dict(json.loads(store.weeks["sam"][0]), tricky=[{"guid": "g1", "deck": "", "at": labels[0], "sq": sq["id"], "to": "dre"}])
+    try:
+        store._clean_week(bad)
+        refused = False
+    except fakes.Bad:
+        refused = True
+    check("squad ask: a squad or a person, never both", refused)
+    from due_crew import squads as squads_mod
+    real, was_session = squads_mod._my_squads, dict(client().session)
+    try:
+        squads_mod._my_squads = lambda c=None: [{"id": "s1", "name": "MS2"}, {"id": "s2", "name": "Lab"}, {"id": "s3", "name": "Empty"}]
+        client().session["squad_crew"] = {"s1": ["dre", "mo"], "s2": ["mo"], "s3": []}
+        check("squad ask: only squads where someone I can reach has the card are offered, with how many",
+              cards.ask_squads({"dre"}) == [("s1", "MS2", 1)] and cards.ask_squads({"dre", "mo"}) == [("s1", "MS2", 2), ("s2", "Lab", 1)]
+              and cards.ask_squads(set()) == [], cards.ask_squads({"dre"}))
+    finally:
+        squads_mod._my_squads = real
+        client().session.clear()
+        client().session.update(was_session)
+    src = srcs.due_src("cards.py")
+    check("squad ask: the flag carries the squad and no person; asked before, the ask opens on that squad",
+          'entry["sq"], to = squad, ""' in src and 'was = ("sq:" + asked["sq"]) if (asked or {}).get("sq")' in src)
+
+
+def test_longer_tips_v3113():
+    """3.11.3: a tip may be a paragraph (400 characters, one run of words), where the server takes one; my
+    tip, the tips on a card and an answer to an ask are panes inside Anki's window."""
+    from due_crew import hooks as H, cards as K
+    from due_crew.backend import shapes
+    store = world({"sam": "Sammy", "dre": "Dre"}, {"sam": ["dre"], "dre": ["sam"]})
+    labels = [(TODAY - datetime.timedelta(days=i)).isoformat() for i in range(7)]
+    tomorrow = (TODAY + datetime.timedelta(days=1)).isoformat()
+    sam, dre = new_client(store, "sam", "Sammy"), new_client(store, "dre", "Dre")
+    check("longer tips: before the server says, a tip is a line", sam.tip_max() == 80)
+    sam.fetch_board(labels, tomorrow=tomorrow)
+    check("longer tips: the server says how long, and it's never past ours", sam.tip_max() == 400 == shapes.TIP_MAX)
+    para = "Loops lose calcium.\n\n  Thiazides " + "x" * 360
+    check("longer tips: my tip goes up whole, its line breaks as spaces; one past the ceiling is refused",
+          sam.put_hook("g1", para) is True and store.tips[("g1", "sam")]["text"] == " ".join(para.split())
+          and sam.put_hook("g1", "y" * 401) is None, store.tips.get(("g1", "sam")))
+    sam.send_cheer("dre", "\U0001F4A1", "z" * 400 + "tail", guid="g2")
+    check("longer tips: an answer to an ask is a tip too: a paragraph, cut at the ceiling",
+          store.tips[("g2", "sam")]["text"] == "z" * 400, store.tips.get(("g2", "sam")))
+    got = dre.fetch_board(labels, tomorrow=tomorrow)["cheers"]
+    check("longer tips: it's read whole on the other side; a cheer's own note stays a line",
+          [len(c["note"]) for c in got if c.get("guid")] == [400]
+          and len(shapes.clean_note("n" * 200)) == 80)
+    store.takes_tip_max = False
+    sam.fetch_board(labels, tomorrow=tomorrow)
+    sam.send_cheer("dre", "\U0001F4A1", "w" * 300, guid="g3")
+    check("longer tips: to a server that doesn't say, a tip is sent as the line it takes",
+          sam.tip_max() == 80 and store.tips[("g3", "sam")]["text"] == "w" * 80)
+    store.takes_tip_max = True
+    kept = H.put("gx", "a  b\n" + "c" * 500, "2026-12-06", share=False, most=400)
+    check("longer tips: kept here as one run of words, at most what I'm given", kept == "a b " + "c" * 396 and H.get("gx") == kept, kept)
+    H.put("gx", "", "2026-12-06")
+    src = srcs.due_src("cards.py")
+    panes = open(os.path.join(REPO, "due_crew", "ui", "panes.py")).read()
+    check("longer tips: my tip is as long as this server takes, asked in a pane; the note on the card says when there's more",
+          "most=client().tip_max()" in src and "panes.TipPane(mw" in src and "W('Read it all')" in src
+          and "-webkit-line-clamp:6" in src and "class Box(QPlainTextEdit)" in panes)
+    check("the tips on a card are a pane, not a system menu; the tip's window is gone",
+          "panes.TipsPane(mw" in src and "QMenu" not in src and not os.path.exists(os.path.join(REPO, "due_crew", "ui", "hook_dialog.py")))
+    check("an answer on the review screen is a pane too (a sheet needs the board)",
+          'if mw.state == "review":' in open(os.path.join(REPO, "due_crew", "together.py")).read()
+          and "heading=_t(\"Send a tip\")" in open(os.path.join(REPO, "due_crew", "together.py")).read())
+    check("the review screen's This helped never thanks anyone from the card's page", "confirm(mw" not in src and K.on_message is not None)
+
+
+def test_quiet_review_v3113():
+    """3.11.3: Quiet review (the review screen with less on it) and Hold for a card's actions: each behind
+    a switch that starts off, and neither answers a card or touches its template."""
+    from due_crew import account, quiet, settings_model
+    check("quiet: how far through the sitting: answered, of answered and left",
+          quiet.progress(0, 50) == 0 and quiet.progress(10, 30) == 0.25 and quiet.progress(5, 0) == 1 and quiet.progress(0, 0) == 0
+          and quiet.progress(-3, None) == 0)
+    on, off = quiet.bar_js(True, ("#111", "#eee")), quiet.bar_js(False)
+    check("quiet: the bottom bar's look goes on as one style sheet and one class, and comes off whole",
+          "dc-quiet-css" in on and "classList.add('dc-quiet')" in on and "#111" in on and "#eee" in on
+          and "remove()" in off and "classList.remove('dc-quiet')" in off)
+    check("quiet: the answers are Anki's own buttons, restyled where they stand: an interval in brackets beside each, "
+          "Edit and More there on a hover, no answer marked out (Show Answer has its line); nothing of ours answers a card or sends a command",
+          '.nobold::before { content: "("; }' in quiet.BAR_CSS and "text-transform" not in quiet.BAR_CSS
+          and ".stat > button { opacity: 0" in quiet.BAR_CSS and 'button[data-ease="1"]:hover' in quiet.BAR_CSS
+          and "defease" not in quiet.BAR_CSS and "button#ansbut { border-bottom-color: currentColor" in quiet.BAR_CSS
+          and "#dc2626" in quiet.bar_js(True) and "pycmd" not in open(os.path.join(REPO, "due_crew", "quiet.py")).read().split('"""', 2)[2])
+    plain = quiet.card_js(0.5)
+    check("quiet: the line on the card's page sends nothing and is taken off whole",
+          "pycmd" not in quiet._CARD_JS and "dc-quiet-nums" in quiet.CARD_OFF and "dc-quiet-line" in quiet.CARD_OFF
+          and "clearInterval" in quiet.CARD_OFF and quiet.card_js(None) == quiet.CARD_OFF and "0.5," in plain)
+    cut = quiet.card_js(0.25, counts=(20, 0, 27), at=2)
+    check("quiet: what's left is Anki's three counts, in the line (no pill, no choice); Anki not showing them, the line is plain",
+          "[20, 0, 27], 2, [[" in cut and "null, null, [[" in quiet.card_js(0.25, counts=None) and "backdrop-filter" not in quiet._CARD_JS)
+    timed = quiet.card_js(0.25, counts=(20, 0, 27), clock={"end": 1700000000000, "total": 900, "brk": False, "say": "{n} min left"})
+    check("quiet: a Fifteen makes the line its clock (when it ends, how long it is, the minutes said), and no clock, none",
+          '"end": 1700000000000' in timed and '"total": 900.0' in timed and '"say": "{n} min left"' in timed and plain.rstrip().endswith("null, 0, 28);"))
+    check("quiet: the answers float over the middle of the card's foot only where a corner each side stays free for the Pips; "
+          "the page leaves them room and a Pip's bubble stands above them",
+          quiet.bar_width(839) is None and quiet.bar_width(840) == 440 and quiet.bar_width(1000) == 600 and quiet.bar_width(3000) == 2600
+          and "dc-quiet-foot" in quiet._CARD_JS and "background-color:var(--dc-quiet-ground" in quiet._CARD_JS
+          and "__FIND__" not in quiet.card_js(0.5, pad=52) and "document.documentElement,document.getElementById('qa')" in quiet.GROUND_FIND
+          and "pycmd" not in quiet.GROUND_FIND and "page.evalWithCallback(quiet.GROUND_FIND, ground)" in open(os.path.join(REPO, "due_crew", "quiet_flow.py")).read() and "dc-quiet-foot" in quiet.CARD_OFF
+          and quiet.card_js(0.5, pad=52).rstrip().endswith("null, 52, 28);") and "(PAD + SHADE) + 'px'" in quiet._CARD_JS and "--dc-quiet-lift" in quiet._CARD_JS
+          and "dc-quiet-pad" in quiet.CARD_OFF and "--dc-quiet-lift" in quiet.CARD_OFF
+          and "var(--dc-quiet-lift, 0px)" in open(os.path.join(REPO, "due_crew", "cards.py")).read())
+    flow = open(os.path.join(REPO, "due_crew", "quiet_flow.py")).read()
+    check("quiet: Anki's own counts are not on its bar, hover or no (they have their home); in a Fifteen they're said at the clock's end on a hover; "
+          "and the line's left end is today's answers in this deck, not this sitting's",
+          ".stattxt { display: none" in quiet.BAR_CSS and "dc-quiet-pill" not in quiet._CARD_JS and "line.onmouseenter = C ? function" in quiet._CARD_JS
+          and "_Run.done = _done_today()" in flow and "day_cutoff" in flow and "_back(lay, top, last=False)" in flow and "_back(lay, bottom, last=True)" in flow
+          and "setMask" not in flow and "for ms in (250, 900):" in flow and "quiet.found(said)" in flow
+          and "_on_answers()" in flow and "if colour != _Run.ground" not in flow)
+    say = lambda **k: json.dumps(k)  # noqa: E731
+    check("quiet: the bar takes the card's ground only when it's a colour the page computed",
+          quiet.found(say(c="rgb(255, 255, 255)", bg="", w=900, h=700)) == ("rgb(255, 255, 255)", None)
+          and "rgb(255, 255, 255)" in quiet.ground_js("rgb(255, 255, 255)")
+          and all(quiet.found(say(c=bad))[0] == "" for bad in ("red;} body{display:none", "url(x)", None, 5, "rgba(0, 0, 0, 0)", "rgb(1,2,3);x"))
+          and quiet.found("not json") == ("", None) and quiet.found(None) == ("", None))
+    pic = 'rgb(1, 2, 3) url("http://127.0.0.1:1/bg.jpg") no-repeat fixed 50% 50% / cover padding-box border-box'
+    colour, picture = quiet.found(say(c="rgb(1, 2, 3)", bg=pic, w=1200, h=800))
+    drawn = quiet.ground_js(colour, picture, (200, 740, 1.5))
+    check("quiet: a picture that stays put behind the card runs through the bar (a box the page's size, set where the page "
+          "stands behind it); one that scrolls, an odd one, or a bar under the card: the solid colour",
+          picture == {"bg": pic, "w": 1200.0, "h": 800.0} and '"x": 200.0' in drawn and '"y": 740.0' in drawn and '"k": 1.5' in drawn
+          and "dc-quiet-bg" in drawn and "backgroundAttachment='scroll'" in drawn
+          and quiet.ground_js(colour, picture, None).rstrip().endswith("(null);") and quiet.ground_js(colour).rstrip().endswith("(null);")
+          and quiet.found(say(c="rgb(1, 2, 3)", bg=pic.replace("fixed", "scroll"), w=1200, h=800))[1] is None
+          and quiet.found(say(c="rgb(1, 2, 3)", bg=pic + ";} x{", w=1200, h=800))[1] is None
+          and quiet.found(say(c="rgb(1, 2, 3)", bg=pic, w="x", h=800))[1] is None
+          and "/fixed/.test(s.backgroundAttachment)" in quiet.GROUND_FIND and "dc-quiet-bg" in quiet.bar_js(False))
+    keys = [s if isinstance(s, str) else s[0] for s in settings_model.SWITCHES]
+    check("quiet: two switches of a person's own, each off till asked for; where the counts go shows once Quiet review is on",
+          all(k in keys and k in account.ACCOUNT_KEYS for k in ("quiet",)) and "quiet_counts" not in account.ACCOUNT_KEYS
+          and "hold_keys" not in keys and "hold_keys" not in account.ACCOUNT_KEYS
+          and not any(os.path.exists(os.path.join(REPO, "due_crew", f)) for f in ("hold_keys.py", "hold_flow.py", os.path.join("ui", "hold_pane.py")))
+          and "quiet_counts" not in settings_model.CHOICES and "quiet_rail" not in keys
+          and "set:quiet:" in board.settings_html({"tab": "study", "signed_in": True}, {})
+          and "set:quiet_counts:" not in board.settings_html({"tab": "study", "signed_in": True}, {"quiet": True})
+          and "set:hold_keys:" not in board.settings_html({"tab": "study", "signed_in": True}, {}))
+    off_html = board.settings_html({"tab": "study", "signed_in": True}, {})
+    check("quiet: off by default: its switch and the held key's are drawn off",
+          re.search(r'set:quiet:1', off_html) is not None, None)
+    qflow = open(os.path.join(REPO, "due_crew", "quiet_flow.py")).read()
+    check("quiet: Anki puts its own top bar away (its setting, asked for while quiet is on); what's changed is put back",
+          "pm.hide_top_bar = lambda: True if active() else hide()" in qflow and "quiet.card_js(None)" in qflow
+          and "quiet.bar_js(False)" in qflow)
+    rooms_src = srcs.due_src("rooms.py")
+    check("quiet: the Fifteen has one clock on the card, the line: its chip waits in the top bar; a Fifteen starting or ending redraws it",
+          'if quiet_flow.active():\n        return "chip"' in rooms_src and "quiet.apply()" in rooms_src
+          and not os.path.exists(os.path.join(REPO, "due_crew", "ui", "rail.py")))
+
+
+def test_streak_marks_v3113():
+    """3.11.3: a crewmate's streak mark is said on the day their streak is it, once: never the marks a
+    streak well past them crosses again after being sent low for a moment."""
+    from due_crew import social
+    from due_crew.app import STREAK_MILESTONES as M
+    check("streak marks: reached from below on the day it's the mark, a missed refresh or two allowed",
+          social.streak_hits(99, 100, M) == [100] and social.streak_hits(6, 7, M) == [7] and social.streak_hits(97, 100, M) == [100]
+          and social.streak_hits(0, 30, M) == [30])
+    check("streak marks: a streak sent low and then right again is no mark at all, however many it passes",
+          social.streak_hits(0, 151, M) == [] and social.streak_hits(1, 400, M) == [] and social.streak_hits(99, 101, M) == []
+          and social.streak_hits(150, 151, M) == [] and social.streak_hits(151, 0, M) == [])
+    check("streak marks: once a session each; nothing before I've seen them, and nothing from what isn't a number",
+          social.streak_hits(0, 100, M, said={100}) == [] and social.streak_hits(None, 100, M) == []
+          and social.streak_hits(99, None, M) == [] and social.streak_hits(True, 100, M) == [])
+    src = srcs.glue_src()
+    check("streak marks: the refresh asks it, and remembers what it said",
+          "social.streak_hits(old, streak_val, STREAK_MILESTONES, said)" in src and "old < t <= streak_val" not in src)
+
+
+def test_words_take_any_name_v3113():
+    """3.11.3: a phrase is given by place, so it may name anything, {text} and {n} too: sending a tip from
+    the board said t("On “{text}”.", text=...) and raised instead."""
+    from due_crew import words
+    check("words: a phrase with {text} in it is said, not a TypeError; a count's phrase may bring its own n",
+          words.t("On “{text}”.", text="the loop of Henle") == "On “the loop of Henle”."
+          and words.tn("{n} set", "{n} sets", 2, n="two") == "two sets" and words.tn("{n} set", "{n} sets", 1) == "1 set")
+    import inspect
+    check("words: t and tn take their phrases by place alone",
+          [p.kind for p in inspect.signature(words.t).parameters.values()][0] == inspect.Parameter.POSITIONAL_ONLY
+          and all(p.kind == inspect.Parameter.POSITIONAL_ONLY for p in list(inspect.signature(words.tn).parameters.values())[:3]))
+
+
+
+def test_asks_land_v3113():
+    """3.11.3: an ask for me is hard to miss: its asker's Pip brings it to the card I'm on, the top bar counts
+    what's waiting, one I put off comes back once the next day, and a tip of mine that helped is said on
+    the board and counted. None of it is a request, and the tally is mine alone."""
+    from due_crew import cards, room_model, together
+    from due_crew.app import _state
+    from due_crew.board import crew
+    day = lambda n: (datetime.date(2026, 12, 6) + datetime.timedelta(days=n)).isoformat()  # noqa: E731
+    entries = [{"user_id": "sam", "name": "Sammy <b>", "you": False, "accent": "blue",
+                "tricky": [{"guid": "g1", "mine": True, "q": "why?", "deck": "Renal", "at": day(-1)},
+                           {"guid": "g2", "deck": "Cardio", "at": day(-1)},
+                           {"guid": "g3", "mine": True, "deck": "Pharm", "at": day(0)}]},
+               {"user_id": "dre", "name": "Dre", "you": True, "tricky": [{"guid": "g7", "mine": True, "at": day(-3)}]}]
+    saved, w = dict(_state), together._wrap_data()
+    kept = {k: w.get(k) for k in ("asked_seen", "asked_nudged", "thanked", "helped", "answered")}
+    try:
+        for k in kept:
+            w.pop(k, None)
+        _state["entries"], _state["labels"] = entries, [day(0)]
+        new = together.asked_new()
+        check("asks for me, not looked at: each with whose it is and its place in their week; never one for everyone, never mine",
+              [(a["uid"], a["index"], a["guid"], a["q"]) for a in new] == [("sam", 0, "g1", "why?"), ("sam", 2, "g3", "")], new)
+        view = cards.arrival_view(new[0], "Sammy", True)
+        check("a Pip brings it: who asked and what, Answer on that person's ask, their Pip; with Pip off, the bubble alone",
+              view["kind"] == "asked" and view["cmd"] == "knowsanswer:sam:0" and view["act"] == "Answer"
+              and view["peek"] == {"uids": ["sam"], "head": "Sammy asked you: “why?”", "act": "Answer"}
+              and cards.arrival_view(new[1], "Sammy", False)["peek"]["uids"] == []
+              and cards.arrival_view(new[1], "Sammy", False)["text"] == "Sammy asked you about a card")
+        check("Answer on one a Pip brought is the card page's to send (keyed), the top bar's dot is not",
+              "knowsanswer" in room_model.CARD_PAGE_CMDS and "knowsasked" not in room_model.CARD_PAGE_CMDS)
+        dot = cards.asked_dot_js(2, ("#111", "#eee"), "left", "2 asks waiting for you")
+        check("the dot: how many, on my Pip's chip (or alone at the chip's end of the bar), a click opens them; none, it's taken off",
+              dot.rstrip().endswith('(2, ["#111", "#eee"], "%s", "2 asks waiting for you", "left");' % room_model.CMD_KEY)
+              and "dc-room-chip" in cards.ASKED_DOT and "dc-room-start" in cards.ASKED_DOT and "duecrew:knowsasked|" in cards.ASKED_DOT
+              and "if (!N) { return; }" in cards.ASKED_DOT and cards.asked_dot_js(-3, ("#1", "#2")).rstrip().startswith("(function")
+              and '(0, ["#1", "#2"]' in cards.asked_dot_js(-3, ("#1", "#2")))
+        # a second look
+        seen = {"sam": ["g1", "g3"]}
+        look = together.second_look(entries, seen, {}, day(0))
+        check("a second look: one I looked at on an earlier day and never answered, once, a line a person; today's, an ask "
+              "for everyone and one not looked at yet, never",
+              [(a["uid"], a["name"], a["deck"], a["days"], a["guid"]) for a in look] == [("sam", "Sammy", "Renal", 1, "g1")]
+              and together.second_look(entries, {}, {}, day(0)) == []
+              and together.second_look(entries, seen, {"sam": {"g1": day(0)}}, day(0)) == look
+              and together.second_look(entries, seen, {"sam": {"g1": day(-1)}}, day(0)) == []
+              and together.second_look(entries, seen, {"sam": {"g1": "x"}}, day(0)) == [], look)
+        together.asked_seen("sam")
+        again = together.asked_again()
+        check("it comes back the day after, is remembered as having come back, and × is the end of it",
+              [a["guid"] for a in again] == ["g1"] and w["asked_nudged"] == {"sam": {"g1": day(0)}}
+              and [a["guid"] for a in together.asked_again()] == ["g1"]
+              and (together.asked_again_off("sam") or together.asked_again() == []), (again, w.get("asked_nudged")))
+        # thanks
+        check("nothing helped yet: no tally", together.helped_tally() is None and together.thanked() == [])
+        together.thanked_add([("sam", "Your tip on a Renal card helped Sammy."), ("zed", "Your tip on a card helped a crewmate.")])
+        together.thanked_add([("sam", "Your tip on a Pharm card helped Sammy.")])
+        together.answered_note()
+        got = together.thanked()
+        check("a tip of mine helped: a line each waits on the board with the Pip of who it helped, and the tally counts tips, "
+              "people and this week's answers",
+              [(t["uid"], t["name"]) for t in got] == [("sam", "Sammy <b>"), ("zed", ""), ("sam", "Sammy <b>")]
+              and together.helped_tally() == {"n": 3, "who": 2, "week": 1}, (got, together.helped_tally()))
+        together.thanked_off(1)
+        check("seen, a line goes; the tally stays", [t["line"][-6:] for t in together.thanked()] == ["Sammy.", "Sammy."]
+              and together.helped_tally()["n"] == 3 and (together.thanked_off(9) or len(together.thanked()) == 2))
+        html = crew._helped_html({"n": 3, "who": 2, "week": 1})
+        check("the tally is said where asks are answered; nothing to say, nothing drawn",
+              "<b>3</b> tips of yours helped" in html and "2 people" in html and "1 ask answered this week" in html
+              and crew._helped_html(None) == "" and crew._helped_html({"n": 0, "who": 0, "week": 0}) == ""
+              and "people" not in crew._helped_html({"n": 1, "who": 1, "week": 0}))
+    finally:
+        _state.clear()
+        _state.update(saved)
+        for k, v in kept.items():
+            if v is None:
+                w.pop(k, None)
+            else:
+                w[k] = v
+        from due_crew.wrap import _save_wrap
+        _save_wrap()
+    draw, table, csrc = srcs.due_src("board/draw.py"), srcs.due_src("glue/table.py"), srcs.due_src("cards.py")
+    check("the board's lines: a second look and a thank-you, names and words escaped, each with its way off; their commands have handlers",
+          '_pycmd("askedagainx:" + str(a.get("uid") or ""))' in draw and '_pycmd("thankx:" + str(i))' in draw
+          and '_html.escape(str(t.get("line") or ""))' in draw and '"askedagainx": (1, None' in table and '"thankx": (1, lambda p: p[2].isdigit()' in table)
+    check("a Pip brings an ask at the next question, once, never the card it's about, only a card I have; the dot is drawn with the "
+          "chip, after a refresh and when an ask is looked at",
+          "_arrive(card)" in csrc and "(a[\"uid\"], a[\"guid\"]) not in _Arrive.said and a[\"guid\"] != here" in csrc
+          and "SELECT 1 FROM notes WHERE guid = ? LIMIT 1" in csrc and "cards.asked_dot()" in srcs.due_src("rooms.py")
+          and "_crew_cards.asked_dot()" in srcs.glue_src() and "cards.asked_dot()" in srcs.due_src("together.py")
+          and "if not from_card_page:  # the top bar's dot" in csrc)

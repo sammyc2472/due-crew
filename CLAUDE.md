@@ -126,8 +126,7 @@ version (`docs/history.md` is its index). Read a feature's entry there before ch
   so turning a switch off takes that number off every day.
 - Consent: friendship is two edges (`friends(owner, friend)`); only mutual
   friends read my week, decks, heatmap, accent and song of the moment (3.11.0: an ask in my week
-  that names one person is handed to that person alone; a message is passed only between mutual
-  friends, neither muted); a cheer lands only if its
+  that names one person is handed to that person alone); a cheer lands only if its
   recipient added the sender; a knock needs a squad in common or my code.
   Someone connected to me gets a name and an emoji, nothing more; a
   stranger's uid gets the same 404 as no account.
@@ -178,6 +177,7 @@ version (`docs/history.md` is its index). Read a feature's entry there before ch
   `scrapbook.json`, by account, kept through sign-out).
   3.9.11: my hooks (`hooks.json`: my own line on a card I keep missing, by note guid; one I
   share is my tip on that card on the server, read by mutual friends stuck on it, never the card's text).
+  3.11.3: what my tips have done and the asks I've looked at or been reminded of (wrap.json: `helped`, `thanked`, `answered`, `asked_nudged`).
   3.9.2: Reviews ahead, its track record and the pause it asks for, and
   the leeches view (plans.json: `new_off`, `ahead_trust`, `ahead_line_x`,
   `leech_out`); my exam's scope rides my settings (`exam_last`, `exam_since`).
@@ -277,9 +277,7 @@ clean `main` does the migrations, the API, then the site, then
   it, and the site's shared tokens are checked against it.
 - Requests, not reads, are the budget now: a refresh is one request and a
   sync is one. Don't add polling, per-friend requests, or unbounded
-  queries. Messages while studying (3.11.0, `chat_flow.py`) are the one
-  held connection: a read-only socket in the top bar's page, open only in the five
-  minutes after an answered card or a sent message, nothing stored on either side. D1 writes cost more than reads: the server compares before it
+  queries. D1 writes cost more than reads: the server compares before it
   writes, and `last_used`/`last_seen` are written at most daily/hourly.
 - Never store or return card text. No ranking anywhere new.
 - Code, comments and test data name no third-party deck, question bank,
@@ -326,6 +324,8 @@ clean `main` does the migrations, the API, then the site, then
   Esc, Tab kept inside, the key back, the bars' shade, the motion layer);
   its styles name it by its id through `pop.css`, so its look outlasts the
   id as it closes.
+- On the review screen, what Due Crew opens is a pane inside Anki's window (`ui/panes.py`, 3.11.1: the
+  ask), never a window of its own: on a full-screen Mac a window takes Anki out of its screen.
 - A question the board asks goes through `sheets.py` (then-callbacks, only
   a yes reaches them), never a bare QMessageBox/QInputDialog/askUser; the
   Qt ones in `ui` are its fallback off the board. A Qt window wears the

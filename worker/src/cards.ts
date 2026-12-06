@@ -120,8 +120,8 @@ export function tipWrite(env: Env, from: string, guid: string, text: string): D1
 export async function putHook(req: Request, s: Session, env: Env): Promise<Response> {
   const body = await readJson(req);
   for (const k of Object.keys(body)) if (!["guid", "text"].includes(k)) throw V.bad("hook");
-  if (!V.isStr(body.guid, V.GUID_MAX, 1) || !V.isStr(body.text, V.NOTE_MAX)) throw V.bad("hook");
-  const text = V.oneLine(body.text as string, V.NOTE_MAX);
+  if (!V.isStr(body.guid, V.GUID_MAX, 1) || !V.isStr(body.text, V.TIP_MAX)) throw V.bad("hook");
+  const text = V.oneLine(body.text as string, V.TIP_MAX);  // 3.11.3: a paragraph, not just a line
   if (!text) {
     await env.DB.batch([
       env.DB.prepare("DELETE FROM tips WHERE guid = ? AND uid = ?").bind(body.guid, s.uid),

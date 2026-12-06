@@ -31,7 +31,7 @@ from aqt.utils import tooltip
 from . import app
 from .app import _bg, _state, client
 from .backend.shapes import TRICKY_MAX, clean_note, clean_tricky
-from .words import later as _later, t as _t
+from .words import later as _later, t as _t, tn as _tn
 
 KNOWN_IVL = 21
 CLEAN_DAYS = 30
@@ -467,7 +467,7 @@ _CHIP_JS = """(function () {
 
 
 # 3.10.0: the words the chip's own scripts say (the view's are said in Python, as it's made)
-CHIP_WORDS = (_later("Show"), _later("Not now"), _later("Tip"), _later("+{n} more"))
+CHIP_WORDS = (_later("Show"), _later("Not now"), _later("Tip"), _later("+{n} more"), _later("Read it all"))
 
 
 def chip_words():
@@ -523,15 +523,15 @@ _FLOAT_JS = """(function () {
   // 3.9.12 (the maintainer: "add a tip come up with your pip on the bottom left like how the friends who know it pop up
   // on the right"): what's mine (my tip, the way to add one) peeks in from the left with my own Pip
   var left = !!(peek && peek.side === 'left');
-  var box = peek ? el('div', 'position:fixed;' + (left ? 'left' : 'right') + ':16px;bottom:' + (withPip ? '0' : '14px') + ';display:flex;' +
+  var box = peek ? el('div', 'position:fixed;' + (left ? 'left' : 'right') + ':16px;bottom:' + (withPip ? '0' : 'calc(14px + var(--dc-quiet-lift, 0px))') + ';display:flex;' +
       (left ? 'flex-direction:row-reverse;' : '') + 'align-items:flex-end;gap:8px;z-index:60;' + font)
-    : el('div', 'position:fixed;right:12px;bottom:12px;max-width:260px;box-sizing:border-box;display:grid;gap:6px;padding:9px 12px;' +
+    : el('div', 'position:fixed;right:12px;bottom:calc(12px + var(--dc-quiet-lift, 0px));max-width:260px;box-sizing:border-box;display:grid;gap:6px;padding:9px 12px;' +
       'border-radius:12px;' + card + font + 'z-index:60;');
   box.id = 'dc-knows-card';
   // 3.9.0: a tip's, an ask's or a plan note's words wait for Show, so
   // nothing gives away what a one-by-one card still hides; who knows it never folds (it names people)
   var folded = !!(D.fold && !D.open);
-  var words = el('div', 'font-weight:600;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;', '');
+  var words = el('div', 'font-weight:600;display:-webkit-box;-webkit-line-clamp:6;-webkit-box-orient:vertical;overflow:hidden;', '');
   var head = words;
   words.onclick = function () { if (folded) { open(); } else if (D.cmd) { send(D.cmd); } };
   if (D.pip && !peek) {  // 3.8.22: who it is, as their Pip, before the words
@@ -554,6 +554,15 @@ _FLOAT_JS = """(function () {
       if (D.more) { link(W('+{n} more').replace('{n}', D.more), c.mut, false, function () { send('knowstip'); }); }
     }
     link('Not now', c.mut, false, function () { off(true); });
+    // 3.11.3: a tip may be a paragraph: past six lines the note says so, and the rest is a click away (the tips' pane)
+    if (!folded && D.cmd === 'knowstip') {
+      setTimeout(function () {
+        if (gone || folded || words.scrollHeight <= words.clientHeight + 2 || acts.querySelector('[data-all]')) { return; }
+        var last = acts.lastChild, all = link(W('Read it all'), acc, true, function () { send('knowstip'); });
+        all.setAttribute('data-all', '1');
+        acts.insertBefore(all, last);  // before Not now
+      }, 0);
+    }
   }
   function open() {  // Show: the words, and what to do with them; the room under the card grows to match
     var grow = bub || box, b0 = !still && grow.animate ? grow.getBoundingClientRect() : null;
@@ -587,7 +596,7 @@ _FLOAT_JS = """(function () {
     // because it is folded"): the note is clipped to its shape and its shadow is its holder's, which follows the cut
     var edge = note ? 'position:relative;border:1px solid ' + tint + ';background:color-mix(in srgb, ' + tint + ' 13%, ' + c.bg + ');box-shadow:none;' +
       'clip-path:polygon(0 0, calc(100% - 14px) 0, 100% 14px, 100% 100%, 0 100%);' : '';
-    var lift = 'margin-bottom:' + (withPip ? '26px' : '0') + ';';
+    var lift = 'margin-bottom:' + (withPip ? 'max(26px, var(--dc-quiet-lift, 0px))' : '0') + ';';
     bub = el('div', (note ? '' : lift) + 'max-width:220px;display:grid;gap:4px;padding:8px 11px;' +
       'border-radius:' + (note ? '4px' : withPip ? (left ? '12px 12px 12px 4px' : '12px 12px 4px 12px') : '12px') + ';transform-origin:' + (left ? '0' : '100%') + ' 100%;' + card + edge);
     if (note) {
@@ -783,6 +792,20 @@ def _accent():
         return ["#2e7d32", "#7cc47f"]
 
 
+def card_info(card):
+    """What my crew has on this card (who knows it, their tips), or None: the stuck cards' answer from the
+    last sync, or, for one missed today for the first time, the morning's answer for the cards due today
+    (3.9.0). One reading for the chip and the ask (3.11.3: the ask read the first alone, and listed nobody
+    under Knows this card on a card whose Pips had just said who does)."""
+    sess = client().session
+    guid = card.note().guid
+    info = (sess.get("cards") or {}).get(guid)
+    if info is None and guid in (sess.get("cards_due") or {}) and sess.get("due_day") == log_today(mw.col) \
+            and stuck_now(mw.col, card, mw.col.sched.day_cutoff):
+        info = sess["cards_due"][guid]
+    return info
+
+
 def on_answer(card, opened=False):
     """reviewer_did_show_answer: the chip, when this card is one I'm stuck on
     and someone knows it or left a tip. 3.9.0: the stuck cards' answer from
@@ -800,11 +823,7 @@ def on_answer(card, opened=False):
         asks.sort(key=lambda a: not a[3])  # 3.11.0: one sent to me first
         from .together import _today
         mine = any(f["guid"] == guid for f in clean_tricky(client().session.get("tricky"), _today()))
-        sess = client().session
-        info = (sess.get("cards") or {}).get(guid)
-        if info is None and guid in (sess.get("cards_due") or {}) and sess.get("due_day") == log_today(mw.col) \
-                and stuck_now(mw.col, card, mw.col.sched.day_cutoff):
-            info = sess["cards_due"][guid]  # 3.9.0: missed today for the first time, known since the morning
+        info = card_info(card)
         names, tips = names_by_uid(), local_tips(guid)
         pips = pips_by_uid(only=chip_people(info, tips, names, asks))
         from . import hooks as _hooks
@@ -815,20 +834,7 @@ def on_answer(card, opened=False):
             view = remark_view(client().session.get("plans"), guid, card.ord) or view  # 3.8.1
         view = _with_hook(view, card, guid)  # 3.9.11: my own hook, or the way to add one
         if view and view.get("peek"):
-            peek = dict(view["peek"])
-            # each Pip waving, in their look and colour; none (Pip off): the bubble alone
-            from .sev import blink
-            uids = peek.pop("uids", None) or []
-            drawn = [{"svg": peek_pip(u), "a": pips[u]["a"], **({"u": u} if view.get("kind") == "knows" else {})}
-                     for u in uids if u in pips]
-            if view.get("kind") == "tip":  # 3.9.12: waving while the note is folded, the note in hand once it's opened
-                for p, u in zip(drawn, [u for u in uids if u in pips]):
-                    p["held"] = peek_pip(u, "again")
-            if uids == [ME]:  # 3.9.12: what's mine peeks in with my own Pip, in my colour and look
-                drawn = [p for p in [my_peek_pip()] if p]
-            # each blinking on its own clock, as a room's seats
-            peek["pips"] = [dict(p, b=blink(i)[0], d=blink(i)[1]) for i, p in enumerate(p for p in drawn if p["svg"])]
-            view["peek"] = peek
+            _peek_pips(view, pips)
     except Exception:
         view = None
     if view:
@@ -922,26 +928,37 @@ def _with_hook(view, card, guid):
 
 
 def hook_edit(card=None):
-    """Add or change my hook on the card up now (the chip, or the reviewer's
-    More menu): one line, and whether my crew reads it; Take it off removes
-    it. Kept here; shared, it goes to the server (flush_hooks)."""
+    """Add or change my hook on the card up now (the chip, the tips' pane, or the reviewer's More menu): a
+    few lines, and whether my crew reads it; Take it off removes it. Kept here; shared, it goes to the
+    server (flush_hooks). 3.11.3: asked in a pane inside Anki's window, so what it says comes back later."""
     card = card or _card()
     if card is None:
         return
     from . import hooks
-    from .ui.hook_dialog import HookDialog
     guid = card.note().guid
     have = hooks.get(guid)
-    dlg = HookDialog(mw, have, hooks.shared(guid), signed_in=client().signed_in)
-    dlg.exec()
-    if dlg.result_words is None:
-        return
-    now = hooks.put(guid, dlg.result_words, log_today(mw.col), share=dlg.result_shared and client().signed_in)
-    tooltip((_t("Tip saved, for you and your crew.") if hooks.shared(guid) else _t("Tip saved.")) if now
-            else (_t("Tip removed.") if have else _t("Nothing saved.")))
-    flush_hooks()
-    if _card() is card and getattr(mw.reviewer, "state", "") == "answer":
-        on_answer(card, opened=True)
+
+    def then(words, shared):
+        now = hooks.put(guid, words, log_today(mw.col), share=shared and client().signed_in, most=client().tip_max())
+        tooltip((_t("Tip saved, for you and your crew.") if hooks.shared(guid) else _t("Tip saved.")) if now
+                else (_t("Tip removed.") if have else _t("Nothing saved.")))
+        flush_hooks()
+        if _card() is card and getattr(mw.reviewer, "state", "") == "answer":
+            on_answer(card, opened=True)
+
+    _hook_pane(have, hooks.shared(guid), client().signed_in, then)
+
+
+def _pane_at():
+    """Where a pane opens: the chip's side of the top bar, or where I left the last one (this computer's)."""
+    c = app.cfg()
+    return {"side": "left" if c.get("room_chip_side", "right") == "left" else "right", "pos": c.get("ask_pos"), "moved": _ask_moved}
+
+
+def _hook_pane(words, shared, signed_in, then):
+    """The tip's pane (ui/panes.py): then(words, shared) on Save, then("", shared) on Take it off."""
+    from .ui import panes
+    panes.swap(panes.TipPane(mw, words, shared, signed_in, then, most=client().tip_max(), **_pane_at()))
 
 
 def flush_hooks():
@@ -999,12 +1016,136 @@ def hook_thanks(thanks):
         lines = hooks.thanks_lines(thanks, names, part)
         for line in lines:
             scrap_flow.moment("hook", line, "", "cheer")
+        # 3.11.3: and each waits on the board, brought by the Pip of who it helped, till I've seen it
+        first = {}
+        for guid, uid in thanks:
+            first.setdefault(str(guid), str(uid))
+        from . import together
+        together.thanked_add(list(zip(first.values(), lines)))
         if lines:
             import html
             tooltip("<br>".join(html.escape(x) for x in lines[:3]), period=6000)
     except Exception:
         from .errs import oops
         oops()
+
+
+class _Arrive:
+    """The asks a Pip has brought this session: (uid, guid), each once."""
+    said = set()
+
+
+def arrival_view(ask, who, has_pip):
+    """3.11.3: someone asked me alone about a card, and I'm reviewing another: their Pip brings it, with
+    Answer (the tip's pane, on my own copy of that card) and Not now. ask: together.asked_new()'s. Pure."""
+    q = str(ask.get("q") or "")
+    head = (_t("{who} asked you: {q}", who=who, q="\u201c" + q + "\u201d") if q else _t("{who} asked you about a card", who=who))
+    return {"kind": "asked", "text": head, "short": _t("{who} asked you", who=who), "ask": False,
+            "cmd": f"knowsanswer:{ask['uid']}:{int(ask['index'])}", "act": _t("Answer"),
+            "peek": {"uids": [ask["uid"]] if has_pip else [], "head": head, "act": _t("Answer")}}
+
+
+def _peek_pips(view, pips):
+    """A view's peek, drawn: each Pip waving, in their look and colour, blinking on its own clock; none
+    (Pip off): the bubble alone."""
+    peek = dict(view["peek"])
+    from .sev import blink
+    uids = peek.pop("uids", None) or []
+    drawn = [{"svg": peek_pip(u), "a": pips[u]["a"], **({"u": u} if view.get("kind") == "knows" else {})}
+             for u in uids if u in pips]
+    if view.get("kind") == "tip":  # 3.9.12: waving while the note is folded, the note in hand once it's opened
+        for p, u in zip(drawn, [u for u in uids if u in pips]):
+            p["held"] = peek_pip(u, "again")
+    if uids == [ME]:  # 3.9.12: what's mine peeks in with my own Pip, in my colour and look
+        drawn = [p for p in [my_peek_pip()] if p]
+    peek["pips"] = [dict(p, b=blink(i)[0], d=blink(i)[1]) for i, p in enumerate(p for p in drawn if p["svg"])]
+    view["peek"] = peek
+
+
+def _arrive(card):
+    """A new ask for me, brought to the card I'm on (once each; never the card it's about: that one says so
+    itself). Only a card I have: the ask is answered on my own copy."""
+    if not client().signed_in:
+        return
+    from . import together
+    here = card.note().guid
+    new = [a for a in together.asked_new() if (a["uid"], a["guid"]) not in _Arrive.said and a["guid"] != here]
+    names = names_by_uid()
+    new = [a for a in new if a["uid"] in names]
+    if not new:
+        return
+    ask = new[0]
+    _Arrive.said.add((ask["uid"], ask["guid"]))
+    if not mw.col.db.scalar("SELECT 1 FROM notes WHERE guid = ? LIMIT 1", ask["guid"]):
+        return
+    pips = pips_by_uid(only=[ask["uid"]])
+    view = arrival_view(ask, names[ask["uid"]][0].split(" ")[0], ask["uid"] in pips)
+    _peek_pips(view, pips)
+    view["accent"] = _accent()
+    _show(view)
+
+
+ASKED_DOT = r"""(function (N, A, KEY, TITLE, SIDE) {
+  var old = document.getElementById('dc-asked-dot'); if (old) { old.remove(); }
+  if (!N) { return; }
+  var night = /night/i.test(document.body.className) || document.documentElement.classList.contains('night-mode') ? 1 : 0;
+  var host = document.getElementById('dc-room-chip') || document.getElementById('dc-room-start');
+  var d = document.createElement('span');
+  d.id = 'dc-asked-dot'; d.textContent = N > 9 ? '9+' : String(N); d.title = TITLE; d.setAttribute('role', 'button'); d.tabIndex = 0;
+  d.style.cssText = 'min-width:17px;height:17px;border-radius:9px;box-sizing:border-box;padding:0 4px;display:inline-flex;align-items:center;'
+    + 'justify-content:center;font:700 10.5px -apple-system,Segoe UI,sans-serif;line-height:1;cursor:pointer;z-index:100;'
+    + 'background:' + A[night] + ';color:' + (night ? '#111' : '#fff') + ';border:2px solid var(--canvas, ' + (night ? '#2c2c2c' : '#fff') + ');'
+    + (host ? 'position:absolute;left:17px;top:-8px;' : 'position:fixed;' + SIDE + ':10px;top:50%;transform:translateY(-50%);');
+  function go(e) { e.stopPropagation(); e.preventDefault(); try { pycmd('duecrew:knowsasked|' + KEY); } catch (x) {} }
+  d.onclick = go;
+  d.onkeydown = function (e) { if (e.key === 'Enter' || e.key === ' ') { go(e); } };
+  (host || document.body).appendChild(d);
+})(__ARGS__);"""
+
+
+def asked_dot_js(n, accent, side="right", title=""):
+    """3.11.3, the top bar's count of asks waiting for me, on my Pip's chip (alone at the chip's end of the
+    bar when there's no chip); none, and it's taken off. A click opens them (knowsasked). Our own markup."""
+    import json
+    from .room_model import CMD_KEY, chip_side
+    args = [max(0, int(n or 0)), list(accent), CMD_KEY, str(title), chip_side(side)]
+    return ASKED_DOT.replace("__ARGS__", ", ".join(json.dumps(a) for a in args))
+
+
+def asked_dot():
+    """Draw the count where it stands now (after a refresh, an ask looked at, the bar redrawn)."""
+    try:
+        top = getattr(getattr(mw, "toolbar", None), "web", None)
+        if top is None:
+            return
+        n = 0
+        if client().signed_in:
+            from . import together
+            n = len(together.asked_new())
+        top.eval(asked_dot_js(n, _accent(), app.cfg().get("room_chip_side"),
+                              _tn("{n} ask waiting for you", "{n} asks waiting for you", n) if n else ""))
+    except Exception:
+        from .errs import oops
+        oops()
+
+
+def asked_open():
+    """The dot, clicked: the first ask waiting. Reviewing, its tip's pane (on my own copy of the card);
+    anywhere else, the board's Asked of you."""
+    from . import together
+    new = together.asked_new()
+    if not new:
+        asked_dot()
+        return
+    if mw.state == "review":
+        together.send_tip(new[0]["uid"], new[0]["index"])
+        together.asked_seen(new[0]["uid"])
+        return
+    import sys
+    together.asked_seen(new[0]["uid"])
+    if mw.state != "deckBrowser":
+        mw.moveToState("deckBrowser")
+    sys.modules[__package__]._cmd_period(app.cfg(), ["duecrew", "period", "decks"])
 
 
 def on_question(card):
@@ -1015,6 +1156,11 @@ def on_question(card):
             _put(web, where, None)
         except Exception:
             pass
+    try:
+        _arrive(card)  # 3.11.3: an ask for me that came since, brought by its asker's Pip
+    except Exception:
+        from .errs import oops
+        oops()
 
 
 def _card():
@@ -1031,7 +1177,7 @@ def ask(card=None, to=None):
         return
     guid = card.note().guid
     names = names_by_uid()
-    info = (client().session.get("cards") or {}).get(guid) or {}
+    info = card_info(card) or {}
     who = [names[u][0].split(" ")[0] for u in info.get("knows") or [] if u in names]
     if who:
         lead = " " + (_t("{who} has it down.", who=who[0]) if len(who) == 1
@@ -1044,11 +1190,14 @@ def ask(card=None, to=None):
     # 3.11.0: to everyone in my crew with the card (as since 3.9.0), or to one person: those who have it
     # down first, then the rest of my crew. One person only once the server says it hands an ask to them alone
     knows = [u for u in info.get("knows") or [] if u in names]
+    # 3.11.3: only those with the card: who has it down, then who shares its deck, A to Z
+    have = with_deck(card)
     people = ([(u, names[u][0].split(" ")[0], True) for u in knows]
-              + sorted(((u, n[0].split(" ")[0], False) for u, n in names.items() if u not in knows), key=lambda p: p[1].lower())
+              + sorted(((u, n[0].split(" ")[0], False) for u, n in names.items() if u not in knows and u in have),
+                       key=lambda p: p[1].lower())
               ) if client().session.get("ask_to") else []
-    if not people:
-        # everyone, as since 3.9.0 (a server that doesn't yet hand an ask to one person, or nobody to name)
+    if not client().session.get("ask_to"):
+        # everyone, as since 3.9.0 (a server that doesn't yet hand an ask to one person)
         from .ui import ask_text
         line, ok = ask_text(mw, _t("Ask your crew about this card"),
                             _t("Goes to everyone in your crew who has this card.") + lead + " "
@@ -1058,20 +1207,73 @@ def ask(card=None, to=None):
             return
         flag(card, clean_note(line) or "")
         return
+    # 3.11.3: or to one squad of mine: its members who are in my crew and have the card (none: it isn't offered)
+    squads = ask_squads(set(knows) | have) if client().session.get("ask_sq") else []
     if to is None:  # as I asked before; a first ask on a card one person has down opens on them ("Ask Dre")
-        to = ((asked or {}).get("to") or "") if asked else (knows[0] if len(knows) == 1 else "")
-    _ask_one(people, to, (asked or {}).get("q") or "", lead, lambda line, who: flag(card, clean_note(line) or "", who))
+        was = ("sq:" + asked["sq"]) if (asked or {}).get("sq") else ((asked or {}).get("to") or "")
+        to = was if asked else (knows[0] if len(knows) == 1 else "")
+    _ask_one(people, to, (asked or {}).get("q") or "", lead, lambda line, who: flag(card, clean_note(line) or "", who), squads)
 
 
-def _ask_one(people, to, q, lead, then):
+def ask_squads(with_card):
+    """My squads an ask can go to: [(id, name, how many it reaches)], those with at least one member who is
+    in my crew (the server's word, with the day's first refresh: session squad_crew) and has the card."""
+    from .squads import _my_squads
+    reach = client().session.get("squad_crew") or {}
+    out = [(sq["id"], str(sq.get("name") or "squad"), len(set(reach.get(sq["id"]) or []) & set(with_card))) for sq in _my_squads()]
+    return [s for s in out if s[2] > 0]
+
+
+def _ask_one(people, to, q, lead, then, squads=()):
     """The ask, as a pane in Anki's own window (ui/panes.py; 3.11.1: a window of its own took a full-screen
     Anki out of its screen): then(my line, the uid it's for or "" for everyone) on Ask. Each person is
     their Pip and their name."""
-    from . import chat_flow
-    from .app import cfg as _cfg
     from .ui import panes
-    pip = (lambda uid: chat_flow._pip(uid, "idle")) if _cfg().get("sev", True) else None
-    panes.swap(panes.AskPane(mw, people, to=to, q=q, lead=lead, then=then, pip=pip, side=chat_flow._side()))
+    pip = (lambda uid: _still(uid, "idle")) if app.cfg().get("sev", True) else None
+    panes.swap(panes.AskPane(mw, people, to=to, q=q, lead=lead, then=then, pip=pip, squads=squads, **_pane_at()))
+
+
+def _ask_moved(x, y):
+    """The ask's pane, dragged: it opens there next time, on this computer."""
+    c = app.cfg()
+    c["ask_pos"] = [int(x), int(y)]
+    app.save_cfg(c)
+
+
+def same_deck(mine, theirs):
+    """Whether a crewmate's shared deck is the one my card is in: the same name, or one inside the other
+    ("Big Deck" and "Big Deck::Cardio"), whatever the case."""
+    a = [s.strip().lower() for s in str(mine or "").split("::") if s.strip()]
+    b = [s.strip().lower() for s in str(theirs or "").split("::") if s.strip()]
+    return bool(a and b) and a[:len(b)] == b[:len(a)]
+
+
+def with_deck(card):
+    """Crewmates who share the deck this card is in (their uids): who an ask can go to besides those who
+    have it down. From the board as it is: no request."""
+    try:
+        name = mw.col.decks.name(card.odid or card.did)
+    except Exception:
+        return set()
+    return {e["user_id"] for e in _state["entries"] or []
+            if not e.get("you") and any(same_deck(name, d.get("name")) for d in e.get("decks") or [])}
+
+
+def _still(uid, pose):
+    """A crewmate's Pip as a picture for a Qt pane: their accent, what they have on (sev.still: our own drawing)."""
+    from . import sev
+    from .board import accent_pair
+    from .closet import clean
+    e = next((x for x in _state["entries"] or [] if x.get("user_id") == uid), None) or {}
+    return sev.still(pose, accent_pair(e.get("accent"))[0], look=clean(e.get("look")))
+
+
+def panes_off(*_args):
+    """Leaving the review: the ask's pane goes with it (never loads the panes to find out)."""
+    import sys
+    panes = sys.modules.get(__package__ + ".ui.panes")
+    if panes is not None and mw.state != "review":
+        panes.close()
 
 
 def asks_max():
@@ -1089,7 +1291,10 @@ def flag(card, q, to=""):
              "deck": clean_note(deck, 40), "at": _today()}
     if q:
         entry["q"] = q
-    if to:
+    squad = str(to)[3:] if str(to or "").startswith("sq:") else ""
+    if squad:
+        entry["sq"], to = squad, ""  # 3.11.3: for one squad of mine; the server hands it to its members in my crew
+    elif to:
         entry["to"] = str(to)  # 3.11.0: for one person; the server hands it to them alone
     flags.append(entry)
     cl.session["tricky"] = flags[-asks_max():]
@@ -1097,10 +1302,10 @@ def flag(card, q, to=""):
     from .bingo_flow import bump
     bump("aq")  # 3.6
     app.sync(light=True, fetch=False)
-    if to:
-        from . import chat_flow
-        chat_flow.ask_live(str(to), note.guid, q)  # 3.11.0: both studying: it reaches them now, too
     first = names_by_uid().get(str(to), ("",))[0].split(" ")[0] if to else ""
+    if squad:
+        from .squads import _my_squads
+        first = next((str(sq.get("name") or "") for sq in _my_squads() if sq["id"] == squad), "")
     tooltip(_t("Asked {name}. Their tip shows here when the card comes up.", name=first) if first
             else _t("Asked. Tips show here when the card comes up."))
 
@@ -1113,24 +1318,25 @@ def _tips_here(guid):
 
 
 def show_tips():
-    """The chip's tips, all of them, above the bar: each with This helped."""
+    """The card's tips, all of them, in a pane inside Anki's window (3.11.3; it was a system menu): each
+    with its writer's Pip, Helped and Hide, and the way to mine."""
     card = _card()
     if card is None:
         return
     guid = card.note().guid
-    from aqt.qt import QCursor, QMenu
-    menu = QMenu(mw)
-    for t in _tips_here(guid):
-        head = menu.addAction(f"{t['name'].split(' ')[0]}: {t['text']}")
-        head.setEnabled(False)
-        if t["from"]:
-            act = menu.addAction(("    \u2713 " if t["helped"] else "    ") + _t("This helped"))
-            act.triggered.connect(lambda _c=False, t=t: helped(guid, t["from"], not t["helped"]))
-            hide = menu.addAction("    " + _t("Hide this tip"))  # 3.9.11: it never shows here again
-            hide.triggered.connect(lambda _c=False, t=t: hide_hook(guid, t["from"]))
-    if not menu.actions():
+    tips = _tips_here(guid)
+    if not tips:
         return
-    menu.exec(QCursor.pos())
+    from . import hooks
+    sev = app.cfg().get("sev", True)
+    _tips_pane([dict(t, svg=_still(t["from"], "again") if sev and t["from"] else None) for t in tips],
+               lambda uid, on: helped(guid, uid, on), lambda uid: hide_hook(guid, uid), bool(hooks.get(guid)),
+               lambda: hook_edit(card))
+
+
+def _tips_pane(tips, thank, hide, mine, add):
+    from .ui import panes
+    panes.swap(panes.TipsPane(mw, tips, thank, hide, mine, add, **_pane_at()))
 
 
 def helped(guid, from_uid, on=True):
@@ -1177,19 +1383,31 @@ def on_message(cmd, parts=(), from_card_page=False):
         # 3.11.1: a knower's Pip, clicked, is an ask for them (their uid checked against my crew in ask())
         who = parts[2] if len(parts) > 2 else None
         ask(to=who if who in names_by_uid() and client().session.get("ask_to") else None)
+    elif cmd == "knowsanswer" and len(parts) > 3:
+        # 3.11.3: Answer on an ask a Pip brought: that person's ask for me, by its place in their week, checked
+        entry = next((e for e in _state["entries"] or [] if e["user_id"] == parts[2] and not e.get("you")), None)
+        asks = (entry or {}).get("tricky") or []
+        if parts[3].isdigit() and int(parts[3]) < len(asks) and asks[int(parts[3])].get("mine"):
+            from . import together
+            _show(None)  # its bubble has done its work
+            together.send_tip(parts[2], int(parts[3]))
+            together.asked_seen(parts[2])
+    elif cmd == "knowsasked":
+        if not from_card_page:  # the top bar's dot: never a card's script
+            asked_open()
     elif cmd == "knowstip":
         show_tips()
     elif cmd == "knowsbar":
         to_bar(len(parts) > 2 and parts[2] == "open")
     elif cmd == "hookadd":
-        hook_edit()  # (opens its own window: nothing a card's script could do with it but ask)
+        hook_edit()  # (opens a pane: nothing a card's script could do with it but ask)
     elif cmd == "knowshelped" and len(parts) > 2:
         if from_card_page:
-            # the review screen runs the card's script too: a thanks is sent only on a yes
-            from .ui import confirm  # in the board's colours (3.9.1); the review screen has no board for a sheet
-            tip = _tip_from(parts[2])
-            if tip is None or (not tip["helped"] and not confirm(mw, _t("This helped"), _t("Tell {name} this tip helped?", name=tip['name'].split(' ')[0]), _t("Tell them"))):
-                return True
+            # the review screen runs the card's script too: a thanks is never sent from its page. 3.11.3: it
+            # opens the tips' pane (ours, inside Anki's window), where Helped is mine to press; it was a window asking
+            if _tip_from(parts[2]) is not None:
+                show_tips()
+            return True
         helped_toggle(parts[2])
     elif cmd == "knowsreply" and len(parts) > 3:
         # the ask on the card up now, found again by its guid: the index the

@@ -989,102 +989,193 @@ def main(out):
         dlg.close()
 
     def hook():
-        # 3.9.11: my hook on the card up now: one line, Share with my crew, Take it off once there's one
-        from due_crew.ui.hook_dialog import HookDialog
-        dlg = HookDialog(None)
+        # 3.11.3: my tip on the card up now, a pane inside Anki's window: a few lines, Share with my crew, Take it
+        # off once there's one; and the tips on a card, each with its writer's Pip, Helped and Hide
+        from due_crew import sev
+        from due_crew.ui import panes
+        got = []
+        dlg = panes.TipPane(None, then=lambda w, s: got.append((w, s)))
+        dlg.open()
         settle()
         if dlg.save_btn.isEnabled() or not dlg.remove_btn.isHidden() or not dlg.share.isChecked():
             raise RuntimeError("tip: a new one starts empty, shared, nothing to take off")
         shoot(dlg, os.path.join(out, "hook-new.png"))
-        dlg = HookDialog(None, "LOOP = thick ascending loop <b>", shared=False)
-        dlg.show()
+        dlg._save()
+        if got:
+            raise RuntimeError("tip: nothing typed, nothing saved")
+        long = ("Loop diuretics block the Na-K-2Cl pump in the thick ascending limb, so calcium that would have followed the "
+                "positive lumen leaves in the urine: loops lose calcium. Thiazides do the opposite in the distal tubule, "
+                "which is why they help with stones. <b>")
+        dlg = panes.TipPane(None, long, shared=False, then=lambda w, s: got.append((w, s)))
+        dlg.open()
         settle()
-        if dlg.text.text() != "LOOP = thick ascending loop <b>" or dlg.share.isChecked() or dlg.remove_btn.isHidden():
-            raise RuntimeError("tip: the one there, its tick, Take it off")
+        if dlg.text.words() != long or dlg.share.isChecked() or dlg.remove_btn.isHidden():
+            raise RuntimeError("tip: the one there (a paragraph, as text), its tick, Take it off")
         shoot(dlg, os.path.join(out, "hook-mine.png"))
+        dlg.text.setPlainText("two\nlines   and  " + "x" * 500)
+        settle()
+        if len(dlg.text.toPlainText()) != 400 or "\n" in dlg.text.words() or "  " in dlg.text.words():
+            raise RuntimeError(f"tip: never past 400 characters, and one run of words {len(dlg.text.toPlainText())}")
+        dlg.text.setPlainText(long)
         dlg.share.setChecked(True)
-        dlg.save_btn.click()
-        if (dlg.result_words, dlg.result_shared) != ("LOOP = thick ascending loop <b>", True):
-            raise RuntimeError(f"tip: saved {dlg.result_words!r} {dlg.result_shared!r}")
-        dlg = HookDialog(None, "mine", signed_in=False)
-        dlg.show()
+        from PyQt6.QtTest import QTest
+        QTest.keyClick(dlg.text, QtCore.Qt.Key.Key_Return)
+        if got != [(long, True)]:
+            raise RuntimeError(f"tip: Enter saves it, once {got!r}")
+        dlg = panes.TipPane(None, "mine", signed_in=False, then=lambda w, s: got.append((w, s)))
+        dlg.open()
         settle()
         if dlg.share.isEnabled() or dlg.share.isChecked():
             raise RuntimeError("tip: signed out, nothing to share with")
         shoot(dlg, os.path.join(out, "hook-signed-out.png"))
         dlg.remove_btn.click()
-        if dlg.result_words != "":
+        if got[-1] != ("", False):
             raise RuntimeError("tip: Take it off")
+        dlg = panes.TipPane(None, then=lambda w, s: got.append((w, s)), heading="Send a tip", about="Dre asks: \u201cwhy <b>proximal</b>?\u201d", yes="Send")
+        dlg.open()
+        settle()
+        if not dlg.share.isHidden() or not dlg.remove_btn.isHidden() or dlg.save_btn.text() != "Send":
+            raise RuntimeError("tip for an ask: nothing to share or take off; the button says Send")
+        shoot(dlg, os.path.join(out, "tip-answer.png"))
+        seen = []
+        tips = [{"from": "dre", "name": "Dre Ng", "text": long, "helped": False, "svg": sev.still("again", "#1e5fb4")},
+                {"from": "maya", "name": "Maya <i>", "text": "First stop after the filter", "helped": True, "svg": sev.still("again", "#6b3fb5")},
+                {"from": "", "name": "Old", "text": "kept before tips had writers", "helped": False, "svg": None}]
+        dlg = panes.TipsPane(None, tips, lambda u, on: seen.append(("helped", u, on)), lambda u: seen.append(("hide", u)), mine=False,
+                             add=lambda: seen.append(("add",)))
+        dlg.open()
+        settle()
+        r = dlg.rows
+        if r["dre"]["words"].text() != long or r["dre"]["words"].textFormat() != QtCore.Qt.TextFormat.PlainText \
+                or r["maya"]["who"].text() != "Maya" or r["maya"]["helped"].text() != "\u2713 Helped" or r["dre"]["helped"].text() != "Helped" \
+                or r[""]["helped"] is not None or dlg.add_btn.text() != "Add yours":
+            raise RuntimeError("tips: each with its words as text, whether it helped, and nothing to thank on one with no writer")
+        if r["dre"]["words"].height() < 60:
+            raise RuntimeError(f"tips: a long tip wraps, all of it there {r['dre']['words'].height()}")
+        shoot(dlg, os.path.join(out, "tips.png"))
+        r["dre"]["helped"].click()
+        r["maya"]["helped"].click()
+        if seen != [("helped", "dre", True), ("helped", "maya", False)] or r["dre"]["helped"].text() != "\u2713 Helped" or r["maya"]["helped"].text() != "Helped":
+            raise RuntimeError(f"tips: Helped is one press, and says so; pressed again it's taken back {seen}")
+        r["maya"]["hide"].click()
+        dlg = panes.TipsPane(None, tips[:1], None, None, mine=True, add=lambda: seen.append(("add",)))
+        dlg.open()
+        settle()
+        one = dlg.rows["dre"]
+        low = one["helped"].mapTo(dlg.area.viewport(), QtCore.QPoint(0, one["helped"].height())).y()
+        if dlg.area.verticalScrollBar().isVisible() or low > dlg.area.viewport().height():
+            raise RuntimeError(f"tips: one long tip fits whole, its buttons too, with nothing to scroll {low} > {dlg.area.viewport().height()}")
+        shoot(dlg, os.path.join(out, "tips-one.png"))
+        dlg.add_btn.click()
+        if seen[-2:] != [("hide", "maya"), ("add",)] or dlg.add_btn.text() != "Your tip":
+            raise RuntimeError(f"tips: Hide and the way to mine {seen}")
 
-    def chat():
-        # 3.11.0: a conversation while two people study: their Pip, bubbles, their words plain text.
-        # 3.11.1: a pane inside Anki's window, not a window of its own
-        from due_crew import sev
-        from due_crew.ui.chat_dialog import ChatDialog
-        sent = []
-        dlg = ChatDialog(None, "Dre <b>", sent.append, lambda pose: sev.still(pose, "#1e5fb4"))
-        dlg.show_rows([{"me": True, "text": "why proximal?", "guid": "g1"},
-                       {"me": False, "text": "<b>it's</b> where the transporter sits", "guid": ""}])
-        dlg.open()
+    def stray(make):
+        """Every window that shows while make(host) builds and opens a pane inside host, but host: there
+        must be none (a part shown before it's the pane's is a window for a moment)."""
+        host = QtWidgets.QWidget()
+        host.resize(900, 700)
+        host.show()
         settle()
-        if [b.words.text() for b in dlg.bubbles] != ["why proximal?", "<b>it's</b> where the transporter sits"] \
-                or any(b.words.textFormat() != QtCore.Qt.TextFormat.PlainText for b in dlg.bubbles) or dlg.face.pixmap().isNull():
-            raise RuntimeError("chat: their words are text, each a bubble, under their Pip")
-        if dlg.isWindow() and dlg.parent() is not None:
-            raise RuntimeError("chat: a pane is never a window of its own inside Anki")
-        dlg.box.setText("  thanks  ")
-        dlg._go()
-        if sent != ["thanks"] or dlg.box.text():
-            raise RuntimeError("chat: Send sends once and clears the box")
-        dlg = ChatDialog(None, "Dre", sent.append, lambda pose: sev.still(pose, "#1e5fb4"))
-        dlg.show_rows([{"me": True, "text": "why proximal?", "guid": "g1"},
-                       {"me": False, "text": "it's where the transporter sits. think: first stop after the filter", "guid": ""},
-                       {"me": True, "text": "oh. that's the bit I kept dropping", "guid": ""}])
-        dlg.open()
-        settle()
-        shoot(dlg, os.path.join(out, "chat.png"))
-        dlg.show_rows([{"me": False, "text": "gotta run. good luck friday"}, {"me": False, "text": "Dre stopped studying", "note": True}])
-        dlg.away()
-        settle()
-        dlg._go()
-        if not dlg.entry.isHidden() or dlg.gone.isHidden() or len(dlg.bubbles) != 1 or sent != ["thanks"]:
-            raise RuntimeError("chat: away, the box goes and one line says so")
-        dlg.open()
-        settle()
-        shoot(dlg, os.path.join(out, "chat-away.png"))
+        seen = []
+
+        class Watch(QtCore.QObject):
+            def eventFilter(self, obj, ev):
+                if ev.type() == QtCore.QEvent.Type.Show and isinstance(obj, QtWidgets.QWidget) and obj.isWindow() and obj is not host:
+                    seen.append(type(obj).__name__)
+                return False
+        watch = Watch()
+        app.installEventFilter(watch)
+        try:
+            pane = make(host)
+            pane.open()
+            settle()
+            inside = not pane.isWindow()
+            pane.close()
+        finally:
+            app.removeEventFilter(watch)
+            host.close()
+        if seen or not inside:
+            raise RuntimeError(f"a pane opened a window of its own: {seen or 'the pane itself'}")
+
+    def no_stray():
+        # 3.11.3: a pane, opened, is the only thing that shows, and it's inside Anki's window: the ask with a big
+        # crew (its Find box) and squads, my tip with one written, a card's tips
+        from due_crew.ui import panes
+        crowd = [("u%d" % i, "Name %d" % i, i < 2) for i in range(12)]
+        stray(lambda host: panes.AskPane(host, crowd, squads=[("s1", "Block 2", 5)]))
+        stray(lambda host: panes.AskPane(host, crowd[:3]))
+        stray(lambda host: panes.TipPane(host, "sodium follows", True, True))
+        stray(lambda host: panes.TipPane(host, heading="A tip for Dre", about="Dre asked: why?", yes="Send"))
+        stray(lambda host: panes.TipsPane(host, [{"from": "dre", "name": "Dre", "text": "t", "helped": False, "svg": None}],
+                                          lambda *a: None, lambda *a: None, True, lambda: None))
 
     def ask_one():
-        # 3.11.1: the ask as a pane: Everyone or one person, each their Pip and name (plain text)
+        # 3.11.3: the ask as a pane: Everyone, who knows the card, who has it; a box to find one in a big crew
         from due_crew import sev
         from due_crew.ui import panes
-        people = [("dre", "Dre", True), ("mo", "Mo <b>", False), ("noah", "Noah", False)]
+        people = [("dre", "Dre", True), ("maya", "Maya", True), ("mo", "Mo <b>", False), ("noah", "Noah", False)]
         got = []
-        pip = lambda uid: sev.still("idle", {"dre": "#1e5fb4", "mo": "#6b3fb5"}.get(uid, "#0f7b7b"))  # noqa: E731
+        tint = {"dre": "#1e5fb4", "maya": "#6b3fb5", "mo": "#b26a00"}
+        pip = lambda uid: sev.still("idle", tint.get(uid, "#0f7b7b"))  # noqa: E731
         dlg = panes.AskPane(None, people, lead=" Dre has it down.", then=lambda q, to: got.append((q, to)), pip=pip)
         dlg.open()
         settle()
-        if dlg.to != "" or "everyone in your crew" not in dlg.why.text() or len(dlg.chips) != 4 or not dlg.chips[""].isChecked():
-            raise RuntimeError("ask: it opens on everyone, with who it goes to")
+        solo = panes.AskPane(None, [], then=None)
+        solo.open()
+        settle()
+        if solo.area.height() > solo.rows[""].height() + 14:
+            raise RuntimeError(f"ask: nobody to name, the list is one row tall, no gap {solo.area.height()}")
+        shoot(solo, os.path.join(out, "ask-solo.png"))
+        if dlg.to != "" or "everyone in your crew" not in dlg.why.text() or list(dlg.rows) != ["", "dre", "maya", "mo", "noah"] \
+                or not dlg.rows[""].isChecked() or not dlg.find.isHidden() or [h.text() for h, _u in dlg.heads] != ["Knows this card", "Has the card"]:
+            raise RuntimeError("ask: it opens on everyone; who knows it first, then who has it; a small crew has no Find box")
         shoot(dlg, os.path.join(out, "ask-everyone.png"))
         dlg = panes.AskPane(None, people, to="dre", q="why proximal?", then=lambda q, to: got.append((q, to)), pip=pip)
         dlg.open()
         settle()
-        if dlg.to != "dre" or dlg.why.text() != "Only Dre sees this." or dlg.chips["mo"].text() != "Mo <b>":
+        if dlg.to != "dre" or dlg.why.text() != "Only Dre sees this." or dlg.rows["mo"].label.text() != "Mo <b>" \
+                or dlg.rows["mo"].label.textFormat() != QtCore.Qt.TextFormat.PlainText:
             raise RuntimeError("ask: one person, said plainly; a name is text")
         shoot(dlg, os.path.join(out, "ask-one.png"))
         dlg._pick("mo")
         dlg._go()
         if got != [("why proximal?", "mo")]:
             raise RuntimeError("ask: Ask hands over my line and who it's for, once")
-        who = panes.WhoPane(None, [("dre", "Dre", 1, pip("dre")), ("noah", "Noah <i>", 0, pip("noah"))], got.append)
-        who.open()
+        sq = panes.AskPane(None, people, to="sq:s1", then=lambda q, to: got.append((q, to)), pip=pip,
+                           squads=[("s1", "MS2 Block 3 <b>", 3), ("s2", "Anatomy lab", 1)])
+        sq.open()
         settle()
-        if [r.text() for r in who.rows] != ["Dre   1 new", "Noah <i>"] or who.rows[0].icon().isNull():
-            raise RuntimeError("who: each studying, their Pip and name, what's new said")
-        shoot(who, os.path.join(out, "who.png"))
-        who.rows[1].click()
-        if got[-1] != "noah":
-            raise RuntimeError("who: a click picks them")
+        if list(sq.rows)[:3] != ["", "sq:s1", "sq:s2"] or sq.to != "sq:s1" or sq.why.text() != "Goes to 3 people in MS2 Block 3 <b>." \
+                or sq.rows["sq:s1"].label.textFormat() != QtCore.Qt.TextFormat.PlainText:
+            raise RuntimeError(f"ask: a squad, between everyone and one person; its name is text {sq.why.text()!r}")
+        shoot(sq, os.path.join(out, "ask-squad.png"))
+        sq._pick("sq:s2")
+        sq._go()
+        if got[-1] != ("", "sq:s2") or sq.why.text() != "Goes to 1 person in Anatomy lab.":
+            raise RuntimeError("ask: Ask hands over the squad")
+        crowd = people + [(f"u{i}", n, False) for i, n in enumerate(("Aiko", "Ben", "Chidi", "Priya", "Theo", "Zoe"))]
+        big = panes.AskPane(None, crowd, then=lambda q, to: got.append((q, to)), pip=pip)
+        big.open()
+        settle()
+        if big.find.isHidden():
+            raise RuntimeError("ask: a big crew gets a box to find someone")
+        shoot(big, os.path.join(out, "ask-crowd.png"))
+        big.find.setText("pri")
+        settle()
+        seen = [u for u, r in big.rows.items() if not r.isHidden()]
+        if seen != ["u3"] or big.to != "u3" or not big.rows["u3"].isChecked() or big.why.text() != "Only Priya sees this.":
+            raise RuntimeError(f"ask: typing a name narrows the list and picks them {seen} {big.to}")
+        shoot(big, os.path.join(out, "ask-found.png"))
+        big.find.setText("zzz")
+        settle()
+        if big.to is not None or big.ask_btn.isEnabled() or big.why.text() != "No one by that name.":
+            raise RuntimeError("ask: a name nobody has: nothing to ask, said in a line")
+        big._go()
+        big.find.setText("")
+        settle()
+        if big.to != "" or not big.ask_btn.isEnabled() or len([r for r in big.rows.values() if not r.isHidden()]) != 11 or got[-1] != ("", "sq:s2"):
+            raise RuntimeError("ask: the box cleared, the list is whole and Everyone is picked again")
         # inside Anki's window: a child, never a window of its own (that is what took a full-screen Anki out of
         # its screen), within its edges, and its typing never reaches the window's shortcuts
         from PyQt6.QtGui import QKeySequence, QShortcut
@@ -1100,6 +1191,38 @@ def main(out):
         g = pane.geometry()
         if pane.isWindow() or pane.window() is not host or not host.rect().contains(g) or g.right() < 880:
             raise RuntimeError(f"pane: inside Anki's window, at the chip's end {g}")
+        # 3.11.3: dragged by its top bar, it goes where it's put, never off the window, and says where it was left
+        left = []
+        pane._moved = lambda x, y: left.append((x, y))
+        grip = pane.grip
+        QTest.mousePress(grip, QtCore.Qt.MouseButton.LeftButton, pos=QtCore.QPoint(40, 10))
+        QTest.mouseMove(grip, QtCore.QPoint(40 - 300, 10 + 120))
+        settle()
+        QTest.mouseRelease(grip, QtCore.Qt.MouseButton.LeftButton, pos=QtCore.QPoint(40, 10))
+        settle()
+        moved = pane.geometry()
+        if abs((g.x() - moved.x()) - 300) > 6 or abs((moved.y() - g.y()) - 120) > 6 or left != [(moved.x(), moved.y())]:
+            raise RuntimeError(f"pane: dragged by its top bar {g} -> {moved} {left}")
+        QTest.mousePress(grip, QtCore.Qt.MouseButton.LeftButton, pos=QtCore.QPoint(40, 10))
+        QTest.mouseMove(grip, QtCore.QPoint(40 - 5000, 10 - 5000))
+        QTest.mouseRelease(grip, QtCore.Qt.MouseButton.LeftButton, pos=QtCore.QPoint(40, 10))
+        settle()
+        if not host.rect().contains(pane.geometry()):
+            raise RuntimeError("pane: dragged past the edge, it stops at the edge")
+        panes.close()
+        settle()
+        pane = panes.swap(panes.AskPane(host, people, to="dre", then=lambda q, to: got.append((q, to)), pip=pip, pos=[120, 200]))
+        settle()
+        if (pane.x(), pane.y()) != (120, 200):
+            raise RuntimeError(f"pane: it opens where it was left {pane.pos()}")
+        panes.close()
+        settle()
+        pane = panes.swap(panes.AskPane(host, people, to="dre", then=lambda q, to: got.append((q, to)), pip=pip, pos=[9000, "x"]))
+        settle()
+        pane = panes.swap(panes.AskPane(host, people, to="dre", then=lambda q, to: got.append((q, to)), pip=pip, pos=[9000, 9000]))
+        settle()
+        if not host.rect().contains(pane.geometry()):
+            raise RuntimeError("pane: a place kept from a bigger window is fitted to this one")
         pane.text.setFocus()
         settle()
         QTest.keyClicks(pane.text, "a 1")
@@ -1113,7 +1236,7 @@ def main(out):
         settle()
         if fired or got[-1] != ("a 1", "dre") or panes.current() is not None:
             raise RuntimeError(f"pane: Enter asks and the pane goes {fired} {got[-1]}")
-        other = panes.swap(panes.WhoPane(host, [("dre", "Dre", 0, None)], got.append))
+        other = panes.swap(panes.AskPane(host, people, then=None))
         panes.swap(panes.AskPane(host, people, then=None))
         settle()
         if panes.current() is other or len(host.findChildren(panes.Pane)) != 1:
@@ -1395,7 +1518,7 @@ def main(out):
                          ("welcome", welcome), ("logo", logo), ("room", room), ("emoji", emoji),
                          ("report", report), ("plans", plans), ("schedule", schedule), ("map card", map_card),
                          ("share card", share_card), ("why", why), ("plan tags", plan_tags), ("open cards", open_cards),
-                         ("remark", remark), ("hook", hook), ("ask", ask_one), ("chat", chat), ("held back", held), ("welcome back", away), ("planner", planner),
+                         ("remark", remark), ("hook", hook), ("ask", ask_one), ("no stray window", no_stray), ("held back", held), ("welcome back", away), ("planner", planner),
                          ("ai app", ai_app)):
         if os.environ.get("DC_ONLY") and label not in os.environ["DC_ONLY"].split(","):
             continue  # DC_ONLY=planner,plans: just those (while working on them)

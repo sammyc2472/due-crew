@@ -216,7 +216,8 @@ def render(data, cfg, fetched_at, wrap=None, deltas=None, exam_eve=None,
            rules_stale=False, squad_view=None, knocks=None, reviews=None,
            sync_error=False, live=False, tricky=None, milestones=None, room=None, plans=None,
            notice=None, asks=None, due=None, you=None, sticking=None, sev=None, milestone_sev=None, closet=None,
-           halloween=None, wrapped=None, fridge=None, fridge_gone=None, ahead=None, dance=None, offline=False, asked=None):
+           halloween=None, wrapped=None, fridge=None, fridge_gone=None, ahead=None, dance=None, offline=False, asked=None,
+           again=None, thanked=None, helped=None):
     """3.8.0: two parts, apart. On top the You bubble (you_html): due,
     Due's view (due_flow.view, None when Due is off), and you, its Plans and
     Insights ({tab, folded, plans, insights}; None draws Due alone). Under it
@@ -246,7 +247,7 @@ def render(data, cfg, fetched_at, wrap=None, deltas=None, exam_eve=None,
         period = "today"  # a saved Plans (before 3.8.0) or a hidden view: Crew's Today
     show_up = bool(cfg.get("show_up"))
     pick = "" if period == "squads" else _crew_picker(period, show_up, hidden)
-    body = (_decks_html(data, deltas, tricky, None, asks, sticking, pick, cfg) if period == "decks"
+    body = (_decks_html(data, deltas, tricky, None, asks, sticking, pick, cfg, helped) if period == "decks"
             else _squads_html(squad_view or {"state": "none"}, cfg,
                               {e.get("user_id"): e for e in data.get("entries") or [] if not e.get("you")})
             if period == "squads"
@@ -314,6 +315,23 @@ def render(data, cfg, fetched_at, wrap=None, deltas=None, exam_eve=None,
                        f'<a class="wc" href="#" onclick="{_pycmd("askedsee:" + str(a.get("uid") or ""))}">{_t("Answer")}</a>'
                        f'<a class="wx" href="#" title="{_t("Not now")}" '
                        f'onclick="{_pycmd("askedx:" + str(a.get("uid") or ""))}">&times;</a></div>')
+    # 3.11.3, a gentle second look: an ask for me that I put off on an earlier day and never answered, once more
+    # (their Pip, still stuck); Answer goes where the first line's does, × is the end of it
+    for a in reversed(again or []):
+        who = f'<b>{_html.escape(str(a.get("name") or "?"))}</b>'
+        deck = _html.escape(str(a.get("deck") or ""))
+        said = (_t("{who} is still stuck on a {deck} card", who=who, deck=deck) if deck else _t("{who} is still stuck on a card", who=who))
+        when = _t("asked yesterday") if int(a.get("days") or 1) <= 1 else _tn("asked {n} day ago", "asked {n} days ago", int(a["days"]))
+        face = row_sev({"name": a.get("name"), "accent": a.get("accent"), "look": a.get("look")}, cfg, size=26)
+        bans.insert(0, f'<div class="dc-wrap"><span>{face or "&#128172;"}</span><span>{said} <small class="dc-when">&middot; {when}</small></span>'
+                       f'<a class="wc" href="#" onclick="{_pycmd("askedsee:" + str(a.get("uid") or ""))}">{_t("Answer")}</a>'
+                       f'<a class="wx" href="#" title="{_t("Not now")}" '
+                       f'onclick="{_pycmd("askedagainx:" + str(a.get("uid") or ""))}">&times;</a></div>')
+    # 3.11.3: a tip of mine helped someone: their Pip says so, till I've seen it (it was a tooltip, six seconds long)
+    for i, t in reversed(list(enumerate(thanked or []))):
+        face = row_sev({"name": t.get("name"), "accent": t.get("accent"), "look": t.get("look")}, cfg, size=26) if t.get("name") else ""
+        bans.insert(0, f'<div class="dc-wrap"><span>{face or "&#128161;"}</span><span>{_html.escape(str(t.get("line") or ""))}</span>'
+                       f'<a class="wx" href="#" title="{_t("Got it")}" onclick="{_pycmd("thankx:" + str(i))}">&times;</a></div>')
     lobby = ""
     if room and period in ("today", "week"):
         bans += [b for b in _split_wraps(room_html({"done": room.get("done"), "invites": room.get("invites"),

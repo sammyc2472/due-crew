@@ -70,8 +70,10 @@ def lang():
     return _state["lang"]
 
 
-def t(text, **names):
-    """`text` in the language in use (the English itself when it hasn't got it), its {names} filled."""
+def t(text, /, **names):
+    """`text` in the language in use (the English itself when it hasn't got it), its {names} filled. The
+    phrase is given by place alone, so a phrase may have any name in it: {text} too (3.11.3: "On “{text}”."
+    was a TypeError, and sending a tip from the board did nothing but raise it)."""
     said = _state["cat"].get(text, text)
     if not names:
         return said
@@ -86,9 +88,11 @@ def later(text):
     return text
 
 
-def tn(one, many, n, **names):
-    """The phrase for a count: `one` for exactly one, `many` otherwise, {n} filled."""
-    return t(one if n == 1 else many, n=n, **names)
+def tn(one, many, n, /, **names):
+    """The phrase for a count: `one` for exactly one, `many` otherwise, {n} filled (with the count, or with
+    an `n` of the caller's own: one written out, say)."""
+    names.setdefault("n", n)
+    return t(one if n == 1 else many, **names)
 
 
 MONTHS = ("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")

@@ -28,7 +28,7 @@ from .. import errs as _errs
 from ..room_model import clean_room, is_fifteen, is_over
 from ..songs import clean as clean_song
 from .shapes import (
-    AuthError, REPORT_NOTE_MAX, TransportError, TIMEOUT, WEEK_WINDOW, _clean_day, _clean_decks, _clean_member,
+    AuthError, NOTE_MAX, REPORT_NOTE_MAX, TIP_MAX, TransportError, TIMEOUT, WEEK_WINDOW, _clean_day, _clean_decks, _clean_member,
     _exam_value, _live_room, _week_days, away_range, clean_accent, clean_days, clean_doodle, clean_look, clean_emoji, clean_squad_name, clean_note, clean_offer, clean_authored, clean_plan, clean_sched, clean_recap, clean_cards, clean_notice,
     TRICKY_MAX, clean_tricky, day_doc, friend_code_from, invite_code_from, live_now, normalize_code,
     clean_team_view, clean_teams, clean_plan_invites,
@@ -346,11 +346,14 @@ class ApiClient:
         # 3.11.0: a Worker that hands an ask to the one person it names says so (and how many stay open);
         # until one does, an ask goes to everyone as before and none names a person
         ask_to = data.get("askTo") if isinstance(data.get("askTo"), int) and not isinstance(data.get("askTo"), bool) else 0
+        tip_max = data.get("tipMax") if isinstance(data.get("tipMax"), int) and not isinstance(data.get("tipMax"), bool) else 0
+        if tip_max != (self.session.get("tip_max") or 0):
+            self.session["tip_max"] = tip_max  # 3.11.3: how long a tip this Worker takes; none said, a line
+        if (data.get("askSq") is True) != (self.session.get("ask_sq") is True):
+            self.session["ask_sq"] = data.get("askSq") is True  # 3.11.3: an ask may name one squad of mine
         if ask_to != (self.session.get("ask_to") or 0):
             self.session["ask_to"] = ask_to
             self._save_session()
-        if (data.get("chat") is True) != (self.session.get("chat_ok") is True):
-            self.session["chat_ok"] = data.get("chat") is True  # 3.11.0: the Worker passes messages while studying
             self._save_session()
         takes = data.get("errs") is True
         if takes != (self.session.get("errs_ok") is True):
@@ -403,7 +406,8 @@ class ApiClient:
                 continue
             cheers.append({"from": str(c["from"]), "name": str(sender.get("name") or "?"),
                            "emoji": emoji, "at": str(c.get("at") or ""),
-                           "note": clean_note(c.get("note")), "luck": c.get("luck") is True,
+                           "note": clean_note(c.get("note"), TIP_MAX if c.get("guid") else NOTE_MAX),  # 3.11.3: a tip may be a paragraph
+                           "luck": c.get("luck") is True,
                            "guid": str(c.get("guid") or "")[:40],
                            "doodle": clean_doodle(c.get("doodle"))})  # 3.9.1
         friends = [str(f.get("uid")) for f in data.get("friends") or [] if f.get("uid")]
@@ -453,6 +457,12 @@ class ApiClient:
             squads = [{"id": q["id"], "name": clean_squad_name(q.get("name")) or "squad",
                        "founder": str(q.get("founder") or "")}
                       for q in data["squads"] if isinstance(q, dict) and isinstance(q.get("id"), str) and q["id"]]
+            # 3.11.3: of each, the members who are my mutual friends: who an ask for that squad reaches.
+            # Kept with the session, not the config: it's the server's word about other people
+            reach = {q["id"]: [str(u) for u in q["crew"] if isinstance(u, str)][:200]
+                     for q in data["squads"] if isinstance(q, dict) and isinstance(q.get("id"), str) and isinstance(q.get("crew"), list)}
+            if reach != (self.session.get("squad_crew") or {}):
+                self.session["squad_crew"] = reach
         if with_decks:
             card = _bingo.clean_card(data.get("bingo"))  # 3.6: none when I'm in no squad
             if card != self.session.get("bingo"):
@@ -572,9 +582,10 @@ class ApiClient:
         # 3.11.0: an ask for one person goes only to a Worker that hands it to them alone (ask_to); to an
         # older one it stays here, never out as an ask to everyone
         ask_to = self.session.get("ask_to") or 0
-        tricky = [{k: t[k] for k in ("guid", "deck", "at", "q", "to") if k in t}
+        ask_sq = bool(ask_to and self.session.get("ask_sq"))  # 3.11.3: and one for a squad, to one that hands it to its members
+        tricky = [{k: t[k] for k in ("guid", "deck", "at", "q", "to", "sq") if k in t}
                   for t in clean_tricky(self.session.get("tricky"), labels[0] if labels else None)
-                  if ask_to or not t.get("to")][-(ask_to or TRICKY_MAX):]
+                  if (ask_to or not t.get("to")) and (ask_sq or not t.get("sq"))][-(ask_to or TRICKY_MAX):]
         if tricky:
             doc["tricky"] = tricky
         room = clean_room(self.session.get("room"))
@@ -792,6 +803,10 @@ class ApiClient:
         # True: there; None: refused for good (its shape, or no room), not worth sending again; False: try later
         return True if status == 200 else (None if status in (400, 409) else False)
 
+    def tip_max(self):
+        """How long a tip may be: what the Worker says it takes (3.11.3), never past ours; an older one, a line."""
+        return max(NOTE_MAX, min(int(self.session.get("tip_max") or 0), TIP_MAX))
+
     def tip_helped(self, guid, from_uid, helped=True):
         """3.2: "This helped" on a crewmate's tip. One request, on a click."""
         status, _ = self._call("POST", "/tips/helped", {"guid": str(guid), "from": str(from_uid), "helped": bool(helped)})
@@ -913,35 +928,6 @@ class ApiClient:
 
     # ---- cheers and knocks ----
 
-    # ---- 3.11.0: messages while studying (chat.py; the Worker passes them on and keeps none) ----
-
-    def chat_ticket(self):
-        """Where my socket goes, with its one-use ticket in it: a wss:// URL, or "" (none to be had)."""
-        status, data = self._call("POST", "/chat/ticket", {})
-        url = data.get("url") if status == 200 else ""
-        return url if isinstance(url, str) and url.startswith("wss://") else ""
-
-    def chat_who(self, uids):
-        """Which of these crewmates are connected now: a list of uids. One request, on a click."""
-        status, data = self._call("POST", "/chat/who", {"uids": [str(u) for u in uids][:30]})
-        if status != 200:
-            raise TransportError(f"chat who: {status}", status)
-        on = data.get("on")
-        return [str(u) for u in on] if isinstance(on, list) else []
-
-    def chat_send(self, to_uid, text, guid=None):
-        """Pass one message on: "ok", "away" (they aren't connected: nothing went), "no" (not someone I
-        can message) or "slow". Never sent twice: a failure is a failure."""
-        body = {"text": str(text)}
-        if guid:
-            body["guid"] = str(guid)[:64]
-        status, _ = self._call("POST", f"/chat/{to_uid}", body)
-        if status == 200:
-            return "ok"
-        if status in (409, 404, 429):
-            return {409: "away", 404: "no", 429: "slow"}[status]
-        raise TransportError(f"chat: {status}", status)
-
     def send_cheer(self, to_uid, emoji, note=None, luck=False, guid=None, doodle=None):
         """One cheer; it replaces my last one to the same person. doodle
         (3.9.1): a drawing or a sign (clean_doodle), on a plain cheer only.
@@ -950,7 +936,7 @@ class ApiClient:
         if not emoji:
             return False  # nothing that isn't one emoji is ever sent
         body = {"emoji": emoji}
-        note = clean_note(note)
+        note = clean_note(note, self.tip_max() if guid else NOTE_MAX)  # 3.11.3: a tip as long as this server takes
         if note:
             body["note"] = note
         if luck:

@@ -477,10 +477,6 @@ class FakeWorker:
         self.notices = []    # 3.2.1: [{id, text, link, below}], newest last (live ones only)
         # 3.9.9 (field.ts): what went wrong in add-ons, added up: (day, version, code) -> [n, people]; no uid
         self.field = {}
-        # 3.11.0, messages while studying (chat.ts): who is connected (a test's to set), what was passed to
-        # them (the fake's own record: the Worker keeps none), and where a socket would go ("": none here)
-        self.takes_chat, self.chat_on, self.chat_got, self.chat_url = True, set(), [], ""
-        self.chat_for = None  # the beta: None is everyone (CHAT_ALL), else the uids the admin added
         self.takes_errs = True  # False: a Worker from before 3.9.9 (no /board errs, a sync's errs refused whole)
         self.log = []        # (method, path, status)
         self.bodies = []     # (method, path, json body)
@@ -598,8 +594,6 @@ class FakeWorker:
             return self._invites(method, me, parts[1:])
         if m == ("POST", "cheers") and len(parts) == 2:
             return self._cheer(me, parts[1], body or {})
-        if m == ("POST", "chat") and len(parts) == 2 and self.takes_chat and (self.chat_for is None or me in self.chat_for):
-            return self._chat(me, parts[1], body or {})
         if m == ("GET", "log") and len(parts) == 1 and query.get("cheers") == "1":
             return 200, {"cheers": dict(getattr(self, "cheer_counts", {}).get(me) or {})}  # 3.8.0
         if parts[:1] == ["knocks"]:
@@ -626,9 +620,9 @@ class FakeWorker:
             b = body or {}
             g, text = b.get("guid"), b.get("text")
             if not set(b) <= {"guid", "text"} or not isinstance(g, str) or not g or len(g) > 64 \
-                    or not isinstance(text, str) or len(text) > 80:
+                    or not isinstance(text, str) or len(text) > self.TIP_MAX:
                 raise Bad(400, "bad_hook")
-            text = " ".join(text.split())[:80]
+            text = " ".join(text.split())[:self.TIP_MAX]
             if not text:
                 self.tips.pop((g, me), None)
                 self.helped = {k for k in self.helped if not (k[0] == g and k[1] == me)}
@@ -826,7 +820,7 @@ class FakeWorker:
             if self.mutual(me, fid):
                 fw, fat = self._week_of(fid)
                 row = {"uid": fid, "name": f["name"] or "?", "emoji": f["emoji"] or "",
-                       "mutual": True, "week": self._week_for(fw, me), "updatedAt": fat}
+                       "mutual": True, "week": self._week_for(fw, me, {s for (s, u) in self.members if u == me}), "updatedAt": fat}
                 # 3.8.1: and their accent, from their settings, when it's one of ours (board.ts)
                 accent = ((self.settings.get(fid) or {}).get("settings") or {}).get("accent")
                 if isinstance(accent, str) and accent in ACCENTS:
@@ -862,8 +856,10 @@ class FakeWorker:
                "settingsAt": (self.settings.get(me) or {}).get("at") or ""}
         if self.takes_errs:
             out["errs"] = True  # 3.9.9: a sync may carry error counts
-        if self.takes_chat and (self.chat_for is None or me in self.chat_for):
-            out["chat"] = True  # 3.11.0: messages while studying
+        if getattr(self, "takes_tip_max", True):
+            out["tipMax"] = self.TIP_MAX  # 3.11.3: a tip may be a paragraph
+        if getattr(self, "takes_ask_sq", True):
+            out["askSq"] = True  # 3.11.3: an ask may name one squad of mine
         if getattr(self, "takes_ask_to", True):
             out["askTo"] = self.TRICKY_MAX  # 3.11.0: an ask may name who it's for
         if not keep:  # 3.9.11 (cards.ts thanksFor): who a hook of mine helped, each once
@@ -893,6 +889,10 @@ class FakeWorker:
             # 3.6: the week's bingo card, to anyone in a squad (3.7.3: or on a plan's team)
             if wk in self.bingo_cards and (any(u == me for (_s, u) in self.members) or any(u == me for (_p, u) in self.team)):
                 out["bingo"] = self.bingo_cards[wk]
+            if not keep:  # 3.6: the squads I'm in; 3.11.3: and of each, the members who are my mutual friends
+                out["squads"] = [{"id": s, "name": self.squads[s]["name"], "founder": self.squads[s]["founder"],
+                                  "crew": sorted(u for (s2, u) in self.members if s2 == s and u != me and self.mutual(me, u))}
+                                 for (s, u0) in self.members if u0 == me and s in self.squads]
         return out
 
     def _notice_for(self, version):
@@ -918,15 +918,17 @@ class FakeWorker:
                 if to == me and frm in self.users and not self._muted_by(me, frm)]
 
     TRICKY_MAX = 12  # validate.ts (3.11.0; it was 3)
+    TIP_MAX = 400    # validate.ts (3.11.3): a tip on a card
 
     @staticmethod
-    def _week_for(week, reader):
-        """board.ts's weekFor: an ask sent to one person is handed to that person alone."""
+    def _week_for(week, reader, squads=()):
+        """board.ts's weekFor: an ask sent to one person is handed to that person alone; one sent to a
+        squad, to its members (3.11.3)."""
         tricky = (week or {}).get("tricky")
-        if not isinstance(tricky, list) or not any(t.get("to") for t in tricky):
+        if not isinstance(tricky, list) or not any(t.get("to") or t.get("sq") for t in tricky):
             return week
-        left = [t if not t.get("to") else dict({k: v for k, v in t.items() if k != "to"}, mine=True)
-                for t in tricky if not t.get("to") or t["to"] == reader]
+        left = [t if not (t.get("to") or t.get("sq")) else dict({k: v for k, v in t.items() if k not in ("to", "sq")}, mine=True)
+                for t in tricky if not (t.get("to") or t.get("sq")) or t.get("to") == reader or (t.get("sq") and t["sq"] in squads)]
         out = dict(week)
         if left:
             out["tricky"] = left
@@ -960,9 +962,11 @@ class FakeWorker:
             for t in w["tricky"]:  # 3.11.0: an ask may name who it's for
                 if "to" in t and not (isinstance(t["to"], str) and re.fullmatch(r"[0-9A-Za-z_-]{1,40}", t["to"])):
                     raise Bad(400, "bad_week")
+                if "sq" in t and (not (isinstance(t["sq"], str) and re.fullmatch(r"[0-9A-Za-z_-]{1,40}", t["sq"])) or "to" in t):
+                    raise Bad(400, "bad_week")  # 3.11.3: or one squad, never both
             out["tricky"] = [dict({"guid": t["guid"], "deck": t.get("deck") or "", "at": t["at"]},
                                   **({"q": " ".join(t["q"].split())[:80]} if isinstance(t.get("q"), str) and t["q"].strip() else {}),
-                                  **({"to": t["to"]} if "to" in t else {}))
+                                  **({"to": t["to"]} if "to" in t else {}), **({"sq": t["sq"]} if "sq" in t else {}))
                              for t in w["tricky"]]
         if "recap" in w:
             r = w["recap"]
@@ -1364,31 +1368,11 @@ class FakeWorker:
             return 200, {**info, "mutual": mutual, "knocked": not mutual}
         raise Bad(405, "method")
 
-    def _chat(self, me, to, body):
-        """chat.ts: a ticket, who is connected, and a message passed on (never kept)."""
-        if to == "ticket":
-            return 200, {"url": self.chat_url, "ttl": 60}
-        if to == "who":
-            uids = body.get("uids")
-            if not isinstance(uids, list) or len(uids) > 30 or not all(isinstance(u, str) for u in uids):
-                raise Bad(400, "bad_who")
-            return 200, {"on": [u for u in dict.fromkeys(uids) if u != me and self.mutual(me, u) and u in self.chat_on]}
-        text = " ".join(body["text"].split()) if isinstance(body.get("text"), str) else ""
-        if not text or len(text) > 300:
-            raise Bad(400, "bad_text")
-        if "guid" in body and (not isinstance(body["guid"], str) or not body["guid"] or len(body["guid"]) > 64):
-            raise Bad(400, "bad_guid")
-        if to == me or not self.mutual(me, to) or self._muted_by(to, me) or self._muted_by(me, to):
-            raise Bad(404, "not_found")
-        if to not in self.chat_on:
-            raise Bad(409, "away")
-        self.chat_got.append(dict({"to": to, "from": me, "text": text}, **({"guid": body["guid"]} if "guid" in body else {})))
-        return 200, {"ok": True}
-
     def _cheer(self, me, to, body):
         if not set(body) <= {"emoji", "note", "luck", "guid", "doodle"} or not _is_emoji(body.get("emoji")):
             raise Bad(400, "bad_cheer")
-        if body.get("note") is not None and (not isinstance(body["note"], str) or len(body["note"]) > 80):
+        most = self.TIP_MAX if body.get("guid") else 80  # 3.11.3: a tip on a card may be a paragraph
+        if body.get("note") is not None and (not isinstance(body["note"], str) or len(body["note"]) > most):
             raise Bad(400, "bad_note")
         if "luck" in body and not isinstance(body["luck"], bool):
             raise Bad(400, "bad_luck")
@@ -1411,7 +1395,7 @@ class FakeWorker:
         self.cheers[(to, me)] = {"emoji": body["emoji"], "note": body.get("note"), "luck": body.get("luck") is True,
                                  "guid": body.get("guid"), "doodle": doodle, "at": _now(), "n": self._next_cheer()}
         if body.get("guid") and body.get("note"):  # 3.2: a tip with words stays on its card
-            self.tips[(body["guid"], me)] = {"text": " ".join(body["note"].split())[:80], "at": len(self.tips) + 1}
+            self.tips[(body["guid"], me)] = {"text": " ".join(body["note"].split())[:self.TIP_MAX], "at": len(self.tips) + 1}
             self._count("tips")
         # 3.0.1: a tip from someone the flag was shown to takes it down
         if body.get("guid") and (me, to) in self.friends and to in self.weeks:

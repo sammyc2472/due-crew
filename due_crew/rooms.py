@@ -20,6 +20,7 @@ one per yes, one to stop). Pip, if on, keeps me company through it.
 """
 
 import datetime
+import sys
 import html
 import time
 
@@ -285,10 +286,22 @@ def _data(room, side=None, **kw):
                                   sev=sev_on(), brk_pose=_brk_pose(), look=my_look(), **kw)
 
 
+def _asked_dot():
+    """3.11.3: the count of asks waiting for me rides the chip (cards.asked_dot), drawn again with it."""
+    try:
+        from . import cards
+        cards.asked_dot()
+    except Exception:
+        oops()
+
+
 def refresh_widgets():
     """Put the room where it belongs for the screen Anki is on, or take it
     down. Cheap: a few evals, no collection access, no network. 3.8.1: in
     no room, ▶ Fifteen? sits at the chip's end of the top bar."""
+    quiet = sys.modules.get(__package__ + ".quiet_flow")
+    if quiet is not None:
+        quiet.apply()  # 3.11.3: a Fifteen started or ended: Quiet review's line is its clock
     top, main, bottom = _webs()
     signed = client().signed_in
     room = my_room() if signed else None
@@ -305,6 +318,7 @@ def refresh_widgets():
                 compact=bool(c.get("room_compact")), look=my_look(), sit=_sit())))
         b.append(room_model.BAR_BALANCE)
         _draw(top, t), _draw(main, m), _draw(bottom, b)
+        _asked_dot()
         return
     _habits(lambda hf: hf.hold_sitting())  # 3.9.5: the Fifteen at 35 counts from the end of this one
     data = _data(room)
@@ -313,6 +327,7 @@ def refresh_widgets():
     b += [room_model.widget_js("bottom", data if where == "bottom" else None), room_model.BAR_BALANCE]
     m.append(room_model.widget_js("gutter", data if where == "gutter" else None))
     drawn = {"chip": _draw(top, t), "bottom": _draw(bottom, b), "gutter": _draw(main, m)}
+    _asked_dot()
     if _state.get("room_card"):
         if _state["room_card"] == where:
             if drawn[where]:
@@ -375,8 +390,12 @@ def set_sound(kind):
 def _where():
     """Which little one shows the room now: the top bar's chip, or while
     reviewing the bottom bar's or the margin's."""
-    return (room_model.placement(_bar_hidden("top"), _bar_hidden("bottom"))
-            if mw.state == "review" else "chip")
+    if mw.state != "review":
+        return "chip"
+    from . import quiet_flow
+    if quiet_flow.active():
+        return "chip"  # 3.11.3: Quiet review's line is the Fifteen's clock; its chip waits in the top bar, a pointer's move away
+    return room_model.placement(_bar_hidden("top"), _bar_hidden("bottom"))
 
 
 def _card_web():

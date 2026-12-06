@@ -1040,21 +1040,47 @@ The riskiest of 3.9.1, the parts only a live Anki can show, in order:
 - [ ] Onigiri's sidebar settings: show "Due Crew" (new entries start archived): clicking it brings the board into view.
 - [ ] Disable Onigiri, restart: the board is on Anki's Decks screen as before.
 
-## 3.11.0: an ask for one person, messages while studying
+## 3.11.3: an ask for one person (messages while studying are gone)
 
-Two Ankis, two accounts in each other's crew, sharing a deck. The Worker deployed first, and both accounts added to the messages beta (duecrew.com/admin, the account's page); refresh each board once after.
+Two Ankis, two accounts in each other's crew, sharing a deck. The Worker deployed first.
 
-- [ ] Reviewer → More → "This one's getting me": the window offers everyone with the card, or one crewmate who has it. Pick one, type a question, Ask.
-- [ ] The other Anki, on the Decks screen after a refresh: one line, "<name> asked you about 1 card", with Answer and Not now. Not now takes it off; a new ask brings it back.
+- [ ] Nothing of messages is left: no crew part on the Fifteen chip, no Messages row in Settings › Study, no button on the admin page's account view.
+- [ ] Reviewer → More → "This one's getting me": a panel opens inside Anki's window (full screen too: Anki stays full screen and on the card). Everyone with this card, then Knows this card, then Has the card, each with their Pip.
+- [ ] Only crew who share the card's deck (or have it down) are listed. A crewmate who shares no deck with you isn't.
+- [ ] With seven or more listed: a Find box. Type part of a name: the list narrows and the first match is picked. A name nobody has: "No one by that name.", Ask greyed.
+- [ ] Drag the panel by its top bar: it follows, and stops at the window's edges. Close it, ask again: it opens where you left it. Make Anki's window small: the panel stays inside it.
+- [ ] Type 1, 2, space in the box: the card doesn't answer. Esc closes it and space shows the answer again.
+- [ ] Click a knower's Pip on a card's answer side: the ask opens with them picked.
+- [ ] More → "Due Crew: add a tip…": a panel, not a window. Write a few sentences (up to 400 characters), Enter: saved. Open it again: it's all there, with Take it off.
+- [ ] A crewmate's long tip on a card: the note Pip holds shows six lines and "Read it all"; that opens the tips panel with all of it, their Pip, Helped and Hide. Helped turns to "✓ Helped" in one press.
+- [ ] "This helped" on the note itself opens the same panel (it no longer asks in a window).
+- [ ] Answer an ask from a card's chip: a panel named "Send a tip", with their question above the box.
+- [ ] Each of these in full screen: Anki stays full screen and on the card.
+- [ ] Pick one person, type a question, Ask. The other Anki, on the Decks screen after a refresh: one line with the asker's Pip, "<name> asked about a card", Answer and ×.
 - [ ] Answer opens the card; the chip says "<name> asked you". Write a tip: it asks whether it's for them alone or for everyone stuck on the card.
 - [ ] A third crewmate with the same deck never sees the ask for one person.
-- [ ] Both study. After each has answered a card, the Fifteen chip in the top bar gains a part: the other's Pip and "1". Click it: their Pip and name. Pick it, say something.
-- [ ] The other Anki: on the question side the chip shows the sender's Pip with a dot and no words; on the answer side, the first words. Click: the conversation, their Pip on top, bubbles. Answer.
-- [ ] An ask for one person while both study arrives as a message "about a card".
-- [ ] Stop studying in one Anki for five minutes: its part of the chip goes and its conversation window closes. A message from the other now rests their Pip, says they stopped studying, and the box goes.
-- [ ] 3.11.1, Anki in full screen (macOS: the green button): Ask on a card, the crew part of the chip, a name in its list. Each opens as a panel under the top bar; Anki stays full screen and on the card. Type 1, 2, space in the box: the card doesn't answer. Esc closes it and space shows the answer again.
-- [ ] 3.11.1: click a knower's Pip on a card's answer side: the ask opens with them picked. 3.11.2: click someone in the studying list: the conversation, always.
-- [ ] An account not in the beta: no Messages row in Settings › Study, no pill, and a message to it says they stopped studying.
-- [ ] Settings › Study › Messages while studying (beta) off: no pill, nothing connects. On again: back at the next answered card.
-- [ ] Mute a crewmate: their messages don't arrive, and yours to them say they stopped studying.
-- [ ] Start a Fifteen, take a break, open a room: the crew part stays joined to the chip through each. Fifteen's chip off in Settings: the crew part stands alone at that end. Room chip on the left: both on the left.
+- [ ] In a squad with a crewmate who has the card (after the day's first refresh): the ask lists the squad under Squads with how many it reaches. Ask it: that crewmate sees the line; a crewmate outside the squad doesn't; a squad member who isn't in your crew doesn't.
+
+## 3.11.3: an ask that's hard to miss (two accounts; about 5 minutes)
+
+- [ ] B asks A alone about a card A has. A, reviewing another card, refreshes (or waits for one): at the next question B's Pip comes up with "B asked you: …", Answer and Not now. Answer: the tip's pane, inside Anki's window, naming the card by A's own copy; Send. Full screen stays full screen.
+- [ ] Before answering, A's Pip in the top bar wears a small count, on Decks, Overview and the review screen. A click while reviewing opens the same pane; on Decks it opens Crew › Decks' Asked of you. Answered or put off, the count goes.
+- [ ] A presses Not now on the board's line. Next day (A's Anki day): one line, "B is still stuck on a … card · asked yesterday", with Answer and ×. The day after: nothing.
+- [ ] B presses This helped on A's tip. A's next refresh: B's Pip on the board says "Your tip on a … card helped B" till ×; Crew › Decks says "1 tip of yours helped", and "1 ask answered this week".
+
+## 3.11.3: Quiet review
+
+- [ ] All three are off after the update: the review screen is Anki's own.
+- [ ] Quiet review on, a wide window: the line is the window's very top edge; a Pip (Add a tip, who knows it) comes up from the window's bottom corner, its bubble above the answers; the pointer on the answers shows Edit and More, never Anki's counts. A long card scrolls clear of the answers. A window under 840 px wide: the answers stand under the card as Anki has them. Leave the review: Decks looks as ever, top bar and all. *Mac, full screen too.*
+- [ ] With a background-image add-on (the picture fixed behind the card): the picture runs through the bottom bar and its corners with no seam, at any window size and zoom, and the answers stay readable. Without one, or with a picture that scrolls: the bar is the card's solid colour.
+- [ ] Study twenty cards, go to Decks, come back to the same deck: the line starts where it was, not at nothing.
+- [ ] Settings › Study › Quiet review on, then study. No top bar; the answers are words with their intervals in brackets, on a bar the card's own colour, each in its colour under the pointer, Show Answer underlined. Space, Enter and 1-4 answer as ever.
+- [ ] Move the pointer off the card to the top of the window: Anki's bar comes back; back on the card, it goes after a moment. Pointer over the bottom: Edit, More and the counts.
+- [ ] A card you type the answer into, a card with audio, a card with its own buttons: each works as before.
+- [ ] Another add-on's button or pill on the review screen is still where it was (one that lives in Anki's top bar goes with the bar, and comes back with it).
+- [ ] A thin line grows across the top of the card as you answer.
+- [ ] The line across the very top is cut in grey (done today), blue, red and green (what's left), and matches Anki's own counts; point at it: the numbers. No pill anywhere, and no "Cards left" row in Settings.
+- [ ] Start a Fifteen (from the top bar): the top line becomes its clock with "15 min left" at its end and counts down; no chip sits on the card; point at the line: the three counts at its end. On a break it's amber. When it ends the line is the sitting's again.
+- [ ] Leave the review: the top bar is back and no line is left on the next screen.
+- [ ] Move the pointer off the card (not onto the answers): the top bar slides down and the card moves with it; back on the card, it slides away. Onto the answers: it stays away. No "Hold Ctrl or ⌘" row in Settings.
+- [ ] Full screen: all of the above stays on the card.

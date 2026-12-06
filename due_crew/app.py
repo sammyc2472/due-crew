@@ -89,7 +89,7 @@ def _bg(job, done=None):
 _state = {
     "entries": None, "days": {}, "decks": {}, "labels": [], "tomorrow": "",
     "pending": [], "ts": 0.0, "prev_label": "", "prev_counts": {},
-    "prev_streaks": {}, "board_shown": False,
+    "prev_streaks": {}, "streak_said": {}, "board_shown": False,
     "my_friends": [],
     "squad": {"id": "", "data": None, "day": "", "ts": 0.0, "state": "loading"},
     "knocks": [],          # [(sender_uid, name, squad_id)] awaiting my add
@@ -322,7 +322,7 @@ def _reset_runtime(keep_sync=False):
     clear_cache()  # fingerprints belong to the last profile's collection
     _state.update(entries=None, days={}, decks={}, labels=[], tomorrow="",
                   pending=[], ts=0.0, prev_label="", prev_counts={},
-                  prev_streaks={}, board_shown=False,
+                  prev_streaks={}, streak_said={}, board_shown=False,
                   my_friends=[],
                   squad={"id": "", "data": None, "day": "", "ts": 0.0,
                          "state": "loading"},

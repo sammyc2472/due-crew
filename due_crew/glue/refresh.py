@@ -15,6 +15,7 @@ from .. import app
 from .. import due_flow
 from .. import plan_flow
 from .. import rooms
+from .. import social
 from .. import together
 from ..app import ADDON_VERSION
 from ..app import FRESH_SECS
@@ -357,14 +358,15 @@ def _commit(data, c, labels, tomorrow, knocks=None, gone=(), failed=False):
         if isinstance(streak_val, int):
             old = _state["prev_streaks"].get(e["user_id"])
             if isinstance(old, int) and c.get("sync_notifications", True) and not c.get("show_up"):
-                for t in STREAK_MILESTONES:
-                    if old < t <= streak_val:
-                        toasts.append(_t("{name} hit a {n}-day streak", name=html.escape(e['name']), n=t) + " \U0001F525")
-                        if t >= 100:
-                            # 2.10: the big ones get a banner with a one-tap cheer
-                            _state["milestones"] = [m for m in _state["milestones"]
-                                                    if m[0] != e["user_id"]]
-                            _state["milestones"].append((e["user_id"], e["name"], t))
+                said = _state.setdefault("streak_said", {}).setdefault(e["user_id"], set())
+                for t in social.streak_hits(old, streak_val, STREAK_MILESTONES, said):
+                    said.add(t)
+                    toasts.append(_t("{name} hit a {n}-day streak", name=html.escape(e['name']), n=t) + " \U0001F525")
+                    if t >= 100:
+                        # 2.10: the big ones get a banner with a one-tap cheer
+                        _state["milestones"] = [m for m in _state["milestones"]
+                                                if m[0] != e["user_id"]]
+                        _state["milestones"].append((e["user_id"], e["name"], t))
             _state["prev_streaks"][e["user_id"]] = streak_val
 
     _state["prev_label"] = today
@@ -402,6 +404,7 @@ def _commit(data, c, labels, tomorrow, knocks=None, gone=(), failed=False):
     # 3.9.11, hooks: who mine helped (said once), and any of mine still owed to the server
     from .. import cards as _crew_cards
     _crew_cards.hook_thanks(data.get("thanks"))
+    _crew_cards.asked_dot()  # 3.11.3: an ask for me that came with this refresh is counted in the top bar
     _crew_cards.flush_hooks()
 
     if knocks is not None:

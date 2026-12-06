@@ -974,7 +974,7 @@ def test_hooks_v3911():
           [t["from"] for t in K.tip_list(info, [], names, hidden=lambda u: u == "dre")] == ["mo"]
           and K.chip_view(info, [], names, hidden=lambda u: u == "dre")["actcmd"] == "knowshelped:mo"
           and K.chip_view(info, [{"from": "dre", "name": "Dre", "note": "kept here"}], names, hidden=lambda u: True) is None
-          and "Hide this tip" in open(os.path.join(REPO, "due_crew", "cards.py")).read())
+          and "Hide this tip" in open(os.path.join(REPO, "due_crew", "ui", "panes.py")).read())
     lines = H.thanks_lines([("g1", "dre"), ("g1", "mo"), ("g1", "dre"), ("g5", "zed")], {"dre": "Dre", "mo": "Mo"},
                            lambda g: "Renal" if g == "g1" else "")
     check("thanks: a line a card, named by its deck part (never its words), the rest counted; someone I can't name is a crewmate",
@@ -1019,25 +1019,17 @@ def test_hooks_v3911():
     labels = [_day(-i) for i in range(8)]
     store = world({"sam": "Sam", "dre": "Dre", "zed": "Zed"}, {"sam": ["dre"], "dre": ["sam"], "zed": []})
     sam, dre, zed = new_client(store, "sam", "Sam"), new_client(store, "dre", "Dre"), new_client(store, "zed", "Zed")
-    HD = types.ModuleType('due_crew.ui.hook_dialog')  # the suite has no Qt: the window itself is tools/dialogs.py's
-    HD.HookDialog = None
-    had_hd = sys.modules.get('due_crew.ui.hook_dialog')
-    sys.modules['due_crew.ui.hook_dialog'] = HD
     opened, shown, said, answers = [], [], [], [("renal: think loops", True), ("renal: think loops", False), ("", False)]
 
-    class FakeDialog:
-        def __init__(self, parent, words="", shared=True, signed_in=True):
-            opened.append((words, shared, signed_in))
-            self.result_words, self.result_shared = answers[len(opened) - 1]
-
-        def exec(self):
-            return 1
-    keep = (K._card, HD.HookDialog, K.on_answer, K.mw.col, K.log_today, K.tooltip, getattr(K.mw, "reviewer", None), K.client, K._bg, K.names_by_uid)
+    def fake_pane(words, shared, signed_in, then):  # the suite has no Qt: the pane itself is tools/dialogs.py's
+        opened.append((words, shared, signed_in))
+        then(*answers[len(opened) - 1])
+    keep = (K._card, K._hook_pane, K.on_answer, K.mw.col, K.log_today, K.tooltip, getattr(K.mw, "reviewer", None), K.client, K._bg, K.names_by_uid)
     card = mk(8, "g20", 2)
     K._card, K.on_answer, K.mw.col, K.log_today = (lambda: card), (lambda c, opened=False: shown.append(opened)), col, (lambda c: "2026-11-15")
     K.tooltip = lambda text, **k: said.append(text)
     K.mw.reviewer = types.SimpleNamespace(state="answer")
-    HD.HookDialog, K.client, K._bg = FakeDialog, (lambda: sam), (lambda job, done=None: done(job()) if done else job())
+    K._hook_pane, K.client, K._bg = fake_pane, (lambda: sam), (lambda job, done=None: done(job()) if done else job())
     K.names_by_uid = lambda: {"dre": ("Dre Ng", "")}
     try:
         handled = K.on_message("hookadd", ["duecrew", "hookadd"], from_card_page=True)
@@ -1066,12 +1058,8 @@ def test_hooks_v3911():
         refused = H.waiting() == [] and H.get("g22") == "no room" and not H.shared("g22")
         sam.put_hook = real
     finally:
-        K._card, HD.HookDialog, K.on_answer, K.mw.col, K.log_today, K.tooltip = keep[:6]
+        K._card, K._hook_pane, K.on_answer, K.mw.col, K.log_today, K.tooltip = keep[:6]
         K.mw.reviewer, K.client, K._bg, K.names_by_uid = keep[6:]
-        if had_hd is None:
-            sys.modules.pop('due_crew.ui.hook_dialog', None)
-        else:
-            sys.modules['due_crew.ui.hook_dialog'] = had_hd
     check("the click: the window (the tip and tick it has, each time), kept, the chip drawn again opened",
           handled is True and opened == [("", True, True), ("renal: think loops", True, True), ("renal: think loops", False, True)]
           and shown == [True, True, True] and said[0] == "Tip saved, for you and your crew." and said[-1] == "Tip removed.", (opened, shown, said))
@@ -1282,7 +1270,7 @@ def test_copy_rules_v3912():
                 title.append((f, words))
     check("copy: buttons, headings and menu items are sentence case (a name keeps its capitals)", title == [], title[:8])
     shown = [("board", "crew.py"), ("board", "insights.py"), ("board", "scrapbook.py"), ("together.py",), ("leech_flow.py",), ("scrapbook.py",),
-             ("cards.py",), ("ui", "hook_dialog.py")]
+             ("cards.py",), ("ui", "panes.py")]
     tips = []
     for parts in shown:
         text = files[os.path.join(*parts)]

@@ -57,7 +57,6 @@ def _settings_view():
             "emoji": c.get("emoji"), "status": c.get("status"), "sync": sync, "crew": crew,
             "squads": [s.get("name") for s in (c.get("squads") or []) if isinstance(s, dict) and s.get("name")],
             "decks": decks,
-            "chat": bool(cl.session.get("chat_ok")),  # 3.11.0, a beta: its switch shows only to who is in it
             "fsrs": _fsrs_on(),  # 3.9.1: two buttons' note, with FSRS off
             "leech_reach": _leech_reach(),  # 3.9.3: Recover leeches' line, by this profile's answer
             "new_stops": _new_stops()}  # 3.9.10: new cards stopped (Reviews ahead's, till then): Settings › Study turns them back on
@@ -205,11 +204,11 @@ def _apply_settings(changed, focus=None):
         _swap(c, focus=_flip(focus))
     if chip:
         rooms.refresh_widgets()
-    if "chat" in changed and not cfg().get("chat", True):
-        from .. import chat_flow
-        chat_flow.stop()  # 3.11.0: messages turned off: the socket closes, what was said clears
     if "shortcuts" in changed or "magic_search" in changed:
         _apply_keys()
+    if "quiet" in changed:
+        from .. import quiet_flow
+        quiet_flow.switched()  # 3.11.3: the review screen as its switch says, now
     if "send_errs" in changed:
         errs_flow.switched(changed["send_errs"])  # 3.9.9: off, what's kept goes too
     if leeches:

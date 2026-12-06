@@ -119,7 +119,7 @@ class Run:
     def scenario(self):
         yield from self.part("boot", self.boot)
         for name, fn in (("plans", self.plans), ("due", self.due_items), ("windows", self.dc_windows),
-                         ("views", self.sweep_views), ("bars", self.top_bar), ("study", self.study),
+                         ("views", self.sweep_views), ("bars", self.top_bar), ("study", self.study), ("quiet", self.quiet),
                          ("energy", self.energy)):
             if not self.only or name in self.only:
                 yield from self.part(name, fn)
@@ -1077,6 +1077,7 @@ class Run:
                 raise
             if i == 0:
                 yield from self.snap("52-answer")
+                yield from self.panes()
             yield self.js("(function(){var b=document.querySelector('button[data-ease=\"3\"]');"
                           "if(b){b.click();return 1}return 0})()", mw.reviewer.bottom.web)
             yield self.r.until(lambda: mw.state != "review" or (mw.reviewer.card and mw.reviewer.card.id != cid
@@ -1088,9 +1089,18 @@ class Run:
         self.timings["answers_ms"] = answers
         self.check("study: five cards answered (Show Answer, Good)", len(answers) == 5, answers)
         probe.step = "study: back to Decks"
+        if mw.state == "review":  # 3.11.3: a pane open as the review ends goes with it
+            from due_crew import cards as _cards
+            from due_crew.ui import panes as _panes
+            yield self.r.do(lambda: _cards.hook_edit())
+            yield self.r.until(lambda: _panes.current() is not None, 5, "a pane before leaving")
+            yield self.r.do(lambda: mw.moveToState("deckBrowser"))
+            yield self.r.until(lambda: mw.state == "deckBrowser", 10, "the Decks screen")
+            self.check("panes: a pane open as the review ends goes with it", _panes.current() is None)
         yield self.r.do(lambda: mw.moveToState("deckBrowser"))
         yield from self.wait_board("the board after studying")
         yield from self.snap("53-board-after")
+        yield from self.asked_board()
         # the board's clicks after a review (3.9.1's release blocker: the Decks page's key): each still lands
         for cmd in ("period:week", "profile:dre", "refresh", "settings", "setclose", "duetab:upcoming", "duetick:"):
             items = yield from self.controls()
@@ -1103,6 +1113,418 @@ class Run:
             self.check(f"study: after a review, {it['cmd']} still reaches its handler", rec["verdict"] == "ok", rec["why"])
             if mw.state != "deckBrowser":
                 yield from self.to_base()
+
+    # ---- the review screen's panes (3.11.3): the ask, my tip, the tips on a card ----
+    def panes(self):
+        """On a card's answer side, as a person would: each opens inside Anki's window (never a window of its
+        own: that took a full-screen Mac out of the review), typing in one never answers the card, what it
+        says is kept, it drags and comes back where it was left, and it goes when the review does."""
+        import due_crew.words
+        from aqt.qt import QApplication, QPoint, Qt
+        from PyQt6.QtTest import QTest
+        from due_crew import app, cards, hooks
+        from due_crew.ui import panes
+        mw, probe = self.mw, self.probe
+        probe.step = "panes: the ask"
+        card = mw.reviewer.card
+        guid = card.note().guid
+        # the windows a person would see (a tooltip is Anki's own passing word, not a window)
+        tops = lambda: sorted(type(w).__name__ for w in QApplication.topLevelWidgets()  # noqa: E731
+                              if w.isVisible() and w.windowType() != Qt.WindowType.ToolTip)
+        before = tops()
+        same = lambda: mw.state == "review" and mw.reviewer.card is not None and mw.reviewer.card.id == card.id \
+            and mw.reviewer.state == "answer"  # noqa: E731
+        app.client().session["ask_to"] = app.client().session.get("ask_to") or 12
+        yield self.r.do(lambda: cards.ask())
+        yield self.r.until(lambda: panes.current() is not None, 5, "the ask's pane")
+        pane = panes.current()
+        self.check("panes: the ask opens inside Anki's window, not as a window of its own",
+                   not pane.isWindow() and pane.window() is mw and tops() == before and mw.rect().contains(pane.geometry()),
+                   {"windows": tops(), "before": before, "at": str(pane.geometry())})
+        yield from self.snap("52a-ask")
+        QTest.keyClicks(pane.text, "why 1 2 3 4")
+        QTest.keyClick(pane.text, Qt.Key.Key_Space)
+        yield self.r.pause(200)
+        self.check("panes: typing in the ask (1-4, Space) never answers the card", same() and pane.text.text() == "why 1 2 3 4 ",
+                   {"state": mw.state, "typed": pane.text.text()})
+        home = QPoint(pane.pos())
+        QTest.mousePress(pane.grip, Qt.MouseButton.LeftButton, pos=QPoint(60, 10))
+        QTest.mouseMove(pane.grip, QPoint(60 - 180, 10 + 90))
+        QTest.mouseRelease(pane.grip, Qt.MouseButton.LeftButton, pos=QPoint(60, 10))
+        yield self.r.pause(100)
+        left = QPoint(pane.pos())
+        self.check("panes: dragged by its top bar, it moves and stays inside the window",
+                   left != home and mw.rect().contains(pane.geometry()) and app.cfg().get("ask_pos") == [left.x(), left.y()],
+                   {"from": str(home), "to": str(left), "kept": app.cfg().get("ask_pos")})
+        QTest.keyClick(pane.text, Qt.Key.Key_Return)
+        yield self.r.until(lambda: panes.current() is None, 5, "the ask to go")
+        yield self.r.until(self.anki_idle, 10, "the ask's sync")
+        flags = [f for f in app.client().session.get("tricky") or [] if f.get("guid") == guid]
+        self.check("panes: Enter asks: the card is flagged with my line, the pane is gone and the card is still up",
+                   len(flags) == 1 and flags[0].get("q") == "why 1 2 3 4" and same(), {"flags": flags, "state": mw.state})
+        probe.step = "panes: my tip"
+        yield self.r.do(lambda: cards.hook_edit())
+        yield self.r.until(lambda: panes.current() is not None, 5, "the tip's pane")
+        pane = panes.current()
+        self.check("panes: the tip opens inside Anki's window, where the ask was left",
+                   not pane.isWindow() and tops() == before and (pane.x(), pane.y()) == (left.x(), left.y()),
+                   {"windows": tops(), "at": str(pane.pos()), "left": str(left)})
+        words = ("Loop diuretics block the pump in the thick ascending limb, so calcium that would have followed the positive "
+                 "lumen leaves in the urine: loops lose calcium. Thiazides do the opposite in the distal tubule.")
+        QTest.keyClicks(pane.text, words + " 1 2")
+        yield self.r.pause(200)
+        yield from self.snap("52b-tip")
+        self.check("panes: typing a tip never answers the card either", same())
+        QTest.keyClick(pane.text, Qt.Key.Key_Return)
+        yield self.r.until(lambda: panes.current() is None, 5, "the tip to go")
+        yield self.r.until(self.anki_idle, 10, "the tip's send")
+        self.check("panes: a tip of a paragraph is kept whole", hooks.get(guid) == words + " 1 2" and same(),
+                   {"kept": hooks.get(guid)})
+        probe.step = "panes: the tips on a card"
+        crew = next((e["user_id"] for e in app._state["entries"] or [] if not e.get("you")), None)
+        if crew:
+            cl = app.client()
+            cl.session.setdefault("cards", {})[guid] = {"knows": [], "tips": [{"from": crew, "text": words, "helped": False}]}
+            yield self.r.do(lambda: cards.show_tips())
+            yield self.r.until(lambda: panes.current() is not None, 5, "the tips' pane")
+            pane = panes.current()
+            row = pane.rows.get(crew)
+            self.check("panes: the tips open inside Anki's window, each tip whole, with Helped and Hide and the way to mine",
+                       not pane.isWindow() and tops() == before and row is not None and row["words"].text() == words
+                       and row["helped"] is not None and pane.add_btn.text() == due_crew.words.t("Your tip"),
+                       {"windows": tops(), "rows": list(pane.rows), "add": pane.add_btn.text(),
+                        "words": row["words"].text()[:60] if row else None, "window": pane.isWindow()})
+            yield from self.snap("52c-tips")
+            QTest.keyClick(pane, Qt.Key.Key_Escape)
+            yield self.r.until(lambda: panes.current() is None, 5, "Esc to close the tips")
+            self.check("panes: Esc closes a pane and the card is as it was", same())
+            cl.session["cards"].pop(guid, None)
+        yield self.r.do(lambda: cards.hook_edit())
+        yield self.r.until(lambda: panes.current() is not None, 5, "the tip's pane again")
+        pane = panes.current()
+        self.check("panes: my tip comes back as I wrote it, with Take it off", pane.text.words() == words + " 1 2" and not pane.remove_btn.isHidden())
+        pane.remove_btn.click()
+        yield self.r.until(lambda: panes.current() is None, 5, "the tip to go")
+        yield self.r.until(self.anki_idle, 10, "the tip's taking down")
+        self.check("panes: Take it off takes it off", hooks.get(guid) == "" and same())
+        app.client().session["tricky"] = [f for f in app.client().session.get("tricky") or [] if f.get("guid") != guid]
+        c = app.cfg()
+        c.pop("ask_pos", None)
+        app.save_cfg(c)
+        yield from self.asked_lands(card, same)
+        del due_crew
+
+    def asked_lands(self, card, same):
+        """3.11.3: a crewmate asks me alone about another card of mine while I review: the top bar counts it,
+        their Pip brings it to the card I'm on, Answer opens the tip's pane on my own copy (inside Anki's
+        window), and looked at, the count goes. The dot, clicked, does the same."""
+        from aqt.qt import Qt
+        from PyQt6.QtTest import QTest
+        from due_crew import cards, room_model, rooms, together
+        from due_crew.app import _state
+        from due_crew.ui import panes
+        from due_crew.words import t as _w  # (an earlier part may have left another language on)
+        mw, probe = self.mw, self.probe
+        probe.step = "asked: a crewmate's ask arrives"
+        who = next((e for e in _state["entries"] or [] if not e.get("you")), None)
+        other = mw.col.db.scalar("SELECT guid FROM notes WHERE guid != ? LIMIT 1", card.note().guid)
+        if who is None or not other:
+            self.check("asked: a crewmate and another card to ask about", False)
+            return
+        w = together._wrap_data()
+        was_seen, was_tricky = w.get("asked_seen"), list(who.get("tricky") or [])
+        w.pop("asked_seen", None)
+        who["tricky"] = was_tricky + [{"guid": other, "mine": True, "q": "why this one?", "deck": "Course", "at": "2020-01-01"}]
+        idx = len(who["tricky"]) - 1
+        cards._Arrive.said.clear()
+        top = mw.toolbar.web
+        dot_js = "(function(){var d=document.getElementById('dc-asked-dot');return d?d.textContent+'|'+(d.parentElement.id||'body'):''})()"
+        try:
+            yield self.r.do(rooms.refresh_widgets)
+            yield self.r.pause(200)
+            dot = yield self.js(dot_js, top)
+            self.check("asked: the top bar counts what's waiting for me, on my Pip's chip", str(dot).startswith("1|"), dot)
+            yield from self.snap("52d-asked-dot")
+            yield self.r.do(lambda: cards._arrive(mw.reviewer.card))
+            said_js = "(function(){var c=document.getElementById('dc-knows-card');return c?c.textContent:''})()"
+            yield self.r.until(lambda: True, 1, "")
+            yield self.r.pause(400)
+            said = yield self.js(said_js, mw.reviewer.web)
+            first = str(who.get("name") or "").split(" ")[0]
+            self.check("asked: their Pip brings it to the card I'm on: who asked, what, Answer and Not now",
+                       first in str(said) and "why this one?" in str(said) and _w("Answer") in str(said) and _w("Not now") in str(said)
+                       and (who["user_id"], other) in cards._Arrive.said, said)
+            yield from self.snap("52e-asked-arrives")
+            yield self.js("pycmd('duecrew:knowsanswer:%s:%d|%s');1" % (who["user_id"], idx, room_model.CMD_KEY), mw.reviewer.web)
+            yield self.r.until(lambda: panes.current() is not None, 5, "the tip's pane for the ask")
+            pane = panes.current()
+            words = " ".join(x.text() for x in pane.findChildren(type(pane.findChildren(__import__("aqt").qt.QLabel)[0])))
+            self.check("asked: Answer opens the tip's pane inside Anki's window, saying whose ask and which card (my own copy's words)",
+                       not pane.isWindow() and "why this one?" in words and words.count("\u201c") >= 2 and same(), words)
+            yield self.r.pause(150)
+            dot = yield self.js(dot_js, top)
+            self.check("asked: looked at, the count goes", dot == "", dot)
+            yield from self.snap("52f-asked-answer")
+            QTest.keyClick(pane, Qt.Key.Key_Escape)
+            yield self.r.until(lambda: panes.current() is None, 5, "Esc to close the answer")
+            probe.step = "asked: the dot, clicked"
+            w.pop("asked_seen", None)
+            yield self.r.do(cards.asked_dot)
+            yield self.r.pause(150)
+            yield self.js("(function(){var d=document.getElementById('dc-asked-dot');if(d){d.click();return 1}return 0})()", top)
+            yield self.r.until(lambda: panes.current() is not None, 5, "the dot's pane")
+            self.check("asked: the dot, clicked while reviewing, opens the same pane; the card stays", panes.current() is not None and same())
+            QTest.keyClick(panes.current(), Qt.Key.Key_Escape)
+            yield self.r.until(lambda: panes.current() is None, 5, "Esc to close it")
+        finally:
+            who["tricky"] = was_tricky
+            if was_seen is None:
+                w.pop("asked_seen", None)
+            else:
+                w["asked_seen"] = was_seen
+            yield self.r.do(cards.asked_dot)
+
+    def asked_board(self):
+        """3.11.3, on the board: a tip of mine that helped is said by the Pip of who it helped till I've seen
+        it, and an ask I put off on an earlier day comes back once; each has its way off."""
+        from due_crew import app, together
+        from due_crew.app import _state
+        from due_crew.words import t as _w
+        probe = self.probe
+        probe.step = "asked: the board's lines"
+        who = next((e for e in _state["entries"] or [] if not e.get("you")), None)
+        if who is None:
+            return
+        w = together._wrap_data()
+        kept = {k: w.get(k) for k in ("asked_seen", "asked_nudged", "thanked", "helped")}
+        was = list(who.get("tricky") or [])
+        try:
+            for k in kept:
+                w.pop(k, None)
+            who["tricky"] = was + [{"guid": "robot-guid-1", "mine": True, "deck": "Course", "at": "2020-01-01"}]
+            w["asked_seen"] = {who["user_id"]: ["robot-guid-1"]}
+            together.thanked_add([(who["user_id"], "Your tip on a Course card helped a robot.")])
+            c = app.cfg()
+            if c.get("period") == "decks":
+                c["period"] = "today"
+            yield self.r.do(lambda: app.swap(app.cfg()))
+            yield from self.wait_board("the board with its lines")
+            text = yield self.js("document.getElementById('due-crew').textContent")
+            self.check("asked: the board says a tip of mine helped, and brings back an ask I put off",
+                       "helped a robot" in str(text)
+                       and _w("{who} is still stuck on a {deck} card", who=str(who.get("name") or "").split(" ")[0], deck="Course") in str(text),
+                       str(text)[:300])
+            yield from self.snap("53a-asked-board")
+            for cmd in ("thankx:0", "askedagainx:" + who["user_id"]):
+                yield self.js("(function(){var a=[].filter.call(document.querySelectorAll('#due-crew a'),function(x){"
+                              "return (x.getAttribute('onclick')||'').indexOf(%s)>=0})[0];if(a){a.click();return 1}return 0})()" % json.dumps(cmd))
+                yield self.r.pause(300)
+                yield from self.wait_board("the board after " + cmd)
+            text = yield self.js("document.getElementById('due-crew').textContent")
+            self.check("asked: × takes each line off, and they stay off",
+                       "helped a robot" not in str(text) and together.thanked() == []
+                       and together.asked_again() == [], str(text)[:300])
+        finally:
+            who["tricky"] = was
+            for k, v in kept.items():
+                if v is None:
+                    w.pop(k, None)
+                else:
+                    w[k] = v
+            yield self.r.do(lambda: app.swap(app.cfg()))
+            yield from self.wait_board("the board as it was")
+
+    # ---- Quiet review, its rail, and Hold for a card's actions (3.11.3) ----
+    def quiet(self):
+        """Each behind its switch, off till asked for. On: Anki's top bar is put away and its own answer
+        buttons still answer; the line (what's left, cut into it) and the held key's window
+        are there; a Fifteen makes the line its clock; and as the review ends, or the switch goes off,
+        everything is as Anki had it."""
+        from aqt.qt import QApplication
+        from due_crew import app, quiet_flow
+        mw, probe = self.mw, self.probe
+        yield from self.to_base()
+        away = lambda: bool(getattr(mw.toolbarWeb, "hidden", False))  # noqa: E731  (Anki folds its bar away; the widget stays)
+        probe.step = "quiet: off, nothing changes"
+
+        def grey():  # a card with a ground of its own, as a big shared deck's has: the answers must stand on it
+            for m in mw.col.models.all():
+                if "#D1CFCE" not in m["css"]:
+                    m["css"] += "\n.card { background-color: #D1CFCE; }\n"
+                    mw.col.models.update_dict(m)
+        yield self.r.do(grey)
+
+        def enter():
+            did = mw.col.decks.id_for_name("Course")
+            mw.col.decks.select(did)
+            mw.moveToState("review")
+        yield self.r.do(enter)
+        yield self.r.until(lambda: mw.state == "review" and mw.reviewer.card is not None and self.anki_idle(), 15, "a card")
+        bottom = mw.reviewer.bottom.web
+        has = lambda web, code: self.js(code, web)  # noqa: E731
+        plain = yield has(bottom, "document.body.classList.contains('dc-quiet')")
+        self.check("quiet: off by default, the review screen is Anki's own",
+                   not plain and not away())
+        probe.step = "quiet: on"
+        c = app.cfg()
+        c.update(quiet=True)
+        app.save_cfg(c)
+        yield self.r.do(quiet_flow.switched)
+        yield self.r.until(lambda: away() and quiet_flow._Run.on, 5, "the quiet screen")
+        yield self.r.until(self.anki_idle, 10, "its pages")
+        on = yield has(bottom, "document.body.classList.contains('dc-quiet') && !!document.getElementById('dc-quiet-css')")
+        line = yield has(mw.reviewer.web, "!!document.getElementById('dc-quiet-line')")
+        self.check("quiet: the top bar is away, the bottom bar wears the quiet look, the line is on the card's page",
+                   on and line and away(), {"bar": on, "line": line})
+        web = mw.reviewer.web
+        cut_js = ("(function(){var l=document.getElementById('dc-quiet-line');return JSON.stringify({bits:l?l.children.length:0,"
+                  "pill:!!document.getElementById('dc-quiet-pill'),nums:(document.getElementById('dc-quiet-nums')||{}).textContent||'',"
+                  "shown:(document.getElementById('dc-quiet-nums')||{style:{}}).style.display,"
+                  "top:l?Math.round(l.getBoundingClientRect().top):-1})})()")
+        anki = lambda: [str(n) for n in mw.reviewer._v3.counts()[1]]  # noqa: E731
+        cut = json.loads((yield has(web, cut_js)) or "{}")
+        kinds = 1 + sum(1 for n in mw.reviewer._v3.counts()[1] if n > 0)
+        self.check("quiet: what's left is the line itself, at the page's very top, cut in what's done and what's left of each; "
+                   "no pill, and the numbers (Anki's own) only on a hover",
+                   cut.get("bits") == kinds and not cut.get("pill") and cut.get("nums") == "".join(anki()) and cut.get("shown") == "none"
+                   and cut.get("top") == 0, cut)
+        host, low = mw.form.centralwidget, mw.bottomWeb
+        yield self.r.until(lambda: quiet_flow._Run.low is not None, 5, "the answers to float")
+        yield self.r.pause(200)
+        foot = yield has(mw.reviewer.web, "(function(){var f=document.getElementById('dc-quiet-foot');if(!f){return ''}var s=getComputedStyle(f),"
+                                          "r=f.getBoundingClientRect();return [s.backgroundColor,Math.round(r.width)==innerWidth,Math.round(r.height),"
+                                          "Math.round(r.bottom)==innerHeight,s.zIndex].join('|')})()")
+        lift = yield has(mw.reviewer.web, "getComputedStyle(document.documentElement).getPropertyValue('--dc-quiet-lift').trim()"
+                                          " + '|' + (document.getElementById('dc-quiet-pad') || {offsetHeight: 0}).offsetHeight")
+        self.check("quiet: the card's page is the whole window (the top bar put away gives up its room); the answers float over the "
+                   "middle of its foot, a corner each side left free; the page draws the bar's strip edge to edge in the card's colour, "
+                   "under where a Pip stands, and leaves the answers room",
+                   mw.web.geometry() == host.rect() and mw.mainLayout.indexOf(low) < 0 and mw.mainLayout.indexOf(mw.toolbarWeb) == 0
+                   and low.x() == 200 and low.geometry().bottom() == host.rect().bottom() and not mw.toolbarWeb.isVisible()
+                   and lift == "%dpx|%d" % (low.height() + 28, low.height())
+                   and foot == "rgb(209, 207, 206)|true|%d|true|50" % low.height(),
+                   {"web": mw.web.geometry(), "low": low.geometry(), "lift": lift, "foot": foot})
+        yield from self.snap("54-quiet-question")
+        probe.step = "quiet: a card at rest"
+        from . import cpu
+        yield self.r.pause(3000)  # the card's settled: its colour asked again, the bar's slide done
+        c0 = cpu.sample()
+        yield self.r.pause(12000)
+        used = cpu.percent(c0, cpu.sample())
+        self.check(f"quiet: a card left alone on the quiet screen uses at most {CPU_REST_MAX:g}% of one core "
+                   "(nothing of ours runs on a clock there)", used["total"] <= CPU_REST_MAX, used)
+        probe.step = "quiet: Anki's own buttons still answer"
+        cid = mw.reviewer.card.id
+        yield self.js("(function(){var b=document.getElementById('ansbut');if(b){b.click();return 1}return 0})()", bottom)
+        yield self.r.until(lambda: mw.reviewer.state == "answer" and self.anki_idle(), 10, "the answer")
+        look = yield has(bottom, "(function(){var b=document.querySelector('#middle button[data-ease=\"3\"]');if(!b){return ''}"
+                                 "var s=getComputedStyle(b);return [s.borderTopWidth,s.backgroundColor,b.id].join('|')})()")
+        self.check("quiet: the answers are plain words, Anki's own buttons underneath", str(look).startswith("0px|rgba(0, 0, 0, 0)"), look)
+        grounds = yield has(bottom, "getComputedStyle(document.body).backgroundColor")
+        card_bg = yield has(mw.reviewer.web, "getComputedStyle(document.body).backgroundColor")
+        self.check("quiet: the answers stand on the card's own ground", grounds == card_bg, {"bar": grounds, "card": card_bg})
+        yield from self.snap("55-quiet-answer")
+        probe.step = "quiet: a picture behind the card"
+        yield self.js("document.body.style.background='linear-gradient(90deg, rgb(200, 60, 60), rgb(60, 60, 200)) fixed';1", web)
+        yield self.r.do(quiet_flow.apply)
+        yield self.r.pause(400)
+        pic = json.loads((yield has(bottom, "(function(){var d=document.getElementById('dc-quiet-bg');if(!d){return '{}'}var r=d.getBoundingClientRect(),"
+                                            "s=getComputedStyle(d);return JSON.stringify({x:Math.round(r.left),y:Math.round(r.top),w:Math.round(r.width),"
+                                            "h:Math.round(r.height),img:s.backgroundImage.indexOf('linear-gradient')===0,att:s.backgroundAttachment,"
+                                            "outer:getComputedStyle(document.getElementById('outer')).backgroundColor})})()")) or "{}")
+        strip = yield has(web, "(function(){var s=getComputedStyle(document.getElementById('dc-quiet-foot'));"
+                               "return (s.backgroundImage.indexOf('linear-gradient')===0)+'|'+s.backgroundAttachment})()")
+        self.check("quiet: a picture that stays put behind the card runs through the bar: the page's strip shows it, and the bar's own copy "
+                   "is a box the page's size set where the page stands behind it",
+                   pic.get("img") and pic.get("att") == "scroll" and (pic.get("x"), pic.get("y")) == (-low.x(), -low.y())
+                   and (pic.get("w"), pic.get("h")) == (mw.web.width(), mw.web.height()) and pic.get("outer") == "rgba(0, 0, 0, 0)"
+                   and strip == "true|fixed", {"bar": pic, "strip": strip, "low": low.geometry()})
+        yield from self.snap("55a-quiet-picture")
+        yield self.js("document.body.style.removeProperty('background');1", web)
+        yield self.r.do(quiet_flow.apply)
+        yield self.r.pause(400)
+        solid = yield has(bottom, "!document.getElementById('dc-quiet-bg')")
+        strip = yield has(web, "getComputedStyle(document.getElementById('dc-quiet-foot')).backgroundImage")
+        self.check("quiet: the picture gone, the bar and its strip are the card's solid colour again", solid and strip == "none", {"strip": strip})
+        left0 = sum(int(n) for n in anki())
+        yield self.js("(function(){var b=document.querySelector('button[data-ease=\"3\"]');if(b){b.click();return 1}return 0})()", bottom)
+        yield self.r.until(lambda: mw.state != "review" or (mw.reviewer.card and mw.reviewer.card.id != cid and mw.reviewer.state == "question"),
+                           10, "the next card")
+        yield self.r.until(self.anki_idle, 10, "the next card's page")
+        wide = yield has(mw.reviewer.web, "(function(){var l=document.getElementById('dc-quiet-line');return l?parseFloat(l.firstChild.style.width):-1})()")
+        cut = json.loads((yield has(web, cut_js)) or "{}")
+        self.check("quiet: Good answers the card; the line moves on and its numbers count down with Anki",
+                   mw.state == "review" and float(wide or 0) > 0 and sum(int(n) for n in anki()) <= left0 and cut.get("nums") == "".join(anki()) and away(),
+                   {"line": wide, "left": (left0, cut.get("nums"))})
+        kinds = 1 + sum(1 for n in mw.reviewer._v3.counts()[1] if n > 0)
+        yield from self.snap("55b-quiet-line")
+        probe.step = "quiet: a Fifteen"
+        from due_crew import rooms as _rooms
+        yield self.r.do(lambda: _rooms.on_message("room15", ["duecrew", "room15"]))
+        yield self.r.until(lambda: _rooms.my_room() is not None, 5, "a Fifteen")
+        yield self.r.until(self.anki_idle, 10, "the Fifteen's pages")
+        yield self.r.pause(300)
+        clock = json.loads((yield has(web, "(function(){var l=document.getElementById('dc-quiet-line'),n=document.getElementById('dc-quiet-nums');"
+                                           "return JSON.stringify({bits:l?l.children.length:0,say:n?n.textContent:'',tick:!!window.dcQuietTick,"
+                                           "chip:!!document.getElementById('dc-room-bottom')||!!document.getElementById('dc-room-gutter')})})()")) or "{}")
+        self.check("quiet: a Fifteen makes the line its clock, with the minutes left at its end, and no second clock on the card",
+                   clock.get("bits") == 1 and clock.get("say", "").startswith("15") and clock.get("tick") and not clock.get("chip"), clock)
+        yield from self.snap("55c-quiet-fifteen")
+        from due_crew.app import client as _client
+        _client().session.pop("room", None)
+        yield self.r.do(_rooms.refresh_widgets)
+        yield self.r.pause(300)
+        back = yield has(web, "!window.dcQuietTick && document.getElementById('dc-quiet-line').children.length")
+        self.check("quiet: the Fifteen over, the line is the sitting's again", back == kinds, {"bits": back})
+        probe.step = "quiet: the bar comes back"
+        from aqt.qt import QEvent as _QEvent
+        from aqt.qt import QWidget as _QWidget
+        inner = [mw.web] + mw.web.findChildren(_QWidget)  # the page's own widget is where Anki listens
+        for w in inner:
+            QApplication.sendEvent(w, _QEvent(_QEvent.Type.Leave))  # the pointer leaves the card for the window's edge
+        yield self.r.pause(200)
+        back = not away() and mw.toolbarWeb.isVisible()
+        for w in inner:
+            QApplication.sendEvent(w, _QEvent(_QEvent.Type.Enter))
+        yield self.r.until(lambda: away(), 6, "the top bar to go again")
+        self.check("quiet: the pointer leaving the card brings Anki's bar back, and coming back puts it away (Anki's own way)", back)
+        yield self.r.until(lambda: not mw.toolbarWeb.isVisible(), 3, "the top bar's slide away")
+        self.check("quiet: put away, the top bar slides off and gives its room back to the card",
+                   not mw.toolbarWeb.isVisible() and mw.web.geometry() == mw.form.centralwidget.rect())
+        probe.step = "quiet: leaving"
+        yield self.r.do(lambda: mw.moveToState("deckBrowser"))
+        yield from self.wait_board("the board after a quiet review")
+        gone = yield self.js("!document.getElementById('dc-quiet-line') && !document.getElementById('dc-quiet-foot')")
+        self.check("quiet: as the review ends, the top bar is back and nothing of the quiet screen is left on the page", not away() and gone)
+        self.check("quiet: and both bars stand in Anki's layout as they did, top, page, bottom",
+                   [mw.mainLayout.indexOf(w) for w in (mw.toolbarWeb, mw.web, mw.bottomWeb)] == [0, 1, 2] and mw.toolbarWeb.isVisible(),
+                   [mw.mainLayout.indexOf(w) for w in (mw.toolbarWeb, mw.web, mw.bottomWeb)])
+        probe.step = "quiet: a second review, a narrow window, and out again"
+        order = lambda: [mw.mainLayout.indexOf(w) for w in (mw.toolbarWeb, mw.web, mw.bottomWeb)]  # noqa: E731
+        yield self.r.do(enter)
+        yield self.r.until(lambda: mw.state == "review" and mw.reviewer.card is not None and self.anki_idle() and quiet_flow._Run.low, 15, "a card")
+        size = mw.size()
+        yield self.r.do(lambda: mw.resize(700, size.height()))
+        yield self.r.do(quiet_flow.apply)
+        narrow = order()
+        yield self.r.do(lambda: mw.resize(size))
+        yield self.r.do(quiet_flow.apply)
+        wide = order()
+        yield self.r.do(lambda: mw.moveToState("overview"))
+        yield self.r.pause(300)
+        mid = order()
+        yield self.r.do(lambda: mw.moveToState("deckBrowser"))
+        yield from self.wait_board("the board after a second quiet review")
+        self.check("quiet: in a narrow window the answers stand under the card; wide again they float; and after any of it "
+                   "the bars are where Anki has them (Overview, Decks)",
+                   narrow == [0, 1, 2] and wide == [0, 1, -1] and mid == [0, 1, 2] and order() == [0, 1, 2]
+                   and mw.toolbarWeb.isVisible() and mw.bottomWeb.isVisible(),
+                   {"narrow": narrow, "wide": wide, "overview": mid, "decks": order()})
+        c = app.cfg()
+        for k in ("quiet",):
+            c.pop(k, None)
+        app.save_cfg(c)
+        yield self.r.do(quiet_flow.switched)
 
     # ---- energy ----
     def energy(self):
