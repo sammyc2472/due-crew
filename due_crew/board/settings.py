@@ -261,15 +261,9 @@ def _settings_study(cfg, fsrs=None, reach=None, stops=()):
             + _st_row(_t("Two buttons"), _st_switch("two_buttons", g("two_buttons", False), _t("Two buttons")),
                       _t("Again and Good. Hard and Easy hide; 2, 3 and 4 count as Good. Phones keep four.")
                       + (" " + _t("Works best with FSRS on.") if fsrs is False else ""))
-            # 3.11.3: the review screen with less on it, its rail (only while that's on), and a card's actions on a held key
+            # 3.11.3: the review screen with less on it
             + _st_row(_t("Quiet review"), _st_switch("quiet", g("quiet", False), _t("Quiet review")),
                       _t("No bars while you review; the answers are plain words. The bars come back at the screen&rsquo;s edges."))
-            + (_st_row(_t("Cards left"), _st_seg("quiet_counts", (("pill", _t("Pill")), ("line", _t("Line"))),
-                                                  "line" if cfg.get("quiet_counts") == "line" else "pill", _t("Cards left")),
-                       _t("New, learning and to review: on a small pill at the bottom left, or as the line across the top.")) if g("quiet", False) else "")
-            + _st_row(_t("Hold Ctrl or &#8984; for a card&rsquo;s actions"),
-                      _st_switch("hold_keys", g("hold_keys", False), _t("Hold Ctrl or &#8984; for a card&rsquo;s actions")),
-                      _t("Suspend, bury, flag and the rest, each with its key."))
             # 3.10.1:
             # the two things that come up by themselves on a card's answer, each its own switch; what someone left
             # for me (a tip, a question, a plan's note) always shows
@@ -396,8 +390,6 @@ FIND_WORDS = {
     "set:two_buttons:": "hard easy again good pass fail answer buttons keys review",
     "set:tip_offer:": "tip tips hook pip popup pop-up prompt offer add review card corner",
     "set:quiet:": "quiet focus calm distraction bars hide review screen minimal zen",
-    "set:quiet_counts:": "counts left remaining new learning review pill line progress quiet",
-    "set:hold_keys:": "hold ctrl command key keys shortcut shortcuts suspend bury flag mark actions help",
     "set:knows_show:": "knows friend friends ask pip popup pop-up review card corner crew",
     # 3.9.6: study soundtrack (song of the moment in code)
     "dance": "music song songs soundtrack dj party floor dancing pip motion animation corner",

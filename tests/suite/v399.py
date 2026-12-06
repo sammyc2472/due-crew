@@ -1880,7 +1880,7 @@ def test_longer_tips_v3113():
 def test_quiet_review_v3113():
     """3.11.3: Quiet review (the review screen with less on it) and Hold for a card's actions: each behind
     a switch that starts off, and neither answers a card or touches its template."""
-    from due_crew import account, hold_keys, quiet, settings_model
+    from due_crew import account, quiet, settings_model
     check("quiet: how far through the sitting: answered, of answered and left",
           quiet.progress(0, 50) == 0 and quiet.progress(10, 30) == 0.25 and quiet.progress(5, 0) == 1 and quiet.progress(0, 0) == 0
           and quiet.progress(-3, None) == 0)
@@ -1895,16 +1895,13 @@ def test_quiet_review_v3113():
           and "defease" not in quiet.BAR_CSS and "button#ansbut { border-bottom-color: currentColor" in quiet.BAR_CSS
           and "#dc2626" in quiet.bar_js(True) and "pycmd" not in open(os.path.join(REPO, "due_crew", "quiet.py")).read().split('"""', 2)[2])
     plain = quiet.card_js(0.5)
-    check("quiet: the line and the pill on the card's page send nothing and are taken off whole",
-          "pycmd" not in quiet._CARD_JS and "dc-quiet-pill" in quiet.CARD_OFF and "dc-quiet-line" in quiet.CARD_OFF
+    check("quiet: the line on the card's page sends nothing and is taken off whole",
+          "pycmd" not in quiet._CARD_JS and "dc-quiet-nums" in quiet.CARD_OFF and "dc-quiet-line" in quiet.CARD_OFF
           and "clearInterval" in quiet.CARD_OFF and quiet.card_js(None) == quiet.CARD_OFF and "0.5," in plain)
-    pill, cut = quiet.card_js(0.25, counts=(20, 0, 27), at=2, mode="pill"), quiet.card_js(0.25, counts=(20, 0, 27), at=2, mode="line")
-    check("quiet: what's left is Anki's three counts, on a pill or in the line (mine to choose; anything else is the pill); "
-          "Anki not showing them, there are none",
-          '[20, 0, 27], 2, "pill"' in pill and '[20, 0, 27], 2, "line"' in cut and quiet.counts_mode("x") == "pill"
-          and quiet.counts_mode("line") == "line" and 'null, null, "pill"' in quiet.card_js(0.25, counts=None, mode="nope")
-          and "pointer-events:none" in quiet._CARD_JS and "backdrop-filter" in quiet._CARD_JS)
-    timed = quiet.card_js(0.25, counts=(20, 0, 27), mode="line", clock={"end": 1700000000000, "total": 900, "brk": False, "say": "{n} min left"})
+    cut = quiet.card_js(0.25, counts=(20, 0, 27), at=2)
+    check("quiet: what's left is Anki's three counts, in the line (no pill, no choice); Anki not showing them, the line is plain",
+          "[20, 0, 27], 2, [[" in cut and "null, null, [[" in quiet.card_js(0.25, counts=None) and "backdrop-filter" not in quiet._CARD_JS)
+    timed = quiet.card_js(0.25, counts=(20, 0, 27), clock={"end": 1700000000000, "total": 900, "brk": False, "say": "{n} min left"})
     check("quiet: a Fifteen makes the line its clock (when it ends, how long it is, the minutes said), and no clock, none",
           '"end": 1700000000000' in timed and '"total": 900.0' in timed and '"say": "{n} min left"' in timed and plain.rstrip().endswith("null, 0);"))
     check("quiet: the answers float over the middle of the card's foot only where a corner each side stays free for the Pips; "
@@ -1915,12 +1912,11 @@ def test_quiet_review_v3113():
           and "dc-quiet-pad" in quiet.CARD_OFF and "--dc-quiet-lift" in quiet.CARD_OFF
           and "var(--dc-quiet-lift, 0px)" in open(os.path.join(REPO, "due_crew", "cards.py")).read())
     flow = open(os.path.join(REPO, "due_crew", "quiet_flow.py")).read()
-    check("quiet: Anki's own counts are not on its bar, hover or no (they have their home); in a Fifteen that home is the pill; "
+    check("quiet: Anki's own counts are not on its bar, hover or no (they have their home); in a Fifteen they're said at the clock's end on a hover; "
           "and the line's left end is today's answers in this deck, not this sitting's",
-          ".stattxt { display: none" in quiet.BAR_CSS and "(MODE === 'pill' || CLOCK) && C" in quiet._CARD_JS
+          ".stattxt { display: none" in quiet.BAR_CSS and "dc-quiet-pill" not in quiet._CARD_JS and "line.onmouseenter = C ? function" in quiet._CARD_JS
           and "_Run.done = _done_today()" in flow and "day_cutoff" in flow and "_back(lay, top, last=False)" in flow and "_back(lay, bottom, last=True)" in flow
           and "setMask" not in flow and "for ms in (250, 900):" in flow
-          and "queryKeyboardModifiers" in open(os.path.join(REPO, "due_crew", "hold_flow.py")).read()
           and "_on_answers()" in flow and "if colour != _Run.ground" not in flow)
     good = quiet.ground_js("rgb(255, 255, 255)")
     check("quiet: the bar takes the card's ground only when it's a colour the page computed",
@@ -1928,34 +1924,17 @@ def test_quiet_review_v3113():
                                               ("red;} body{display:none", "url(x)", None, 5, "rgba(0, 0, 0, 0)", "rgb(1,2,3);x")))
     keys = [s if isinstance(s, str) else s[0] for s in settings_model.SWITCHES]
     check("quiet: two switches of a person's own, each off till asked for; where the counts go shows once Quiet review is on",
-          all(k in keys and k in account.ACCOUNT_KEYS for k in ("quiet", "hold_keys")) and "quiet_counts" in account.ACCOUNT_KEYS
-          and settings_model.CHOICES["quiet_counts"] == quiet.COUNTS and "quiet_rail" not in keys
+          all(k in keys and k in account.ACCOUNT_KEYS for k in ("quiet",)) and "quiet_counts" not in account.ACCOUNT_KEYS
+          and "hold_keys" not in keys and "hold_keys" not in account.ACCOUNT_KEYS
+          and not any(os.path.exists(os.path.join(REPO, "due_crew", f)) for f in ("hold_keys.py", "hold_flow.py", os.path.join("ui", "hold_pane.py")))
+          and "quiet_counts" not in settings_model.CHOICES and "quiet_rail" not in keys
           and "set:quiet:" in board.settings_html({"tab": "study", "signed_in": True}, {})
-          and "set:quiet_counts:" not in board.settings_html({"tab": "study", "signed_in": True}, {})
-          and "set:quiet_counts:line" in board.settings_html({"tab": "study", "signed_in": True}, {"quiet": True})
-          and "set:hold_keys:" in board.settings_html({"tab": "study", "signed_in": True}, {}))
+          and "set:quiet_counts:" not in board.settings_html({"tab": "study", "signed_in": True}, {"quiet": True})
+          and "set:hold_keys:" not in board.settings_html({"tab": "study", "signed_in": True}, {}))
     off_html = board.settings_html({"tab": "study", "signed_in": True}, {})
     check("quiet: off by default: its switch and the held key's are drawn off",
-          re.search(r'set:quiet:1', off_html) is not None and re.search(r'set:hold_keys:1', off_html) is not None, None)
-    win, mac = hold_keys.tiles(mac=False), hold_keys.tiles(mac=True)
-    by = {t["id"]: t for t in win}
-    check("hold: Anki's own keys, as Anki has them: the window teaches the key, it doesn't replace it",
-          (by["edit"]["key"], by["suspend"]["key"], by["bury"]["key"], by["mark"]["key"], by["info"]["key"], by["options"]["key"],
-           by["replay"]["key"], by["undo"]["key"], by["due"]["key"], by["flag"]["key"])
-          == ("E", "@", "-", "*", "I", "O", "R", "Ctrl+Z", "Ctrl+Shift+D", "Ctrl+1"), by)
-    check("hold: on a Mac the keys are its own signs; Due Crew's three have no key and go last; signed out, no one to ask",
-          {t["id"]: t["key"] for t in mac}["due"] == "⌘⇧D" and [t["id"] for t in win][-3:] == ["fifteen", "ask", "tip"]
-          and by["ask"]["key"] == by["tip"]["key"] == "" and "ask" not in [t["id"] for t in hold_keys.tiles(crew=False)]
-          and "tip" in [t["id"] for t in hold_keys.tiles(crew=False)])
-    check("hold: the way to a Fifteen from the quiet screen: a tile that starts one, or opens the one running; none with Fifteens off",
-          by["fifteen"]["name"] == "Start a Fifteen" and [t["name"] for t in hold_keys.tiles(fifteen="on") if t["id"] == "fifteen"] == ["Your fifteen"]
-          and "fifteen" not in [t["id"] for t in hold_keys.tiles(fifteen=None)])
-    check("hold: held long enough that no shortcut's press shows it", 300 <= hold_keys.HOLD_MS <= 700)
-    flow = open(os.path.join(REPO, "due_crew", "hold_flow.py")).read()
+          re.search(r'set:quiet:1', off_html) is not None, None)
     qflow = open(os.path.join(REPO, "due_crew", "quiet_flow.py")).read()
-    check("hold: only on the review screen, Anki in front, no box being typed in; anything else takes it away",
-          'mw.state == "review" and mw.isActiveWindow()' in flow and "not _typing()" in flow and "ApplicationDeactivate" in flow
-          and "elif not alone:\n                    _Run.spoiled = True\n                    hide()" in flow)
     check("quiet: Anki puts its own top bar away (its setting, asked for while quiet is on); what's changed is put back",
           "pm.hide_top_bar = lambda: True if active() else hide()" in qflow and "quiet.card_js(None)" in qflow
           and "quiet.bar_js(False)" in qflow)
@@ -1963,5 +1942,3 @@ def test_quiet_review_v3113():
     check("quiet: the Fifteen has one clock on the card, the line: its chip waits in the top bar; a Fifteen starting or ending redraws it",
           'if quiet_flow.active():\n        return "chip"' in rooms_src and "quiet.apply()" in rooms_src
           and not os.path.exists(os.path.join(REPO, "due_crew", "ui", "rail.py")))
-    check("hold and quiet stand alone: neither reads the other, and hold reads nothing of a crew but who's signed in",
-          "quiet_flow" not in flow and "hold_flow" not in qflow and "hold_keys" not in qflow and "_state[" not in flow)

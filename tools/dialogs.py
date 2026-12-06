@@ -1070,37 +1070,6 @@ def main(out):
         if seen[-2:] != [("hide", "maya"), ("add",)] or dlg.add_btn.text() != "Your tip":
             raise RuntimeError(f"tips: Hide and the way to mine {seen}")
 
-    def quiet_parts():
-        # 3.11.3: the window a held Ctrl (Command) shows
-        from due_crew import hold_keys
-        from due_crew.ui.hold_pane import HoldPane
-        ran = []
-        tiles = hold_keys.tiles(mac=True)
-        pane = HoldPane(None, tiles, ran.append)
-        pane.open()
-        settle()
-        keys = {t["id"]: t["key"] for t in tiles}
-        if list(pane.tiles)[:4] != ["edit", "undo", "replay", "info"] or keys["undo"] != "\u2318Z" or keys["due"] != "\u2318\u21e7D" \
-                or keys["suspend"] != "@" or pane.tiles["tip"].key.isVisibleTo(pane) or len(pane.findChildren(QtWidgets.QLabel)) != 1 + 2 * len(tiles):
-            raise RuntimeError(f"hold: Anki's own keys, a Mac's signs, no key where there's none, and nothing said but its name {keys}")
-        cut = [i for i, b in pane.tiles.items() if b.label.width() < b.label.sizeHint().width()]
-        if cut:
-            raise RuntimeError(f"hold: every tile's name is whole {cut}")
-        shoot(pane, os.path.join(out, "hold-mac.png"))
-        pane.tiles["suspend"].click()
-        if [t["id"] for t in ran] != ["suspend"] or not pane.isHidden():
-            raise RuntimeError("hold: a tile is a press, and the window goes")
-        win = hold_keys.tiles(mac=False, crew=False, fifteen=None)
-        if [t["key"] for t in win if t["id"] in ("undo", "due")] != ["Ctrl+Z", "Ctrl+Shift+D"] or any(t["id"] in ("ask", "fifteen") for t in win):
-            raise RuntimeError("hold: elsewhere the keys are spelled out; signed out, no one to ask and no Fifteen")
-        if [t["name"] for t in hold_keys.tiles(fifteen="on") if t["id"] == "fifteen"] != ["Your fifteen"] \
-                or [t["name"] for t in tiles if t["id"] == "fifteen"] != ["Start a Fifteen"]:
-            raise RuntimeError("hold: the Fifteen's tile starts one, or opens the one running")
-        pane = HoldPane(None, win, ran.append)
-        pane.open()
-        settle()
-        shoot(pane, os.path.join(out, "hold.png"))
-
     def ask_one():
         # 3.11.3: the ask as a pane: Everyone, who knows the card, who has it; a box to find one in a big crew
         from due_crew import sev
@@ -1509,7 +1478,7 @@ def main(out):
                          ("welcome", welcome), ("logo", logo), ("room", room), ("emoji", emoji),
                          ("report", report), ("plans", plans), ("schedule", schedule), ("map card", map_card),
                          ("share card", share_card), ("why", why), ("plan tags", plan_tags), ("open cards", open_cards),
-                         ("remark", remark), ("hook", hook), ("ask", ask_one), ("quiet", quiet_parts), ("held back", held), ("welcome back", away), ("planner", planner),
+                         ("remark", remark), ("hook", hook), ("ask", ask_one), ("held back", held), ("welcome back", away), ("planner", planner),
                          ("ai app", ai_app)):
         if os.environ.get("DC_ONLY") and label not in os.environ["DC_ONLY"].split(","):
             continue  # DC_ONLY=planner,plans: just those (while working on them)

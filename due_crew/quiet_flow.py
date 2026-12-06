@@ -148,14 +148,90 @@ def _top_patch(top):
     def hide():
         kind.hide(top)
         if _Run.on:
-            QWidget.setVisible(top, False)
+            _slide(top, False)
 
     def show():
         if _Run.on and _Run.low is not None and mw.state == "review" and _on_answers():
             return  # the pointer went to the answers, not for the bar: it stays away
         kind.show(top)
-        QWidget.setVisible(top, True)
+        if _Run.on:
+            _slide(top, True)
+        else:
+            _settle(top)
+            QWidget.setVisible(top, True)
     top.hide, top.show, top._dc_quiet = hide, show, True
+
+
+SLIDE_MS = 180
+
+
+def _tall(top):
+    """The top bar's own height (Anki measures its page), kept from when it was last whole."""
+    h = int(getattr(top, "web_height", 0) or 0)
+    if h <= 0 and top.isVisible() and top.maximumHeight() == top.minimumHeight():
+        h = top.height()
+    if h > 0:
+        top._dc_tall = h
+    return int(getattr(top, "_dc_tall", 0) or 0)
+
+
+def _settle(top):
+    """Any slide stopped, the bar its whole height again."""
+    anim, top._dc_anim = getattr(top, "_dc_anim", None), None
+    if anim is not None:
+        try:
+            anim.stop()
+        except Exception:
+            pass
+    h = _tall(top)
+    if h > 0:
+        top.setFixedHeight(h)
+
+
+def _slide(top, out):
+    """The bar's room given back to the card, or taken again, over a moment (at once with Reduce motion):
+    its height runs to nothing and the widget goes, or it comes and its height runs back."""
+    from aqt.qt import QByteArray, QEasingCurve, QPropertyAnimation, QWidget
+    h = _tall(top)
+    still = False
+    try:
+        still = bool(mw.pm.reduce_motion())
+    except Exception:
+        pass
+    if out and top.isVisible() and getattr(top, "_dc_anim", None) is None and top.maximumHeight() == h:
+        return  # out already
+    if not out and not top.isVisible():
+        _settle(top)
+        return  # away already
+    if h <= 0 or still:
+        _settle(top)
+        QWidget.setVisible(top, out)
+        return
+    old = getattr(top, "_dc_anim", None)
+    if old is not None:
+        old.stop()
+    start = top.height() if top.isVisible() else 0
+    if out and not top.isVisible():
+        top.setMinimumHeight(0)
+        top.setMaximumHeight(0)
+        QWidget.setVisible(top, True)
+    top.setMinimumHeight(0)
+    anim = QPropertyAnimation(top, QByteArray(b"maximumHeight"), top)
+    anim.setDuration(SLIDE_MS)
+    anim.setEasingCurve(QEasingCurve.Type.OutCubic)
+    anim.setStartValue(start)
+    anim.setEndValue(h if out else 0)
+
+    def done():
+        if getattr(top, "_dc_anim", None) is not anim:
+            return
+        top._dc_anim = None
+        if not out:
+            QWidget.setVisible(top, False)
+        top.setFixedHeight(h)
+    anim.finished.connect(done)
+    top._dc_anim = anim
+    anim.start()
 
 
 def _on_answers():
@@ -255,6 +331,7 @@ def _land():
         from aqt.qt import QWidget
         if lay.indexOf(top) != 0:
             _back(lay, top, last=False)
+        _settle(top)
         if not top.isVisible():
             QWidget.setVisible(top, True)
             type(top).show(top)  # Anki's own show: nothing of "put away" is left on its page
@@ -312,7 +389,7 @@ def _redraw_card():
         from .words import t as _t
         web.eval(quiet.card_js(quiet.progress(_Run.done, left) if left is not None else 0.0, _accent(),
                                counts=got[1] if got else None, at=got[0] if got else None,
-                               mode=quiet.counts_mode(cfg().get("quiet_counts")), names=[_t(n) for n in quiet.COUNT_NAMES],
+                               names=[_t(n) for n in quiet.COUNT_NAMES],
                                clock=_clock(), pad=_pad()))
 
 

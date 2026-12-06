@@ -1061,7 +1061,7 @@ Two Ankis, two accounts in each other's crew, sharing a deck. The Worker deploye
 - [ ] A third crewmate with the same deck never sees the ask for one person.
 - [ ] In a squad with a crewmate who has the card (after the day's first refresh): the ask lists the squad under Squads with how many it reaches. Ask it: that crewmate sees the line; a crewmate outside the squad doesn't; a squad member who isn't in your crew doesn't.
 
-## 3.11.3: Quiet review, Hold for a card's actions
+## 3.11.3: Quiet review
 
 - [ ] All three are off after the update: the review screen is Anki's own.
 - [ ] Quiet review on, a wide window: the line is the window's very top edge; a Pip (Add a tip, who knows it) comes up from the window's bottom corner, its bubble above the answers; the pointer on the answers shows Edit and More, never Anki's counts. A long card scrolls clear of the answers. A window under 840 px wide: the answers stand under the card as Anki has them. Leave the review: Decks looks as ever, top bar and all. *Mac, full screen too.*
@@ -1071,8 +1071,8 @@ Two Ankis, two accounts in each other's crew, sharing a deck. The Worker deploye
 - [ ] A card you type the answer into, a card with audio, a card with its own buttons: each works as before.
 - [ ] Another add-on's button or pill on the review screen is still where it was (one that lives in Anki's top bar goes with the bar, and comes back with it).
 - [ ] A thin line grows across the top of the card as you answer.
-- [ ] The three counts sit on a small pill at the bottom left, in Anki's colours, the current one underlined, and match Anki's own (hover the bottom to compare). Settings › Study › Cards left › Line: the pill goes, the top line is cut in grey, blue, red and green; point at it: the numbers.
-- [ ] Start a Fifteen (hold ⌘ › Start a Fifteen, or from the top bar): the top line becomes its clock with "15 min left" at its end and counts down; no chip sits on the card. On a break it's amber. When it ends the line is the sitting's again.
-- [ ] Leave the review: the top bar is back and no line or pill is left on the next screen.
-- [ ] Hold Ctrl or ⌘ for a card's actions on. While reviewing, hold ⌘ about half a second: the window, each action with its key. Let go: gone. Click Suspend card: suspended (Undo brings it back). ⌘Z, ⌘-Tab and typing in the ask never show it.
+- [ ] The line across the very top is cut in grey (done today), blue, red and green (what's left), and matches Anki's own counts; point at it: the numbers. No pill anywhere, and no "Cards left" row in Settings.
+- [ ] Start a Fifteen (from the top bar): the top line becomes its clock with "15 min left" at its end and counts down; no chip sits on the card; point at the line: the three counts at its end. On a break it's amber. When it ends the line is the sitting's again.
+- [ ] Leave the review: the top bar is back and no line is left on the next screen.
+- [ ] Move the pointer off the card (not onto the answers): the top bar slides down and the card moves with it; back on the card, it slides away. Onto the answers: it stays away. No "Hold Ctrl or ⌘" row in Settings.
 - [ ] Full screen: all of the above stays on the card.

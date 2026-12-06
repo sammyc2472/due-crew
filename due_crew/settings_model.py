@@ -13,7 +13,7 @@ SWITCHES = ("show_leaderboard", "show_stale", "sync_notifications", "share_revie
             "share_streak", "share_heatmap",
             "due_show", "due_suggest", "due_leeches",  # Due
             "fifteen", "sev",  # 3.8.1: ▶ Fifteen? and the nudge; Pip
-            "quiet", "hold_keys",  # 3.11.3: Quiet review, Hold for a card's actions (both off till asked for)
+            "quiet",  # 3.11.3: Quiet review (off till asked for)
             "tip_offer", "knows_show",  # 3.10.1: the answer side's two offers (cards.on_answer), a person's way of reviewing
             "two_buttons",  # 3.9.1: Again and Good alone (not the board's look: Reset board leaves it)
             "deck_counts",  # 3.9.12: Anki's deck list without the siblings it will bury (this computer's)
@@ -25,7 +25,6 @@ CHOICES = {"theme": ("auto", "light", "dark"),
            "accent": ("green", "blue", "purple", "teal", "amber", "rose"),
            "room_chip_side": ("left", "right"),
            "lang": ("auto", "en", "es", "pt", "de", "fr"),  # 3.10.0: words.CHOICES (this computer's, like the theme)
-           "quiet_counts": ("pill", "line"),  # 3.11.3: Quiet review: what's left, on a pill or in the line (quiet.COUNTS)
            "sev_break": ("breathe", "stretch")}  # 3.8.1: a fifteen's break
 HIDEABLE = ("decks", "squads", "plans", "insights", "party")  # board.HIDEABLE_TABS: Crew's Decks, Squads; Plans, Insights (3.8.0); Pip Party (3.9.5)
 PRIVACY = ("numbers", "showup", "paused")

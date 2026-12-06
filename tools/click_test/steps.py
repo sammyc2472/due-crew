@@ -1215,12 +1215,11 @@ class Run:
     # ---- Quiet review, its rail, and Hold for a card's actions (3.11.3) ----
     def quiet(self):
         """Each behind its switch, off till asked for. On: Anki's top bar is put away and its own answer
-        buttons still answer; the line, what's left (a pill, or the line itself) and the held key's window
+        buttons still answer; the line (what's left, cut into it) and the held key's window
         are there; a Fifteen makes the line its clock; and as the review ends, or the switch goes off,
         everything is as Anki had it."""
-        from aqt.qt import QApplication, Qt
-        from PyQt6.QtTest import QTest
-        from due_crew import app, hold_flow, quiet_flow
+        from aqt.qt import QApplication
+        from due_crew import app, quiet_flow
         mw, probe = self.mw, self.probe
         yield from self.to_base()
         away = lambda: bool(getattr(mw.toolbarWeb, "hidden", False))  # noqa: E731  (Anki folds its bar away; the widget stays)
@@ -1243,12 +1242,12 @@ class Run:
         has = lambda web, code: self.js(code, web)  # noqa: E731
         plain = yield has(bottom, "document.body.classList.contains('dc-quiet')")
         self.check("quiet: off by default, the review screen is Anki's own",
-                   not plain and not away() and hold_flow._Run.watch is None)
+                   not plain and not away())
         probe.step = "quiet: on"
         c = app.cfg()
-        c.update(quiet=True, hold_keys=True)
+        c.update(quiet=True)
         app.save_cfg(c)
-        yield self.r.do(lambda: (quiet_flow.switched(), hold_flow.apply()))
+        yield self.r.do(quiet_flow.switched)
         yield self.r.until(lambda: away() and quiet_flow._Run.on, 5, "the quiet screen")
         yield self.r.until(self.anki_idle, 10, "its pages")
         on = yield has(bottom, "document.body.classList.contains('dc-quiet') && !!document.getElementById('dc-quiet-css')")
@@ -1256,15 +1255,17 @@ class Run:
         self.check("quiet: the top bar is away, the bottom bar wears the quiet look, the line is on the card's page",
                    on and line and away(), {"bar": on, "line": line})
         web = mw.reviewer.web
-        pill_js = ("(function(){var p=document.getElementById('dc-quiet-pill');if(!p){return ''}var s=getComputedStyle(p);"
-                   "return JSON.stringify({n:[].map.call(p.children,function(b){return b.textContent}),u:[].map.call(p.children,function(b){"
-                   "return b.style.textDecoration}),pe:s.pointerEvents,l:Math.round(p.getBoundingClientRect().left),"
-                   "b:Math.round(innerHeight-p.getBoundingClientRect().bottom)})})()")
+        cut_js = ("(function(){var l=document.getElementById('dc-quiet-line');return JSON.stringify({bits:l?l.children.length:0,"
+                  "pill:!!document.getElementById('dc-quiet-pill'),nums:(document.getElementById('dc-quiet-nums')||{}).textContent||'',"
+                  "shown:(document.getElementById('dc-quiet-nums')||{style:{}}).style.display,"
+                  "top:l?Math.round(l.getBoundingClientRect().top):-1})})()")
         anki = lambda: [str(n) for n in mw.reviewer._v3.counts()[1]]  # noqa: E731
-        pill = json.loads((yield has(web, pill_js)) or "{}")
-        self.check("quiet: what's left is Anki's three counts on a pill, bottom left, the card's own underlined; it takes no clicks",
-                   pill.get("n") == anki() and pill.get("pe") == "none" and pill.get("l", 99) <= 16 and pill.get("b", 99) <= 16
-                   and pill.get("u", [""] * 3)[mw.reviewer._v3.counts()[0]] == "underline", {"pill": pill, "anki": anki()})
+        cut = json.loads((yield has(web, cut_js)) or "{}")
+        kinds = 1 + sum(1 for n in mw.reviewer._v3.counts()[1] if n > 0)
+        self.check("quiet: what's left is the line itself, at the page's very top, cut in what's done and what's left of each; "
+                   "no pill, and the numbers (Anki's own) only on a hover",
+                   cut.get("bits") == kinds and not cut.get("pill") and cut.get("nums") == "".join(anki()) and cut.get("shown") == "none"
+                   and cut.get("top") == 0, cut)
         host, low = mw.form.centralwidget, mw.bottomWeb
         yield self.r.until(lambda: quiet_flow._Run.low is not None, 5, "the answers to float")
         yield self.r.pause(200)
@@ -1299,22 +1300,11 @@ class Run:
                            10, "the next card")
         yield self.r.until(self.anki_idle, 10, "the next card's page")
         wide = yield has(mw.reviewer.web, "(function(){var l=document.getElementById('dc-quiet-line');return l?parseFloat(l.firstChild.style.width):-1})()")
-        pill = json.loads((yield has(web, pill_js)) or "{}")
-        self.check("quiet: Good answers the card; the line moves on and the pill counts down with Anki",
-                   mw.state == "review" and float(wide or 0) > 0 and sum(int(n) for n in anki()) <= left0 and pill.get("n") == anki() and away(),
-                   {"line": wide, "left": (left0, pill.get("n"))})
-        probe.step = "quiet: the counts in the line"
-        c = app.cfg()
-        c["quiet_counts"] = "line"
-        app.save_cfg(c)
-        yield self.r.do(quiet_flow.switched)
-        yield self.r.pause(300)
-        cut = json.loads((yield has(web, "(function(){var l=document.getElementById('dc-quiet-line');return JSON.stringify({bits:l?l.children.length:0,"
-                                         "pill:!!document.getElementById('dc-quiet-pill'),nums:(document.getElementById('dc-quiet-nums')||{}).textContent||'',"
-                                         "shown:(document.getElementById('dc-quiet-nums')||{style:{}}).style.display})})()")) or "{}")
+        cut = json.loads((yield has(web, cut_js)) or "{}")
+        self.check("quiet: Good answers the card; the line moves on and its numbers count down with Anki",
+                   mw.state == "review" and float(wide or 0) > 0 and sum(int(n) for n in anki()) <= left0 and cut.get("nums") == "".join(anki()) and away(),
+                   {"line": wide, "left": (left0, cut.get("nums"))})
         kinds = 1 + sum(1 for n in mw.reviewer._v3.counts()[1] if n > 0)
-        self.check("quiet: or the line itself, cut in what's done and what's left of each; no pill, and the numbers only on a hover",
-                   cut.get("bits") == kinds and not cut.get("pill") and cut.get("nums") == "".join(anki()) and cut.get("shown") == "none", cut)
         yield from self.snap("55b-quiet-line")
         probe.step = "quiet: a Fifteen"
         from due_crew import rooms as _rooms
@@ -1346,47 +1336,13 @@ class Run:
             QApplication.sendEvent(w, _QEvent(_QEvent.Type.Enter))
         yield self.r.until(lambda: away(), 6, "the top bar to go again")
         self.check("quiet: the pointer leaving the card brings Anki's bar back, and coming back puts it away (Anki's own way)", back)
-        self.check("quiet: put away, the top bar gives its room back to the card", not mw.toolbarWeb.isVisible())
-        probe.step = "quiet: the held key"
-        yield self.r.do(lambda: (mw.activateWindow(), mw.web.setFocus()))
-        yield self.r.pause(100)
-        note = mw.reviewer.card.note()
-        marked0 = note.has_tag("marked")
-        QTest.keyPress(mw, Qt.Key.Key_Control)
-        yield self.r.pause(900)
-        pane = hold_flow._Run.pane
-        if pane is None and not mw.isActiveWindow():  # no window is ever in front on a screenless display: shown as the timer would
-            self.check("quiet: the held key's timer needs Anki in front (not so here: shown directly)", True, warn=True)
-            real = hold_flow._may
-            hold_flow._may = lambda: True
-            yield self.r.do(hold_flow.show)
-            yield self.r.pause(200)
-            hold_flow._may = real
-            pane = hold_flow._Run.pane
-        self.check("hold: Ctrl held shows a card's actions inside Anki's window",
-                   pane is not None and not pane.isWindow() and pane.isVisible() and mw.rect().contains(pane.geometry())
-                   and "suspend" in pane.tiles and "mark" in pane.tiles
-                   and not [i for i, b in pane.tiles.items() if b.label.width() < b.label.sizeHint().width()
-                            or (not b.key.isHidden() and b.key.width() < b.key.sizeHint().width())],
-                   {"pane": bool(pane), "cut": [i for i, b in pane.tiles.items() if b.label.width() < b.label.sizeHint().width()
-                                                or (not b.key.isHidden() and b.key.width() < b.key.sizeHint().width())] if pane else None})
-        yield from self.snap("56-hold")
-        if pane is not None:
-            pane.tiles["mark"].click()
-            yield self.r.until(lambda: hold_flow._Run.pane is None, 5, "the window to go")
-            yield self.r.until(self.anki_idle, 10, "the mark")
-            note.load()
-            self.check("hold: a tile does what its key does (Mark note), and the window goes",
-                       note.has_tag("marked") != marked0 and mw.state == "review", {"marked": note.has_tag("marked")})
-            QTest.keyPress(mw, Qt.Key.Key_Control)
-            QTest.keyPress(mw, Qt.Key.Key_Z, Qt.KeyboardModifier.ControlModifier)
-            yield self.r.pause(700)
-            self.check("hold: a shortcut's press (Ctrl+Z) never shows the window", hold_flow._Run.pane is None)
-        QTest.keyRelease(mw, Qt.Key.Key_Control)
+        yield self.r.until(lambda: not mw.toolbarWeb.isVisible(), 3, "the top bar's slide away")
+        self.check("quiet: put away, the top bar slides off and gives its room back to the card",
+                   not mw.toolbarWeb.isVisible() and mw.web.geometry() == mw.form.centralwidget.rect())
         probe.step = "quiet: leaving"
         yield self.r.do(lambda: mw.moveToState("deckBrowser"))
         yield from self.wait_board("the board after a quiet review")
-        gone = yield self.js("!document.getElementById('dc-quiet-line') && !document.getElementById('dc-quiet-pill')")
+        gone = yield self.js("!document.getElementById('dc-quiet-line') && !document.getElementById('dc-quiet-foot')")
         self.check("quiet: as the review ends, the top bar is back and nothing of the quiet screen is left on the page", not away() and gone)
         self.check("quiet: and both bars stand in Anki's layout as they did, top, page, bottom",
                    [mw.mainLayout.indexOf(w) for w in (mw.toolbarWeb, mw.web, mw.bottomWeb)] == [0, 1, 2] and mw.toolbarWeb.isVisible(),
@@ -1413,11 +1369,10 @@ class Run:
                    and mw.toolbarWeb.isVisible() and mw.bottomWeb.isVisible(),
                    {"narrow": narrow, "wide": wide, "overview": mid, "decks": order()})
         c = app.cfg()
-        for k in ("quiet", "quiet_counts", "hold_keys"):
+        for k in ("quiet",):
             c.pop(k, None)
         app.save_cfg(c)
-        yield self.r.do(lambda: (quiet_flow.switched(), hold_flow.apply()))
-        self.check("quiet: switched off, the watcher is gone too", hold_flow._Run.watch is None)
+        yield self.r.do(quiet_flow.switched)
 
     # ---- energy ----
     def energy(self):

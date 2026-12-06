@@ -8,9 +8,9 @@ interval in brackets and its own colour under the pointer; Edit and More are the
 over the bar; Anki's counts are not on it (they have their home below); and one thin line across the
 very top says how far through today's cards in this deck I am. The bar floats over the middle of the
 page's foot (quiet_flow) and the page draws the rest of its strip itself, edge to edge in the card's
-colour: it reads as one whole bar, and a Pip comes up from the window's foot in front of it. What's left (Anki's three counts: new, learning, to review) has one of two
-homes, mine to choose (`quiet_counts`): a small glass pill at the bottom left, opposite the Pips; or
-the line itself, cut in what's done and what's left of each, with the numbers only when I point at it. The card itself is never touched: its template, its fonts,
+colour: it reads as one whole bar, and a Pip comes up from the window's foot in front of it. What's left (Anki's three counts: new, learning, to review) is the
+line itself: cut in what's done (grey, at the left) and what's left of each, in Anki's colours, with the
+numbers when I point at it. (A pill for the counts was a second home, a choice in Settings: taken out.) The card itself is never touched: its template, its fonts,
 its layout are its own. Pips come up from the corner as they always do.
 
 Nothing here answers a card: the buttons are Anki's own, restyled where they stand, so every key, the
@@ -76,7 +76,6 @@ def progress(done, left):
     return round(done / (done + left), 4) if done + left else 0.0
 
 
-COUNTS = ("pill", "line")   # where what's left is shown; the first is the default
 # Anki's own colours for what's left (new, learning, to review), light and dark
 COUNT_INK = (("#2563eb", "#93c5fd"), ("#dc2626", "#f87171"), ("#16a34a", "#4ade80"))
 COUNT_NAMES = (_later("New"), _later("Learning"), _later("To review"))  # said with _t where shown
@@ -93,12 +92,8 @@ def bar_width(window):
     return window - 2 * CORNER if window >= BAR_NARROW + 2 * CORNER else None
 
 
-def counts_mode(value):
-    return value if value in COUNTS else COUNTS[0]
-
-
 _CARD_JS = r"""
-(function (F, A, C, AT, MODE, INK, NAMES, CLOCK, PAD) {
+(function (F, A, C, AT, INK, NAMES, CLOCK, PAD) {
   var night = /night/i.test(document.body.className) || document.documentElement.classList.contains('night-mode') ? 1 : 0;
   function el(id, css) {
     var e = document.getElementById(id);
@@ -136,7 +131,7 @@ _CARD_JS = r"""
     document.documentElement.style.removeProperty('--dc-quiet-lift');
   }
   if (window.dcQuietTick) { clearInterval(window.dcQuietTick); window.dcQuietTick = null; }
-  var left = C ? C[0] + C[1] + C[2] : 0, cut = MODE === 'line' && C && left > 0 && !CLOCK;
+  var left = C ? C[0] + C[1] + C[2] : 0, cut = C && left > 0 && !CLOCK;
   // the line: how far through, or (cut) what's done and what's left of each
   var line = el('dc-quiet-line', 'position:fixed;left:0;top:0;right:0;z-index:2147483000;display:flex;height:' + (cut ? 4 : 3) + 'px;'
     + 'pointer-events:' + (cut ? 'auto;padding-bottom:5px;' : 'none;') + (cut ? 'gap:2px;' : ''));
@@ -152,58 +147,54 @@ _CARD_JS = r"""
     line.onmouseleave = function () { say.style.display = 'none'; };
   } else if (CLOCK) {
     // a Fifteen is running: the line is its clock (it empties toward the right as the minutes go), with
-    // the minutes left at its end; a break's is amber. It moves on by itself, a few seconds at a time
+    // the minutes left at its end; a break's is amber. It moves on by itself, a few seconds at a time.
+    // What's left is one point away: over the line, its end says the three counts
     drop('dc-quiet-nums');
-    line.onmouseenter = line.onmouseleave = null;
     line.style.height = '4px';
+    line.style.pointerEvents = C ? 'auto' : 'none';
+    line.style.paddingBottom = C ? '5px' : '0';
+    line.style.backgroundClip = 'content-box';
     line.style.background = 'rgba(128,128,128,.16)';  // a clock has a face: the track shows what's still to run
     bit(line, 0, CLOCK.brk ? (night ? '#f0b45a' : '#b26a00') : A[night], 1);
     var mins = el('dc-quiet-nums', 'position:fixed;right:10px;top:8px;z-index:2147483000;padding:1px 8px;border-radius:8px;pointer-events:none;'
       + 'font:600 11.5px system-ui,-apple-system,"Segoe UI",sans-serif;font-variant-numeric:tabular-nums;'
       + 'color:' + (night ? '#dddddd' : '#555555') + ';background:' + (night ? 'rgba(40,40,40,.7)' : 'rgba(255,255,255,.75)') + ';');
+    var over = false;
     var tick = function () {
       var ms = Math.max(0, CLOCK.end - Date.now()), done = CLOCK.total > 0 ? 1 - ms / (CLOCK.total * 1000) : 1;
       line.firstChild.style.width = (Math.max(0, Math.min(1, done)) * 100).toFixed(2) + '%';
-      mins.textContent = CLOCK.say.replace('{n}', String(Math.ceil(ms / 60000)));
+      if (!over) { mins.textContent = CLOCK.say.replace('{n}', String(Math.ceil(ms / 60000))); }
       if (ms <= 0 && window.dcQuietTick) { clearInterval(window.dcQuietTick); window.dcQuietTick = null; }
     };
     tick();
+    line.onmouseenter = C ? function () { over = true; mins.textContent = ''; mins.style.display = 'flex'; mins.style.gap = '9px'; for (var q = 0; q < 3; q++) { num(q, mins); } } : null;
+    line.onmouseleave = C ? function () { over = false; mins.style.display = 'block'; tick(); } : null;
     window.dcQuietTick = setInterval(tick, 5000);
   } else {
     drop('dc-quiet-nums');
     line.onmouseenter = line.onmouseleave = null;
     bit(line, F, A[night], 1);
   }
-  // the pill: the three counts on glass, bottom left, opposite the Pips; it takes no clicks
-  if ((MODE === 'pill' || CLOCK) && C) {
-    var pill = el('dc-quiet-pill', 'position:fixed;left:12px;bottom:12px;z-index:2147482999;display:flex;gap:9px;padding:4px 12px;border-radius:999px;'
-      + 'font:12.5px system-ui,-apple-system,"Segoe UI",sans-serif;font-variant-numeric:tabular-nums;pointer-events:none;'
-      + 'background:' + (night ? 'rgba(52,52,52,.55)' : 'rgba(255,255,255,.6)') + ';'
-      + '-webkit-backdrop-filter:blur(10px) saturate(1.4);backdrop-filter:blur(10px) saturate(1.4);'
-      + 'border:1px solid ' + (night ? 'rgba(255,255,255,.14)' : 'rgba(0,0,0,.08)') + ';'
-      + 'box-shadow:inset 0 1px 0 ' + (night ? 'rgba(255,255,255,.08)' : 'rgba(255,255,255,.6)') + ',0 4px 14px rgba(0,0,0,' + (night ? '.3' : '.08') + ');');
-    for (var m = 0; m < 3; m++) { num(m, pill); }
-  } else { drop('dc-quiet-pill'); }
 })(__ARGS__);
 """
 
 CARD_OFF = ("(function(){if(window.dcQuietTick){clearInterval(window.dcQuietTick);window.dcQuietTick=null;}"
             "document.documentElement.style.removeProperty('--dc-quiet-lift');"
-            "['dc-quiet-line','dc-quiet-nums','dc-quiet-pill','dc-quiet-pad','dc-quiet-foot'].forEach(function(i){var e=document.getElementById(i);if(e){e.remove();}});})();")
+            "['dc-quiet-line','dc-quiet-nums','dc-quiet-pad','dc-quiet-foot'].forEach(function(i){var e=document.getElementById(i);if(e){e.remove();}});})();")
 
 
-def card_js(frac, accent=("#2e7d32", "#7cc47f"), counts=None, at=None, mode="pill", names=COUNT_NAMES, clock=None, pad=0):
-    """The card's page: the line across its top, and the pill (decoration: neither sends anything; the
-    pill takes no clicks, the line only a hover). frac None takes them off. counts: (new, learning, to
-    review) left, or None when Anki isn't showing them: then the line is plain and there's no pill.
-    names: the three counts' names, as said here. clock: a Fifteen is running: {end: when its round (or
-    break) ends, in ms since 1970; total: its length in seconds; brk; say: "{n} min left" as said here}:
-    then the line is its clock, and what's left is on the pill whichever home I chose. pad: the height of
-    the answers floating over the page's foot, in px (0: they stand under it, as Anki has them)."""
+def card_js(frac, accent=("#2e7d32", "#7cc47f"), counts=None, at=None, names=COUNT_NAMES, clock=None, pad=0):
+    """The card's page: the line across its top (decoration: it sends nothing, and takes only a hover).
+    frac None takes it off. counts: (new, learning, to review) left, or None when Anki isn't showing
+    them: then the line is plain. names: the three counts' names, as said here. clock: a Fifteen is
+    running: {end: when its round (or break) ends, in ms since 1970; total: its length in seconds; brk;
+    say: "{n} min left" as said here}: then the line is its clock, and what's left is said at its end
+    when I point at it. pad: the height of the answers floating over the page's foot, in px (0: they
+    stand under it, as Anki has them)."""
     if frac is None:
         return CARD_OFF
     counts = [max(0, int(n)) for n in counts[:3]] if counts is not None and len(counts) >= 3 else None
-    args = [float(frac), list(accent), counts, at if at in (0, 1, 2) else None, counts_mode(mode),
+    args = [float(frac), list(accent), counts, at if at in (0, 1, 2) else None,
             [list(c) for c in COUNT_INK], [str(n) for n in names][:3],
             ({"end": int(clock["end"]), "total": float(clock.get("total") or 0), "brk": bool(clock.get("brk")),
               "say": str(clock.get("say") or "{n}")} if clock else None), max(0, int(pad or 0))]
