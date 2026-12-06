@@ -1489,19 +1489,22 @@ class Run:
         for w in inner:
             QApplication.sendEvent(w, _QEvent(_QEvent.Type.Leave))  # the pointer leaves the card for the window's edge
         yield self.r.pause(200)
-        yield self.r.pause(300)  # its slide
+        yield self.r.pause(500)  # the words' step down, and the bar after them
         down = yield has(mw.reviewer.web, "document.documentElement.classList.contains('dc-quiet-out') + '|' + "
-                                          "getComputedStyle(document.getElementById('qa')).paddingTop + '|' + "
-                                          "getComputedStyle(document.documentElement).getPropertyValue('--dc-quiet-top').trim()")
+                                          "Math.round(document.getElementById('qa').getBoundingClientRect().top - "
+                                          "document.body.getBoundingClientRect().top - parseFloat(getComputedStyle(document.body).marginTop || 0)) + '|' + "
+                                          "getComputedStyle(document.documentElement).getPropertyValue('--dc-quiet-top').trim() + '|' + "
+                                          "document.documentElement.classList.contains('dc-quiet-anim')")
+        tall = mw.toolbarWeb.height()
         back = not away() and mw.toolbarWeb.isVisible() and mw.toolbarWeb.pos().y() == 0 \
             and mw.web.geometry() == mw.form.centralwidget.rect() \
-            and down == "true|%dpx|%dpx" % (mw.toolbarWeb.height(), mw.toolbarWeb.height())
+            and str(down).startswith("true|") and str(down).endswith("|%dpx|false" % tall)
         yield from self.snap("55d-quiet-top-bar-out")
         for w in inner:
             QApplication.sendEvent(w, _QEvent(_QEvent.Type.Enter))
         yield self.r.until(lambda: away(), 6, "the top bar to go again")
-        self.check("quiet: the pointer leaving the card brings Anki's bar down over the page, the card's words stepping down under it "
-                   "(the page itself never resized); coming back puts it away (Anki's own way)", back, down)
+        self.check("quiet: the pointer leaving the card brings Anki's bar out over the page, the card's words stepped down from under it "
+                   "by a transform (the page never resized or laid out again); coming back puts it away (Anki's own way)", back, down)
         yield self.r.until(lambda: not mw.toolbarWeb.isVisible(), 3, "the top bar's slide away")
         up = yield has(mw.reviewer.web, "document.documentElement.classList.contains('dc-quiet-out')")
         self.check("quiet: put away, the top bar slides off and the card's words are back at the top",

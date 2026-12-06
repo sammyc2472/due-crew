@@ -1925,9 +1925,10 @@ def test_quiet_review_v3113():
           ".stattxt { display: none" in quiet.BAR_CSS and "dc-quiet-pill" not in quiet._CARD_JS and "line.onmouseenter = C ? function" in quiet._CARD_JS
           and "_Run.done = _done_today()" in flow and "day_cutoff" in flow and "_back(lay, top, last=False)" in flow and "_back(lay, bottom, last=True)" in flow
           and "setMask" not in flow and "for ms in (250, 900):" in flow and "quiet.found(said)" in flow
-          and 'QPropertyAnimation(top, QByteArray(b"pos"), top)' in flow and "maximumHeight" not in flow
+          and "QPropertyAnimation" not in flow and "maximumHeight" not in flow and "QTimer.singleShot(int(SLIDE_MS * BAR_AT), reveal)" in flow
           and "dc-quiet-out" in quiet.top_js(44) and quiet.top_js(44.126, 260).rstrip().endswith("(44.13,260,false);")
           and quiet.top_js(-5, 260, True).rstrip().endswith("(0.0,260,true);") and "dc-quiet-topcss" in quiet.CARD_OFF
+          and "transform:translateY(var(--dc-quiet-top,0px))" in quiet._TOP_JS and "padding" not in quiet._TOP_JS
           and "position" not in quiet._TOP_JS
           and "_on_answers()" in flow and "if colour != _Run.ground" not in flow)
     say = lambda **k: json.dumps(k)  # noqa: E731

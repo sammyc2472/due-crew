@@ -146,18 +146,24 @@ BUBBLE_SHADE = 14  # how far over the bar a Pip's bubble stands: its shadow's re
 BUBBLE_SHADOW = "0 2px 10px rgba(0,0,0,.2)"  # a bubble's shadow on the quiet screen: close, so it ends above the bar
 
 
-# The top bar slides over the card's page (quiet_flow._slide) and the card's own words step down from
-# under it at the same pace: the page is never resized, so nothing stutters. px: how far down (the bar's
-# height in the page's px; 0: it's away). Only while the bar is out is the card's holder touched (its top
-# padding), and the line goes down with it. still: Reduce motion, no easing.
+# The top bar comes out over the card's page (quiet_flow._slide), and the card's own words step down
+# from under it first. They move by a transform alone: the page is never laid out again as they go
+# (a first try moved them by padding, a layout of the whole card at every frame, and it stuttered on a
+# card with a picture). px: how far down (the bar's height in the page's px; 0: back up). The card's
+# holder is touched only while the bar is out or on its way: at rest it has no transform of ours. The
+# line goes with it. still: Reduce motion, no easing.
 _TOP_JS = ("(function(PX,MS,STILL){var r=document.documentElement,s=document.getElementById('dc-quiet-topcss');"
            "if(!s){s=document.createElement('style');s.id='dc-quiet-topcss';document.head.appendChild(s);}"
-           "var e=STILL?'none':MS+'ms cubic-bezier(.215,.61,.355,1)',"
-           "css='#qa{transition:padding-top '+e+';}#dc-quiet-line,#dc-quiet-nums{transition:margin-top '+e+';}'"
-           "+'html.dc-quiet-out #qa{padding-top:var(--dc-quiet-top,0px) !important;}'"
-           "+'html.dc-quiet-out #dc-quiet-line,html.dc-quiet-out #dc-quiet-nums{margin-top:var(--dc-quiet-top,0px);}';"
-           "if(s.textContent!==css){s.textContent=css;void r.offsetHeight;}"
-           "r.style.setProperty('--dc-quiet-top',PX+'px');r.classList.toggle('dc-quiet-out',PX>0);})(%s,%d,%s);")
+           "var e=STILL?'none':'transform '+MS+'ms cubic-bezier(.215,.61,.355,1)',"
+           "css='html.dc-quiet-anim #qa,html.dc-quiet-anim #dc-quiet-line,html.dc-quiet-anim #dc-quiet-nums{transition:'+e+';will-change:transform;}'"
+           "+'html.dc-quiet-out #qa,html.dc-quiet-out #dc-quiet-line,html.dc-quiet-out #dc-quiet-nums{transform:translateY(var(--dc-quiet-top,0px));}';"
+           "if(s.textContent!==css){s.textContent=css;}"
+           "var has=r.classList.contains('dc-quiet-out');"
+           "if(PX>0?(has&&r.style.getPropertyValue('--dc-quiet-top')===PX+'px'):!has){return;}"
+           "r.classList.add('dc-quiet-anim');void r.offsetHeight;"
+           "if(PX>0){r.style.setProperty('--dc-quiet-top',PX+'px');}r.classList.toggle('dc-quiet-out',PX>0);"
+           "clearTimeout(window.dcQuietTopT);window.dcQuietTopT=setTimeout(function(){r.classList.remove('dc-quiet-anim');"
+           "if(!r.classList.contains('dc-quiet-out')){r.style.removeProperty('--dc-quiet-top');}},STILL?0:MS+80);})(%s,%d,%s);")
 
 
 def top_js(px, ms=260, still=False):
@@ -265,7 +271,7 @@ _CARD_JS = r"""
 
 CARD_OFF = ("(function(){if(window.dcQuietTick){clearInterval(window.dcQuietTick);window.dcQuietTick=null;}"
             "['--dc-quiet-lift','--dc-quiet-ground','--dc-quiet-shadow','--dc-quiet-top'].forEach(function(v){document.documentElement.style.removeProperty(v);});"
-            "document.documentElement.classList.remove('dc-quiet-out');"
+            "document.documentElement.classList.remove('dc-quiet-out');document.documentElement.classList.remove('dc-quiet-anim');"
             "['dc-quiet-line','dc-quiet-nums','dc-quiet-pad','dc-quiet-foot','dc-quiet-topcss'].forEach(function(i){var e=document.getElementById(i);if(e){e.remove();}});})();")
 
 

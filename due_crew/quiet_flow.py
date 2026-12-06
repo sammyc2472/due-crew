@@ -20,6 +20,7 @@ class _Run:
     done = 0            # answers given today in this deck (what the line's left end is)
     ground = None       # the card's ground, as the bottom bar last took it
     low = None          # set while the bottom bar floats (out of Anki's layout)
+    slide = 0           # which slide of the top bar is the latest (an earlier one's timers stand down)
     high = None         # set while the top bar floats: it slides over the page, the card's words stepping down
     tall = None         # how tall the floating bar was when the card's page last drew its strip
     watch = None        # the filter that keeps the floating bars in place
@@ -148,23 +149,26 @@ def _top_patch(top):
     kind = type(top)
 
     def hide():
-        kind.hide(top)
         if _Run.on:
             _slide(top, False)
+        else:
+            kind.hide(top)
 
     def show():
         if _Run.on and _Run.low is not None and mw.state == "review" and _on_answers():
             return  # the pointer went to the answers, not for the bar: it stays away
-        kind.show(top)
         if _Run.on:
             _slide(top, True)
         else:
+            kind.show(top)
             _settle(top)
             QWidget.setVisible(top, True)
     top.hide, top.show, top._dc_quiet = hide, show, True
 
 
-SLIDE_MS = 260
+SLIDE_MS = 220   # the card's words stepping down or up
+BAR_AT = 0.6     # how far through that the bar appears: its strip is clear of the card's words by then
+BAR_OUT_MS = 200  # Anki's own putting away of the bar's things, before its strip goes
 
 
 def _tall(top):
@@ -185,70 +189,63 @@ def _still():
 
 
 def _settle(top):
-    """Any slide stopped, the bar its whole height again."""
-    anim, top._dc_anim = getattr(top, "_dc_anim", None), None
-    if anim is not None:
-        try:
-            anim.stop()
-        except Exception:
-            pass
+    """Any slide over, the bar its whole height again."""
+    _Run.slide += 1
     h = _tall(top)
     if h > 0:
         top.setFixedHeight(h)
 
 
 def _page_top(px):
-    """The card's words step down from under the bar (px of the window; 0: back up), at the bar's own pace."""
+    """The card's words step down from under the bar (px of the window; 0: back up)."""
     web = getattr(getattr(mw, "reviewer", None), "web", None)
     if web is not None and mw.state == "review":
         web.eval(quiet.top_js(px / float(web.zoomFactor() or 1), SLIDE_MS, _still()))
 
 
 def _slide(top, out):
-    """The top bar comes down over the card's page, or goes back up, sliding (at once with Reduce motion),
-    and the card's words step down or up with it (_page_top). The bar is only moved and the page only told:
-    neither is resized as it goes, which is what stuttered when the bar's room was taken and given frame by
-    frame."""
-    from aqt.qt import QByteArray, QEasingCurve, QPoint, QPropertyAnimation, QWidget
+    """The top bar comes out over the card's page, or goes. Nothing is moved or resized as it does (a
+    widget moved frame by frame, and a page laid out again at each, both stuttered): out, the card's
+    words step down by a transform (_page_top), and once they're clear the bar is simply there, its
+    things sliding in by Anki's own page; going, Anki's page puts its things away, then the bar is gone
+    and the words step back up. At once with Reduce motion. A later call takes over from an earlier one."""
+    from aqt.qt import QTimer, QWidget
+    kind = type(top)
     h, host = _tall(top), _host()
-    old, top._dc_anim = getattr(top, "_dc_anim", None), None
-    if old is not None:
-        old.stop()
+    _Run.slide += 1
+    n = _Run.slide
     if h <= 0 or host is None or _Run.high is None:
+        (kind.show if out else kind.hide)(top)
         QWidget.setVisible(top, out)  # (in Anki's layout still: its room goes and comes with it)
         return
     top.setFixedHeight(h)
-    if out:
-        if not top.isVisible():
-            top.setGeometry(0, -h, host.width(), h)
-            QWidget.setVisible(top, True)
+
+    def reveal():
+        if n != _Run.slide:
+            return
+        top.setGeometry(0, 0, host.width(), h)
+        QWidget.setVisible(top, True)
         top.raise_()
-    elif not top.isVisible():
+        kind.show(top)  # Anki's own: its things slide in
+
+    def gone():
+        if n != _Run.slide:
+            return
+        QWidget.setVisible(top, False)
         _page_top(0)
-        return
-    end = QPoint(0, 0 if out else -h)
-    _page_top(h if out else 0)
-
-    def done():
-        if not out:
-            QWidget.setVisible(top, False)
-    if _still():
-        top.move(end)
-        done()
-        return
-    anim = QPropertyAnimation(top, QByteArray(b"pos"), top)
-    anim.setDuration(SLIDE_MS)
-    anim.setEasingCurve(QEasingCurve.Type.OutCubic)
-    anim.setStartValue(top.pos())
-    anim.setEndValue(end)
-
-    def finished():
-        if getattr(top, "_dc_anim", None) is anim:
-            top._dc_anim = None
-            done()
-    anim.finished.connect(finished)
-    top._dc_anim = anim
-    anim.start()
+    if out:
+        top.hidden = False  # (Anki's own word for it, at once: its timers read it)
+        _page_top(h)
+        if _still() or top.isVisible():
+            reveal()
+        else:
+            QTimer.singleShot(int(SLIDE_MS * BAR_AT), reveal)
+    else:
+        kind.hide(top)  # Anki's own: its things slide away (and its word for it is set)
+        if _still() or not top.isVisible():
+            gone()
+        else:
+            QTimer.singleShot(BAR_OUT_MS, gone)
 
 
 def _on_answers():
@@ -307,7 +304,7 @@ def _float():
             top.setGeometry(0, 0, host.width(), top.height())  # out as the review begins: over the page, its words below
             top.raise_()
             _page_top(top.height())
-    elif getattr(top, "hidden", False) and top.isVisible() and getattr(top, "_dc_anim", None) is None:
+    elif getattr(top, "hidden", False) and top.isVisible():
         top.hide()
     want = _low_wanted()
     if want and _Run.low is None and lay.indexOf(bottom) >= 0:
