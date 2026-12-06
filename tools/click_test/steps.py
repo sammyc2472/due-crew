@@ -1405,6 +1405,14 @@ class Run:
                    and foot == "rgb(209, 207, 206)|true|%d|true|50" % low.height(),
                    {"web": mw.web.geometry(), "low": low.geometry(), "lift": lift, "foot": foot})
         yield from self.snap("54-quiet-question")
+        probe.step = "quiet: a card at rest"
+        from . import cpu
+        yield self.r.pause(3000)  # the card's settled: its colour asked again, the bar's slide done
+        c0 = cpu.sample()
+        yield self.r.pause(12000)
+        used = cpu.percent(c0, cpu.sample())
+        self.check(f"quiet: a card left alone on the quiet screen uses at most {CPU_REST_MAX:g}% of one core "
+                   "(nothing of ours runs on a clock there)", used["total"] <= CPU_REST_MAX, used)
         probe.step = "quiet: Anki's own buttons still answer"
         cid = mw.reviewer.card.id
         yield self.js("(function(){var b=document.getElementById('ansbut');if(b){b.click();return 1}return 0})()", bottom)
