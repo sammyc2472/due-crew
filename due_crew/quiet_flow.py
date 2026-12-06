@@ -303,6 +303,7 @@ def _place():
             if _Run.on and h != _Run.tall:
                 _Run.tall = h
                 _redraw_card()  # the strip under it is as tall as it is
+            _ask_ground()  # and a picture behind it is set by where it stands
         bottom.raise_()
     except Exception:
         oops()
@@ -343,9 +344,37 @@ def _pad():
     return int(bottom.height()) if _Run.low is not None and bottom is not None else 0
 
 
+def _ask_ground():
+    """The card's own ground (its colour, and its picture if one stays put behind it), asked of its page
+    and handed to the bar. Said again at every card: Anki loads the bar's page afresh after an edit or an
+    undo, and it must never stand on Anki's own ground once it floats over the card."""
+    try:
+        if not _Run.on or mw.state != "review":
+            return
+        bar, page = _bottom(), getattr(mw.reviewer, "web", None)
+        if bar is None or page is None:
+            return
+
+        def ground(said):
+            if _Run.on:
+                try:
+                    colour, picture = quiet.found(said)
+                    _Run.ground = colour
+                    at = None
+                    if picture and _Run.low is not None:  # floating over the page: its picture runs through
+                        zb = float(bar.zoomFactor() or 1)
+                        at = (bar.x() / zb, bar.y() / zb, float(page.zoomFactor() or 1) / zb)
+                    bar.eval(quiet.ground_js(colour, picture, at))
+                except Exception:
+                    pass
+        page.evalWithCallback(quiet.GROUND_FIND, ground)
+    except Exception:
+        oops()
+
+
 def _draw():
     """The quiet look, as things stand (run at every question and answer: each part is put once)."""
-    bottom, web = _bottom(), getattr(mw.reviewer, "web", None)
+    bottom = _bottom()
     _patch()
     if not _Run.on:
         _Run.on = True
@@ -353,30 +382,11 @@ def _draw():
     _float()
     if bottom is not None:
         bottom.eval(quiet.bar_js(True, _accent()))
-    if web is not None and bottom is not None:
-        # the card's own ground under the answers (asked of its page)
-        # (said again at every card: Anki loads the bar's page afresh after an edit or an undo, and it must
-        # never stand on Anki's own ground once it floats over the card)
-        def ground(colour, bar=bottom):
-            if _Run.on:
-                _Run.ground = colour
-                try:
-                    bar.eval(quiet.ground_js(colour))
-                except Exception:
-                    pass
-        ask = quiet.GROUND_FIND
-        web.evalWithCallback(ask, ground)
-
-        # and again once the card has settled: Anki puts the card's class on its page a moment after the
-        # question is asked for, and the first card's colour isn't there to read till then
-        def again(page=web):
-            try:
-                if _Run.on and mw.state == "review":
-                    page.evalWithCallback(ask, ground)
-            except Exception:
-                pass
-        for ms in (250, 900):
-            mw.progress.single_shot(ms, again, False)
+    _ask_ground()
+    # and again once the card has settled: Anki puts the card's class on its page a moment after the
+    # question is asked for, and the first card's colour isn't there to read till then
+    for ms in (250, 900):
+        mw.progress.single_shot(ms, _ask_ground, False)
     _redraw_card()
 
 

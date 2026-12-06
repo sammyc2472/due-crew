@@ -1909,7 +1909,7 @@ def test_quiet_review_v3113():
           quiet.bar_width(839) is None and quiet.bar_width(840) == 440 and quiet.bar_width(1000) == 600 and quiet.bar_width(3000) == 2600
           and "dc-quiet-foot" in quiet._CARD_JS and "background-color:var(--dc-quiet-ground" in quiet._CARD_JS
           and "__FIND__" not in quiet.card_js(0.5, pad=52) and "document.documentElement,document.getElementById('qa')" in quiet.GROUND_FIND
-          and "pycmd" not in quiet.GROUND_FIND and "ask = quiet.GROUND_FIND" in open(os.path.join(REPO, "due_crew", "quiet_flow.py")).read() and "dc-quiet-foot" in quiet.CARD_OFF
+          and "pycmd" not in quiet.GROUND_FIND and "page.evalWithCallback(quiet.GROUND_FIND, ground)" in open(os.path.join(REPO, "due_crew", "quiet_flow.py")).read() and "dc-quiet-foot" in quiet.CARD_OFF
           and quiet.card_js(0.5, pad=52).rstrip().endswith("null, 52);") and "--dc-quiet-lift" in quiet._CARD_JS
           and "dc-quiet-pad" in quiet.CARD_OFF and "--dc-quiet-lift" in quiet.CARD_OFF
           and "var(--dc-quiet-lift, 0px)" in open(os.path.join(REPO, "due_crew", "cards.py")).read())
@@ -1918,12 +1918,26 @@ def test_quiet_review_v3113():
           "and the line's left end is today's answers in this deck, not this sitting's",
           ".stattxt { display: none" in quiet.BAR_CSS and "dc-quiet-pill" not in quiet._CARD_JS and "line.onmouseenter = C ? function" in quiet._CARD_JS
           and "_Run.done = _done_today()" in flow and "day_cutoff" in flow and "_back(lay, top, last=False)" in flow and "_back(lay, bottom, last=True)" in flow
-          and "setMask" not in flow and "for ms in (250, 900):" in flow
+          and "setMask" not in flow and "for ms in (250, 900):" in flow and "quiet.found(said)" in flow
           and "_on_answers()" in flow and "if colour != _Run.ground" not in flow)
-    good = quiet.ground_js("rgb(255, 255, 255)")
+    say = lambda **k: json.dumps(k)  # noqa: E731
     check("quiet: the bar takes the card's ground only when it's a colour the page computed",
-          "rgb(255, 255, 255)" in good and all('""' in quiet.ground_js(bad) for bad in
-                                              ("red;} body{display:none", "url(x)", None, 5, "rgba(0, 0, 0, 0)", "rgb(1,2,3);x")))
+          quiet.found(say(c="rgb(255, 255, 255)", bg="", w=900, h=700)) == ("rgb(255, 255, 255)", None)
+          and "rgb(255, 255, 255)" in quiet.ground_js("rgb(255, 255, 255)")
+          and all(quiet.found(say(c=bad))[0] == "" for bad in ("red;} body{display:none", "url(x)", None, 5, "rgba(0, 0, 0, 0)", "rgb(1,2,3);x"))
+          and quiet.found("not json") == ("", None) and quiet.found(None) == ("", None))
+    pic = 'rgb(1, 2, 3) url("http://127.0.0.1:1/bg.jpg") no-repeat fixed 50% 50% / cover padding-box border-box'
+    colour, picture = quiet.found(say(c="rgb(1, 2, 3)", bg=pic, w=1200, h=800))
+    drawn = quiet.ground_js(colour, picture, (200, 740, 1.5))
+    check("quiet: a picture that stays put behind the card runs through the bar (a box the page's size, set where the page "
+          "stands behind it); one that scrolls, an odd one, or a bar under the card: the solid colour",
+          picture == {"bg": pic, "w": 1200.0, "h": 800.0} and '"x": 200.0' in drawn and '"y": 740.0' in drawn and '"k": 1.5' in drawn
+          and "dc-quiet-bg" in drawn and "backgroundAttachment='scroll'" in drawn
+          and quiet.ground_js(colour, picture, None).rstrip().endswith("(null);") and quiet.ground_js(colour).rstrip().endswith("(null);")
+          and quiet.found(say(c="rgb(1, 2, 3)", bg=pic.replace("fixed", "scroll"), w=1200, h=800))[1] is None
+          and quiet.found(say(c="rgb(1, 2, 3)", bg=pic + ";} x{", w=1200, h=800))[1] is None
+          and quiet.found(say(c="rgb(1, 2, 3)", bg=pic, w="x", h=800))[1] is None
+          and "/fixed/.test(s.backgroundAttachment)" in quiet.GROUND_FIND and "dc-quiet-bg" in quiet.bar_js(False))
     keys = [s if isinstance(s, str) else s[0] for s in settings_model.SWITCHES]
     check("quiet: two switches of a person's own, each off till asked for; where the counts go shows once Quiet review is on",
           all(k in keys and k in account.ACCOUNT_KEYS for k in ("quiet",)) and "quiet_counts" not in account.ACCOUNT_KEYS

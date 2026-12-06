@@ -1294,6 +1294,28 @@ class Run:
         card_bg = yield has(mw.reviewer.web, "getComputedStyle(document.body).backgroundColor")
         self.check("quiet: the answers stand on the card's own ground", grounds == card_bg, {"bar": grounds, "card": card_bg})
         yield from self.snap("55-quiet-answer")
+        probe.step = "quiet: a picture behind the card"
+        yield self.js("document.body.style.background='linear-gradient(90deg, rgb(200, 60, 60), rgb(60, 60, 200)) fixed';1", web)
+        yield self.r.do(quiet_flow.apply)
+        yield self.r.pause(400)
+        pic = json.loads((yield has(bottom, "(function(){var d=document.getElementById('dc-quiet-bg');if(!d){return '{}'}var r=d.getBoundingClientRect(),"
+                                            "s=getComputedStyle(d);return JSON.stringify({x:Math.round(r.left),y:Math.round(r.top),w:Math.round(r.width),"
+                                            "h:Math.round(r.height),img:s.backgroundImage.indexOf('linear-gradient')===0,att:s.backgroundAttachment,"
+                                            "outer:getComputedStyle(document.getElementById('outer')).backgroundColor})})()")) or "{}")
+        strip = yield has(web, "(function(){var s=getComputedStyle(document.getElementById('dc-quiet-foot'));"
+                               "return (s.backgroundImage.indexOf('linear-gradient')===0)+'|'+s.backgroundAttachment})()")
+        self.check("quiet: a picture that stays put behind the card runs through the bar: the page's strip shows it, and the bar's own copy "
+                   "is a box the page's size set where the page stands behind it",
+                   pic.get("img") and pic.get("att") == "scroll" and (pic.get("x"), pic.get("y")) == (-low.x(), -low.y())
+                   and (pic.get("w"), pic.get("h")) == (mw.web.width(), mw.web.height()) and pic.get("outer") == "rgba(0, 0, 0, 0)"
+                   and strip == "true|fixed", {"bar": pic, "strip": strip, "low": low.geometry()})
+        yield from self.snap("55a-quiet-picture")
+        yield self.js("document.body.style.removeProperty('background');1", web)
+        yield self.r.do(quiet_flow.apply)
+        yield self.r.pause(400)
+        solid = yield has(bottom, "!document.getElementById('dc-quiet-bg')")
+        strip = yield has(web, "getComputedStyle(document.getElementById('dc-quiet-foot')).backgroundImage")
+        self.check("quiet: the picture gone, the bar and its strip are the card's solid colour again", solid and strip == "none", {"strip": strip})
         left0 = sum(int(n) for n in anki())
         yield self.js("(function(){var b=document.querySelector('button[data-ease=\"3\"]');if(b){b.click();return 1}return 0})()", bottom)
         yield self.r.until(lambda: mw.state != "review" or (mw.reviewer.card and mw.reviewer.card.id != cid and mw.reviewer.state == "question"),
