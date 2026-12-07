@@ -327,6 +327,14 @@ JS = r"""
   function deckw() {
     var b = el('due-crew'), w = b ? Math.round(b.getBoundingClientRect().width) : 0;
     if (w > 200) { document.documentElement.style.setProperty('--dc-bg-deckw', w + 'px'); }
+    // and in the board's own colours (its Theme can differ from Anki's): its ground, ink, muted ink and line
+    if (b) {
+      var cs = getComputedStyle(b);
+      [['bg', 'card'], ['ink', 'ink'], ['muted', 'mute'], ['line', 'line']].forEach(function (p) {
+        var v = cs.getPropertyValue('--dc-' + p[0]).trim();
+        if (v) { document.documentElement.style.setProperty('--dc-bg-' + p[1], v); }
+      });
+    }
   }
   window.addEventListener('resize', function () { if (el('dc-bg')) { deckw(); } });
   window.dcBackdrop = {
@@ -368,18 +376,18 @@ JS = r"""
         // isn't the odd one out above the board; the line under it reads on the picture
         var T = 'html.dc-bg-on center > table[cellpadding="3"]';
         css += 'html.dc-bg-on body{background:transparent !important;}' +
-          T + '{background:' + cardc + ' !important;border:1px solid ' + edge + ' !important;border-radius:12px !important;padding:12px 14px 12px !important;' +
+          T + '{background:var(--dc-bg-card,' + cardc + ') !important;color:var(--dc-bg-ink,' + ink + ');border:1px solid var(--dc-bg-line,' + edge + ') !important;border-radius:12px !important;padding:12px 14px 12px !important;' +
           'box-shadow:0px 2px 1px -1px rgba(20,20,20,.12),0px 1px 1px 0px rgba(20,20,20,.06),0px 1px 3px 0px rgba(20,20,20,.04) !important;' +
           'width:var(--dc-bg-deckw, 640px);max-width:calc(100vw - 32px);box-sizing:border-box;border-collapse:separate;border-spacing:0;' +
           'font-family:' + FONT + ';font-size:14px;line-height:1.35;text-align:left;font-variant-numeric:tabular-nums;}' +
-          T + ' th{font-size:12px;font-weight:600;color:' + mute + ';border-bottom:1px solid ' + edge + ';padding:2px 10px 8px;}' +
+          T + ' th{font-size:12px;font-weight:600;color:var(--dc-bg-mute,' + mute + ');border-bottom:1px solid var(--dc-bg-line,' + edge + ');padding:2px 10px 8px;}' +
           T + ' th.count,' + T + ' td:not(.decktd):not(.opts){text-align:right;width:62px;min-width:62px;}' +
           T + ' tr.top-level-drag-row td{padding:0 !important;height:6px;line-height:6px;font-size:1px;}' +
           T + ' tr.deck td{padding:7px 10px !important;border:0 !important;}' +
           T + ' td.decktd{width:100%;max-width:none;}' +
           T + ' .current td,' + T + ' tr.deck:hover td{background:' + tint + ' !important;}' +
-          T + ' a.deck{font-weight:600;}' +
-          'html.dc-bg-on #studiedToday{display:inline-block;background:' + cardc + ';border:1px solid ' + edge + ';border-radius:999px;padding:5px 14px;margin:14px 0 6px;' +
+          T + ' a.deck{font-weight:600;color:var(--dc-bg-ink,' + ink + ');}' +
+          'html.dc-bg-on #studiedToday{display:inline-block;background:var(--dc-bg-card,' + cardc + ');border:1px solid var(--dc-bg-line,' + edge + ');border-radius:999px;padding:5px 14px;margin:14px 0 6px;' +
           'font:500 12.5px/1.3 ' + FONT + ';color:' + mute + ';box-shadow:0 1px 2px rgba(0,0,0,.08);}';
         if (V.kind === 'over') {
           // Overview: the deck's name, its counts and Study Now as one card of the board's

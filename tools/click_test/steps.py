@@ -1738,6 +1738,9 @@ class Run:
         self.shot("71b-look-window-foot")
         yield self.js("document.querySelector('#dc-look-pop .lk-btn.main').click()")
         yield self.r.pause(400)
+        same = yield self.js("(function(){var t=document.querySelector('center > table[cellpadding=\"3\"]'),b=document.getElementById('due-crew');"
+                             "var f=b.querySelector('.dc-frame, .du, .dc-sheet')||b;return [getComputedStyle(t).backgroundColor, getComputedStyle(b).getPropertyValue('--dc-bg').trim()];})()")
+        self.check("backdrop: the deck list's ground is the board's own", bool(same) and same[0] in ("rgb(255, 255, 255)",) or bool(same) and same[1] not in ("#ffffff", "#fff"), str(same))
         self.shot("72-decks-sky")
         probe.step = "backdrop: one picture"
         ok, said = True, []
