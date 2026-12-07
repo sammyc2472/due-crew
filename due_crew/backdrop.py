@@ -216,6 +216,12 @@ JS = r"""
     clearTimeout(timer);
     if (ms > 0) { timer = setTimeout(function () { all.forEach(function (a) { try { a.pause(); } catch (x) { /* gone */ } }); }, ms); }
   }
+  // Anki's deck list as wide as the board under it (whatever width the board has here)
+  function deckw() {
+    var b = el('due-crew'), w = b ? Math.round(b.getBoundingClientRect().width) : 0;
+    if (w > 200) { document.documentElement.style.setProperty('--dc-bg-deckw', w + 'px'); }
+  }
+  window.addEventListener('resize', function () { if (el('dc-bg')) { deckw(); } });
   window.dcBackdrop = {
     at: place, go: go,
     wide: function (share) { document.documentElement.style.setProperty('--dc-bg-w', share); },
@@ -249,12 +255,17 @@ JS = r"""
         // isn't the odd one out above the board; the line under it reads on the picture
         var T = 'html.dc-bg-on center > table[cellpadding="3"]';
         css += 'html.dc-bg-on body{background:transparent !important;}' +
-          T + '{background:' + cardc + ' !important;border:0 !important;border-radius:14px !important;padding:12px 16px 14px !important;box-shadow:' + lift + ' !important;' +
-          'font-family:' + FONT + ';font-size:14px;text-align:left;}' +
-          T + ' th{font-size:12px;font-weight:600;color:' + mute + ';border-bottom:1px solid ' + edge + ';padding:2px 12px 8px;}' +
-          T + ' tr.deck td{padding:6px 12px !important;border:0 !important;}' +
+          T + '{background:' + cardc + ' !important;border:1px solid ' + edge + ' !important;border-radius:12px !important;padding:12px 14px 12px !important;' +
+          'box-shadow:0px 2px 1px -1px rgba(20,20,20,.12),0px 1px 1px 0px rgba(20,20,20,.06),0px 1px 3px 0px rgba(20,20,20,.04) !important;' +
+          'width:var(--dc-bg-deckw, 640px);max-width:calc(100vw - 32px);box-sizing:border-box;border-collapse:separate;border-spacing:0;' +
+          'font-family:' + FONT + ';font-size:14px;line-height:1.35;text-align:left;font-variant-numeric:tabular-nums;}' +
+          T + ' th{font-size:12px;font-weight:600;color:' + mute + ';border-bottom:1px solid ' + edge + ';padding:2px 10px 8px;}' +
+          T + ' th.count,' + T + ' td:not(.decktd):not(.opts){text-align:right;width:62px;min-width:62px;}' +
+          T + ' tr.top-level-drag-row td{padding:0 !important;height:6px;line-height:6px;font-size:1px;}' +
+          T + ' tr.deck td{padding:7px 10px !important;border:0 !important;}' +
+          T + ' td.decktd{width:100%;max-width:none;}' +
           T + ' .current td,' + T + ' tr.deck:hover td{background:' + tint + ' !important;}' +
-          T + ' a.deck{font-weight:550;}' +
+          T + ' a.deck{font-weight:600;}' +
           'html.dc-bg-on #studiedToday{font-family:' + FONT + ';font-size:13px;text-shadow:0 0 6px ' + halo + ',0 0 12px ' + halo + ';}' +
           'html.dc-bg-on .overview,html.dc-bg-on #overview{text-shadow:0 0 6px ' + halo + ';}';
       }
@@ -270,6 +281,7 @@ JS = r"""
       document.documentElement.classList.add('dc-bg-on');
       if (V.kind === 'card') { document.documentElement.classList.add(V.card === 'plain' ? 'dc-bg-plain' : 'dc-bg-sheet'); }
       if (V.wide) { window.dcBackdrop.wide(V.wide); }
+      if (V.kind === 'deck') { [0, 300, 1200].forEach(function (ms) { setTimeout(deckw, ms); }); }
       place(box || [0, 0, window.innerWidth, window.innerHeight]);
       if (V.layers && V.layers.length) { go(played || 0, live || 0); }
     }
