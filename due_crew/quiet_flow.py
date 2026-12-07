@@ -328,6 +328,19 @@ def _zone():
     return _Run.zone
 
 
+def _put_away(bottom):
+    """The answers' bar goes out of sight (Hidden). The key goes to the card first: a hidden bar that holds
+    it (an answer was last given by a click) would take every key after and answer none."""
+    from aqt.qt import QApplication, QWidget
+    try:
+        f = QApplication.focusWidget()
+        if f is not None and (f is bottom or bottom.isAncestorOf(f)):
+            mw.web.setFocus()
+    except Exception:
+        oops()
+    QWidget.setVisible(bottom, False)
+
+
 def _peek(out):
     """Hidden answers come out (the pointer reached the foot) or go (it left them)."""
     from aqt.qt import QCursor, QTimer, QWidget
@@ -351,7 +364,7 @@ def _peek(out):
             QTimer.singleShot(TUCK_MS, check)  # still there: looked at again
             return
         _Run.peek = False
-        QWidget.setVisible(bottom, False)
+        _put_away(bottom)
     QTimer.singleShot(TUCK_MS, check)
 
 
@@ -423,7 +436,7 @@ def _place():
                 if _Run.peek:
                     bottom.raise_()
                 elif bottom.isVisible():
-                    QWidget.setVisible(bottom, False)
+                    _put_away(bottom)
             else:
                 if _Run.zone is not None:
                     _Run.zone.hide()

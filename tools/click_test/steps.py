@@ -1592,6 +1592,7 @@ class Run:
         grey = yield ink()
         self.check("quiet: Plain takes the answers' colours off (one ink)", red != grey and "220, 38, 38" in str(red) and "220, 38, 38" not in str(grey),
                    {"colour": red, "plain": grey})
+        yield self.r.do(lambda: mw.bottomWeb.setFocus())  # as after an answer given by a click: the bar holds the key
         c = app.cfg()
         c["quiet_answers"] = "hidden"
         app.save_cfg(c)
@@ -1605,6 +1606,8 @@ class Run:
                    and zone.geometry().bottom() == host.rect().bottom() and zone.height() == quiet_flow.ZONE
                    and zone.x() == low.x() and zone.width() == low.width(), {"low": low.isVisible(), "page": hid})
         yield from self.snap("55e-quiet-hidden")
+        self.check("quiet: Hidden: the key is never left with the bar that went (an answer by a click, then hidden, still answers by key)",
+                   not (QApplication.focusWidget() is not None and (QApplication.focusWidget() is low or low.isAncestorOf(QApplication.focusWidget()))))
         cid = mw.reviewer.card.id
         _QTest.keyClick(mw, _Qt.Key.Key_3)
         yield self.r.until(lambda: mw.reviewer.card is not None and mw.reviewer.card.id != cid and mw.reviewer.state == "question", 10,
