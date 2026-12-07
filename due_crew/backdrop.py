@@ -17,7 +17,7 @@ from urllib.parse import quote as _quote
 from .words import t
 
 CARD = ("sheet", "plain")  # the card on its own colour, or its words straight on the picture
-LIVE_MS = 10000  # a moving scene moves this long after a card or a screen, then rests
+LIVE_MS = 12 * 3600 * 1000  # a moving scene moves while Anki is the app in front (backdrop_flow.rest stops it when it isn't)
 PHOTO_TYPES = ("jpg", "jpeg", "png", "webp")
 PHOTO_MAX = 40 * 1024 * 1024
 
@@ -342,18 +342,36 @@ JS = r"""
     var v = [m[1], m[2], m[3]].map(function (x) { x = parseFloat(x) / 255; return x <= 0.03928 ? x / 12.92 : Math.pow((x + 0.055) / 1.055, 2.4); });
     return 0.2126 * v[0] + 0.7152 * v[1] + 0.0722 * v[2];
   }
+  var TIMERS = '[class*="timer" i],[id*="timer" i],[class*="countdown" i],[id*="countdown" i],#s2';
   function hush() {
     if (!document.documentElement.classList.contains('dc-bg-plain') || !document.body) { return; }
+    var night = /night/i.test(document.body.className + ' ' + document.documentElement.className);
     var bg = lum(getComputedStyle(document.body).backgroundColor);
-    if (bg === null) { return; }
-    [].forEach.call(document.querySelectorAll('#qa [class*="timer" i], #qa [id*="timer" i], #qa #s2'), function (e) {
-      var c = lum(getComputedStyle(e).color);
-      if (c !== null && (Math.max(c, bg) + 0.05) / (Math.min(c, bg) + 0.05) < 1.6) { e.style.visibility = 'hidden'; }
+    if (bg === null) { bg = night ? 0.02 : 1; }  // no ground of its own: Anki's page
+    function unseen(e) {
+      var col = getComputedStyle(e).color, c = lum(col);
+      return c === null ? /rgba?\(/.test(col) : (Math.max(c, bg) + 0.05) / (Math.min(c, bg) + 0.05) < 1.6;  // see-through ink, or ink in the ground's colour
+    }
+    var q = document.getElementById('qa');
+    if (!q) { return; }
+    var seen = [].slice.call(q.querySelectorAll(TIMERS));
+    // and anything that reads as a clock (0:08), whatever its note type calls it
+    [].forEach.call(q.querySelectorAll('span,div,p,b,i,small'), function (e) {
+      if (!e.children.length && /^\s*\d{1,2}:\d{2}\s*$/.test(e.textContent || '') && seen.indexOf(e) < 0) { seen.push(e); }
     });
+    seen.forEach(function (e) { if (e.style.visibility !== 'hidden' && unseen(e)) { e.style.setProperty('visibility', 'hidden', 'important'); e.style.textShadow = 'none'; } });
+  }
+  // a card's script draws its timer after the card, and again as it ticks: looked at again whenever the card changes
+  var hushing = 0;
+  function watch() {
+    var q = document.getElementById('qa');
+    if (!q || q._dcHush || typeof MutationObserver === 'undefined') { return; }
+    q._dcHush = 1;
+    new MutationObserver(function () { if (!hushing) { hushing = setTimeout(function () { hushing = 0; hush(); }, 60); } }).observe(q, { childList: true, subtree: true, characterData: true });
   }
   window.dcBackdrop = {
     at: place, go: go,
-    hush: function () { hush(); setTimeout(hush, 350); },
+    hush: function () { hush(); watch(); setTimeout(hush, 350); },
     wide: function (share) { document.documentElement.style.setProperty('--dc-bg-w', share); },
     set: function (V, box, played, live) {
       drop();
@@ -370,7 +388,9 @@ JS = r"""
         // Anki's bars go clear, and the top bar's tabs are one pill in the board's look (Anki's slabs read as cut off on a picture)
         css += 'html.dc-bg-on body,html.dc-bg-on #outer,html.dc-bg-on #header,html.dc-bg-on .header{background:transparent !important;border-color:transparent !important;box-shadow:none !important;}' +
           'html.dc-bg-on body{text-shadow:0 0 6px ' + halo + ';}' +
-          'html.dc-bg-on .toolbar{background:' + cardc + ' !important;border:1px solid ' + edge + ' !important;border-radius:999px !important;padding:2px 5px !important;margin:4px 0 0 !important;' +
+          // the tabs' pill in the bar's middle, where Due Crew's chips are (one line)
+          'html.dc-bg-on .header{align-items:center !important;height:100vh;}' +
+          'html.dc-bg-on .toolbar{background:' + cardc + ' !important;border:1px solid ' + edge + ' !important;border-radius:999px !important;padding:2px 5px !important;margin:0 !important;' +
           'box-shadow:0 1px 2px rgba(0,0,0,.10),0 2px 8px rgba(0,0,0,.08) !important;text-shadow:none;display:inline-flex;align-items:center;gap:1px;}' +
           'html.dc-bg-on .toolbar .hitem{background:transparent !important;border:0 !important;border-radius:999px !important;box-shadow:none !important;padding:4px 12px !important;margin:0 !important;' +
           'font:650 13px/1.3 ' + FONT + ';}' +
@@ -463,18 +483,43 @@ def clock(played, since, until, now):
     return played + max(0, int((min(now, until) - since) * 1000))
 
 
-# The Look button, bottom left in the Decks and Overview bars (Anki's own button look, like its neighbours).
-def button_html(accent="#2e7d32", night=False):
-    """In Due Crew's look (the Fifteen chip's pill, the accent's ink), so it reads as ours among Anki's buttons."""
+# Due Crew's chips in a bottom bar, on the line of Anki's own buttons: Look (bottom left, Decks and Overview) and
+# the dance floor's folded chip (bottom right, Decks). In Due Crew's pill, the accent's ink.
+def _chip_css(accent, night, side):
     ground, edge = ("#2c2c2e", "rgba(255,255,255,.16)") if night else ("#ffffff", "rgba(0,0,0,.10)")
-    css = ("position:fixed;left:12px;bottom:9px;z-index:5;-webkit-appearance:none;appearance:none;margin:0;display:inline-flex;align-items:center;gap:7px;"
-           "height:28px;padding:0 13px 0 9px;border-radius:14px;border:1px solid %s;background:%s;color:%s;"
-           "font:650 13px/1 -apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;letter-spacing:0;text-shadow:none;"
-           "box-shadow:0 1px 2px rgba(0,0,0,.10),0 2px 8px rgba(0,0,0,.08);cursor:pointer;min-width:0;" % (edge, ground, accent))
+    return ("position:fixed;%s:12px;bottom:9px;z-index:5;-webkit-appearance:none;appearance:none;margin:0;display:inline-flex;align-items:center;gap:7px;"
+            "height:28px;box-sizing:border-box;border-radius:14px;border:1px solid %s;background:%s;color:%s;--dc-accent:%s;"
+            "font:650 13px/1 -apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;letter-spacing:0;text-shadow:none;"
+            "box-shadow:0 1px 2px rgba(0,0,0,.10),0 2px 8px rgba(0,0,0,.08);cursor:pointer;min-width:0;" % (side, edge, ground, accent, accent))
+
+
+def button_html(accent="#2e7d32", night=False):
     swatch = ("<span aria-hidden='true' style='width:14px;height:14px;border-radius:4px;flex:none;"
               "background:linear-gradient(160deg,%s 0 46%%,rgba(255,255,255,.75) 46%% 54%%,%s 54%%);opacity:.9;'></span>" % (accent, accent))
-    return ('<button id="dc-look" title="%s" onclick="pycmd(\'duecrew:lookopen\');return false;" style="%s">%s%s</button>'
-            % (t("Background and more"), css, swatch, t("Look")))
+    return ('<button id="dc-look" class="dc-chip" title="%s" onclick="pycmd(\'duecrew:lookopen\');return false;" style="%spadding:0 13px 0 9px;">%s%s</button>'
+            % (t("Background and more"), _chip_css(accent, night, "left"), swatch, t("Look")))
+
+
+def song_html(record, n, fresh, accent="#2e7d32", night=False):
+    """The folded dance floor's chip, in the Decks bar. record: its picture (board.DANCE_RECORD)."""
+    ink = "#f2f2f7" if night else "#1c1c1e"
+    said = t("Open the dance floor")
+    return ('<button id="dc-song" class="dc-chip" title="%s" aria-label="%s" onclick="pycmd(\'duecrew:dancechip\');return false;" style="%spadding:0 11px 0 3px;color:%s;">'
+            '<span style="width:22px;height:22px;display:block;flex:none;">%s</span><span>&#9834;%s</span>%s</button>'
+            % (said, said, _chip_css(accent, night, "right"), ink, record, " %d" % n if n else "", '<b style="color:#d99a00">&#9733;</b>' if fresh else ""))
+
+
+# on Anki's buttons' line, whatever height the bar gives them; again when the bar changes size
+LINE_JS = ("(function(){function line(){var b=document.querySelector('#outer button:not(.dc-chip)');if(!b){return;}var r=b.getBoundingClientRect();"
+           "if(!r.height){return;}[].forEach.call(document.querySelectorAll('.dc-chip'),function(e){e.style.height=Math.round(r.height)+'px';"
+           "e.style.borderRadius=Math.round(r.height/2)+'px';e.style.top=Math.round(r.top)+'px';e.style.bottom='auto';});}"
+           "window.dcChipLine=line;line();setTimeout(line,200);setTimeout(line,900);if(!window.dcChipHeard){window.dcChipHeard=1;window.addEventListener('resize',function(){window.dcChipLine();});}})();")
+
+
+def song_js(html):
+    """The Decks bar's song chip as it is now (None: none)."""
+    return ("(function(h){var e=document.getElementById('dc-song');if(e){e.remove();}if(!h||!document.body){return;}"
+            "document.body.insertAdjacentHTML('beforeend',h);})(%s);" % _json.dumps(html)) + LINE_JS
 
 
 # The Look window (a dcPop on the Decks screen): `look_view` is its view. Each click is one duecrew:look

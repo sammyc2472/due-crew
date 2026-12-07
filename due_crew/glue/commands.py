@@ -56,6 +56,10 @@ def _on_js(handled, message, context):
         return (True, None)  # 2.12: no answering under the break
     if message.startswith("collapse:") and isinstance(context, DeckBrowser) and _fold(message):
         return (True, None)
+    if message == "duecrew:dancechip" and type(context).__name__ == "DeckBrowserBottomBar":
+        from .. import backdrop_flow
+        backdrop_flow.open_floor()  # 3.11.4: the folded dance floor's chip, on the bar's line
+        return (True, None)
     if message == "duecrew:lookopen" and type(context).__name__ in ("DeckBrowserBottomBar", "OverviewBottomBar"):
         # 3.11.4: the Look button in the Decks and Overview bars (Anki's own pages: no card's or deck's script runs there)
         from .. import backdrop_flow

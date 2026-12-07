@@ -1743,6 +1743,14 @@ class Run:
         self.check("backdrop: off, no page has a picture", got == [False, False, False], str(got))
         look = yield self.js("!!document.getElementById('dc-look')", mw.bottomWeb)
         self.check("backdrop: the Look button is in the Decks bar", look is True)
+        line = yield self.js("(function(){var l=document.getElementById('dc-look').getBoundingClientRect(),b=document.querySelector('#outer button:not(.dc-chip)').getBoundingClientRect();"
+                             "return [Math.round(l.top+l.height/2), Math.round(b.top+b.height/2)];})()", mw.bottomWeb)
+        self.check("backdrop: Look is on the line of Anki's own buttons", bool(line) and abs(line[0] - line[1]) <= 1, str(line))
+        song = yield self.js("(function(){var s=document.getElementById('dc-song'),b=document.querySelector('#outer button:not(.dc-chip)').getBoundingClientRect();"
+                             "if(!s){return null;}var r=s.getBoundingClientRect();return [Math.round(r.top+r.height/2), Math.round(b.top+b.height/2)];})()", mw.bottomWeb)
+        folded = yield self.js("!!document.querySelector('#dc-dance.fold')")
+        self.check("backdrop: the folded dance floor's chip is on that line too (when it's folded)",
+                   (song is None and not folded) or (bool(song) and abs(song[0] - song[1]) <= 1), str((song, folded)))
         probe.step = "backdrop: the Look window"
         yield self.js("document.getElementById('dc-look').click()", mw.bottomWeb)
         yield self.r.until(lambda: True, 2, "a moment")
@@ -1841,6 +1849,11 @@ class Run:
                             "dcBackdrop.hush();return [getComputedStyle(document.getElementById('s2')).visibility, getComputedStyle(document.getElementById('ct-seen')).visibility];})()")
         self.check("backdrop: a timer the card colours into its own ground stays unseen on the picture; one that's read stays",
                    hid == ["hidden", "visible"], str(hid))
+        yield self.js("(function(){var q=document.getElementById('qa'),bg=getComputedStyle(document.body).backgroundColor;"
+                      "q.insertAdjacentHTML('beforeend','<div><span id=\"ct-late\" style=\"color:'+bg+'\">0:02</span></div><span id=\"ct-clear\" class=\"x-timer\" style=\"color:transparent\">0:05</span>');})()")
+        yield self.r.pause(400)
+        late = yield self.js("[getComputedStyle(document.getElementById('ct-late')).visibility, getComputedStyle(document.getElementById('ct-clear')).visibility]")
+        self.check("backdrop: one drawn later, under any name, or in see-through ink, the same", late == ["hidden", "hidden"], str(late))
         self.shot("75-review-plain")
         probe.step = "backdrop: quiet review"
 
@@ -1862,9 +1875,10 @@ class Run:
         self.shot("76-quiet-aurora")
         run = yield self.js("(function(){var n=0;[].forEach.call(document.querySelectorAll('#dc-bg .dc-bg-l'),function(l){l.getAnimations().forEach(function(a){if(a.playState==='running'){n++;}});});return n;})()")
         self.check("backdrop: a moving scene moves after a card", (run or 0) > 0, str(run), warn=True)
-        yield self.r.pause(11500)
+        yield self.r.do(backdrop_flow.rest)
+        yield self.r.pause(400)
         run = yield self.js("(function(){var n=0;[].forEach.call(document.querySelectorAll('#dc-bg .dc-bg-l'),function(l){l.getAnimations().forEach(function(a){if(a.playState==='running'){n++;}});});return n;})()")
-        self.check("backdrop: and rests when nothing has happened for a while", run == 0, str(run))
+        self.check("backdrop: and rests when Anki isn't the app in front", run == 0, str(run))
         yield self.r.do(lambda: (quiet(False), put(bg="", card="sheet")))
         yield self.r.pause(600)
         got = []

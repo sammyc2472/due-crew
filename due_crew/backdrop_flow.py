@@ -99,16 +99,84 @@ def _web_of(context):
     return getattr(mw, "bottomWeb" if name.endswith("BottomBar") else "web", None)
 
 
+def _ink():
+    from . import board
+    return board.ACCENTS.get(app.cfg().get("accent"), board.ACCENTS[board.DEFAULT_ACCENT])["dark" if _night() else "light"][0]
+
+
+# the floor's state as the page has it (it folds itself on a small window too): [songs, a new one] when folded;
+# and a watch on it, so a fold or an opening is said (duecrew:dancebar)
+_FLOOR_JS = ("(function(){var f=document.getElementById('dc-dance');if(!f){return null;}"
+             "if(!f._dcBar&&typeof MutationObserver!=='undefined'){f._dcBar=1;new MutationObserver(function(){"
+             "if(typeof pycmd!=='undefined'){pycmd('duecrew:dancebar|'+window.dcBK);}}).observe(f,{attributes:true,attributeFilter:['class']});}"
+             "if(!f.classList.contains('fold')){return null;}var c=f.querySelector('.df-chip');if(!c){return null;}"
+             "var t=c.querySelector('span');return [parseInt(((t&&t.textContent)||'').replace(/\\D/g,''),10)||0,!!c.querySelector('.st')];})()")
+_CHIP_OFF = ("(function(on){var e=document.getElementById('dc-chip-off');if(e){e.remove();}if(!on){return;}e=document.createElement('style');e.id='dc-chip-off';"
+             "e.textContent='#dc-dance.fold .df-chip{display:none !important;}';document.head.appendChild(e);})(%s);")
+
+
+def bar_sync():
+    """The board was drawn, or its dance floor folded or opened: the Decks bar's song chip is as the floor is
+    now (folded: there, and the page's own chip gives way to it; open or none: gone)."""
+    try:
+        bar = getattr(mw, "bottomWeb", None)
+        if bar is None or getattr(mw, "state", "") != "deckBrowser":
+            return
+        if not app.board_up():
+            return bar.eval(backdrop.song_js(None))
+        mw.web.evalWithCallback(_FLOOR_JS, _bar_set)
+    except Exception:
+        oops()
+
+
+def _bar_set(got):
+    try:
+        from . import board
+        ok = isinstance(got, list) and len(got) == 2 and getattr(mw, "state", "") == "deckBrowser"
+        chip = backdrop.song_html(board.DANCE_RECORD, int(got[0] or 0), bool(got[1]), _ink(), _night()) if ok else None
+        mw.bottomWeb.eval(backdrop.song_js(chip))
+        app.board_eval(_CHIP_OFF % ("true" if chip else "false"))
+    except Exception:
+        oops()
+
+
+def open_floor():
+    """The bar's song chip was pressed: the page's own chip is (it opens the floor)."""
+    app.board_eval("(function(){var c=document.querySelector('#dc-dance .df-chip');if(c){c.click();}})();")
+
+
+def rest(*_a):
+    """Anki isn't the app in front: a moving scene stops where it is (and goes on from there)."""
+    if _Run.since is None:
+        return
+    _Run.played = backdrop.clock(_Run.played, _Run.since, _Run.until, _now())
+    _Run.since = _Run.until = None
+    js = backdrop.go_js(_Run.played, 0)
+    for web, _kind_ in _webs():
+        try:
+            web.eval(js)
+        except Exception:
+            oops()
+
+
+def on_app_state(state):
+    try:
+        from aqt.qt import Qt
+        if state == Qt.ApplicationState.ApplicationActive:
+            live()
+        else:
+            rest()
+    except Exception:
+        oops()
+
+
 def on_set_content(web_content, context):
     """A page of Anki's is being built: the Look button in the Decks and Overview bars, and the picture."""
     try:
         name = type(context).__name__
         if name in ("DeckBrowserBottomBar", "OverviewBottomBar"):
-            from . import board
-            c = app.cfg()
-            shade = "dark" if _night() else "light"
-            ink = board.ACCENTS.get(c.get("accent"), board.ACCENTS[board.DEFAULT_ACCENT])[shade][0]
-            web_content.body += backdrop.button_html(ink, _night())
+            web_content.body += backdrop.button_html(_ink(), _night())
+            web_content.body += "<script>%s</script>" % backdrop.LINE_JS
         kind = _kind(context)
         if kind == "card":
             scale, font = backdrop.text_look(app.cfg())
@@ -191,6 +259,10 @@ def _hear():
                 _later_place()
             return False
     _Run.watch = Watch(mw)
+    try:
+        mw.app.applicationStateChanged.connect(on_app_state)
+    except Exception:
+        oops()
     for w in [mw] + [web for web, _k in ((getattr(getattr(mw, "toolbar", None), "web", None), 0), (getattr(mw, "web", None), 0),
                                          (getattr(mw, "bottomWeb", None), 0)) if web is not None]:
         w.installEventFilter(_Run.watch)

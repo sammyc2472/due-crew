@@ -89,6 +89,7 @@ BOARD_CMDS = {
     # 3.11.3: an ask that came back once (× on it), and a thank-you seen
     "askedagainx": (1, None, lambda c, p: (together.asked_again_off(p[2]), _swap(cfg()))),
     "thankx": (1, lambda p: p[2].isdigit(), lambda c, p: (together.thanked_off(int(p[2])), _swap(cfg()))),
+    "dancebar": (0, None, lambda c, p: backdrop_flow.bar_sync()),  # 3.11.4: the dance floor folded or opened: its chip in the Decks bar follows
     "look": (2, lambda p: backdrop_flow.look_ok(p), lambda c, p: backdrop_flow.on_look(p)),  # 3.11.4: the Look window's clicks
     "refresh": (0, None, _cmd_refresh),
     "friends": (0, None, lambda c, p: open_friends()),

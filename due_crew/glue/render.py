@@ -214,6 +214,7 @@ def _board_html(c):
     due = due_flow.view(c)  # Due: the day's to-do, on top
     plans = plan_flow.board_view(c)  # 3.3: the plans I follow (3.8.0: You › Plans; offers on Squads too)
     _state["dance_view"] = _dance_view(c)  # 3.9.6: song of the moment's dance floor (seen once it's on the page)
+    _bar_chips()  # 3.11.4: its folded chip is in the Decks bar, on Anki's buttons' line
     return board.render(_board_data(), c, _state["ts"], notice=notice,
                         wrap=_wrap_info(), deltas=_deck_deltas(),
                         exam_eve=_exam_eve_info(),
@@ -237,6 +238,15 @@ def _board_html(c):
                         wrapped=_wrapped_banner(c), ahead=ahead_flow.board_line(c),
                         fridge=closet_flow.fridge(client().user_id),
                         fridge_gone=closet_flow.gone(), dance=_state["dance_view"])
+
+
+def _bar_chips():
+    try:
+        from aqt.qt import QTimer
+        from .. import backdrop_flow
+        QTimer.singleShot(0, backdrop_flow.bar_sync)
+    except Exception:
+        oops()
 
 
 def _dance_view(c):
