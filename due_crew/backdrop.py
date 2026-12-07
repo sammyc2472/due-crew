@@ -10,6 +10,9 @@ id, "photo"), `backdrop_card` (how a card sits on it), `backdrop_soft`, `backdro
 """
 
 import json as _json
+import math as _math
+import random as _random
+from urllib.parse import quote as _quote
 
 from .words import t
 
@@ -18,96 +21,138 @@ LIVE_MS = 10000  # a moving scene moves this long after a card or a screen, then
 PHOTO_TYPES = ("jpg", "jpeg", "png", "webp")
 PHOTO_MAX = 40 * 1024 * 1024
 
-_STARS = ("radial-gradient(1.2px 1.2px at 12% 18%, {s} 50%, transparent 51%),"
-          "radial-gradient(1px 1px at 27% 42%, {s} 50%, transparent 51%),"
-          "radial-gradient(1.4px 1.4px at 41% 12%, {s} 50%, transparent 51%),"
-          "radial-gradient(1px 1px at 58% 31%, {s} 50%, transparent 51%),"
-          "radial-gradient(1.3px 1.3px at 73% 16%, {s} 50%, transparent 51%),"
-          "radial-gradient(1px 1px at 86% 38%, {s} 50%, transparent 51%),"
-          "radial-gradient(1.2px 1.2px at 93% 9%, {s} 50%, transparent 51%),"
-          "radial-gradient(1px 1px at 6% 55%, {s} 50%, transparent 51%),"
-          "radial-gradient(1.1px 1.1px at 49% 58%, {s} 50%, transparent 51%),")
-_CLOUDS = ("radial-gradient(60px 18px at 12% 30%, {c} 60%, transparent 100%),"
-           "radial-gradient(90px 24px at 18% 34%, {c} 60%, transparent 100%),"
-           "radial-gradient(70px 20px at 58% 18%, {c} 60%, transparent 100%),"
-           "radial-gradient(110px 26px at 64% 22%, {c} 60%, transparent 100%),"
-           "radial-gradient(80px 20px at 88% 44%, {c} 60%, transparent 100%)")
-_FLAKES = ("radial-gradient(2px 2px at 20px 30px, {f} 50%, transparent 51%),"
-           "radial-gradient(3px 3px at 90px 110px, {f} 50%, transparent 51%),"
-           "radial-gradient(2px 2px at 140px 60px, {f} 50%, transparent 51%),"
-           "radial-gradient(1.5px 1.5px at 60px 150px, {f} 50%, transparent 51%)")
+# The scenes are drawn here, as SVG (a data: picture, so nothing is fetched): a sky, its light, layers of land.
+# Everything is worked out from a seed, so a scene is the same picture every time.
+_W, _H = 1600, 1000
 
-# id: (moving, day ground, night ground, layers). A layer: (day css, night css, its move, seconds).
-# Moves: "slide" (a strip twice as wide, one width to the left, round again), "fall" (one tile down),
-# "sway" (there and back), "streak" (a shooting star's pass).
-SCENES = {
-    "dawn": (False,
-             "radial-gradient(60% 40% at 50% 100%, #ffe9c9 0, transparent 70%), linear-gradient(180deg, #f6dcc8 0%, #f3c9b8 38%, #e6bccb 68%, #cbbcdf 100%)",
-             "radial-gradient(60% 40% at 50% 100%, #6d4257 0, transparent 70%), linear-gradient(180deg, #17172e 0%, #2b2440 45%, #4a2f4c 100%)", ()),
-    "sky": (False,
-            _CLOUDS.format(c="rgba(255,255,255,.75)") + ", linear-gradient(180deg, #9ccdf3 0%, #cfe7fb 70%, #eef7ff 100%)",
-            _STARS.format(s="rgba(255,255,255,.7)") + "linear-gradient(180deg, #0c1930 0%, #1a3050 70%, #27425f 100%)", ()),
-    "meadow": (False,
-               "radial-gradient(120% 46% at 18% 108%, #86c47f 0 60%, transparent 60.5%), radial-gradient(120% 40% at 86% 110%, #a3d596 0 60%, transparent 60.5%),"
-               " linear-gradient(180deg, #bfe3f7 0%, #eaf6ea 100%)",
-               "radial-gradient(120% 46% at 18% 108%, #173522 0 60%, transparent 60.5%), radial-gradient(120% 40% at 86% 110%, #1e432b 0 60%, transparent 60.5%),"
-               " linear-gradient(180deg, #0e1c2c 0%, #1a2c38 100%)", ()),
-    "dusk": (False,
-             "linear-gradient(180deg, #f6c7a1 0%, #eda59b 45%, #b48bbb 80%, #8583b8 100%)",
-             "linear-gradient(180deg, #231a36 0%, #45294a 50%, #241d3a 100%)", ()),
-    "night": (False,
-              _STARS.format(s="rgba(255,255,255,.9)") + "linear-gradient(180deg, #dfe3f4 0%, #c9cfea 100%)",
-              _STARS.format(s="rgba(255,255,255,.85)") + "linear-gradient(180deg, #070b1d 0%, #141a3a 100%)", ()),
-    "paper": (False,
-              "repeating-linear-gradient(0deg, rgba(120,100,70,.035) 0 1px, transparent 1px 3px), linear-gradient(180deg, #f6f1e6, #efe8d9)",
-              "repeating-linear-gradient(0deg, rgba(255,240,210,.02) 0 1px, transparent 1px 3px), linear-gradient(180deg, #26241f, #1f1d19)", ()),
-    "aurora": (True,
-               "linear-gradient(180deg, #e3f3f1 0%, #dbe9f6 100%)",
-               _STARS.format(s="rgba(255,255,255,.6)") + "linear-gradient(180deg, #051220 0%, #0b2231 100%)",
-               (("left:-20%;right:-20%;top:4%;height:46%;background:radial-gradient(50% 50% at 40% 50%, rgba(92,214,160,.38), transparent 70%);filter:blur(24px)",
-                 "left:-20%;right:-20%;top:4%;height:46%;background:radial-gradient(50% 50% at 40% 50%, rgba(70,230,160,.42), transparent 70%);filter:blur(24px)",
-                 "sway", 38),
-                ("left:-20%;right:-20%;top:14%;height:40%;background:radial-gradient(45% 50% at 62% 50%, rgba(150,120,230,.30), transparent 70%);filter:blur(28px)",
-                 "left:-20%;right:-20%;top:14%;height:40%;background:radial-gradient(45% 50% at 62% 50%, rgba(140,110,240,.36), transparent 70%);filter:blur(28px)",
-                 "sway", 52))),
-    "drift": (True,
-              "linear-gradient(180deg, #9ccdf3 0%, #cfe7fb 70%, #eef7ff 100%)",
-              _STARS.format(s="rgba(255,255,255,.6)") + "linear-gradient(180deg, #0c1930 0%, #1a3050 70%, #27425f 100%)",
-              (("left:0;top:0;width:200%;height:70%;background:" + _CLOUDS.format(c="rgba(255,255,255,.8)") + ";background-size:50% 100%",
-                "left:0;top:0;width:200%;height:70%;background:" + _CLOUDS.format(c="rgba(190,205,230,.16)") + ";background-size:50% 100%",
-                "slide", 150),)),
-    "starfall": (True,
-                 _STARS.format(s="rgba(255,255,255,.9)") + "linear-gradient(180deg, #dcdff2 0%, #c3c9e8 100%)",
-                 _STARS.format(s="rgba(255,255,255,.85)") + "linear-gradient(180deg, #070b1d 0%, #151b3c 100%)",
-                 (("left:18%;top:6%;width:120px;height:2px;border-radius:2px;background:linear-gradient(90deg, transparent, rgba(255,255,255,.95))",
-                   "left:18%;top:6%;width:120px;height:2px;border-radius:2px;background:linear-gradient(90deg, transparent, rgba(255,255,255,.9))",
-                   "streak", 9),
-                  ("left:58%;top:14%;width:90px;height:2px;border-radius:2px;background:linear-gradient(90deg, transparent, rgba(255,255,255,.9))",
-                   "left:58%;top:14%;width:90px;height:2px;border-radius:2px;background:linear-gradient(90deg, transparent, rgba(255,255,255,.85))",
-                   "streak", 14))),
-    # the seasons
-    "snow": (True,
-             "linear-gradient(180deg, #dbe6f1 0%, #f3f7fa 100%)",
-             "linear-gradient(180deg, #131b29 0%, #253146 100%)",
-             (("left:0;top:-180px;right:0;bottom:0;background:" + _FLAKES.format(f="rgba(255,255,255,.95)") + ";background-size:180px 180px",
-               "left:0;top:-180px;right:0;bottom:0;background:" + _FLAKES.format(f="rgba(255,255,255,.7)") + ";background-size:180px 180px",
-               "fall", 16),)),
-    "blossom": (False,
-                "radial-gradient(40% 30% at 12% 8%, rgba(255,255,255,.7), transparent 70%), radial-gradient(50% 36% at 90% 96%, #f6bdd0 0, transparent 70%),"
-                " linear-gradient(180deg, #fdeaf0 0%, #f9d6e1 100%)",
-                "radial-gradient(50% 36% at 90% 96%, #5a2f48 0, transparent 70%), linear-gradient(180deg, #27171f 0%, #3c2236 100%)", ()),
-    "shore": (False,
-              "linear-gradient(180deg, #a9dcf1 0%, #d6eef6 44%, #58b4cf 44.2%, #3c9fbe 66%, #f3e4c0 66.2%, #ecd9ac 100%)",
-              "linear-gradient(180deg, #0d1a2c 0%, #1c2f44 44%, #123448 44.2%, #0e2a3c 66%, #3b3424 66.2%, #2e281c 100%)", ()),
-    "autumn": (False,
-               "radial-gradient(60% 40% at 50% 104%, #c96f3f 0, transparent 70%), linear-gradient(180deg, #f8e6c4 0%, #f0c48d 55%, #dd9a62 100%)",
-               "radial-gradient(60% 40% at 50% 104%, #5c2f17 0, transparent 70%), linear-gradient(180deg, #21160f 0%, #3a2416 100%)", ()),
-}
-ORDER = ("dawn", "sky", "meadow", "dusk", "night", "paper", "aurora", "drift", "starfall", "snow", "blossom", "shore", "autumn")
+
+def _ridge(seed, base, amp, step=50, rough=0):
+    """A line of land across the picture, closed to its foot: three slow waves, and `rough` for peaks."""
+    r = _random.Random(seed)
+    ph = [r.uniform(0, 6.28) for _ in range(3)]
+    pts = []
+    for x in range(0, _W + step, step):
+        y = base + amp * (0.6 * _math.sin(x / 260.0 + ph[0]) + 0.3 * _math.sin(x / 110.0 + ph[1]) + 0.1 * _math.sin(x / 47.0 + ph[2]))
+        pts.append("%d,%d" % (x, y + (r.uniform(-rough, rough) if rough else 0)))
+    return "M0,%d L%s L%d,%d Z" % (_H, " L".join(pts), _W, _H)
+
+
+def _land(layers):
+    """layers: (seed, base, amp, colour[, rough[, step]]), far to near."""
+    return "".join("<path d='%s' fill='%s'/>" % (_ridge(x[0], x[1], x[2], x[5] if len(x) > 5 else 50, x[4] if len(x) > 4 else 0), x[3]) for x in layers)
+
+
+def _sky(stops):
+    n = len(stops) - 1
+    return ("<defs><linearGradient id='s' x1='0' y1='0' x2='0' y2='1'>%s</linearGradient></defs><rect width='1600' height='1000' fill='url(#s)'/>"
+            % "".join("<stop offset='%.2f' stop-color='%s'/>" % (i / float(n), c) for i, c in enumerate(stops)))
+
+
+def _glow(x, y, r, colour, alpha=1.0, gid="g"):
+    return ("<defs><radialGradient id='%s'><stop offset='0' stop-color='%s' stop-opacity='%s'/><stop offset='1' stop-color='%s' stop-opacity='0'/></radialGradient></defs>"
+            "<circle cx='%d' cy='%d' r='%d' fill='url(#%s)'/>" % (gid, colour, alpha, colour, x, y, r, gid))
+
+
+def _stars(seed, n, alpha=1.0, low=600):
+    r = _random.Random(seed)
+    return "".join("<circle cx='%d' cy='%d' r='%.1f' fill='#fff' opacity='%.2f'/>"
+                   % (r.randint(0, _W), r.randint(0, low), r.choice((0.7, 0.9, 1.1, 1.1, 1.5, 2.0)), alpha * r.uniform(0.35, 1.0)) for _ in range(n))
+
+
+def _svg(inner, ratio="xMidYMid slice", w=_W, h=_H):
+    return "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 %d %d' preserveAspectRatio='%s'>%s</svg>" % (w, h, ratio, inner)
+
+
+def _url(svg):
+    return 'url("data:image/svg+xml,%s")' % _quote(svg, safe="/:=,'()! ")
+
+
+def _pic(inner):
+    return _url(_svg(inner)) + " center / cover no-repeat"
+
+
+def _clouds(colour, alpha):
+    """A strip of clouds, soft-edged, that meets itself at its ends (it slides round)."""
+    r = _random.Random(11)
+    out = ["<defs><filter id='b' x='-20%' y='-50%' width='140%' height='200%'><feGaussianBlur stdDeviation='9'/></filter></defs><g filter='url(#b)' fill='" + colour + "' opacity='%s'>" % alpha]
+    for cx, cy, k in ((180, 150, 1.0), (560, 300, 0.7), (900, 120, 1.25), (1290, 260, 0.85), (1480, 470, 0.6), (380, 500, 0.55)):
+        for _ in range(5):
+            out.append("<ellipse cx='%d' cy='%d' rx='%d' ry='%d'/>" % (cx + r.randint(-90, 90) * k, cy + r.randint(-14, 14) * k, r.randint(60, 120) * k, r.randint(20, 34) * k))
+    return _url(_svg("".join(out) + "</g>", "none", 1600, 700))
+
+
+def _flakes(seed, n, alpha):
+    r = _random.Random(seed)
+    return _url(_svg("".join("<circle cx='%d' cy='%d' r='%.1f' fill='#fff' opacity='%.2f'/>" % (r.randint(0, 360), r.randint(0, 360), r.uniform(1.2, 3.2), alpha * r.uniform(0.5, 1))
+                             for _ in range(n)), "none", 360, 360))
+
+
+def _moon(x, y, r, sky):
+    return _glow(x, y, r * 4, "#fff7dc", 0.22, "m") + "<circle cx='%d' cy='%d' r='%d' fill='#f6f2dc'/><circle cx='%d' cy='%d' r='%d' fill='%s'/>" % (x, y, r, x + r * 0.42, y - r * 0.22, r * 0.94, sky)
+
+
+_STREAK = "left:%s;top:%s;width:%dpx;height:2px;border-radius:2px;background:linear-gradient(90deg, transparent, rgba(255,255,255,%s))"
+_RIBBON = "left:-20%%;right:-20%%;top:%s;height:%s;background:radial-gradient(%s at %s 50%%, %s, transparent 70%%);filter:blur(26px)"
+
+
+def _scenes():
+    """id: (moving, day ground, night ground, layers). A layer: (day css, night css, its move, seconds).
+    Moves: "slide" (a strip twice as wide, one width to the left, round again), "fall" (one tile down),
+    "sway" (there and back), "streak" (a shooting star's pass)."""
+    cl = "left:0;top:0;width:200%%;height:72%%;background:%s repeat-x;background-size:50%% 100%%"
+    fl = "left:0;top:-360px;right:0;bottom:0;background:%s;background-size:%dpx %dpx"
+    return {
+        "dawn": (False,
+                 _pic(_sky(("#b9b8e4", "#e3bccb", "#f6cdb6", "#fde6c6")) + _glow(800, 690, 420, "#fff1d2", 0.95) + "<circle cx='800' cy='700' r='44' fill='#fff8e6'/>"
+                      + _land(((1, 700, 34, "#e0b4bd"), (2, 770, 46, "#c497b4"), (3, 850, 52, "#9c7aa6"), (4, 935, 40, "#77608f")))),
+                 _pic(_sky(("#0c0f2a", "#231d44", "#4a2f55", "#7a4a60")) + _stars(5, 70, 0.8, 480) + _glow(800, 700, 380, "#c9788a", 0.5)
+                      + _land(((1, 700, 34, "#3a2a4c"), (2, 770, 46, "#2c2140"), (3, 850, 52, "#201834"), (4, 935, 40, "#151027")))), ()),
+        "sky": (True,
+                _pic(_sky(("#5aa6ea", "#8fc6f5", "#c5e2fa", "#eef7fe")) + _glow(1250, 170, 330, "#ffffff", 0.55)),
+                _pic(_sky(("#081428", "#132a4c", "#22406a", "#35547a")) + _stars(6, 110, 0.9, 700) + _moon(1250, 190, 40, "#0d1e3a")),
+                ((cl % _clouds("#ffffff", 0.92), cl % _clouds("#b8c8e6", 0.2), "slide", 170),)),
+        "meadow": (False,
+                   _pic(_sky(("#7fbdee", "#bfe0f6", "#eaf5ee", "#f6f8dc")) + _glow(1180, 210, 300, "#fffbe6", 0.8)
+                        + _land(((7, 640, 30, "#a9d0c4"), (8, 710, 44, "#86c08c"), (9, 800, 50, "#62ad6c"), (10, 900, 42, "#468f58")))),
+                   _pic(_sky(("#070f1e", "#10202f", "#1b3040", "#25404a")) + _stars(8, 90, 0.85, 560) + _moon(1180, 210, 38, "#0b1726")
+                        + _land(((7, 640, 30, "#1f3b3a"), (8, 710, 44, "#183229"), (9, 800, 50, "#122820"), (10, 900, 42, "#0c1d17")))), ()),
+        "dusk": (False,
+                 _pic(_sky(("#57539a", "#a070a8", "#e98d7c", "#ffc78e")) + _glow(800, 720, 420, "#ffe0a6", 0.9) + "<circle cx='800' cy='728' r='58' fill='#ffedc2'/>"
+                      + _land(((12, 700, 60, "#9a6695", 16, 40), (13, 790, 60, "#6c4680", 14, 40), (14, 880, 50, "#412d5c", 10, 40)))),
+                 _pic(_sky(("#090818", "#1c1436", "#40264e", "#6e3a55")) + _stars(9, 100, 0.85, 520) + _glow(800, 730, 360, "#b0607a", 0.45)
+                      + _land(((12, 700, 60, "#2a1d40", 16, 40), (13, 790, 60, "#1d1430", 14, 40), (14, 880, 50, "#110c20", 10, 40)))), ()),
+        "night": (True,
+                  _pic(_sky(("#7888cc", "#a9b3e4", "#d3d4f1", "#ecebf8")) + _stars(3, 80, 0.9, 520) + _moon(1240, 210, 44, "#8c9ad6")
+                       + _land(((15, 760, 60, "#98a0d4", 14, 40), (16, 860, 50, "#7880bd", 10, 40)))),
+                  _pic(_sky(("#040716", "#0b1232", "#18234c", "#2a3660")) + _stars(3, 170, 1.0, 700) + _moon(1240, 210, 44, "#080e28")
+                       + _land(((15, 760, 60, "#0c1230", 14, 40), (16, 860, 50, "#070a1c", 10, 40)))),
+                  ((_STREAK % ("16%", "8%", 130, ".95"), _STREAK % ("16%", "8%", 130, ".95"), "streak", 9),
+                   (_STREAK % ("56%", "16%", 96, ".9"), _STREAK % ("56%", "16%", 96, ".9"), "streak", 14))),
+        "aurora": (True,
+                   _pic(_sky(("#cfe6ee", "#dceef0", "#e9f4f1", "#f4f8f6")) + _land(((18, 800, 36, "#c2d6e0"), (19, 880, 34, "#a9c2d0", 14, 16), (20, 950, 26, "#8fadbf", 16, 14)))),
+                   _pic(_sky(("#030c18", "#07182a", "#0c2636", "#143642")) + _stars(4, 150, 0.9, 640)
+                        + _land(((18, 800, 36, "#0a1c28"), (19, 880, 34, "#06121b", 14, 16), (20, 950, 26, "#030a10", 16, 14)))),
+                   ((_RIBBON % ("2%", "50%", "50% 50%", "38%", "rgba(70,200,150,.34)"), _RIBBON % ("2%", "50%", "50% 50%", "38%", "rgba(60,235,160,.50)"), "sway", 38),
+                    (_RIBBON % ("12%", "42%", "45% 50%", "64%", "rgba(140,120,225,.26)"), _RIBBON % ("12%", "42%", "45% 50%", "64%", "rgba(140,110,245,.42)"), "sway", 52),
+                    (_RIBBON % ("0%", "34%", "30% 50%", "52%", "rgba(90,210,210,.20)"), _RIBBON % ("0%", "34%", "30% 50%", "52%", "rgba(80,220,230,.30)"), "sway", 67))),
+        "snow": (True,
+                 _pic(_sky(("#c4d4e6", "#dbe6f0", "#edf2f7", "#f8fafc")) + _land(((22, 690, 40, "#d3deea"), (23, 780, 44, "#e3ebf3"), (24, 880, 40, "#f1f5f9"), (25, 950, 24, "#ffffff")))),
+                 _pic(_sky(("#0b1320", "#172235", "#26344c", "#33435c")) + _stars(7, 60, 0.6, 420)
+                      + _land(((22, 690, 40, "#2a3850"), (23, 780, 44, "#35445e"), (24, 880, 40, "#42526d"), (25, 950, 24, "#52637f")))),
+                 ((fl % (_flakes(1, 16, 1.0), 360, 360), fl % (_flakes(1, 16, 0.75), 360, 360), "fall", 15),
+                  (fl % (_flakes(2, 7, 0.8), 360, 360), fl % (_flakes(2, 7, 0.55), 360, 360), "fall", 24))),
+        "paper": (False,
+                  "repeating-linear-gradient(0deg, rgba(120,100,70,.035) 0 1px, transparent 1px 3px), radial-gradient(120% 90% at 50% 30%, #faf6ec, #ece4d2)",
+                  "repeating-linear-gradient(0deg, rgba(255,240,210,.02) 0 1px, transparent 1px 3px), radial-gradient(120% 90% at 50% 30%, #2a2823, #1c1a17)", ()),
+    }
+
+
+SCENES = _scenes()
+ORDER = ("dawn", "sky", "meadow", "dusk", "night", "aurora", "snow", "paper")
 
 _MOVES = {
     "slide": "@keyframes dc-bg-slide { from { transform: translateX(0); } to { transform: translateX(-50%); } }",
-    "fall": "@keyframes dc-bg-fall { from { transform: translateY(0); } to { transform: translateY(180px); } }",
+    "fall": "@keyframes dc-bg-fall { from { transform: translateY(0); } to { transform: translateY(360px); } }",
     "sway": "@keyframes dc-bg-sway { 0% { transform: translateX(-8%) skewX(-6deg); } 50% { transform: translateX(8%) skewX(6deg); } 100% { transform: translateX(-8%) skewX(-6deg); } }",
     "streak": ("@keyframes dc-bg-streak { 0% { transform: translate(-30px, -18px) rotate(24deg); opacity: 0; } 4% { opacity: 1; }"
                " 12% { transform: translate(300px, 132px) rotate(24deg); opacity: 0; } 100% { transform: translate(300px, 132px) rotate(24deg); opacity: 0; } }"),
@@ -117,33 +162,87 @@ _MOVES = {
 def names():
     """What each scene is called, in the reader's language."""
     return {"dawn": t("Dawn"), "sky": t("Sky"), "meadow": t("Meadow"), "dusk": t("Dusk"), "night": t("Night"),
-            "paper": t("Paper"), "aurora": t("Aurora"), "drift": t("Drift"), "starfall": t("Starfall"),
-            "snow": t("Snow"), "blossom": t("Blossom"), "shore": t("Shore"), "autumn": t("Autumn")}
+            "aurora": t("Aurora"), "snow": t("Snow"), "paper": t("Paper")}
 
 
-def chosen(cfg):
-    """The setting as it can be drawn: (what, card, soft). what: "" (none), a scene's id or "photo" (only
-    with a photo's name kept)."""
+PHOTOS_MAX = 8
+DIM_MAX = 80  # the veil over a picture, in hundredths
+TEXT = {"small": 0.9, "normal": 1.0, "large": 1.15, "larger": 1.3}  # card text on the review screen
+
+
+def scene_now(hour):
+    """Follow the day: the scene for this hour of the person's clock."""
+    return "dawn" if 5 <= hour < 9 else "sky" if 9 <= hour < 17 else "dusk" if 17 <= hour < 21 else "night"
+
+
+def picked(cfg):
+    """What the person picked: "" (none), "day" (follow the day), a scene's id or "photo" (only with one kept)."""
     what = str(cfg.get("backdrop") or "")
     if what == "photo":
-        what = "photo" if photo_name(cfg) else ""
-    elif what not in SCENES:
-        what = ""
+        return "photo" if photo_name(cfg) else ""
+    return what if what == "day" or what in SCENES else ""
+
+
+def dim(cfg):
+    d = cfg.get("backdrop_dim")
+    if not isinstance(d, int) or isinstance(d, bool):
+        d = 55 if cfg.get("backdrop_soft") else 0  # the switch it was for a day
+    return max(0, min(DIM_MAX, d))
+
+
+def chosen(cfg, hour=12):
+    """The setting as it can be drawn: (what, card, dim). what: "" (none), a scene's id or "photo"."""
+    what = picked(cfg)
+    if what == "day":
+        what = scene_now(hour)
     card = cfg.get("backdrop_card")
-    return what, (card if card in CARD else "sheet"), bool(cfg.get("backdrop_soft"))
+    return what, (card if card in CARD else "sheet"), dim(cfg)
+
+
+def _photo_ok_name(name):
+    name = str(name or "")
+    stem, _dot, ext = name.rpartition(".")
+    return stem.startswith("photo-") and stem[6:].isdigit() and ext in PHOTO_TYPES
+
+
+def photos(cfg):
+    """The kept photos' file names (plain names of ours, never a path), oldest first."""
+    got = cfg.get("backdrop_photos")
+    names = [str(n) for n in got if _photo_ok_name(n)] if isinstance(got, list) else []
+    one = str(cfg.get("backdrop_photo") or "")
+    if _photo_ok_name(one) and one not in names:
+        names.append(one)  # the one photo there was for a day
+    return names[:PHOTOS_MAX]
 
 
 def photo_name(cfg):
-    """The kept photo's file name, or "": a plain name of ours, never a path."""
+    """The photo in use: its file name, or ""."""
     name = str(cfg.get("backdrop_photo") or "")
-    stem, _dot, ext = name.rpartition(".")
-    ok = stem.startswith("photo-") and stem[6:].isdigit() and ext in PHOTO_TYPES
-    return name if ok else ""
+    return name if _photo_ok_name(name) and name in photos(cfg) else ""
 
 
 def photo_ok(path, size):
     """A file a person picked: one of the picture types, not past the ceiling."""
     return str(path).rpartition(".")[2].lower() in PHOTO_TYPES and 0 < size <= PHOTO_MAX
+
+
+FONTS = {"card": "",  # as the note type has it
+         "sans": '-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",sans-serif',
+         "serif": '"Iowan Old Style",Charter,"Palatino Linotype",Georgia,serif',
+         "round": 'ui-rounded,"SF Pro Rounded","Arial Rounded MT Bold",Nunito,system-ui,sans-serif'}
+
+
+def text_look(cfg):
+    """(scale, font family or "") for card text on the review screen."""
+    return TEXT.get(cfg.get("card_text"), 1.0), FONTS.get(cfg.get("card_font"), "")
+
+
+def text_js(scale, font=""):
+    """Card text on the review screen: a step smaller or larger (everything on the card with it), and in another
+    face (the card's own where a part of it names one: a formula's, an icon's)."""
+    css = ("#qa{zoom:%s;}" % float(scale) if scale != 1 else "") + ("#qa{font-family:%s !important;}" % font if font else "")
+    return ("(function(c){var e=document.getElementById('dc-text');if(e){e.remove();}if(!c){return;}"
+            "e=document.createElement('style');e.id='dc-text';e.textContent=c;document.head.appendChild(e);})(%s);" % _json.dumps(css))
 
 
 def moving(what):
@@ -176,10 +275,10 @@ def wide_js(share):
     return "if(window.dcBackdrop){dcBackdrop.wide(%.2f);}" % (int(share) / 100.0)
 
 
-def view(cfg, night, kind, photo_url="", wide=0):
+def view(cfg, night, kind, photo_url="", wide=0, hour=12):
     """What a page is told to draw, or None (no background). kind: "deck" (Decks), "over" (Overview),
     "card" (the review screen), "bar" (the top bar, a bottom bar)."""
-    what, card, soft = chosen(cfg)
+    what, card, veil = chosen(cfg, hour)
     if not what:
         return None
     layers = []
@@ -188,7 +287,7 @@ def view(cfg, night, kind, photo_url="", wide=0):
             layers.append({"css": night_css if night else day_css, "move": move, "secs": secs})
     moves = sorted(set(x["move"] for x in layers))
     return {"bg": ground(what, night, photo_url), "layers": layers, "keys": " ".join(_MOVES[m] for m in moves),
-            "night": bool(night), "card": card, "soft": soft, "kind": kind,
+            "night": bool(night), "card": card, "dim": veil / 100.0, "kind": kind,
             "wide": int(wide) / 100.0 if kind == "card" else 0}
 
 
@@ -228,7 +327,7 @@ JS = r"""
     set: function (V, box, played, live) {
       drop();
       if (!V || !document.body) { return; }
-      var veil = V.night ? 'rgba(18,18,22,.55)' : 'rgba(255,255,255,.55)', halo = V.night ? 'rgba(10,10,14,.85)' : 'rgba(255,255,255,.9)';
+      var veil = (V.night ? 'rgba(18,18,22,' : 'rgba(255,255,255,') + (V.dim || 0) + ')', ink = V.night ? '#f2f2f7' : '#1c1c1e', halo = V.night ? 'rgba(10,10,14,.85)' : 'rgba(255,255,255,.9)';
       var css = '#dc-bg{position:fixed;z-index:-1;overflow:hidden;pointer-events:none;background:' + V.bg + ';}' +
         '#dc-bg .dc-bg-l{position:absolute;animation-timing-function:linear;animation-iteration-count:infinite;animation-play-state:paused;will-change:transform;}' +
         '#dc-bg .dc-bg-soft{position:absolute;inset:0;background:' + veil + ';}' +
@@ -244,7 +343,13 @@ JS = r"""
           'box-shadow:0 1px 2px rgba(0,0,0,.10),0 2px 8px rgba(0,0,0,.08) !important;text-shadow:none;display:inline-flex;align-items:center;gap:1px;}' +
           'html.dc-bg-on .toolbar .hitem{background:transparent !important;border:0 !important;border-radius:999px !important;box-shadow:none !important;padding:4px 12px !important;margin:0 !important;' +
           'font:650 13px/1.3 ' + FONT + ';}' +
-          'html.dc-bg-on .toolbar .hitem:hover{background:' + tint + ' !important;text-decoration:none;}';
+          'html.dc-bg-on .toolbar .hitem:hover{background:' + tint + ' !important;text-decoration:none;}' +
+          // a bottom bar's buttons in the same pill (not Quiet review's bar: it has its own look)
+          'html.dc-bg-on body:not(.dc-quiet) #outer button:not(#dc-look){-webkit-appearance:none;appearance:none;background:' + cardc + ' !important;color:' + ink + ' !important;' +
+          'border:1px solid ' + edge + ' !important;border-radius:999px !important;padding:0 14px !important;height:28px;min-width:0;font:600 13px/1 ' + FONT + ';' +
+          'box-shadow:0 1px 2px rgba(0,0,0,.10),0 2px 8px rgba(0,0,0,.08) !important;text-shadow:none;cursor:pointer;}' +
+          'html.dc-bg-on body:not(.dc-quiet) #outer button:not(#dc-look):hover{filter:brightness(' + (V.night ? '1.18' : '.96') + ');}' +
+          'html.dc-bg-on body:not(.dc-quiet) #outer button:focus-visible{outline:2px solid ' + ink + ' !important;outline-offset:2px;}';
       } else if (V.kind === 'card') {
         css += 'html.dc-bg-on #dc-quiet-foot{background:transparent !important;}' +
           'html.dc-bg-sheet #qa{background:inherit;position:relative;transform:translateZ(0);max-width:calc(min(100vw - 44px, max(780px, 56vw)) * var(--dc-bg-w, 1));margin:22px auto;padding:22px 26px;border-radius:14px;box-sizing:border-box;' +
@@ -266,8 +371,16 @@ JS = r"""
           T + ' td.decktd{width:100%;max-width:none;}' +
           T + ' .current td,' + T + ' tr.deck:hover td{background:' + tint + ' !important;}' +
           T + ' a.deck{font-weight:600;}' +
-          'html.dc-bg-on #studiedToday{font-family:' + FONT + ';font-size:13px;text-shadow:0 0 6px ' + halo + ',0 0 12px ' + halo + ';}' +
-          'html.dc-bg-on .overview,html.dc-bg-on #overview{text-shadow:0 0 6px ' + halo + ';}';
+          'html.dc-bg-on #studiedToday{display:inline-block;background:' + cardc + ';border:1px solid ' + edge + ';border-radius:999px;padding:5px 14px;margin:14px 0 6px;' +
+          'font:500 12.5px/1.3 ' + FONT + ';color:' + mute + ';box-shadow:0 1px 2px rgba(0,0,0,.08);}';
+        if (V.kind === 'over') {
+          // Overview: the deck's name, its counts and Study Now as one card of the board's
+          css += 'html.dc-bg-on body > center{display:block;background:' + cardc + ';border:1px solid ' + edge + ';border-radius:12px;width:640px;max-width:calc(100vw - 32px);' +
+            'box-sizing:border-box;margin:26px auto 0;padding:16px 20px 22px;font-family:' + FONT + ';' +
+            'box-shadow:0px 2px 1px -1px rgba(20,20,20,.12),0px 1px 1px 0px rgba(20,20,20,.06),0px 1px 3px 0px rgba(20,20,20,.04);}' +
+            'html.dc-bg-on body > center h3{font-size:17px;font-weight:650;margin:4px 0 12px;}' +
+            'html.dc-bg-on body > center button{border-radius:999px !important;}';
+        }
       }
       var st = document.createElement('style'); st.id = 'dc-bg-css'; st.textContent = css; document.head.appendChild(st);
       var b = document.createElement('div'); b.id = 'dc-bg'; b.setAttribute('aria-hidden', 'true');
@@ -276,7 +389,7 @@ JS = r"""
         l.style.cssText = L.css + ';animation-name:dc-bg-' + L.move + ';animation-duration:' + L.secs + 's;';
         b.appendChild(l);
       });
-      if (V.soft) { var s = document.createElement('div'); s.className = 'dc-bg-soft'; b.appendChild(s); }
+      if (V.dim) { var s = document.createElement('div'); s.className = 'dc-bg-soft'; b.appendChild(s); }
       document.body.appendChild(b);
       document.documentElement.classList.add('dc-bg-on');
       if (V.kind === 'card') { document.documentElement.classList.add(V.card === 'plain' ? 'dc-bg-plain' : 'dc-bg-sheet'); }
@@ -325,81 +438,139 @@ def button_html(accent="#2e7d32", night=False):
             % (t("Background and more"), css, swatch, t("Look")))
 
 
-# The Look window (a dcPop on the Decks screen). V: {title, bg: {title, none, photo, pick, moves}, tiles:
-# [{id, name, css, moving}], at, card: {title, items: [[id, name]], at}, vary and soft: {title, on}, note, done}.
-# Each click is one duecrew:look command; the window marks what was picked itself.
+# The Look window (a dcPop on the Decks screen): `look_view` is its view. Each click is one duecrew:look
+# command; the window marks a pick itself, and is drawn again when a pick changes what it holds.
 LOOK_JS = r"""
 (function (V) {
   var T = window.dcPop.theme(), tok = T.tok;
-  var pop = window.dcPop.make({ id: 'dc-look-pop', label: V.title, z: 80, pad: '8vh 16px 16px' }), back = pop.back;
+  var pop = window.dcPop.make({ id: 'dc-look-pop', label: V.title, z: 80, pad: '5vh 16px 16px' }), back = pop.back;
   var ink = tok('text', '#1c1c1e', '#f2f2f7'), mute = tok('muted', '#6b6b70', '#a1a1a6'), card = tok('card', '#ffffff', '#2c2c2e'),
       line = tok('border', 'rgba(0,0,0,.12)', 'rgba(255,255,255,.14)'), accent = tok('accent', '#2f9e5b', '#46c079');
   var st = document.createElement('style');
   st.textContent = pop.css(
-    '#dc-look-pop .lk{width:min(560px,100%);background:' + card + ';color:' + ink + ';border-radius:16px;padding:18px 20px 16px;text-align:left;' +
+    '#dc-look-pop .lk{width:min(580px,100%);background:' + card + ';color:' + ink + ';border-radius:16px;padding:18px 20px 16px;text-align:left;' +
       'font:14px/1.4 ' + T.font + ';box-shadow:0 12px 40px rgba(0,0,0,.28);}' +
-    '#dc-look-pop h2{font-size:17px;font-weight:650;margin:0 0 12px;}' +
-    '#dc-look-pop h3{font-size:12px;font-weight:600;color:' + mute + ';margin:14px 0 8px;}' +
-    '#dc-look-pop .lk-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:10px;}' +
-    '#dc-look-pop .lk-t{display:block;width:100%;padding:0;border:0;background:none;color:' + ink + ';font:inherit;font-size:12px;cursor:pointer;text-align:center;}' +
-    '#dc-look-pop .lk-p{display:block;height:58px;border-radius:10px;border:1px solid ' + line + ';margin-bottom:4px;position:relative;overflow:hidden;background-size:cover;}' +
+    '#dc-look-pop h2{font-size:17px;font-weight:650;margin:0 0 4px;}' +
+    '#dc-look-pop h3{font-size:12px;font-weight:600;color:' + mute + ';margin:16px 0 8px;}' +
+    '#dc-look-pop .lk-grid{display:grid;grid-template-columns:repeat(5,1fr);gap:10px;}' +
+    '#dc-look-pop .lk-t{display:block;width:100%;padding:0;border:0;background:none;color:' + ink + ';font:inherit;font-size:12px;cursor:pointer;text-align:center;position:relative;}' +
+    '#dc-look-pop .lk-p{display:block;height:62px;border-radius:10px;border:1px solid ' + line + ';margin-bottom:4px;position:relative;overflow:hidden;background-size:cover;background-position:center;}' +
     '#dc-look-pop .lk-t.on .lk-p{outline:2px solid ' + accent + ';outline-offset:2px;}' +
     '#dc-look-pop .lk-t:focus-visible .lk-p{outline:2px solid ' + ink + ' !important;outline-offset:2px;}' +
     '#dc-look-pop .lk-m{position:absolute;right:5px;bottom:4px;font-size:10px;line-height:1;padding:2px 5px;border-radius:8px;background:rgba(0,0,0,.45);color:#fff;}' +
-    '#dc-look-pop .lk-none{display:flex;align-items:center;justify-content:center;color:' + mute + ';background:transparent;}' +
+    '#dc-look-pop .lk-none{display:flex;align-items:center;justify-content:center;color:' + mute + ';background:transparent;font-size:16px;}' +
+    '#dc-look-pop .lk-day{display:grid;grid-template-columns:repeat(4,1fr);}' +
+    '#dc-look-pop .lk-day i{display:block;background-size:cover;background-position:center;}' +
+    '#dc-look-pop .lk-x{position:absolute;right:4px;top:4px;width:18px;height:18px;border-radius:9px;border:0;padding:0;background:rgba(0,0,0,.55);color:#fff;font:600 12px/18px ' + T.font + ';' +
+      'cursor:pointer;opacity:0;}' +
+    '#dc-look-pop .lk-ph:hover .lk-x,#dc-look-pop .lk-x:focus-visible{opacity:1;}' +
+    '#dc-look-pop .lk-ph{position:relative;}' +
     '#dc-look-pop .lk-row{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:12px;}' +
+    '#dc-look-pop .lk-lab small{display:block;font-size:12px;color:' + mute + ';margin-top:2px;max-width:40ch;}' +
+    '#dc-look-pop .lk-seg{display:inline-flex;border:1px solid ' + line + ';border-radius:9px;overflow:hidden;flex:none;}' +
+    '#dc-look-pop .lk-seg button{border:0;background:none;color:' + ink + ';font:inherit;font-size:13px;padding:5px 11px;cursor:pointer;}' +
+    '#dc-look-pop .lk-seg button.on{background:' + accent + ';color:' + tok('accent-ink', '#fff', '#122912') + ';}' +
     '#dc-look-pop .lk-sw{width:38px;height:22px;padding:0;box-sizing:border-box;border-radius:11px;border:0;background:' + line + ';position:relative;cursor:pointer;flex:none;}' +
     '#dc-look-pop .lk-sw::after{content:"";position:absolute;left:2px;top:2px;width:18px;height:18px;border-radius:50%;background:#fff;transition:transform .15s;}' +
     '#dc-look-pop .lk-sw.on{background:' + accent + ';}' +
     '#dc-look-pop .lk-sw.on::after{transform:translateX(16px);}' +
+    '#dc-look-pop .lk-dim{width:180px;accent-color:' + accent + ';margin:0;}' +
+    '#dc-look-pop .lk-dots{display:inline-flex;gap:8px;}' +
+    '#dc-look-pop .lk-dot{width:22px;height:22px;border-radius:50%;border:0;padding:0;cursor:pointer;}' +
+    '#dc-look-pop .lk-dot.on{outline:2px solid ' + ink + ';outline-offset:2px;}' +
     '#dc-look-pop .lk-ways{display:grid;grid-template-columns:1fr 1fr;gap:12px;}' +
     '#dc-look-pop .lk-way .lk-p{height:92px;display:flex;align-items:center;justify-content:center;}' +
     '#dc-look-pop .lk-sheet,#dc-look-pop .lk-plain{display:flex;flex-direction:column;align-items:center;gap:6px;width:62%;box-sizing:border-box;}' +
     '#dc-look-pop .lk-sheet{background:' + (T.night ? '#2c2c2e' : '#fff') + ';border-radius:7px;padding:12px 10px;box-shadow:0 1px 2px rgba(0,0,0,.14),0 4px 12px rgba(0,0,0,.16);}' +
     '#dc-look-pop .lk-way i{display:block;height:4px;border-radius:2px;background:' + (T.night ? '#e8e8ec' : '#3a3a3e') + ';}' +
     '#dc-look-pop .lk-plain i{box-shadow:0 0 0 2px ' + (T.night ? 'rgba(10,10,14,.55)' : 'rgba(255,255,255,.7)') + ';}' +
-    '#dc-look-pop .lk-lab small{display:block;font-size:12px;color:' + mute + ';margin-top:2px;max-width:40ch;}' +
-    '#dc-look-pop .lk-foot{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:16px;}' +
+    '#dc-look-pop .lk-foot{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:18px;}' +
     '#dc-look-pop .lk-note{font-size:12px;color:' + mute + ';}' +
     '#dc-look-pop .lk-btn{border:1px solid ' + line + ';background:none;color:' + ink + ';font:inherit;font-size:13px;padding:6px 14px;border-radius:9px;cursor:pointer;}' +
-    '#dc-look-pop .lk-btn.main{background:' + accent + ';border-color:' + accent + ';color:#fff;}' +
-    '#dc-look-pop button:focus-visible{outline:2px solid ' + ink + ' !important;outline-offset:2px;}');
+    '#dc-look-pop .lk-btn.main{background:' + accent + ';border-color:' + accent + ';color:' + tok('accent-ink', '#fff', '#122912') + ';}' +
+    '#dc-look-pop button:focus-visible{outline:2px solid ' + ink + ' !important;outline-offset:2px;}' +
+    '@media (max-width:520px){#dc-look-pop .lk-grid{grid-template-columns:repeat(3,1fr);}}');
   back.appendChild(st);
   function send(what, val) { if (typeof pycmd !== 'undefined') { pycmd('duecrew:look:' + what + ':' + val + '|' + window.dcBK); } }
   function mk(tag, cls, text) { var e = document.createElement(tag); if (cls) { e.className = cls; } if (text != null) { e.textContent = text; } return e; }
-  var box = mk('div', 'lk'), grid = mk('div', 'lk-grid'), tiles = {};
+  var box = mk('div', 'lk'), grid = mk('div', 'lk-grid'), tiles = [], wayp = [];
   box.appendChild(mk('h2', '', V.title));
   box.appendChild(mk('h3', '', V.bg.title));
-  function tile(id, name, css, moving) {
-    var b = mk('button', 'lk-t' + (V.at === id ? ' on' : '')), p = mk('span', 'lk-p' + (css ? '' : ' lk-none'), css ? null : '–');
-    b.type = 'button'; b.setAttribute('aria-pressed', V.at === id ? 'true' : 'false');
+  function now_css() {
+    if (V.at === 'photo') { return (V.photos.filter(function (p) { return p.name === V.photo_at; })[0] || {}).css; }
+    if (V.at === 'day') { return V.day_css; }
+    return (V.tiles.filter(function (s) { return s.id === V.at; })[0] || {}).css;
+  }
+  function scene() { var css = now_css(); wayp.forEach(function (p) { p.style.background = css || V.plain; }); }
+  function mark() { tiles.forEach(function (x) { var on = x.is(); x.b.classList.toggle('on', on); x.b.setAttribute('aria-pressed', on ? 'true' : 'false'); }); scene(); }
+  function tile(name, css, is, go) {
+    var b = mk('button', 'lk-t'), p = mk('span', 'lk-p' + (css ? '' : ' lk-none'), css ? null : '–');
+    b.type = 'button';
     if (css) { p.style.background = css; }
-    if (moving) { p.appendChild(mk('span', 'lk-m', V.bg.moves)); }
     b.appendChild(p); b.appendChild(mk('span', '', name));
-    b.onclick = function () {
-      if (id === 'photo' && !V.photo) { send('photo', '1'); return; }
-      pick(id); send('bg', id || 'none');
-    };
-    tiles[id] = b; grid.appendChild(b);
+    b.onclick = go;
+    tiles.push({ b: b, is: is });
     return b;
   }
-  function pick(id) {
-    V.at = id;
-    if (window.dcLookScene) { window.dcLookScene(); }
-    Object.keys(tiles).forEach(function (k) { tiles[k].classList.toggle('on', k === id); tiles[k].setAttribute('aria-pressed', k === id ? 'true' : 'false'); });
+  function scene_tile(id, name, css, moving) {
+    var b = tile(name, css, function () { return V.at === id; }, function () { V.at = id; mark(); send('bg', id || 'none'); });
+    if (moving) { b.firstChild.appendChild(mk('span', 'lk-m', V.bg.moves)); }
+    grid.appendChild(b);
+    return b;
   }
-  tile('', V.bg.none, '', false);
-  V.tiles.forEach(function (s) { tile(s.id, s.name, s.css, s.moving); });
-  tile('photo', V.bg.photo, V.photo || '', false);
-  if (!V.photo) { tiles.photo.firstChild.textContent = '+'; tiles.photo.firstChild.classList.add('lk-none'); }
+  scene_tile('', V.bg.none, '', false);
+  var day = scene_tile('day', V.bg.day, 'none', false).firstChild;
+  day.classList.add('lk-day'); day.style.background = '';
+  V.day_strip.forEach(function (css) { var i = mk('i'); i.style.background = css; day.appendChild(i); });
+  V.tiles.forEach(function (s) { scene_tile(s.id, s.name, s.css, s.moving); });
+  V.photos.forEach(function (ph, n) {
+    var wrap = mk('span', 'lk-ph'), x = mk('button', 'lk-x', '×');
+    var b = tile(V.bg.photo + (V.photos.length > 1 ? ' ' + (n + 1) : ''), ph.css,
+      function () { return V.at === 'photo' && V.photo_at === ph.name; }, function () { V.at = 'photo'; V.photo_at = ph.name; mark(); send('use', ph.name); });
+    x.type = 'button'; x.title = V.bg.drop; x.setAttribute('aria-label', V.bg.drop);
+    x.onclick = function () { send('drop', ph.name); };
+    wrap.appendChild(b); wrap.appendChild(x); grid.appendChild(wrap);
+  });
+  if (V.can_add) {
+    var add = mk('button', 'lk-t'), ap = mk('span', 'lk-p lk-none', '+');
+    add.type = 'button'; add.appendChild(ap); add.appendChild(mk('span', '', V.bg.add));
+    add.onclick = function () { send('photo', '1'); };
+    grid.appendChild(add);
+  }
   box.appendChild(grid);
-  var prow = mk('div', 'lk-row'), pbtn = mk('button', 'lk-btn', V.bg.pick);
-  pbtn.type = 'button'; pbtn.onclick = function () { send('photo', '1'); };
-  prow.appendChild(mk('span', 'lk-note', V.note)); prow.appendChild(pbtn);
-  box.appendChild(prow);
-  // the two ways a card sits on it, each as a small picture of itself on the scene picked
+  function row(S) {
+    var r = mk('div', 'lk-row'), lab = mk('span', 'lk-lab', S.title);
+    if (S.sub) { lab.appendChild(mk('small', '', S.sub)); }
+    r.appendChild(lab); box.appendChild(r);
+    return r;
+  }
+  function flip(S, key) {
+    var sw = mk('button', 'lk-sw' + (S.on ? ' on' : ''));
+    sw.type = 'button'; sw.setAttribute('role', 'switch'); sw.setAttribute('aria-checked', S.on ? 'true' : 'false'); sw.setAttribute('aria-label', S.title);
+    sw.onclick = function () { var on = !sw.classList.contains('on'); sw.classList.toggle('on', on); sw.setAttribute('aria-checked', on ? 'true' : 'false'); send(key, on ? '1' : '0'); };
+    row(S).appendChild(sw);
+  }
+  function seg(S, key) {
+    var g = mk('span', 'lk-seg');
+    g.setAttribute('role', 'group'); g.setAttribute('aria-label', S.title);
+    S.items.forEach(function (it) {
+      var b = mk('button', it[0] === S.at ? 'on' : '', it[1]);
+      b.type = 'button'; b.setAttribute('aria-pressed', it[0] === S.at ? 'true' : 'false');
+      b.onclick = function () {
+        [].forEach.call(g.children, function (x) { x.classList.toggle('on', x === b); x.setAttribute('aria-pressed', x === b ? 'true' : 'false'); });
+        send(key, it[0]);
+      };
+      g.appendChild(b);
+    });
+    row(S).appendChild(g);
+  }
+  var dim = mk('input', 'lk-dim');
+  dim.type = 'range'; dim.min = 0; dim.max = V.dim.max; dim.step = 5; dim.value = V.dim.at; dim.setAttribute('aria-label', V.dim.title);
+  dim.onchange = function () { send('dim', dim.value); };
+  row(V.dim).appendChild(dim);
+  // the review screen: the two ways a card sits on it, each as a small picture of itself on the scene picked
   box.appendChild(mk('h3', '', V.card.title));
-  var ways = mk('div', 'lk-ways'), wayp = [];
+  var ways = mk('div', 'lk-ways');
   ways.setAttribute('role', 'group'); ways.setAttribute('aria-label', V.card.title);
   V.card.items.forEach(function (it) {
     var b = mk('button', 'lk-t lk-way' + (it[0] === V.card.at ? ' on' : '')), p = mk('span', 'lk-p'), in_ = mk('span', 'lk-' + it[0]);
@@ -413,58 +584,66 @@ LOOK_JS = r"""
     wayp.push(p); ways.appendChild(b);
   });
   box.appendChild(ways);
-  function scene() {
-    var css = V.at === 'photo' ? V.photo : (V.tiles.filter(function (s) { return s.id === V.at; })[0] || {}).css;
-    wayp.forEach(function (p) { p.style.background = css || V.plain; p.style.backgroundSize = 'cover'; });
-  }
-  scene();
-  window.dcLookScene = scene;
-  function flip(S, key) {
-    var row = mk('div', 'lk-row'), sw = mk('button', 'lk-sw' + (S.on ? ' on' : ''));
-    sw.type = 'button'; sw.setAttribute('role', 'switch'); sw.setAttribute('aria-checked', S.on ? 'true' : 'false'); sw.setAttribute('aria-label', S.title);
-    sw.onclick = function () { var on = !sw.classList.contains('on'); sw.classList.toggle('on', on); sw.setAttribute('aria-checked', on ? 'true' : 'false'); send(key, on ? '1' : '0'); };
-    var lab = mk('span', 'lk-lab', S.title);
-    if (S.sub) { lab.appendChild(mk('small', '', S.sub)); }
-    row.appendChild(lab); row.appendChild(sw);
-    box.appendChild(row);
-  }
   flip(V.vary, 'vary');
-  flip(V.soft, 'soft');
+  seg(V.text, 'text');
+  seg(V.font, 'font');
+  flip(V.quiet, 'quiet');
+  if (V.quiet.on) { seg(V.answers, 'answers'); }
+  box.appendChild(mk('h3', '', V.board.title));
+  seg(V.theme, 'theme');
+  var dots = mk('span', 'lk-dots');
+  dots.setAttribute('role', 'group'); dots.setAttribute('aria-label', V.accent.title);
+  V.accent.items.forEach(function (it) {
+    var d = mk('button', 'lk-dot' + (it[0] === V.accent.at ? ' on' : ''));
+    d.type = 'button'; d.style.background = it[1]; d.title = it[2]; d.setAttribute('aria-label', it[2]); d.setAttribute('aria-pressed', it[0] === V.accent.at ? 'true' : 'false');
+    d.onclick = function () { send('accent', it[0]); };
+    dots.appendChild(d);
+  });
+  row(V.accent).appendChild(dots);
   var foot = mk('div', 'lk-foot'), done = mk('button', 'lk-btn main', V.done);
   done.type = 'button'; done.onclick = function () { pop.close(); };
-  foot.appendChild(mk('span', '')); foot.appendChild(done);
+  foot.appendChild(mk('span', 'lk-note', V.bg.note)); foot.appendChild(done);
   box.appendChild(foot);
-  // a photo just chosen: its tile shows it and is the one picked
-  window.dcLookPhoto = function (css) {
-    V.photo = css;
-    var p = tiles.photo && tiles.photo.firstChild;
-    if (p) { p.textContent = ''; p.classList.remove('lk-none'); p.style.background = css; p.style.backgroundSize = 'cover'; }
-    pick('photo');
-  };
-
+  mark();
   back.appendChild(box);
   pop.show(box);
-  (tiles[V.at] || done).focus();
+  var first = tiles.filter(function (x) { return x.is(); })[0];
+  (first ? first.b : done).focus();
 })(__VIEW__);
 """
 
 
-def look_view(cfg, night, photo_url=""):
-    """The Look window's view."""
-    what, card, soft = chosen(cfg)
+def look_view(cfg, night, urls=None, hour=12, accents=()):
+    """The Look window's view. urls: {a kept photo's name: its address}; accents: [(id, colour, name)]."""
+    from . import quiet
+    urls = urls or {}
+    what, card, veil = chosen(cfg, hour)
     nm = names()
-    return {"title": t("Look"),
-            "bg": {"title": t("Background"), "none": t("None"), "photo": t("Your photo"), "pick": t("Choose a photo…"), "moves": t("Moves")},
+    answers = cfg.get("quiet_answers")
+    return {"title": t("Look"), "done": t("Done"), "at": picked(cfg), "photo_at": photo_name(cfg),
+            "bg": {"title": t("Background"), "none": t("None"), "day": t("Follow the day"), "photo": t("Photo"), "add": t("Add a photo…"), "moves": t("Moves"),
+                   "drop": t("Remove this photo"), "note": t("Photos stay on this computer.")},
             "tiles": [{"id": k, "name": nm[k], "css": ground(k, night), "moving": SCENES[k][0]} for k in ORDER],
-            "photo": ground("photo", night, photo_url) if photo_url else "",
-            "at": what,
+            "day_css": ground(scene_now(hour), night),
+            "day_strip": [ground(k, night) for k in ("dawn", "sky", "dusk", "night")],
+            "photos": [{"name": n, "css": ground("photo", night, urls[n])} for n in photos(cfg) if n in urls],
+            "can_add": len(photos(cfg)) < PHOTOS_MAX,
+            "dim": {"title": t("Dim the picture"), "at": veil, "max": DIM_MAX},
             "card": {"title": t("On the review screen"), "items": [["sheet", t("Card on a sheet")], ["plain", t("Words on the picture")]], "at": card},
             "vary": {"title": t("Vary the card's width"), "on": vary(cfg),
                      "sub": t("Each card's lines break somewhere new, so you learn the card, not where its words sit.")},
-            "plain": "linear-gradient(180deg, #3a3a40, #2a2a2e)" if night else "linear-gradient(180deg, #e9e9ee, #dcdce3)",
-            "soft": {"title": t("Soften the picture"), "on": soft},
-            "note": t("A photo stays on this computer."),
-            "done": t("Done")}
+            "text": {"title": t("Card text"), "items": [["small", t("Small")], ["normal", t("Normal")], ["large", t("Large")], ["larger", t("Larger")]],
+                     "at": cfg.get("card_text") if cfg.get("card_text") in TEXT else "normal"},
+            "font": {"title": t("Card font"), "items": [["card", t("The card's")], ["sans", t("Sans")], ["serif", t("Serif")], ["round", t("Rounded")]],
+                     "at": cfg.get("card_font") if cfg.get("card_font") in FONTS else "card"},
+            "quiet": {"title": t("Quiet review"), "on": bool(cfg.get("quiet"))},
+            "answers": {"title": t("Answers"), "items": [["colour", t("Colour")], ["plain", t("Plain")], ["hidden", t("Hidden")]],
+                        "at": answers if answers in quiet.ANSWERS else "colour"},
+            "board": {"title": "Due Crew"},
+            "theme": {"title": t("Theme"), "items": [["auto", t("Match Anki")], ["light", t("Light")], ["dark", t("Dark")]],
+                      "at": cfg.get("theme") if cfg.get("theme") in ("auto", "light", "dark") else "auto"},
+            "accent": {"title": t("Accent"), "items": [list(a) for a in accents], "at": cfg.get("accent") or "green"},
+            "plain": "linear-gradient(180deg, #3a3a40, #2a2a2e)" if night else "linear-gradient(180deg, #e9e9ee, #dcdce3)"}
 
 
 def look_js(v):

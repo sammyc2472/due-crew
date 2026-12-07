@@ -1721,7 +1721,7 @@ class Run:
         up = yield self.js("!!document.getElementById('dc-look-pop')")
         self.check("backdrop: the Look button opens its window", up is True)
         self.shot("70-look-window")
-        yield self.js("[].slice.call(document.querySelectorAll('#dc-look-pop .lk-t'))[2].click()")
+        yield self.js("[].slice.call(document.querySelectorAll('#dc-look-pop .lk-grid .lk-t'))[3].click()")
         yield self.r.pause(500)
         self.check("backdrop: a scene clicked is the setting", app.cfg().get("backdrop") == "sky", str(app.cfg().get("backdrop")))
         got = []
@@ -1788,6 +1788,19 @@ class Run:
         yield self.r.pause(400)
         plain = yield self.js("[document.documentElement.classList.contains('dc-bg-plain'), getComputedStyle(document.getElementById('qa')).textShadow !== 'none']")
         self.check("backdrop: or its words straight on the picture, with a halo", plain == [True, True], str(plain))
+        yield self.r.do(lambda: backdrop_flow.on_look(["duecrew", "look", "text", "large"]))
+        yield self.r.do(lambda: backdrop_flow.on_look(["duecrew", "look", "font", "serif"]))
+        yield self.r.pause(300)
+        txt = yield self.js("(function(){var c=getComputedStyle(document.getElementById('qa'));return [c.zoom, /Georgia|Charter|Iowan/.test(c.fontFamily)];})()")
+        self.check("backdrop: card text a step larger and in another face", bool(txt) and str(txt[0]) == "1.15" and txt[1] is True, str(txt))
+        yield self.r.do(lambda: backdrop_flow.on_look(["duecrew", "look", "text", "normal"]))
+        yield self.r.do(lambda: backdrop_flow.on_look(["duecrew", "look", "font", "card"]))
+        yield self.r.do(lambda: put(dim=40))
+        yield self.r.pause(300)
+        veil2 = yield self.js("!!document.querySelector('#dc-bg .dc-bg-soft')")
+        self.check("backdrop: Dim lays a veil over the picture", veil2 is True)
+        self.shot("75b-review-dim")
+        yield self.r.do(lambda: put(dim=0))
         self.shot("75-review-plain")
         probe.step = "backdrop: quiet review"
 
@@ -1821,7 +1834,7 @@ class Run:
         yield self.r.do(lambda: mw.moveToState("deckBrowser"))
         yield from self.wait_board()
         c = app.cfg()
-        for k in ("backdrop", "backdrop_card", "backdrop_soft", "backdrop_vary", "quiet"):
+        for k in ("backdrop", "backdrop_card", "backdrop_dim", "backdrop_vary", "card_text", "card_font", "quiet"):
             c.pop(k, None)
         app.save_cfg(c)
 

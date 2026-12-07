@@ -2184,24 +2184,35 @@ def test_quiet_answers_v3114():
 
 
 def test_backdrop_v3114():
-    """3.11.4 Backgrounds: off till picked; a scene has a day and a night picture; only a file Due Crew named is a
-    photo; a moving scene's clock counts only while it played; a varied width is never the last one, never past
-    the widest; the Look window's clicks are checked before they're taken."""
+    """3.11.4 Backgrounds: off till picked; a scene has a day and a night picture; Follow the day is the hour's
+    scene; only files Due Crew named are photos, eight at most; a moving scene's clock counts only while it
+    played; a varied width is never the last one, never past the widest; the Look window's clicks are checked
+    before they're taken."""
     from due_crew import backdrop, backdrop_flow
-    assert backdrop.chosen({}) == ("", "sheet", False)
+    assert backdrop.chosen({}) == ("", "sheet", 0)
     assert backdrop.view({}, False, "card") is None
-    assert backdrop.chosen({"backdrop": "nowhere"})[0] == "" and backdrop.chosen({"backdrop": "photo"})[0] == ""
-    assert set(backdrop.ORDER) == set(backdrop.SCENES) == set(backdrop.names())
+    assert backdrop.picked({"backdrop": "nowhere"}) == "" and backdrop.picked({"backdrop": "photo"}) == ""
+    assert set(backdrop.ORDER) == set(backdrop.SCENES) == set(backdrop.names()) and len(backdrop.ORDER) == 8
     for k in backdrop.ORDER:
         day, night = backdrop.view({"backdrop": k}, False, "deck"), backdrop.view({"backdrop": k}, True, "deck")
         assert day["bg"] != night["bg"], k
         assert bool(day["layers"]) == backdrop.moving(k), k
         for layer in day["layers"]:
             assert "dc-bg-" + layer["move"] in day["keys"], k
-    # a photo: a name of ours only, never a path
-    assert backdrop.photo_name({"backdrop_photo": "photo-17.jpg"}) == "photo-17.jpg"
-    for bad in ("../x.jpg", "photo-1.svg", "photo-.png", "a/photo-1.png", "photo-1.jpg.tmp"):
-        assert backdrop.photo_name({"backdrop_photo": bad}) == "", bad
+        assert "http" not in day["bg"].replace("http://www.w3.org/2000/svg", "").replace("http%3A//www.w3.org/2000/svg", ""), k  # nothing fetched
+    assert backdrop.SCENES == backdrop._scenes()  # the same picture every time
+    assert sum(len(backdrop.SCENES[k][1]) + len(backdrop.SCENES[k][2]) for k in backdrop.ORDER) < 120000
+    # Follow the day
+    assert [backdrop.scene_now(h) for h in (4, 5, 8, 9, 16, 17, 20, 21, 23)] == ["night", "dawn", "dawn", "sky", "sky", "dusk", "dusk", "night", "night"]
+    assert backdrop.picked({"backdrop": "day"}) == "day" and backdrop.chosen({"backdrop": "day"}, 7)[0] == "dawn"
+    # dim: hundredths, to its ceiling; the switch it was for a day
+    assert backdrop.dim({"backdrop_dim": 30}) == 30 and backdrop.dim({"backdrop_dim": 999}) == backdrop.DIM_MAX and backdrop.dim({"backdrop_soft": True}) == 55
+    assert backdrop.view({"backdrop": "sky", "backdrop_dim": 40}, False, "deck")["dim"] == 0.4
+    # photos: names of ours only, never a path
+    c = {"backdrop_photos": ["photo-17.jpg", "../x.jpg", "photo-1.svg", "photo-.png", "a/photo-1.png", "photo-1.jpg.tmp", "photo-2.png"], "backdrop_photo": "photo-2.png"}
+    assert backdrop.photos(c) == ["photo-17.jpg", "photo-2.png"] and backdrop.photo_name(c) == "photo-2.png"
+    assert backdrop.photos({"backdrop_photo": "photo-9.webp"}) == ["photo-9.webp"]
+    assert len(backdrop.photos({"backdrop_photos": ["photo-%d.jpg" % i for i in range(20)]})) == backdrop.PHOTOS_MAX
     assert backdrop.photo_ok("/x/A.JPG", 10) and not backdrop.photo_ok("/x/a.gif", 10) and not backdrop.photo_ok("/x/a.png", backdrop.PHOTO_MAX + 1)
     assert "url('/p/a%27b.png')" in backdrop.ground("photo", False, "/p/a'b.png")
     # the clock: at rest it stands; playing, it runs to its end and no further
@@ -2213,12 +2224,17 @@ def test_backdrop_v3114():
         assert all(backdrop.next_width(last, lambda xs, i=i: xs[i % len(xs)]) != last for i in range(8))
     assert backdrop.view({"backdrop": "sky"}, False, "card", wide=82)["wide"] == 0.82
     assert backdrop.view({"backdrop": "sky"}, False, "deck", wide=82)["wide"] == 0
+    # card text: nothing said when it's as the card has it
+    assert backdrop.text_look({}) == (1.0, "") and backdrop.text_look({"card_text": "large", "card_font": "serif"})[0] == 1.15
+    assert "zoom" not in backdrop.text_js(1, "") and "zoom:1.15" in backdrop.text_js(1.15, "") and "font-family" in backdrop.text_js(1, backdrop.FONTS["serif"])
     # the window's commands
     ok = lambda *p: backdrop_flow.look_ok(["duecrew", "look"] + list(p))  # noqa: E731
-    assert ok("bg", "sky") and ok("bg", "none") and ok("bg", "photo") and ok("card", "plain") and ok("soft", "1") and ok("vary", "0") and ok("photo", "1")
-    assert not ok("bg", "x") and not ok("card", "1") and not ok("soft", "yes") and not ok("else", "1")
-    # every word of the window is said through words.py, and its script takes any text
-    v = backdrop.look_view({"backdrop": "dusk", "backdrop_vary": True}, True)
-    assert v["at"] == "dusk" and v["vary"]["on"] and len(v["tiles"]) == len(backdrop.ORDER)
+    for good in (("bg", "sky"), ("bg", "none"), ("bg", "day"), ("card", "plain"), ("dim", "80"), ("vary", "0"), ("photo", "1"), ("use", "photo-3.png"),
+                 ("drop", "photo-3.png"), ("text", "larger"), ("font", "round"), ("quiet", "1"), ("answers", "hidden"), ("theme", "dark"), ("accent", "rose")):
+        assert ok(*good), good
+    for bad in (("bg", "x"), ("bg", "photo"), ("card", "1"), ("dim", "81"), ("dim", "-1"), ("use", "../a.png"), ("drop", "x"), ("text", "huge"),
+                ("font", "x"), ("quiet", "yes"), ("theme", "x"), ("accent", "x"), ("else", "1")):
+        assert not ok(*bad), bad
+    v = backdrop.look_view({"backdrop": "dusk", "backdrop_vary": True, "backdrop_photos": ["photo-1.png"]}, True, {"photo-1.png": "/p/photo-1.png"})
+    assert v["at"] == "dusk" and v["vary"]["on"] and len(v["tiles"]) == 8 and len(v["photos"]) == 1 and v["can_add"]
     assert "100%" in backdrop.look_js(v) and "__VIEW__" not in backdrop.look_js(v)
-
