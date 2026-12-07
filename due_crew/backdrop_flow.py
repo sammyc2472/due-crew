@@ -237,7 +237,7 @@ _SETTINGS = {"theme": ("auto", "light", "dark"), "answers": ("colour", "plain", 
 def look_ok(parts):
     what, val = parts[2], parts[3] if len(parts) > 3 else ""
     from . import board
-    return ((what == "bg" and (val in ("none", "day") or val in backdrop.SCENES)) or (what == "card" and val in backdrop.CARD)
+    return ((what == "bg" and (val in ("none", "day") or val in backdrop.PICKS)) or (what == "card" and val in backdrop.CARD)
             or (what in ("vary", "photo", "quiet") and val in ("0", "1")) or (what == "dim" and val.isdigit() and int(val) <= backdrop.DIM_MAX)
             or (what in ("use", "drop") and backdrop._photo_ok_name(val)) or (what == "text" and val in backdrop.TEXT)
             or (what == "font" and val in backdrop.FONTS) or (what in _SETTINGS and val in _SETTINGS[what]) or (what == "accent" and val in board.ACCENTS))

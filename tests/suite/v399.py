@@ -2192,9 +2192,14 @@ def test_backdrop_v3114():
     assert backdrop.chosen({}) == ("", "sheet", 0)
     assert backdrop.view({}, False, "card") is None
     assert backdrop.picked({"backdrop": "nowhere"}) == "" and backdrop.picked({"backdrop": "photo"}) == ""
-    assert set(backdrop.ORDER) == set(backdrop.SCENES) == set(backdrop.names()) and len(backdrop.ORDER) == 8
+    assert set(backdrop.ORDER) == set(backdrop.SCENES) and set(backdrop.PICKS) == set(backdrop.names()) and len(backdrop.ORDER) == 8
+    # the day's four are Follow the day's alone: never picked one by one, and each of them moves
+    assert backdrop.PICKS == ("meadow", "aurora", "snow", "paper") and all(backdrop.moving(k) for k in backdrop.DAY)
+    assert backdrop.picked({"backdrop": "sky"}) == "day" and not backdrop_flow.look_ok(["duecrew", "look", "bg", "night"])
+    hours = {"dawn": 6, "sky": 12, "dusk": 18, "night": 23}
     for k in backdrop.ORDER:
-        day, night = backdrop.view({"backdrop": k}, False, "deck"), backdrop.view({"backdrop": k}, True, "deck")
+        c = {"backdrop": "day" if k in backdrop.DAY else k}
+        day, night = backdrop.view(c, False, "deck", hour=hours.get(k, 12)), backdrop.view(c, True, "deck", hour=hours.get(k, 12))
         assert day["bg"] != night["bg"], k
         assert bool(day["layers"]) == backdrop.moving(k), k
         for layer in day["layers"]:
@@ -2207,7 +2212,7 @@ def test_backdrop_v3114():
     assert backdrop.picked({"backdrop": "day"}) == "day" and backdrop.chosen({"backdrop": "day"}, 7)[0] == "dawn"
     # dim: hundredths, to its ceiling; the switch it was for a day
     assert backdrop.dim({"backdrop_dim": 30}) == 30 and backdrop.dim({"backdrop_dim": 999}) == backdrop.DIM_MAX and backdrop.dim({"backdrop_soft": True}) == 55
-    assert backdrop.view({"backdrop": "sky", "backdrop_dim": 40}, False, "deck")["dim"] == 0.4
+    assert backdrop.view({"backdrop": "snow", "backdrop_dim": 40}, False, "deck")["dim"] == 0.4
     # photos: names of ours only, never a path
     c = {"backdrop_photos": ["photo-17.jpg", "../x.jpg", "photo-1.svg", "photo-.png", "a/photo-1.png", "photo-1.jpg.tmp", "photo-2.png"], "backdrop_photo": "photo-2.png"}
     assert backdrop.photos(c) == ["photo-17.jpg", "photo-2.png"] and backdrop.photo_name(c) == "photo-2.png"
@@ -2222,19 +2227,19 @@ def test_backdrop_v3114():
     assert max(backdrop.WIDTHS) == 100 and min(backdrop.WIDTHS) >= 70
     for last in backdrop.WIDTHS:
         assert all(backdrop.next_width(last, lambda xs, i=i: xs[i % len(xs)]) != last for i in range(8))
-    assert backdrop.view({"backdrop": "sky"}, False, "card", wide=82)["wide"] == 0.82
-    assert backdrop.view({"backdrop": "sky"}, False, "deck", wide=82)["wide"] == 0
+    assert backdrop.view({"backdrop": "snow"}, False, "card", wide=82)["wide"] == 0.82
+    assert backdrop.view({"backdrop": "snow"}, False, "deck", wide=82)["wide"] == 0
     # card text: nothing said when it's as the card has it
     assert backdrop.text_look({}) == (1.0, "") and backdrop.text_look({"card_text": "large", "card_font": "serif"})[0] == 1.15
     assert "zoom" not in backdrop.text_js(1, "") and "zoom:1.15" in backdrop.text_js(1.15, "") and "font-family" in backdrop.text_js(1, backdrop.FONTS["serif"])
     # the window's commands
     ok = lambda *p: backdrop_flow.look_ok(["duecrew", "look"] + list(p))  # noqa: E731
-    for good in (("bg", "sky"), ("bg", "none"), ("bg", "day"), ("card", "plain"), ("dim", "80"), ("vary", "0"), ("photo", "1"), ("use", "photo-3.png"),
+    for good in (("bg", "snow"), ("bg", "none"), ("bg", "day"), ("card", "plain"), ("dim", "80"), ("vary", "0"), ("photo", "1"), ("use", "photo-3.png"),
                  ("drop", "photo-3.png"), ("text", "larger"), ("font", "round"), ("quiet", "1"), ("answers", "hidden"), ("theme", "dark"), ("accent", "rose")):
         assert ok(*good), good
     for bad in (("bg", "x"), ("bg", "photo"), ("card", "1"), ("dim", "81"), ("dim", "-1"), ("use", "../a.png"), ("drop", "x"), ("text", "huge"),
                 ("font", "x"), ("quiet", "yes"), ("theme", "x"), ("accent", "x"), ("else", "1")):
         assert not ok(*bad), bad
-    v = backdrop.look_view({"backdrop": "dusk", "backdrop_vary": True, "backdrop_photos": ["photo-1.png"]}, True, {"photo-1.png": "/p/photo-1.png"})
-    assert v["at"] == "dusk" and v["vary"]["on"] and len(v["tiles"]) == 8 and len(v["photos"]) == 1 and v["can_add"]
+    v = backdrop.look_view({"backdrop": "aurora", "backdrop_vary": True, "backdrop_photos": ["photo-1.png"]}, True, {"photo-1.png": "/p/photo-1.png"})
+    assert v["at"] == "aurora" and v["vary"]["on"] and len(v["tiles"]) == 4 and len(v["photos"]) == 1 and v["can_add"]
     assert "100%" in backdrop.look_js(v) and "__VIEW__" not in backdrop.look_js(v)

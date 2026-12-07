@@ -1721,9 +1721,9 @@ class Run:
         up = yield self.js("!!document.getElementById('dc-look-pop')")
         self.check("backdrop: the Look button opens its window", up is True)
         self.shot("70-look-window")
-        yield self.js("[].slice.call(document.querySelectorAll('#dc-look-pop .lk-grid .lk-t'))[3].click()")
+        yield self.js("[].slice.call(document.querySelectorAll('#dc-look-pop .lk-grid .lk-t'))[1].click()")
         yield self.r.pause(500)
-        self.check("backdrop: a scene clicked is the setting", app.cfg().get("backdrop") == "sky", str(app.cfg().get("backdrop")))
+        self.check("backdrop: a scene clicked is the setting", app.cfg().get("backdrop") == "day", str(app.cfg().get("backdrop")))
         got = []
         for w in webs():
             got.append((yield self.js(HAS, w)))
@@ -1733,6 +1733,9 @@ class Run:
         ways = yield self.js("document.querySelectorAll('#dc-look-pop .lk-way').length")
         self.check("backdrop: the two ways a card sits are pictures", ways == 2, str(ways))
         self.shot("71-look-window-sky")
+        yield self.js("(function(){var p=document.getElementById('dc-look-pop');p.scrollTop=p.scrollHeight;})()")
+        yield self.r.pause(200)
+        self.shot("71b-look-window-foot")
         yield self.js("document.querySelector('#dc-look-pop .lk-btn.main').click()")
         yield self.r.pause(400)
         self.shot("72-decks-sky")

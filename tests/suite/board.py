@@ -1094,10 +1094,10 @@ def test_decks():
           "4 seen · 2 mature · 5 unsuspended · 6 total · +12 this week · 75.0% retention, last 7 days" in bar
           and "<b>Ameya &lt;a&gt;</b>" in bar)
     check("bar: today and week chips, and retention beside the count",
-          "+4 today &middot; +12 wk" in bar and "4 / 6 &middot; 75%" in bar)
+          "4 reviews today &middot; +12 seen this wk" in bar and "4 / 6 &middot; 75%" in bar)
     stale = board._bar("Ameya", False, clean(payload)[0], today_labels=(other,))
     check("bar: yesterday's 'today' is not shown as today", "today" not in stale.split("title=")[0]
-          and "+4 today" not in stale)
+          and "reviews today" not in stale)
     rows = bar + board._bar("igk", False, {"name": "d", "sig": [], "total": 10, "seen": 3, "mature": 1})
     check("bars: with one row showing +N today, the others keep a blank line, so rows are evenly spaced",
           board._even_bars(rows).count('class="dc-delta"') == 2 and "<!--dd-->" not in board._even_bars(rows)

@@ -87,8 +87,11 @@ def _flakes(seed, n, alpha):
                              for _ in range(n)), "none", 360, 360))
 
 
-def _moon(x, y, r, sky):
-    return _glow(x, y, r * 4, "#fff7dc", 0.22, "m") + "<circle cx='%d' cy='%d' r='%d' fill='#f6f2dc'/><circle cx='%d' cy='%d' r='%d' fill='%s'/>" % (x, y, r, x + r * 0.42, y - r * 0.22, r * 0.94, sky)
+def _moon(x, y, r, sky=None):
+    """A crescent: the disc with a bite masked out of it (so the sky behind shows, whatever it is there)."""
+    return (_glow(x, y, r * 4, "#fff7dc", 0.22, "m")
+            + "<defs><mask id='mm'><rect width='1600' height='1000' fill='#fff'/><circle cx='%d' cy='%d' r='%d' fill='#000'/></mask></defs>" % (x + r * 0.42, y - r * 0.22, r * 0.94)
+            + "<circle cx='%d' cy='%d' r='%d' fill='#f6f2dc' mask='url(#mm)'/>" % (x, y, r))
 
 
 _STREAK = "left:%s;top:%s;width:%dpx;height:2px;border-radius:2px;background:linear-gradient(90deg, transparent, rgba(255,255,255,%s))"
@@ -102,11 +105,12 @@ def _scenes():
     cl = "left:0;top:0;width:200%%;height:72%%;background:%s repeat-x;background-size:50%% 100%%"
     fl = "left:0;top:-360px;right:0;bottom:0;background:%s;background-size:%dpx %dpx"
     return {
-        "dawn": (False,
+        "dawn": (True,
                  _pic(_sky(("#b9b8e4", "#e3bccb", "#f6cdb6", "#fde6c6")) + _glow(800, 690, 420, "#fff1d2", 0.95) + "<circle cx='800' cy='700' r='44' fill='#fff8e6'/>"
                       + _land(((1, 700, 34, "#e0b4bd"), (2, 770, 46, "#c497b4"), (3, 850, 52, "#9c7aa6"), (4, 935, 40, "#77608f")))),
                  _pic(_sky(("#0c0f2a", "#231d44", "#4a2f55", "#7a4a60")) + _stars(5, 70, 0.8, 480) + _glow(800, 700, 380, "#c9788a", 0.5)
-                      + _land(((1, 700, 34, "#3a2a4c"), (2, 770, 46, "#2c2140"), (3, 850, 52, "#201834"), (4, 935, 40, "#151027")))), ()),
+                      + _land(((1, 700, 34, "#3a2a4c"), (2, 770, 46, "#2c2140"), (3, 850, 52, "#201834"), (4, 935, 40, "#151027")))),
+                 ((cl % _clouds("#fff1e8", 0.5), cl % _clouds("#9080b0", 0.16), "slide", 230),)),
         "sky": (True,
                 _pic(_sky(("#5aa6ea", "#8fc6f5", "#c5e2fa", "#eef7fe")) + _glow(1250, 170, 330, "#ffffff", 0.55)),
                 _pic(_sky(("#081428", "#132a4c", "#22406a", "#35547a")) + _stars(6, 110, 0.9, 700) + _moon(1250, 190, 40, "#0d1e3a")),
@@ -116,11 +120,12 @@ def _scenes():
                         + _land(((7, 640, 30, "#a9d0c4"), (8, 710, 44, "#86c08c"), (9, 800, 50, "#62ad6c"), (10, 900, 42, "#468f58")))),
                    _pic(_sky(("#070f1e", "#10202f", "#1b3040", "#25404a")) + _stars(8, 90, 0.85, 560) + _moon(1180, 210, 38, "#0b1726")
                         + _land(((7, 640, 30, "#1f3b3a"), (8, 710, 44, "#183229"), (9, 800, 50, "#122820"), (10, 900, 42, "#0c1d17")))), ()),
-        "dusk": (False,
+        "dusk": (True,
                  _pic(_sky(("#57539a", "#a070a8", "#e98d7c", "#ffc78e")) + _glow(800, 720, 420, "#ffe0a6", 0.9) + "<circle cx='800' cy='728' r='58' fill='#ffedc2'/>"
                       + _land(((12, 700, 60, "#9a6695", 16, 40), (13, 790, 60, "#6c4680", 14, 40), (14, 880, 50, "#412d5c", 10, 40)))),
                  _pic(_sky(("#090818", "#1c1436", "#40264e", "#6e3a55")) + _stars(9, 100, 0.85, 520) + _glow(800, 730, 360, "#b0607a", 0.45)
-                      + _land(((12, 700, 60, "#2a1d40", 16, 40), (13, 790, 60, "#1d1430", 14, 40), (14, 880, 50, "#110c20", 10, 40)))), ()),
+                      + _land(((12, 700, 60, "#2a1d40", 16, 40), (13, 790, 60, "#1d1430", 14, 40), (14, 880, 50, "#110c20", 10, 40)))),
+                 ((cl % _clouds("#ffd8c4", 0.42), cl % _clouds("#8070a8", 0.15), "slide", 230),)),
         "night": (True,
                   _pic(_sky(("#7888cc", "#a9b3e4", "#d3d4f1", "#ecebf8")) + _stars(3, 80, 0.9, 520) + _moon(1240, 210, 44, "#8c9ad6")
                        + _land(((15, 760, 60, "#98a0d4", 14, 40), (16, 860, 50, "#7880bd", 10, 40)))),
@@ -149,6 +154,8 @@ def _scenes():
 
 SCENES = _scenes()
 ORDER = ("dawn", "sky", "meadow", "dusk", "night", "aurora", "snow", "paper")
+DAY = ("dawn", "sky", "dusk", "night")  # Follow the day's four: never picked one by one (the picture says what time it is)
+PICKS = tuple(k for k in ORDER if k not in DAY)
 
 _MOVES = {
     "slide": "@keyframes dc-bg-slide { from { transform: translateX(0); } to { transform: translateX(-50%); } }",
@@ -161,8 +168,7 @@ _MOVES = {
 
 def names():
     """What each scene is called, in the reader's language."""
-    return {"dawn": t("Dawn"), "sky": t("Sky"), "meadow": t("Meadow"), "dusk": t("Dusk"), "night": t("Night"),
-            "aurora": t("Aurora"), "snow": t("Snow"), "paper": t("Paper")}
+    return {"meadow": t("Meadow"), "aurora": t("Aurora"), "snow": t("Snow"), "paper": t("Paper")}
 
 
 PHOTOS_MAX = 8
@@ -180,7 +186,9 @@ def picked(cfg):
     what = str(cfg.get("backdrop") or "")
     if what == "photo":
         return "photo" if photo_name(cfg) else ""
-    return what if what == "day" or what in SCENES else ""
+    if what in DAY:
+        return "day"  # one of the day's four, picked on its own for a day
+    return what if what == "day" or what in PICKS else ""
 
 
 def dim(cfg):
@@ -444,56 +452,66 @@ LOOK_JS = r"""
 (function (V) {
   var T = window.dcPop.theme(), tok = T.tok;
   var pop = window.dcPop.make({ id: 'dc-look-pop', label: V.title, z: 80, pad: '5vh 16px 16px' }), back = pop.back;
-  var ink = tok('text', '#1c1c1e', '#f2f2f7'), mute = tok('muted', '#6b6b70', '#a1a1a6'), card = tok('card', '#ffffff', '#2c2c2e'),
-      line = tok('border', 'rgba(0,0,0,.12)', 'rgba(255,255,255,.14)'), accent = tok('accent', '#2f9e5b', '#46c079');
+  // the board's own tokens (Settings' controls are the model: its headings, boxes of rows, pills and switches)
+  var ink = tok('ink', '#1c1c1e', '#f2f2f7'), mute = tok('muted', '#6b6b70', '#a1a1a6'), card = tok('bg', '#ffffff', '#2c2c2e'),
+      line = tok('line', 'rgba(0,0,0,.12)', 'rgba(255,255,255,.14)'), accent = tok('accent', '#2f9e5b', '#46c079');
   var st = document.createElement('style');
   st.textContent = pop.css(
-    '#dc-look-pop .lk{width:min(580px,100%);background:' + card + ';color:' + ink + ';border-radius:16px;padding:18px 20px 16px;text-align:left;' +
-      'font:14px/1.4 ' + T.font + ';box-shadow:0 12px 40px rgba(0,0,0,.28);}' +
-    '#dc-look-pop h2{font-size:17px;font-weight:650;margin:0 0 4px;}' +
-    '#dc-look-pop h3{font-size:12px;font-weight:600;color:' + mute + ';margin:16px 0 8px;}' +
-    '#dc-look-pop .lk-grid{display:grid;grid-template-columns:repeat(5,1fr);gap:10px;}' +
-    '#dc-look-pop .lk-t{display:block;width:100%;padding:0;border:0;background:none;color:' + ink + ';font:inherit;font-size:12px;cursor:pointer;text-align:center;position:relative;}' +
-    '#dc-look-pop .lk-p{display:block;height:62px;border-radius:10px;border:1px solid ' + line + ';margin-bottom:4px;position:relative;overflow:hidden;background-size:cover;background-position:center;}' +
-    '#dc-look-pop .lk-t.on .lk-p{outline:2px solid ' + accent + ';outline-offset:2px;}' +
-    '#dc-look-pop .lk-t:focus-visible .lk-p{outline:2px solid ' + ink + ' !important;outline-offset:2px;}' +
-    '#dc-look-pop .lk-m{position:absolute;right:5px;bottom:4px;font-size:10px;line-height:1;padding:2px 5px;border-radius:8px;background:rgba(0,0,0,.45);color:#fff;}' +
-    '#dc-look-pop .lk-none{display:flex;align-items:center;justify-content:center;color:' + mute + ';background:transparent;font-size:16px;}' +
+    '#dc-look-pop .lk{width:min(560px,100%);background:' + card + ';color:' + ink + ';border-radius:14px;padding:16px 18px 14px;text-align:left;' +
+      'font:13px/1.4 ' + T.font + ';box-shadow:0 12px 40px rgba(0,0,0,.28);}' +
+    '#dc-look-pop h2{font-size:15px;font-weight:700;margin:0;}' +
+    '#dc-look-pop h3{font-size:11px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:' + mute + ';margin:14px 0 6px;}' +
+    '#dc-look-pop .lk-grid{display:grid;grid-template-columns:repeat(6,1fr);gap:8px;}' +
+    '#dc-look-pop .lk-t{display:block;width:100%;padding:0;border:0;background:none;color:' + mute + ';font:inherit;font-size:11.5px;font-weight:600;cursor:pointer;text-align:center;position:relative;}' +
+    '#dc-look-pop .lk-t.on{color:' + ink + ';}' +
+    '#dc-look-pop .lk-p{display:block;height:54px;border-radius:9px;border:1px solid ' + line + ';margin-bottom:3px;position:relative;overflow:hidden;background-size:cover;background-position:center;}' +
+    '#dc-look-pop .lk-t.on .lk-p{box-shadow:0 0 0 2px ' + card + ',0 0 0 4px ' + accent + ';}' +
+    '#dc-look-pop .lk-t:focus-visible{outline:none !important;}' +
+    '#dc-look-pop .lk-t:focus-visible .lk-p{box-shadow:0 0 0 2px ' + card + ',0 0 0 4px ' + ink + ';}' +
+    '#dc-look-pop .lk-m{position:absolute;right:4px;bottom:4px;font-size:9.5px;font-weight:700;line-height:1;padding:2px 5px;border-radius:99px;background:rgba(0,0,0,.45);color:#fff;}' +
+    '#dc-look-pop .lk-none{display:flex;align-items:center;justify-content:center;color:' + mute + ';background:transparent;font-size:16px;font-weight:400;}' +
     '#dc-look-pop .lk-day{display:grid;grid-template-columns:repeat(4,1fr);}' +
     '#dc-look-pop .lk-day i{display:block;background-size:cover;background-position:center;}' +
-    '#dc-look-pop .lk-x{position:absolute;right:4px;top:4px;width:18px;height:18px;border-radius:9px;border:0;padding:0;background:rgba(0,0,0,.55);color:#fff;font:600 12px/18px ' + T.font + ';' +
+    '#dc-look-pop .lk-x{position:absolute;right:4px;top:4px;width:17px;height:17px;border-radius:50%;border:0;padding:0;background:rgba(0,0,0,.55);color:#fff;font:700 11px/17px ' + T.font + ';' +
       'cursor:pointer;opacity:0;}' +
     '#dc-look-pop .lk-ph:hover .lk-x,#dc-look-pop .lk-x:focus-visible{opacity:1;}' +
     '#dc-look-pop .lk-ph{position:relative;}' +
-    '#dc-look-pop .lk-row{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:12px;}' +
-    '#dc-look-pop .lk-lab small{display:block;font-size:12px;color:' + mute + ';margin-top:2px;max-width:40ch;}' +
-    '#dc-look-pop .lk-seg{display:inline-flex;border:1px solid ' + line + ';border-radius:9px;overflow:hidden;flex:none;}' +
-    '#dc-look-pop .lk-seg button{border:0;background:none;color:' + ink + ';font:inherit;font-size:13px;padding:5px 11px;cursor:pointer;}' +
-    '#dc-look-pop .lk-seg button.on{background:' + accent + ';color:' + tok('accent-ink', '#fff', '#122912') + ';}' +
-    '#dc-look-pop .lk-sw{width:38px;height:22px;padding:0;box-sizing:border-box;border-radius:11px;border:0;background:' + line + ';position:relative;cursor:pointer;flex:none;}' +
-    '#dc-look-pop .lk-sw::after{content:"";position:absolute;left:2px;top:2px;width:18px;height:18px;border-radius:50%;background:#fff;transition:transform .15s;}' +
+    '#dc-look-pop .lk-box{border:1px solid ' + line + ';border-radius:9px;margin-top:8px;}' +
+    '#dc-look-pop .lk-row{display:flex;align-items:center;justify-content:space-between;gap:6px 12px;padding:7px 11px;}' +
+    '#dc-look-pop .lk-row + .lk-row{border-top:1px solid ' + line + ';}' +
+    '#dc-look-pop .lk-lab{display:grid;gap:1px;min-width:0;}' +
+    '#dc-look-pop .lk-lab small{font-size:11.5px;color:' + mute + ';max-width:44ch;}' +
+    '#dc-look-pop .lk-seg{display:inline-flex;flex:none;}' +
+    '#dc-look-pop .lk-seg button{font:inherit;font-size:11.5px;font-weight:700;cursor:pointer;border:1px solid ' + line + ';background:transparent;color:' + mute + ';padding:2px 10px;border-radius:0;}' +
+    '#dc-look-pop .lk-seg button:first-child{border-radius:99px 0 0 99px;}' +
+    '#dc-look-pop .lk-seg button:last-child{border-radius:0 99px 99px 0;}' +
+    '#dc-look-pop .lk-seg button + button{border-left:none;}' +
+    '#dc-look-pop .lk-seg button.on{background:' + accent + ';border-color:' + accent + ';color:' + tok('accent-ink', '#fff', '#122912') + ';}' +
+    '#dc-look-pop .lk-sw{width:30px;height:17px;padding:0;box-sizing:border-box;border-radius:99px;border:0;background:' + line + ';position:relative;cursor:pointer;flex:none;}' +
+    '#dc-look-pop .lk-sw::after{content:"";position:absolute;left:2px;top:2px;width:13px;height:13px;border-radius:50%;background:' + card + ';}' +
     '#dc-look-pop .lk-sw.on{background:' + accent + ';}' +
-    '#dc-look-pop .lk-sw.on::after{transform:translateX(16px);}' +
-    '#dc-look-pop .lk-dim{width:180px;accent-color:' + accent + ';margin:0;}' +
-    '#dc-look-pop .lk-dots{display:inline-flex;gap:8px;}' +
-    '#dc-look-pop .lk-dot{width:22px;height:22px;border-radius:50%;border:0;padding:0;cursor:pointer;}' +
-    '#dc-look-pop .lk-dot.on{outline:2px solid ' + ink + ';outline-offset:2px;}' +
-    '#dc-look-pop .lk-ways{display:grid;grid-template-columns:1fr 1fr;gap:12px;}' +
-    '#dc-look-pop .lk-way .lk-p{height:92px;display:flex;align-items:center;justify-content:center;}' +
-    '#dc-look-pop .lk-sheet,#dc-look-pop .lk-plain{display:flex;flex-direction:column;align-items:center;gap:6px;width:62%;box-sizing:border-box;}' +
-    '#dc-look-pop .lk-sheet{background:' + (T.night ? '#2c2c2e' : '#fff') + ';border-radius:7px;padding:12px 10px;box-shadow:0 1px 2px rgba(0,0,0,.14),0 4px 12px rgba(0,0,0,.16);}' +
+    '#dc-look-pop .lk-sw.on::after{left:15px;}' +
+    '#dc-look-pop .lk-dim{width:170px;accent-color:' + accent + ';margin:0;}' +
+    '#dc-look-pop .lk-dots{display:inline-flex;gap:7px;}' +
+    '#dc-look-pop .lk-dot{width:18px;height:18px;border-radius:50%;border:0;padding:0;cursor:pointer;box-shadow:0 0 0 2px ' + card + ';}' +
+    '#dc-look-pop .lk-dot.on{box-shadow:0 0 0 2px ' + card + ',0 0 0 4px ' + ink + ';}' +
+    '#dc-look-pop .lk-ways{display:grid;grid-template-columns:1fr 1fr;gap:10px;}' +
+    '#dc-look-pop .lk-way .lk-p{height:78px;display:flex;align-items:center;justify-content:center;}' +
+    '#dc-look-pop .lk-sheet,#dc-look-pop .lk-plain{display:flex;flex-direction:column;align-items:center;gap:5px;width:58%;box-sizing:border-box;}' +
+    '#dc-look-pop .lk-sheet{background:' + (T.night ? '#2c2c2e' : '#fff') + ';border-radius:7px;padding:10px 10px;box-shadow:0 1px 2px rgba(0,0,0,.14),0 4px 12px rgba(0,0,0,.16);}' +
     '#dc-look-pop .lk-way i{display:block;height:4px;border-radius:2px;background:' + (T.night ? '#e8e8ec' : '#3a3a3e') + ';}' +
     '#dc-look-pop .lk-plain i{box-shadow:0 0 0 2px ' + (T.night ? 'rgba(10,10,14,.55)' : 'rgba(255,255,255,.7)') + ';}' +
-    '#dc-look-pop .lk-foot{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:18px;}' +
-    '#dc-look-pop .lk-note{font-size:12px;color:' + mute + ';}' +
-    '#dc-look-pop .lk-btn{border:1px solid ' + line + ';background:none;color:' + ink + ';font:inherit;font-size:13px;padding:6px 14px;border-radius:9px;cursor:pointer;}' +
+    '#dc-look-pop .lk-foot{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:14px;}' +
+    '#dc-look-pop .lk-note{font-size:11.5px;color:' + mute + ';}' +
+    '#dc-look-pop .lk-btn{font:inherit;font-size:12px;font-weight:700;padding:5px 16px;border-radius:99px;cursor:pointer;border:1px solid ' + line + ';background:none;color:' + ink + ';}' +
     '#dc-look-pop .lk-btn.main{background:' + accent + ';border-color:' + accent + ';color:' + tok('accent-ink', '#fff', '#122912') + ';}' +
     '#dc-look-pop button:focus-visible{outline:2px solid ' + ink + ' !important;outline-offset:2px;}' +
     '@media (max-width:520px){#dc-look-pop .lk-grid{grid-template-columns:repeat(3,1fr);}}');
   back.appendChild(st);
   function send(what, val) { if (typeof pycmd !== 'undefined') { pycmd('duecrew:look:' + what + ':' + val + '|' + window.dcBK); } }
   function mk(tag, cls, text) { var e = document.createElement(tag); if (cls) { e.className = cls; } if (text != null) { e.textContent = text; } return e; }
-  var box = mk('div', 'lk'), grid = mk('div', 'lk-grid'), tiles = [], wayp = [];
+  var box = mk('div', 'lk'), grid = mk('div', 'lk-grid'), tiles = [], wayp = [], cur = null;
+  function boxed() { cur = mk('div', 'lk-box'); box.appendChild(cur); }
   box.appendChild(mk('h2', '', V.title));
   box.appendChild(mk('h3', '', V.bg.title));
   function now_css() {
@@ -521,7 +539,8 @@ LOOK_JS = r"""
   scene_tile('', V.bg.none, '', false);
   var day = scene_tile('day', V.bg.day, 'none', false).firstChild;
   day.classList.add('lk-day'); day.style.background = '';
-  V.day_strip.forEach(function (css) { var i = mk('i'); i.style.background = css; day.appendChild(i); });
+  var dm = mk('span', 'lk-m', V.bg.moves); dm.style.gridColumn = '4'; day.appendChild(dm);
+  V.day_strip.forEach(function (css) { var i = mk('i'); i.style.background = css; day.insertBefore(i, day.firstChild); });
   V.tiles.forEach(function (s) { scene_tile(s.id, s.name, s.css, s.moving); });
   V.photos.forEach(function (ph, n) {
     var wrap = mk('span', 'lk-ph'), x = mk('button', 'lk-x', '×');
@@ -541,7 +560,7 @@ LOOK_JS = r"""
   function row(S) {
     var r = mk('div', 'lk-row'), lab = mk('span', 'lk-lab', S.title);
     if (S.sub) { lab.appendChild(mk('small', '', S.sub)); }
-    r.appendChild(lab); box.appendChild(r);
+    r.appendChild(lab); cur.appendChild(r);
     return r;
   }
   function flip(S, key) {
@@ -564,6 +583,7 @@ LOOK_JS = r"""
     });
     row(S).appendChild(g);
   }
+  boxed();
   var dim = mk('input', 'lk-dim');
   dim.type = 'range'; dim.min = 0; dim.max = V.dim.max; dim.step = 5; dim.value = V.dim.at; dim.setAttribute('aria-label', V.dim.title);
   dim.onchange = function () { send('dim', dim.value); };
@@ -584,12 +604,14 @@ LOOK_JS = r"""
     wayp.push(p); ways.appendChild(b);
   });
   box.appendChild(ways);
+  boxed();
   flip(V.vary, 'vary');
   seg(V.text, 'text');
   seg(V.font, 'font');
   flip(V.quiet, 'quiet');
   if (V.quiet.on) { seg(V.answers, 'answers'); }
   box.appendChild(mk('h3', '', V.board.title));
+  boxed();
   seg(V.theme, 'theme');
   var dots = mk('span', 'lk-dots');
   dots.setAttribute('role', 'group'); dots.setAttribute('aria-label', V.accent.title);
@@ -623,9 +645,9 @@ def look_view(cfg, night, urls=None, hour=12, accents=()):
     return {"title": t("Look"), "done": t("Done"), "at": picked(cfg), "photo_at": photo_name(cfg),
             "bg": {"title": t("Background"), "none": t("None"), "day": t("Follow the day"), "photo": t("Photo"), "add": t("Add a photo…"), "moves": t("Moves"),
                    "drop": t("Remove this photo"), "note": t("Photos stay on this computer.")},
-            "tiles": [{"id": k, "name": nm[k], "css": ground(k, night), "moving": SCENES[k][0]} for k in ORDER],
+            "tiles": [{"id": k, "name": nm[k], "css": ground(k, night), "moving": SCENES[k][0]} for k in PICKS],
             "day_css": ground(scene_now(hour), night),
-            "day_strip": [ground(k, night) for k in ("dawn", "sky", "dusk", "night")],
+            "day_strip": [ground(k, night) for k in reversed(DAY)],
             "photos": [{"name": n, "css": ground("photo", night, urls[n])} for n in photos(cfg) if n in urls],
             "can_add": len(photos(cfg)) < PHOTOS_MAX,
             "dim": {"title": t("Dim the picture"), "at": veil, "max": DIM_MAX},
@@ -639,7 +661,7 @@ def look_view(cfg, night, urls=None, hour=12, accents=()):
             "quiet": {"title": t("Quiet review"), "on": bool(cfg.get("quiet"))},
             "answers": {"title": t("Answers"), "items": [["colour", t("Colour")], ["plain", t("Plain")], ["hidden", t("Hidden")]],
                         "at": answers if answers in quiet.ANSWERS else "colour"},
-            "board": {"title": "Due Crew"},
+            "board": {"title": t("Board")},
             "theme": {"title": t("Theme"), "items": [["auto", t("Match Anki")], ["light", t("Light")], ["dark", t("Dark")]],
                       "at": cfg.get("theme") if cfg.get("theme") in ("auto", "light", "dark") else "auto"},
             "accent": {"title": t("Accent"), "items": [list(a) for a in accents], "at": cfg.get("accent") or "green"},
