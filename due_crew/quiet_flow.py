@@ -339,6 +339,11 @@ def _put_away(bottom):
     except Exception:
         oops()
     QWidget.setVisible(bottom, False)
+    try:
+        if QApplication.focusWidget() is None and mw.isActiveWindow():
+            mw.web.setFocus()  # nothing was left holding the key: the card takes it (Anki's keys answer through it)
+    except Exception:
+        oops()
 
 
 def _peek(out):

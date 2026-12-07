@@ -1617,7 +1617,12 @@ class Run:
             # from the answer side only, as in Anki: the answer first, by key, as a person would
             _QTest.keyClick(mw, _Qt.Key.Key_Space)
             yield self.r.until(lambda: mw.reviewer.state == "answer", 10, "the answer, by key (before the first answer)")
-        print("quiet: Hidden, before the key:", mw.state, mw.reviewer.state, type(QApplication.focusWidget()).__name__)
+        if QApplication.focusWidget() is None:
+            # the robot's window isn't always the active one by here (no window system under it; a person's is, or
+            # there would be no key): made so, as a click on it would, and the card takes the key
+            yield self.r.do(lambda: (mw.activateWindow(), mw.raise_(), mw.web.setFocus()))
+            yield self.r.pause(400)
+        print("quiet: Hidden, before the key:", mw.state, mw.reviewer.state, type(QApplication.focusWidget()).__name__, type(QApplication.activeWindow()).__name__)
         _QTest.keyClick(mw, _Qt.Key.Key_3)
         yield self.r.until(lambda: mw.reviewer.card is not None and mw.reviewer.card.id != cid and mw.reviewer.state == "question", 10,
                            "the next card, by key")
