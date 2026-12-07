@@ -650,7 +650,21 @@ def start_menu():
         act.setCheckable(True)
         act.setChecked(kind == now)
         act.triggered.connect(lambda _=False, k=kind: set_sound(k))
+    menu.addSeparator()  # 3.11.4: Quiet review's switch, where a session is started (Settings › Study has it too)
+    quiet = menu.addAction(_t("Quiet review"))
+    quiet.setCheckable(True)
+    quiet.setChecked(bool(cfg().get("quiet", False)))
+    quiet.triggered.connect(lambda on=False: set_quiet(bool(on)))
     menu.exec(QCursor.pos())
+
+
+def set_quiet(on):
+    """Quiet review on or off from ▶ Fifteen?'s arrow: saved as Settings saves it (it's mine on every
+    computer), and the review screen is as it says at once."""
+    try:
+        sys.modules[__package__]._apply_settings({"quiet": bool(on)})
+    except Exception:
+        oops()
 
 
 def on_message(cmd, parts):

@@ -42,6 +42,8 @@ body.dc-quiet #middle button[data-ease="4"] { color: __E4__ !important; }
 body.dc-quiet #middle button[data-ease="4"]:hover, body.dc-quiet #middle button[data-ease="4"]:active { border-bottom-color: __E4__ !important; }
 body.dc-quiet #middle button#ansbut { color: __ACC__ !important; font-weight: 700; border-bottom-color: __ACC__ !important; }
 body.dc-quiet .stat { display: table-cell !important; }
+body.dc-quiet.dc-quiet-plain #middle button[data-ease] { color: var(--fg-subtle, #68685f) !important; }
+body.dc-quiet.dc-quiet-plain #middle button[data-ease]:hover { color: var(--fg, #2b2b28) !important; border-bottom-color: currentColor !important; }
 body.dc-quiet.dc-quiet-pic button { color: var(--fg, #222) !important; text-shadow: 0 0 2px var(--canvas, #fff), 0 0 6px var(--canvas, #fff); }
 body.dc-quiet #middle button:focus-visible { outline: 2px solid __ACC__ !important; outline-offset: 3px; }
 body.dc-quiet #middle .nobold { position: static !important; display: inline !important; margin: 0 0 0 5px !important; padding: 0 !important;
@@ -56,18 +58,31 @@ body.dc-quiet #middle .stattxt { display: none !important; }
 BAR_INK = {"E1": ("#dc2626", "#f87171"), "E2": ("#b26a00", "#f0b45a"), "E3": ("#16a34a", "#4ade80"), "E4": ("#2563eb", "#93c5fd")}
 
 
-def bar_js(on, accent=("#2e7d32", "#7cc47f")):
+STILL_MS = 3000  # 3.11.4: how long the pointer rests over the card before it's hidden
+AIR = 12  # 3.11.4: how much more room the card's first line has under the line, in px
+
+ANSWERS = ("colour", "plain", "hidden")  # 3.11.4, how the answers are shown; the first is the default
+
+
+def answers_mode(value):
+    return value if value in ANSWERS else ANSWERS[0]
+
+
+def bar_js(on, accent=("#2e7d32", "#7cc47f"), answers="colour"):
     """Put the quiet look on Anki's bottom bar, or take it off. It can be run again and again: one style
-    sheet, one class. accent: (light, dark)."""
+    sheet, one class. accent: (light, dark). answers (3.11.4): "plain" takes the four answers' colours
+    off (one ink; Show Answer keeps mine); "hidden" is the glue's (the bar itself is away till the pointer
+    is at the window's foot: quiet_flow), and looks as "colour" does when it's there."""
     if not on:
         return ("(function(){var s=document.getElementById('dc-quiet-css');if(s){s.remove();}document.body.classList.remove('dc-quiet');"
                 "document.body.style.removeProperty('--dc-quiet-bg');var d=document.getElementById('dc-quiet-bg');if(d){d.remove();}"
-                "document.body.classList.remove('dc-quiet-pic');})();")
+                "document.body.classList.remove('dc-quiet-pic');document.body.classList.remove('dc-quiet-plain');})();")
     ink = dict({k: list(v) for k, v in BAR_INK.items()}, ACC=list(accent))
     return ("(function(T){var n=/night/i.test(document.body.className)||document.documentElement.classList.contains('night-mode')?1:0,"
             "s=document.getElementById('dc-quiet-css');if(!s){s=document.createElement('style');s.id='dc-quiet-css';document.head.appendChild(s);}"
             "var css=%s.replace(/__([A-Z0-9]+)__/g,function(m,k){return T[k]?T[k][n]:m;});if(s.textContent!==css){s.textContent=css;}"
-            "document.body.classList.add('dc-quiet');})(%s);" % (json.dumps(BAR_CSS), json.dumps(ink)))
+            "document.body.classList.add('dc-quiet');document.body.classList.toggle('dc-quiet-plain',%s);})(%s);"
+            % (json.dumps(BAR_CSS), "true" if answers_mode(answers) == "plain" else "false", json.dumps(ink)))
 
 
 # The card's own ground, as its page has it: the first of the page's body, its root, the card's holder
@@ -204,6 +219,30 @@ _CARD_JS = r"""
     into.appendChild(i);
   }
   F = Math.max(0, Math.min(1, F));
+  // 3.11.4, the pointer goes when it's still: __STILL__ ms without a move over the card and it's hidden, back at
+  // the first move. One timer, set again as the pointer moves; nothing runs while it rests
+  if (!window.dcQuietIdle) {
+    window.dcQuietIdle = 1;
+    var hide = document.createElement('style');
+    hide.id = 'dc-quiet-idle';
+    hide.textContent = 'html.dc-quiet-still, html.dc-quiet-still * { cursor: none !important; }';
+    document.head.appendChild(hide);
+    var rest = function () {
+      clearTimeout(window.dcQuietIdleT);
+      if (!window.dcQuietCard) { return; }  // Quiet review went off: the pointer is Anki's again
+      window.dcQuietIdleT = setTimeout(function () { if (window.dcQuietCard) { document.documentElement.classList.add('dc-quiet-still'); } }, __STILL__);
+    };
+    var moved = function () { document.documentElement.classList.remove('dc-quiet-still'); rest(); };
+    document.addEventListener('mousemove', moved, {passive: true});
+    document.addEventListener('mousedown', moved, {passive: true});
+    rest();
+  }
+  // 3.11.4, a little air: with the top bar away the card's first line sat right under the line. A spacer of
+  // ours before the card's holder (AIR px); the card's own template and margins are not touched
+  var air = document.getElementById('dc-quiet-air');
+  if (!air) { air = document.createElement('div'); air.id = 'dc-quiet-air'; air.setAttribute('aria-hidden', 'true'); }
+  if (document.body.firstChild !== air) { document.body.insertBefore(air, document.body.firstChild); }
+  air.style.cssText = 'height:__AIR__px;pointer-events:none;';
   // the answers float over the foot of this page (PAD, their height): the card can scroll clear of them, and
   // a Pip's bubble stands above them (cards.py reads --dc-quiet-lift)
   var pad = document.getElementById('dc-quiet-pad');
@@ -280,8 +319,9 @@ _CARD_JS = r"""
 CARD_OFF = ("(function(){if(window.dcQuietTick){clearInterval(window.dcQuietTick);window.dcQuietTick=null;}"
             "['--dc-quiet-lift','--dc-quiet-ground','--dc-quiet-shadow','--dc-quiet-top','--dc-quiet-corner'].forEach(function(v){document.documentElement.style.removeProperty(v);});"
             "document.documentElement.classList.remove('dc-quiet-out');document.documentElement.classList.remove('dc-quiet-anim');"
-            "window.dcQuietCard=null;"
-            "['dc-quiet-line','dc-quiet-nums','dc-quiet-pad','dc-quiet-foot','dc-quiet-topcss'].forEach(function(i){var e=document.getElementById(i);if(e){e.remove();}});})();")
+            "window.dcQuietCard=null;window.dcQuietIdle=0;clearTimeout(window.dcQuietIdleT);"
+            "document.documentElement.classList.remove('dc-quiet-still');"
+            "['dc-quiet-line','dc-quiet-nums','dc-quiet-pad','dc-quiet-foot','dc-quiet-topcss','dc-quiet-air','dc-quiet-idle'].forEach(function(i){var e=document.getElementById(i);if(e){e.remove();}});})();")
 
 
 def card_args(frac, accent=("#2e7d32", "#7cc47f"), counts=None, at=None, names=COUNT_NAMES, clock=None, pad=0, corner=0):
@@ -305,7 +345,7 @@ def card_args(frac, accent=("#2e7d32", "#7cc47f"), counts=None, at=None, names=C
 def card_def():
     """The card's page's own drawing, as a function it keeps (window.dcQuietCard): sent once a page
     (3.11.3, the efficiency pass: it was 7 KB sent and run again at every question and every answer)."""
-    body = _CARD_JS.strip().replace("__FIND__", GROUND_FIND)
+    body = _CARD_JS.strip().replace("__FIND__", GROUND_FIND).replace("__AIR__", str(AIR)).replace("__STILL__", str(STILL_MS))
     assert body.endswith("(__ARGS__);")
     return "window.dcQuietCard = " + body[:-len("(__ARGS__);")] + ";"
 

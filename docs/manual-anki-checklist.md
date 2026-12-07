@@ -1084,3 +1084,9 @@ Two Ankis, two accounts in each other's crew, sharing a deck. The Worker deploye
 - [ ] Leave the review: the top bar is back and no line is left on the next screen.
 - [ ] Move the pointer off the card (not onto the answers): the top bar slides down over the page and the card's words step down under it, smoothly, with no stutter; back on the card, both go back up. Onto the answers: it stays away. No "Hold Ctrl or ⌘" row in Settings.
 - [ ] Full screen: all of the above stays on the card.
+
+## 3.11.4: Backgrounds and the Look button
+- [ ] Look (bottom left, Decks and Overview) opens its window; a scene picked is behind the top bar, the screen and the bottom bar as one picture, with no seam, and stays one as the window is resized.
+- [ ] A photo: Choose a photo…, it's the background at once; quit and reopen Anki, still there. None takes it all away.
+- [ ] Review, usual and Quiet: card on a sheet, and words on the picture; Vary the card's width changes where the lines break card to card, never between a question and its answer.
+- [ ] A moving scene moves after a card and rests a few seconds later; with Reduce motion it never moves. Night mode has the night picture.

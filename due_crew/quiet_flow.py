@@ -21,7 +21,9 @@ class _Run:
     done = 0            # answers given today in this deck (what the line's left end is)
     ground = None       # the card's ground, as the bottom bar last took it
     low = None          # set while the bottom bar floats (out of Anki's layout)
-    bar_key = None      # (the bar's page, my colour) its look was last put on
+    zone = None         # 3.11.4: the strip at the window's foot that brings hidden answers out
+    peek = False        # hidden answers are out now (the pointer is at the foot)
+    bar_key = None      # (the bar's page, my colour, how its answers are shown) its look was last put on
     card_page = None    # the card's page that has its drawing (quiet.card_def)
     card_sent = None    # what it was last told to draw (quiet.card_args): the same again isn't sent
     ground_sent = None  # (the bar's page, colour, picture, place) it was last told
@@ -275,11 +277,23 @@ def _watch():
             def eventFilter(self, obj, evt):
                 if evt.type() == QEvent.Type.Resize and (_Run.low is not None or _Run.high is not None):
                     _place()
+                elif evt.type() == QEvent.Type.Leave and obj is _bars()[1] and _Run.peek:
+                    _peek(False)  # 3.11.4: the pointer left hidden answers: they go again
                 return False
         _Run.watch = Watch(mw)
         for w in (_host(), _bars()[1]):
             if w is not None:
                 w.installEventFilter(_Run.watch)
+
+
+def _answers():
+    return quiet.answers_mode(cfg().get("quiet_answers"))
+
+
+def _tucked():
+    """3.11.4: the answers are away till the pointer is at the window's foot (Settings › Study › Answers:
+    Hidden), and the bar floats to be so."""
+    return _Run.low is not None and _answers() == "hidden"
 
 
 def _low_wanted():
@@ -289,7 +303,74 @@ def _low_wanted():
             return False  # Anki folds its bottom bar away itself: left to it
     except Exception:
         pass
+    if host is not None and _answers() == "hidden":
+        return True  # away, it leaves no corners to keep: it floats in a window of any width
     return host is not None and quiet.bar_width(host.width()) is not None
+
+
+ZONE = 44        # how near the window's foot the pointer brings hidden answers out, in px
+TUCK_MS = 350    # how long after the pointer leaves them they go again
+
+
+def _zone():
+    """The strip at the window's foot that brings hidden answers out: a widget that draws nothing (the card
+    shows through it), as wide as the bar, so the corners' Pips keep their clicks."""
+    if _Run.zone is None:
+        from aqt.qt import QWidget, Qt
+
+        class Zone(QWidget):
+            def enterEvent(self, ev):
+                _peek(True)
+        z = Zone(_host())
+        z.setAttribute(Qt.WidgetAttribute.WA_NoSystemBackground, True)
+        z.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+        _Run.zone = z
+    return _Run.zone
+
+
+def _put_away(bottom):
+    """The answers' bar goes out of sight (Hidden). The key goes to the card first: a hidden bar that holds
+    it (an answer was last given by a click) would take every key after and answer none."""
+    from aqt.qt import QApplication, QWidget
+    try:
+        f = QApplication.focusWidget()
+        if f is not None and (f is bottom or bottom.isAncestorOf(f)):
+            mw.web.setFocus()
+    except Exception:
+        oops()
+    QWidget.setVisible(bottom, False)
+    try:
+        if QApplication.focusWidget() is None and mw.isActiveWindow():
+            mw.web.setFocus()  # nothing was left holding the key: the card takes it (Anki's keys answer through it)
+    except Exception:
+        oops()
+
+
+def _peek(out):
+    """Hidden answers come out (the pointer reached the foot) or go (it left them)."""
+    from aqt.qt import QCursor, QTimer, QWidget
+    bottom = _bars()[1]
+    if bottom is None or not _tucked():
+        return
+    if out:
+        _Run.peek = True
+        if not bottom.isVisible():
+            QWidget.setVisible(bottom, True)
+        bottom.raise_()
+        return
+
+    def check():
+        if not _tucked() or not _Run.peek:
+            return
+        zone = _Run.zone
+        at = QCursor.pos()
+        over = bottom.rect().contains(bottom.mapFromGlobal(at)) or (zone is not None and zone.rect().contains(zone.mapFromGlobal(at)))
+        if over:
+            QTimer.singleShot(TUCK_MS, check)  # still there: looked at again
+            return
+        _Run.peek = False
+        _put_away(bottom)
+    QTimer.singleShot(TUCK_MS, check)
 
 
 def _float():
@@ -320,8 +401,13 @@ def _float():
         _Run.low = True
         lay.removeWidget(bottom)
     elif not want and _Run.low is not None:
-        _Run.low = None
+        _Run.low, _Run.peek = None, False
+        if _Run.zone is not None:
+            _Run.zone.hide()
         _back(lay, bottom, last=True)
+        if not bottom.isVisible():
+            from aqt.qt import QWidget
+            QWidget.setVisible(bottom, True)
     _place()
 
 
@@ -345,7 +431,24 @@ def _place():
                     _redraw_card()  # the strip under it is as tall as it is
                 if _Run.picture:
                     _ask_ground()  # a picture behind it is set by where the bar stands (a colour isn't)
-            bottom.raise_()
+            # 3.11.4, Hidden: the bar is away but for when the pointer is at the foot (its zone, where the bar stands)
+            from aqt.qt import QWidget
+            if _tucked():
+                zone = _zone()
+                zone.setGeometry(at.x(), host.height() - ZONE, at.width(), ZONE)
+                zone.show()
+                zone.raise_()
+                if _Run.peek:
+                    bottom.raise_()
+                elif bottom.isVisible():
+                    _put_away(bottom)
+            else:
+                if _Run.zone is not None:
+                    _Run.zone.hide()
+                _Run.peek = False
+                if not bottom.isVisible():
+                    QWidget.setVisible(bottom, True)
+                bottom.raise_()
         if _Run.high is not None and top.isVisible():
             top.raise_()
     except Exception:
@@ -366,11 +469,17 @@ def _land():
     """The bars as Anki has them: the bottom one last in its layout and whole, the top one there to see."""
     top, bottom = _bars()
     lay = getattr(mw, "mainLayout", None)
-    _Run.low, _Run.tall, _Run.high = None, None, None
+    _Run.low, _Run.tall, _Run.high, _Run.peek = None, None, None, False
+    if _Run.zone is not None:
+        _Run.zone.hide()
     if lay is None:
         return
-    if bottom is not None and lay.indexOf(bottom) != lay.count() - 1:
-        _back(lay, bottom, last=True)
+    if bottom is not None:
+        from aqt.qt import QWidget as _QW
+        if lay.indexOf(bottom) != lay.count() - 1:
+            _back(lay, bottom, last=True)
+        if not bottom.isVisible():
+            _QW.setVisible(bottom, True)  # (hidden answers: there again)
     if top is not None:
         from aqt.qt import QWidget
         if lay.indexOf(top) != 0:
@@ -384,6 +493,8 @@ def _land():
 def _pad():
     """How much of the card's foot the floating answers cover."""
     bottom = _bars()[1]
+    if _tucked():
+        return 0  # hidden answers cover nothing: the card runs to the window's foot
     return int(bottom.height()) if _Run.low is not None and bottom is not None else 0
 
 
@@ -446,7 +557,7 @@ def _hear_loads():
 def _corner():
     """How wide the foot is beside the floating answers, each side (0: they stand under the card)."""
     bottom, host = _bars()[1], _host()
-    if _Run.low is None or bottom is None or host is None:
+    if _Run.low is None or bottom is None or host is None or _tucked():
         return 0
     return max(0, (host.width() - bottom.width()) // 2)
 
@@ -463,10 +574,10 @@ def _draw():
     # 3.11.3, the efficiency pass: each part is sent when it's new, not at every question and answer. The
     # bar's look once a page of its (Anki loads it afresh after an edit or an undo) and colour of mine
     if bottom is not None:
-        key = (app_page(bottom), _accent())
+        key = (app_page(bottom), _accent(), _answers())
         if key != _Run.bar_key:
             _Run.bar_key = key
-            bottom.eval(quiet.bar_js(True, _accent()))
+            bottom.eval(quiet.bar_js(True, _accent(), _answers()))
     # the card's ground: asked at each question (a card of another note type may have another), not again
     # at its answer; and asked again once the card has settled only on a page's first card (Anki puts the
     # card's class on its page a moment after the question is asked for) or while there's no colour yet

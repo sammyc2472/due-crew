@@ -332,9 +332,11 @@ def _bar(name, is_me, d, delta=None, today_labels=(), pip=None):
     chips = []
     # "today" is only true on the day it was written
     if d.get("today") and d.get("day") in today_labels:
-        chips.append(f'+{int(d["today"]):,} today')
+        # 3.11.4: said as what they count (a crewmate read "+367 today · +210 wk" as one number over two spans):
+        # answers given today, and cards newly seen since the week began
+        chips.append(_t("{n} reviews today", n=f'{int(d["today"]):,}'))
     if delta:
-        chips.append(f'+{delta:,} wk')
+        chips.append(_t("+{n} seen this wk", n=f'{delta:,}'))
     chip_html = (f'<span class="dc-delta">{" &middot; ".join(chips)}</span>' if chips else _DD_ROOM)
     tip = [_t("{n} seen", n=f"{seen:,}"), _t("{n} mature", n=f"{mature:,}")]
     if opened is not None:

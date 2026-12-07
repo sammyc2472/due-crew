@@ -54,6 +54,17 @@ def _our_page(context):
 def _on_js(handled, message, context):
     if rooms.swallow(message):
         return (True, None)  # 2.12: no answering under the break
+    if message.startswith("collapse:") and isinstance(context, DeckBrowser) and _fold(message):
+        return (True, None)
+    if message == "duecrew:dancechip" and type(context).__name__ == "DeckBrowserBottomBar":
+        from .. import backdrop_flow
+        backdrop_flow.open_floor()  # 3.11.4: the folded dance floor's chip, on the bar's line
+        return (True, None)
+    if message == "duecrew:lookopen" and type(context).__name__ in ("DeckBrowserBottomBar", "OverviewBottomBar"):
+        # 3.11.4: the Look button in the Decks and Overview bars (Anki's own pages: no card's or deck's script runs there)
+        from .. import backdrop_flow
+        backdrop_flow.open_look()
+        return (True, None)
     card_page = False
     if message.startswith("duecrew:"):
         # the reviewer's page runs the card's own script too: from there only
@@ -109,6 +120,47 @@ def _on_js(handled, message, context):
         run(cfg(), parts)
         errs.used(errs.use_of(cmd))  # 3.9.9: which part was opened today (once a day; Privacy's switch)
     return (True, None)
+
+
+_FOLD_JS = ("(function(h){var t=document.querySelector('center > table[cellpadding=\"3\"]');if(!t){return;}t.innerHTML=h;"
+            "if(typeof init==='function'){try{init();}catch(e){}}})(%s);")
+
+
+def _fold(message):
+    """3.11.4: a deck opened or closed in Anki's list. Anki builds the whole page again for it (the board, the
+    scripts, a background); here the list alone is drawn again, in place: the same rows Anki would draw, through
+    the same hook (so what any add-on does to the list is done), and its rows can be dragged as before. True when
+    done; False leaves it to Anki (anything not as expected: its own way, as it was)."""
+    node = None
+    try:
+        import json
+        from aqt import gui_hooks, mw
+        from aqt.deckbrowser import DeckBrowserContent
+        from aqt.operations.deck import set_deck_collapsed
+        from anki.decks import DeckCollapseScope
+        db = mw.deckBrowser
+        if not app.board_up() or mw.col is None:
+            return False
+        did = int(message.split(":")[1])
+        found = mw.col.decks.find_deck_in_tree(db._render_data.tree, did)
+        if not found:
+            return False
+        node = found
+        node.collapsed = not node.collapsed
+        content = DeckBrowserContent(tree=db._renderDeckTree(db._render_data.tree), stats="")
+        _state["tree_only"] = True
+        try:
+            gui_hooks.deck_browser_will_render_content(db, content)
+        finally:
+            _state["tree_only"] = False
+        set_deck_collapsed(parent=mw, deck_id=did, collapsed=node.collapsed, scope=DeckCollapseScope.REVIEWER).run_in_background(initiator=db)  # the list's own change: no page built for it
+        app.board_eval(_FOLD_JS % json.dumps(content.tree))
+        return True
+    except Exception:
+        oops()
+        if node is not None:
+            node.collapsed = not node.collapsed  # as it was: Anki's own way flips it
+        return False
 
 
 def _board_cmd(cmd, parts):

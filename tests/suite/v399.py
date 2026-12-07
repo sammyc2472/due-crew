@@ -1509,7 +1509,7 @@ def test_the_fifteens_sound_v3103():
     check("picked from Fifteen?'s arrow, heard at once, and every redraw of the bars tells the player",
           "for kind in focus_sound.KINDS:" in src and "act.setCheckable(True)" in src and "set_sound(k)" in src
           and "t, m, b = [_sound_js(top, room)], [], []" in src
-          and 'setWebExports(__name__.split(".")[0], r"sounds/[^/]+\\.ogg")' in srcs.due_src("glue/joined.py"))
+          and 'setWebExports(__name__.split(".")[0], r"(sounds/[^/]+\\.ogg|' in srcs.due_src("glue/joined.py"))  # 3.11.4: and a background photo
     check("the recording's credit and licence are said", "inchadney" in open(os.path.join(REPO, "due_crew", "sounds", "CREDITS.md")).read()
           and "sounds/fire.ogg" in open(os.path.join(REPO, "LICENSE")).read())
 
@@ -2142,3 +2142,107 @@ def test_quiet_sends_little_v3113():
           "if key == _Dot.key:" in csrc and "rooms.drawn_count(top)" in csrc and "def drawn_count(web):" in srcs.due_src("rooms.py")
           and csrc.index("return  # (nearly every card: nothing else is looked up)") < csrc.index("here = card.note().guid"))
 
+
+def test_quiet_answers_v3114():
+    """3.11.4: Quiet review's answers as I like them: in their colours, in one ink, or away till the
+    pointer is at the window's foot."""
+    from due_crew import account, quiet, settings_model
+    check("three ways, colour the one a person starts with; anything else is colour",
+          quiet.ANSWERS == ("colour", "plain", "hidden") == settings_model.CHOICES["quiet_answers"]
+          and "quiet_answers" in account.ACCOUNT_KEYS and quiet.answers_mode("x") == quiet.answers_mode(None) == "colour"
+          and quiet.answers_mode("hidden") == "hidden")
+    plain, colour, hidden = (quiet.bar_js(True, answers=a) for a in ("plain", "colour", "hidden"))
+    check("plain is one class on the bar (the answers in one ink, Show Answer still mine); hidden looks as colour does when it's out; "
+          "off, the class goes",
+          "classList.toggle('dc-quiet-plain',true)" in plain and "classList.toggle('dc-quiet-plain',false)" in colour
+          and hidden == colour and "body.dc-quiet.dc-quiet-plain #middle button[data-ease] { color: var(--fg-subtle" in quiet.BAR_CSS
+          and "classList.remove('dc-quiet-plain')" in quiet.bar_js(False))
+    off = board.settings_html({"tab": "study", "signed_in": True}, {})
+    on = board.settings_html({"tab": "study", "signed_in": True}, {"quiet": True, "quiet_answers": "hidden"})
+    check("its row shows once Quiet review is on, with the one in use pressed",
+          "set:quiet_answers:" not in off and all(f"set:quiet_answers:{a}" in on for a in quiet.ANSWERS)
+          and re.search(r'class="on" aria-pressed="true"[^>]*set:quiet_answers:hidden', on) is not None)
+    check("a little air: 12 px more above the card, a spacer of ours before the card's holder, taken off with the rest",
+          quiet.AIR == 12 and "air.style.cssText = 'height:12px;pointer-events:none;'" in quiet.card_def()
+          and "document.body.insertBefore(air, document.body.firstChild)" in quiet.card_def() and "'dc-quiet-air'" in quiet.CARD_OFF
+          and "__AIR__" not in quiet.card_js(0.5))
+    check("the pointer goes when it's still over the card (one timer, set again as it moves) and is back at a move; off, it's Anki's",
+          quiet.STILL_MS == 3000 and "cursor: none !important" in quiet.card_def() and "}, 3000);" in quiet.card_def()
+          and "addEventListener('mousemove', moved" in quiet.card_def() and "setInterval" not in quiet.card_def().split("dcQuietIdle")[1][:900]
+          and "dc-quiet-idle" in quiet.CARD_OFF and "classList.remove('dc-quiet-still')" in quiet.CARD_OFF)
+    rsrc = srcs.due_src("rooms.py")
+    check("Quiet review's switch is on ▶ Fifteen?'s arrow too, saved as Settings saves it",
+          'quiet = menu.addAction(_t("Quiet review"))' in rsrc and '_apply_settings({"quiet": bool(on)})' in rsrc
+          and 'quiet.setChecked(bool(cfg().get("quiet", False)))' in rsrc)
+    flow = open(os.path.join(REPO, "due_crew", "quiet_flow.py")).read()
+    check("hidden: the bar floats in a window of any width and is away, the card runs to the foot, and a strip that draws nothing "
+          "brings it out; put back, the bar is there again",
+          'if host is not None and _answers() == "hidden":\n        return True' in flow and "return 0  # hidden answers cover nothing" in flow
+          and "WA_NoSystemBackground" in flow and "def enterEvent(self, ev):\n                _peek(True)" in flow
+          and "_QW.setVisible(bottom, True)  # (hidden answers: there again)" in flow
+          and '"quiet" in changed or "quiet_answers" in changed' in srcs.glue_src())
+
+
+def test_backdrop_v3114():
+    """3.11.4 Backgrounds: off till picked; a scene has a day and a night picture; Follow the day is the hour's
+    scene; only files Due Crew named are photos, eight at most; a moving scene's clock counts only while it
+    played; a varied width is never the last one, never past the widest; the Look window's clicks are checked
+    before they're taken."""
+    from due_crew import backdrop, backdrop_flow
+    assert backdrop.chosen({}) == ("", "sheet", 0)
+    assert backdrop.view({}, False, "card") is None
+    assert backdrop.picked({"backdrop": "nowhere"}) == "" and backdrop.picked({"backdrop": "photo"}) == ""
+    assert set(backdrop.ORDER) == set(backdrop.SCENES) and set(backdrop.PICKS) == set(backdrop.names()) and len(backdrop.ORDER) == 7
+    # the day's four are Follow the day's alone: never picked one by one, and each of them moves
+    assert backdrop.PICKS == ("aurora", "snow", "paper") and all(backdrop.moving(k) for k in backdrop.DAY)
+    assert backdrop.picked({"backdrop": "sky"}) == "day" and not backdrop_flow.look_ok(["duecrew", "look", "bg", "night"])
+    hours = {"dawn": 6, "sky": 12, "dusk": 18, "night": 23}
+    for k in backdrop.ORDER:
+        c = {"backdrop": "day" if k in backdrop.DAY else k}
+        day, night = backdrop.view(c, False, "deck", hour=hours.get(k, 12)), backdrop.view(c, True, "deck", hour=hours.get(k, 12))
+        assert day["bg"] != night["bg"], k
+        assert bool(day["layers"]) == backdrop.moving(k), k
+        for layer in day["layers"]:
+            assert "dc-bg-" + layer["move"] in day["keys"], k
+        assert "http" not in day["bg"].replace("http://www.w3.org/2000/svg", "").replace("http%3A//www.w3.org/2000/svg", ""), k  # nothing fetched
+    assert backdrop.SCENES == backdrop._scenes()  # the same picture every time
+    assert sum(len(backdrop.SCENES[k][1]) + len(backdrop.SCENES[k][2]) for k in backdrop.ORDER) < 120000
+    # a bar's page is never given a height of the window's: Anki sizes its top bar by the page's height, and one
+    # that follows the bar's own grows with it (a release candidate's top bar took half the window)
+    assert "100vh" not in backdrop.JS and "height:100%" not in backdrop.JS
+    # Follow the day
+    assert [backdrop.scene_now(h) for h in (4, 5, 8, 9, 16, 17, 20, 21, 23)] == ["night", "dawn", "dawn", "sky", "sky", "dusk", "dusk", "night", "night"]
+    assert backdrop.picked({"backdrop": "day"}) == "day" and backdrop.chosen({"backdrop": "day"}, 7)[0] == "dawn"
+    # dim: hundredths, to its ceiling; the switch it was for a day
+    assert backdrop.dim({"backdrop_dim": 30}) == 30 and backdrop.dim({"backdrop_dim": 999}) == backdrop.DIM_MAX and backdrop.dim({"backdrop_soft": True}) == 55
+    assert backdrop.view({"backdrop": "snow", "backdrop_dim": 40}, False, "deck")["dim"] == 0.4
+    # photos: names of ours only, never a path
+    c = {"backdrop_photos": ["photo-17.jpg", "../x.jpg", "photo-1.svg", "photo-.png", "a/photo-1.png", "photo-1.jpg.tmp", "photo-2.png"], "backdrop_photo": "photo-2.png"}
+    assert backdrop.photos(c) == ["photo-17.jpg", "photo-2.png"] and backdrop.photo_name(c) == "photo-2.png"
+    assert backdrop.photos({"backdrop_photo": "photo-9.webp"}) == ["photo-9.webp"]
+    assert len(backdrop.photos({"backdrop_photos": ["photo-%d.jpg" % i for i in range(20)]})) == backdrop.PHOTOS_MAX
+    assert backdrop.photo_ok("/x/A.JPG", 10) and not backdrop.photo_ok("/x/a.gif", 10) and not backdrop.photo_ok("/x/a.png", backdrop.PHOTO_MAX + 1)
+    assert "url('/p/a%27b.png')" in backdrop.ground("photo", False, "/p/a'b.png")
+    # the clock: at rest it stands; playing, it runs to its end and no further
+    assert backdrop.clock(500, None, None, 99.0) == 500
+    assert backdrop.clock(500, 10.0, 20.0, 12.0) == 2500 and backdrop.clock(500, 10.0, 20.0, 50.0) == 10500
+    # widths: shares of the widest, the last one never again
+    assert max(backdrop.WIDTHS) == 100 and min(backdrop.WIDTHS) >= 70
+    for last in backdrop.WIDTHS:
+        assert all(backdrop.next_width(last, lambda xs, i=i: xs[i % len(xs)]) != last for i in range(8))
+    assert backdrop.view({"backdrop": "snow"}, False, "card", wide=82)["wide"] == 0.82
+    assert backdrop.view({"backdrop": "snow"}, False, "deck", wide=82)["wide"] == 0
+    # card text: nothing said when it's as the card has it
+    assert backdrop.text_look({}) == (1.0, "") and backdrop.text_look({"card_text": "large", "card_font": "serif"})[0] == 1.15
+    assert "zoom" not in backdrop.text_js(1, "") and "zoom:1.15" in backdrop.text_js(1.15, "") and "font-family" in backdrop.text_js(1, backdrop.FONTS["serif"])
+    # the window's commands
+    ok = lambda *p: backdrop_flow.look_ok(["duecrew", "look"] + list(p))  # noqa: E731
+    for good in (("bg", "snow"), ("bg", "none"), ("bg", "day"), ("card", "plain"), ("dim", "80"), ("vary", "0"), ("photo", "1"), ("use", "photo-3.png"),
+                 ("drop", "photo-3.png"), ("text", "larger"), ("font", "round"), ("quiet", "1"), ("answers", "hidden"), ("theme", "dark"), ("accent", "rose")):
+        assert ok(*good), good
+    for bad in (("bg", "x"), ("bg", "photo"), ("card", "1"), ("dim", "81"), ("dim", "-1"), ("use", "../a.png"), ("drop", "x"), ("text", "huge"),
+                ("font", "x"), ("quiet", "yes"), ("theme", "x"), ("accent", "x"), ("else", "1")):
+        assert not ok(*bad), bad
+    v = backdrop.look_view({"backdrop": "aurora", "backdrop_vary": True, "backdrop_photos": ["photo-1.png"]}, True, {"photo-1.png": "/p/photo-1.png"})
+    assert v["at"] == "aurora" and v["vary"]["on"] and len(v["tiles"]) == 3 and len(v["photos"]) == 1 and v["can_add"]
+    assert "100%" in backdrop.look_js(v) and "__VIEW__" not in backdrop.look_js(v)
