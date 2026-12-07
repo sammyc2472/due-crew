@@ -11,6 +11,7 @@ from aqt import mw
 
 from . import quiet
 from .app import cfg
+from .app import page_of as app_page
 from .errs import oops
 
 
@@ -20,6 +21,15 @@ class _Run:
     done = 0            # answers given today in this deck (what the line's left end is)
     ground = None       # the card's ground, as the bottom bar last took it
     low = None          # set while the bottom bar floats (out of Anki's layout)
+    bar_key = None      # (the bar's page, my colour) its look was last put on
+    card_page = None    # the card's page that has its drawing (quiet.card_def)
+    card_sent = None    # what it was last told to draw (quiet.card_args): the same again isn't sent
+    ground_sent = None  # (the bar's page, colour, picture, place) it was last told
+    ground_page = None  # the card's page whose colour has been read once it settled
+    ground_card = None  # the card whose colour has been asked
+    picture = False     # the card's page has a picture that runs through the bar
+    slide = 0           # which slide of the top bar is the latest (an earlier one's timers stand down)
+    high = None         # set while the top bar floats: it slides over the page, the card's words stepping down
     tall = None         # how tall the floating bar was when the card's page last drew its strip
     watch = None        # the filter that keeps the floating bars in place
     placing = False
@@ -64,7 +74,8 @@ def _clock():
         ph = room_model.phase(room) if room else None
         if not ph or ph["state"] not in ("round", "break"):
             return None
-        return {"end": int(time.time() * 1000 + float(ph["left"]) * 1000), "total": float(ph.get("total") or 0),
+        # (to the second: the same end is the same text, and a draw with nothing new isn't sent)
+        return {"end": int(round(time.time() + float(ph["left"]))) * 1000, "total": float(ph.get("total") or 0),
                 "brk": ph["state"] == "break", "say": _t("{n} min left")}
     except Exception:
         return None
@@ -124,12 +135,13 @@ def _done_today():
         return 0
 
 
-# While the review is quiet the card's page is the whole window: Anki's top bar, put away, gives up its
-# room (and takes it back while it's out: it never lies over the card), and the bottom bar floats over
-# the middle of the page's foot, the card's colour, a corner each side left free. The page draws the rest
-# of the bar's strip itself (quiet.card_js, pad), so it reads as one whole bar and a Pip comes up from
-# the window's foot in front of it. Both are Anki's own widgets; the bottom one is taken out of Anki's
-# layout and put back last, where Anki has it.
+# While the review is quiet the card's page is the whole window, and both of Anki's bars float over it,
+# out of Anki's layout (put back as Anki has them: top first, bottom last). The top bar, put away, is
+# gone; when it comes out it slides down over the page and the card's own words step down from under it
+# at the same pace (nothing is resized as it goes), and back up as it leaves. The bottom bar stands over
+# the middle of the page's foot, the card's colour, a corner each side left free; the page draws the rest
+# of its strip itself (quiet.card_js, pad), so it reads as one whole bar and a Pip comes up from the
+# window's foot in front of it.
 def _bars():
     return getattr(mw, "toolbarWeb", None), getattr(mw, "bottomWeb", None)
 
@@ -146,92 +158,103 @@ def _top_patch(top):
     kind = type(top)
 
     def hide():
-        kind.hide(top)
         if _Run.on:
             _slide(top, False)
+        else:
+            kind.hide(top)
 
     def show():
         if _Run.on and _Run.low is not None and mw.state == "review" and _on_answers():
             return  # the pointer went to the answers, not for the bar: it stays away
-        kind.show(top)
         if _Run.on:
             _slide(top, True)
         else:
+            kind.show(top)
             _settle(top)
             QWidget.setVisible(top, True)
     top.hide, top.show, top._dc_quiet = hide, show, True
 
 
-SLIDE_MS = 180
+SLIDE_MS = 220   # the card's words stepping down or up
+BAR_AT = 0.6     # how far through that the bar appears: its strip is clear of the card's words by then
+BAR_OUT_MS = 200  # Anki's own putting away of the bar's things, before its strip goes
 
 
 def _tall(top):
     """The top bar's own height (Anki measures its page), kept from when it was last whole."""
     h = int(getattr(top, "web_height", 0) or 0)
-    if h <= 0 and top.isVisible() and top.maximumHeight() == top.minimumHeight():
+    if h <= 0 and top.isVisible():
         h = top.height()
     if h > 0:
         top._dc_tall = h
     return int(getattr(top, "_dc_tall", 0) or 0)
 
 
+def _still():
+    try:
+        return bool(mw.pm.reduce_motion())
+    except Exception:
+        return False
+
+
 def _settle(top):
-    """Any slide stopped, the bar its whole height again."""
-    anim, top._dc_anim = getattr(top, "_dc_anim", None), None
-    if anim is not None:
-        try:
-            anim.stop()
-        except Exception:
-            pass
+    """Any slide over, the bar its whole height again."""
+    _Run.slide += 1
     h = _tall(top)
     if h > 0:
         top.setFixedHeight(h)
 
 
-def _slide(top, out):
-    """The bar's room given back to the card, or taken again, over a moment (at once with Reduce motion):
-    its height runs to nothing and the widget goes, or it comes and its height runs back."""
-    from aqt.qt import QByteArray, QEasingCurve, QPropertyAnimation, QWidget
-    h = _tall(top)
-    still = False
-    try:
-        still = bool(mw.pm.reduce_motion())
-    except Exception:
-        pass
-    if out and top.isVisible() and getattr(top, "_dc_anim", None) is None and top.maximumHeight() == h:
-        return  # out already
-    if not out and not top.isVisible():
-        _settle(top)
-        return  # away already
-    if h <= 0 or still:
-        _settle(top)
-        QWidget.setVisible(top, out)
-        return
-    old = getattr(top, "_dc_anim", None)
-    if old is not None:
-        old.stop()
-    start = top.height() if top.isVisible() else 0
-    if out and not top.isVisible():
-        top.setMinimumHeight(0)
-        top.setMaximumHeight(0)
-        QWidget.setVisible(top, True)
-    top.setMinimumHeight(0)
-    anim = QPropertyAnimation(top, QByteArray(b"maximumHeight"), top)
-    anim.setDuration(SLIDE_MS)
-    anim.setEasingCurve(QEasingCurve.Type.OutCubic)
-    anim.setStartValue(start)
-    anim.setEndValue(h if out else 0)
+def _page_top(px):
+    """The card's words step down from under the bar (px of the window; 0: back up)."""
+    web = getattr(getattr(mw, "reviewer", None), "web", None)
+    if web is not None and mw.state == "review":
+        web.eval(quiet.top_js(px / float(web.zoomFactor() or 1), SLIDE_MS, _still()))
 
-    def done():
-        if getattr(top, "_dc_anim", None) is not anim:
+
+def _slide(top, out):
+    """The top bar comes out over the card's page, or goes. Nothing is moved or resized as it does (a
+    widget moved frame by frame, and a page laid out again at each, both stuttered): out, the card's
+    words step down by a transform (_page_top), and once they're clear the bar is simply there, its
+    things sliding in by Anki's own page; going, Anki's page puts its things away, then the bar is gone
+    and the words step back up. At once with Reduce motion. A later call takes over from an earlier one."""
+    from aqt.qt import QTimer, QWidget
+    kind = type(top)
+    h, host = _tall(top), _host()
+    _Run.slide += 1
+    n = _Run.slide
+    if h <= 0 or host is None or _Run.high is None:
+        (kind.show if out else kind.hide)(top)
+        QWidget.setVisible(top, out)  # (in Anki's layout still: its room goes and comes with it)
+        return
+    top.setFixedHeight(h)
+
+    def reveal():
+        if n != _Run.slide:
             return
-        top._dc_anim = None
-        if not out:
-            QWidget.setVisible(top, False)
-        top.setFixedHeight(h)
-    anim.finished.connect(done)
-    top._dc_anim = anim
-    anim.start()
+        top.setGeometry(0, 0, host.width(), h)
+        QWidget.setVisible(top, True)
+        top.raise_()
+        kind.show(top)  # Anki's own: its things slide in
+
+    def gone():
+        if n != _Run.slide:
+            return
+        QWidget.setVisible(top, False)
+        _page_top(0)
+    if out:
+        top.hidden = False  # (Anki's own word for it, at once: its timers read it)
+        _page_top(h)
+        if _still() or top.isVisible():
+            reveal()
+        else:
+            QTimer.singleShot(int(SLIDE_MS * BAR_AT), reveal)
+    else:
+        kind.hide(top)  # Anki's own: its things slide away (and its word for it is set)
+        if _still() or not top.isVisible():
+            gone()
+        else:
+            QTimer.singleShot(BAR_OUT_MS, gone)
 
 
 def _on_answers():
@@ -250,7 +273,7 @@ def _watch():
 
         class Watch(QObject):
             def eventFilter(self, obj, evt):
-                if evt.type() == QEvent.Type.Resize and _Run.low is not None:
+                if evt.type() == QEvent.Type.Resize and (_Run.low is not None or _Run.high is not None):
                     _place()
                 return False
         _Run.watch = Watch(mw)
@@ -270,14 +293,27 @@ def _low_wanted():
 
 
 def _float():
-    """The bottom bar out of Anki's layout (once) or back in it, as the window has room; and where it stands."""
+    """The bars out of Anki's layout (each once), the bottom one only while the window has room; and where
+    they stand."""
     top, bottom = _bars()
     host, lay = _host(), getattr(mw, "mainLayout", None)
     if host is None or lay is None or top is None or bottom is None:
         return
     _watch()
     _top_patch(top)
-    if getattr(top, "hidden", False) and top.isVisible():
+    if _Run.high is None and lay.indexOf(top) >= 0:
+        _tall(top)
+        _Run.high = True
+        lay.removeWidget(top)
+        if getattr(top, "hidden", False):
+            from aqt.qt import QWidget
+            QWidget.setVisible(top, False)
+            _page_top(0)
+        else:
+            top.setGeometry(0, 0, host.width(), top.height())  # out as the review begins: over the page, its words below
+            top.raise_()
+            _page_top(top.height())
+    elif getattr(top, "hidden", False) and top.isVisible():
         top.hide()
     want = _low_wanted()
     if want and _Run.low is None and lay.indexOf(bottom) >= 0:
@@ -290,21 +326,28 @@ def _float():
 
 
 def _place():
-    if _Run.placing or _Run.low is None:
+    if _Run.placing:
         return
     _Run.placing = True
     try:
         from aqt.qt import QRect
-        bottom, host = _bars()[1], _host()
-        w, h = quiet.bar_width(host.width()) or host.width(), bottom.height()
-        at = QRect((host.width() - w) // 2, host.height() - h, w, h)
-        if bottom.geometry() != at:
-            bottom.setGeometry(at)
-            if _Run.on and h != _Run.tall:
-                _Run.tall = h
-                _redraw_card()  # the strip under it is as tall as it is
-            _ask_ground()  # and a picture behind it is set by where it stands
-        bottom.raise_()
+        top, bottom = _bars()
+        host = _host()
+        if _Run.high is not None and top.isVisible() and top.width() != host.width():
+            top.resize(host.width(), top.height())
+        if _Run.low is not None:
+            w, h = quiet.bar_width(host.width()) or host.width(), bottom.height()
+            at = QRect((host.width() - w) // 2, host.height() - h, w, h)
+            if bottom.geometry() != at:
+                bottom.setGeometry(at)
+                if _Run.on and h != _Run.tall:
+                    _Run.tall = h
+                    _redraw_card()  # the strip under it is as tall as it is
+                if _Run.picture:
+                    _ask_ground()  # a picture behind it is set by where the bar stands (a colour isn't)
+            bottom.raise_()
+        if _Run.high is not None and top.isVisible():
+            top.raise_()
     except Exception:
         oops()
     finally:
@@ -323,7 +366,7 @@ def _land():
     """The bars as Anki has them: the bottom one last in its layout and whole, the top one there to see."""
     top, bottom = _bars()
     lay = getattr(mw, "mainLayout", None)
-    _Run.low, _Run.tall = None, None
+    _Run.low, _Run.tall, _Run.high = None, None, None
     if lay is None:
         return
     if bottom is not None and lay.indexOf(bottom) != lay.count() - 1:
@@ -364,12 +407,48 @@ def _ask_ground():
                     if picture and _Run.low is not None:  # floating over the page: its picture runs through
                         zb = float(bar.zoomFactor() or 1)
                         at = (bar.x() / zb, bar.y() / zb, float(page.zoomFactor() or 1) / zb)
-                    bar.eval(quiet.ground_js(colour, picture, at))
+                    _Run.picture = bool(picture)
+                    key = (app_page(bar), colour, str(picture), at)
+                    if key != _Run.ground_sent:  # told only what's new (it's the same from card to card)
+                        _Run.ground_sent = key
+                        bar.eval(quiet.ground_js(colour, picture, at))
                 except Exception:
                     pass
         page.evalWithCallback(quiet.GROUND_FIND, ground)
     except Exception:
         oops()
+
+
+def _loaded(which):
+    """One of the two pages was loaded afresh (Anki does it after an edit, an undo, a Fifteen's start): what
+    it kept of ours is gone, so it's all sent again. (Asked of the page's own signal: a count read at the
+    time of a draw can be a moment behind the load that's just begun.)"""
+    if which == "card":
+        _Run.card_page = _Run.card_sent = _Run.ground_page = None
+        _Run.ground_card = None
+    else:
+        _Run.bar_key = _Run.ground_sent = None
+        _Run.ground_card = None
+    if _Run.on:
+        apply()
+
+
+def _hear_loads():
+    for web, which in ((getattr(getattr(mw, "reviewer", None), "web", None), "card"), (_bottom(), "bar")):
+        if web is not None and not getattr(web, "_dc_quiet_load", False):
+            try:
+                web.loadFinished.connect(lambda _ok=True, w=which: _loaded(w))
+                web._dc_quiet_load = True
+            except Exception:
+                pass
+
+
+def _corner():
+    """How wide the foot is beside the floating answers, each side (0: they stand under the card)."""
+    bottom, host = _bars()[1], _host()
+    if _Run.low is None or bottom is None or host is None:
+        return 0
+    return max(0, (host.width() - bottom.width()) // 2)
 
 
 def _draw():
@@ -380,13 +459,27 @@ def _draw():
         _Run.on = True
         _hide_top()  # switched on mid-review: now, not at the pointer's next move
     _float()
+    _hear_loads()
+    # 3.11.3, the efficiency pass: each part is sent when it's new, not at every question and answer. The
+    # bar's look once a page of its (Anki loads it afresh after an edit or an undo) and colour of mine
     if bottom is not None:
-        bottom.eval(quiet.bar_js(True, _accent()))
-    _ask_ground()
-    # and again once the card has settled: Anki puts the card's class on its page a moment after the
-    # question is asked for, and the first card's colour isn't there to read till then
-    for ms in (250, 900):
-        mw.progress.single_shot(ms, _ask_ground, False)
+        key = (app_page(bottom), _accent())
+        if key != _Run.bar_key:
+            _Run.bar_key = key
+            bottom.eval(quiet.bar_js(True, _accent()))
+    # the card's ground: asked at each question (a card of another note type may have another), not again
+    # at its answer; and asked again once the card has settled only on a page's first card (Anki puts the
+    # card's class on its page a moment after the question is asked for) or while there's no colour yet
+    web = getattr(mw.reviewer, "web", None)
+    card = getattr(getattr(mw.reviewer, "card", None), "id", None)
+    if card != _Run.ground_card or _Run.ground is None:
+        _Run.ground_card = card
+        _ask_ground()
+        page = app_page(web) if web is not None else None
+        if page != _Run.ground_page or not _Run.ground:
+            _Run.ground_page = page
+            for ms in (250, 900):
+                mw.progress.single_shot(ms, _ask_ground, False)
     _redraw_card()
 
 
@@ -397,17 +490,25 @@ def _redraw_card():
     left = _left()
     if web is not None:
         from .words import t as _t
-        web.eval(quiet.card_js(quiet.progress(_Run.done, left) if left is not None else 0.0, _accent(),
+        args = quiet.card_args(quiet.progress(_Run.done, left) if left is not None else 0.0, _accent(),
                                counts=got[1] if got else None, at=got[0] if got else None,
-                               names=[_t(n) for n in quiet.COUNT_NAMES],
-                               clock=_clock(), pad=_pad()))
+                               names=[_t(n) for n in quiet.COUNT_NAMES], clock=_clock(), pad=_pad(), corner=_corner())
+        page = app_page(web)
+        if page != _Run.card_page:  # a new page: its drawing, once, and the first draw
+            _Run.card_page, _Run.card_sent = page, args
+            web.eval(quiet.card_def() + quiet.card_call(args))
+        elif args != _Run.card_sent:  # only what changed (an answer side's is its question's: nothing)
+            _Run.card_sent = args
+            web.eval(quiet.card_call(args))
 
 
 def _undo():
     """Everything put back as Anki had it."""
     was, _Run.on, _Run.ground = _Run.on, False, None
+    _Run.bar_key = _Run.card_page = _Run.card_sent = _Run.ground_sent = _Run.ground_page = None
+    _Run.ground_card, _Run.picture = None, False
     try:
-        if was or _Run.low is not None:
+        if was or _Run.low is not None or _Run.high is not None:
             _land()
     except Exception:
         oops()

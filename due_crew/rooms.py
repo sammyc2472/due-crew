@@ -268,7 +268,17 @@ def _draw(web, parts):
         return False
     _eval(web, key[1])
     _DRAWN[id(web)] = key
+    _DRAWS[id(web)] = _DRAWS.get(id(web), 0) + 1
     return True
+
+
+_DRAWS = {}
+
+
+def drawn_count(web):
+    """How many times this view's widgets have been drawn anew (3.11.3: what rides a widget, the top bar's
+    count of asks, is drawn again when its widget is, and not otherwise)."""
+    return _DRAWS.get(id(web), 0)
 
 
 def _webs():

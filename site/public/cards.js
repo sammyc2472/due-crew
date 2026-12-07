@@ -102,11 +102,11 @@ const Cards = (() => {
     }
     return dots;
   }
-  async function hop(c, hp, pal) {
+  async function hop(c, hp, pal, pip) {
     if (!hp.sev) return;
     c.fillStyle = pal.g;
     hp.dots.forEach(([x, y]) => { c.beginPath(); c.arc(x, y, hp.r, 0, Math.PI * 2); c.fill(); });
-    const img = await sevImg(pal.g);
+    const img = await sevImg(pip || pal.g);
     if (img) c.drawImage(img, hp.sev[0], hp.sev[1], hp.sev[2], hp.sev[2]);
   }
 
@@ -129,7 +129,7 @@ const Cards = (() => {
       const x0 = 720, w = W - P - x0, gap = 12, s = (w - 6 * gap) / 7;
       d.days.forEach((x, i) => dayCell(c, x0 + i * (s + gap), 230, s, x, pal, 12, 4));
       d.days.forEach((x, i) => text(c, x.label, x0 + i * (s + gap) + s / 2, 230 + s + 38, 22, pal.mut, { weight: 700, align: "center" }));
-      await hop(c, hops(d, x0, 230, s, gap, 4), pal);  // the room above the squares is free
+      await hop(c, hops(d, x0, 230, s, gap, 4), pal, d.pip);  // the room above the squares is free
       text(c, [crew, "duecrew.com"].filter(Boolean).join(" · "), P, H - P, 26, pal.mut);
       return;
     }
@@ -143,7 +143,7 @@ const Cards = (() => {
       dayCell(c, P + i * (s + gap), 560 + dy, s, x, pal, 26, 8);
       text(c, x.label, P + i * (s + gap) + s / 2, 560 + dy + s + 54, 30, pal.mut, { weight: 700, align: "center" });
     });
-    await hop(c, hops(d, P, 560 + dy, s, gap, 8), pal);
+    await hop(c, hops(d, P, 560 + dy, s, gap, 8), pal, d.pip);
     c.fillStyle = pal.line; c.fillRect(P, 812 + dy, w, 3);
     const stats = [
       rev != null && time ? [n(rev), "reviews"] : null,
@@ -171,7 +171,7 @@ const Cards = (() => {
     eyebrow(c, `My year in Anki · ${d.year}`, P, 236, 30, pal);
     text(c, `${n(d.studied)} day${d.studied === 1 ? "" : "s"}`, P, 380, 132, pal.ink, { weight: 700 });
     text(c, d.since ? `studied, since ${d.since}` : `studied in ${d.year}`, P, 446, 38, pal.mut);
-    if (d.sev) { const img = await sevImg(pal.g); if (img) c.drawImage(img, W - P - YEAR_SEV, 446 - YEAR_SEV * SEV_FEET, YEAR_SEV, YEAR_SEV); }  // 3.9.0: as sharecard's
+    if (d.sev) { const img = await sevImg(d.pip || pal.g); if (img) c.drawImage(img, W - P - YEAR_SEV, 446 - YEAR_SEV * SEV_FEET, YEAR_SEV, YEAR_SEV); }  // 3.9.0: as sharecard's
     const w = W - 2 * P, cols = d.cols, gap = 4, s = (w - (cols - 1) * gap) / cols;
     d.cells.forEach((x, i) => {
       const cx = P + Math.floor(i / 7) * (s + gap), cy = 520 + (i % 7) * (s + gap);
@@ -305,7 +305,7 @@ const Cards = (() => {
     if (hp.sev) {
       c.fillStyle = pal.g;
       hp.dots.forEach(([x, y]) => { c.beginPath(); c.arc(x, y, hp.r, 0, Math.PI * 2); c.fill(); });
-      const img = await sevImg(pal.g, "cap" in d ? !!d.cap : (d.brow || "Finished") === "Finished");  // the builder's says nothing: finished
+      const img = await sevImg(d.pip || pal.g, "cap" in d ? !!d.cap : (d.brow || "Finished") === "Finished");  // the builder's says nothing: finished
       if (img) c.drawImage(img, hp.sev[0], hp.sev[1], hp.sev[2], hp.sev[2]);
     }
     eyebrow(c, d.brow || "Finished", P, 790, 30, pal);

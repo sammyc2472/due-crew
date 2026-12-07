@@ -519,7 +519,7 @@ _FLOAT_JS = """(function () {
   // side by side (three at most), no light bulb drawn; with Pip off the same bubble in the same place, without them
   var peek = D.peek || null, withPip = !!(peek && peek.pips && peek.pips.length);
   var font = 'font:12.5px/1.35 -apple-system,Segoe UI,sans-serif;text-align:left;';
-  var card = 'border:1px solid ' + c.line + ';background:' + c.bg + ';color:' + c.ink + ';box-shadow:0 6px 18px rgba(0,0,0,.22);';
+  var card = 'border:1px solid ' + c.line + ';background:' + c.bg + ';color:' + c.ink + ';box-shadow:var(--dc-quiet-shadow, 0 6px 18px rgba(0,0,0,.22));';
   // 3.9.12 (the maintainer: "add a tip come up with your pip on the bottom left like how the friends who know it pop up
   // on the right"): what's mine (my tip, the way to add one) peeks in from the left with my own Pip
   var left = !!(peek && peek.side === 'left');
@@ -580,11 +580,12 @@ _FLOAT_JS = """(function () {
       pip(fig, {pip: {svg: peek.pips[0].held, a: peek.pips[0].a}, sevcss: D.sevcss}, night, '');
     }
     if (pad) { pad.style.height = (box.offsetHeight + 12) + 'px'; } else { check(); }
+    if (typeof seat === 'function') { seat(); }
   }
   // 3.9.12: a tip someone left is a note, a crewmate's or my own ("same for when you leave a tip for yourself")
   var note = !!peek && (D.kind === 'tip' || D.kind === 'hook');
   said();
-  var fig = null, bub = null;
+  var fig = null, bub = null, lifted = null;
   if (peek) {
     // 3.9.0: a tip's bubble wears its tipper's colour
     // round its edge, their Pip's (mine with Pip off); who knows it keeps the plain line
@@ -596,7 +597,8 @@ _FLOAT_JS = """(function () {
     // because it is folded"): the note is clipped to its shape and its shadow is its holder's, which follows the cut
     var edge = note ? 'position:relative;border:1px solid ' + tint + ';background:color-mix(in srgb, ' + tint + ' 13%, ' + c.bg + ');box-shadow:none;' +
       'clip-path:polygon(0 0, calc(100% - 14px) 0, 100% 14px, 100% 100%, 0 100%);' : '';
-    var lift = 'margin-bottom:' + (withPip ? 'max(26px, var(--dc-quiet-lift, 0px))' : '0') + ';';
+    var liftBy = 'max(26px, var(--dc-quiet-lift, 0px))';
+    var lift = 'margin-bottom:' + (withPip ? liftBy : '0') + ';';
     bub = el('div', (note ? '' : lift) + 'max-width:220px;display:grid;gap:4px;padding:8px 11px;' +
       'border-radius:' + (note ? '4px' : withPip ? (left ? '12px 12px 12px 4px' : '12px 12px 4px 12px') : '12px') + ';transform-origin:' + (left ? '0' : '100%') + ' 100%;' + card + edge);
     if (note) {
@@ -609,8 +611,8 @@ _FLOAT_JS = """(function () {
     bub.appendChild(head); bub.appendChild(acts);
     if (note) {
       var hold = el('div', lift + 'rotate:-1.5deg;filter:drop-shadow(0 4px 9px rgba(0,0,0,.22));', '');
-      hold.appendChild(bub); box.appendChild(hold);
-    } else { box.appendChild(bub); }
+      hold.appendChild(bub); box.appendChild(hold); lifted = hold;
+    } else { box.appendChild(bub); lifted = bub; }
   }
   if (withPip) {
     fig = el('span', 'position:relative;display:inline-flex;align-items:flex-end;gap:2px;line-height:0;');
@@ -631,6 +633,17 @@ _FLOAT_JS = """(function () {
   }
   __PIP__
   document.body.appendChild(box);
+  // 3.11.3, Quiet review: the answers float over the middle of the page's foot, a corner each side left free
+  // (--dc-quiet-corner). A bubble that fits its corner stays by its Pip, as on any card; one that would
+  // reach under the answers stands above them (liftBy)
+  function seat() {
+    if (!lifted || !withPip) { return; }
+    var c = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--dc-quiet-corner')) || 0;
+    if (!c) { return; }
+    var b = box.getBoundingClientRect(), l = b.left + lifted.offsetLeft, r = l + lifted.offsetWidth;
+    lifted.style.marginBottom = (left ? r + 8 <= c : l - 8 >= innerWidth - c) ? '26px' : liftBy;
+  }
+  seat();
   if (peek && !still && !D.open && bub.animate) {  // up they pop, then the bubble; nothing with Reduce motion (nor drawn again, opened)
     if (fig) { fig.animate([{transform: 'translateY(105%)'}, {transform: 'none'}], {duration: 700, easing: 'cubic-bezier(.2,.9,.3,1.25)'}); }
     bub.animate([{opacity: 0, transform: 'scale(.85)'}, {opacity: 1, transform: 'none'}], {duration: 350, delay: fig ? 550 : 0, easing: 'ease-out', fill: 'backwards'});
@@ -1068,10 +1081,12 @@ def _arrive(card):
     if not client().signed_in:
         return
     from . import together
+    new = [a for a in together.asked_new() if (a["uid"], a["guid"]) not in _Arrive.said]
+    if not new:
+        return  # (nearly every card: nothing else is looked up)
     here = card.note().guid
-    new = [a for a in together.asked_new() if (a["uid"], a["guid"]) not in _Arrive.said and a["guid"] != here]
     names = names_by_uid()
-    new = [a for a in new if a["uid"] in names]
+    new = [a for a in new if a["guid"] != here and a["uid"] in names]
     if not new:
         return
     ask = new[0]
@@ -1112,6 +1127,10 @@ def asked_dot_js(n, accent, side="right", title=""):
     return ASKED_DOT.replace("__ARGS__", ", ".join(json.dumps(a) for a in args))
 
 
+class _Dot:
+    key = None  # what the top bar's count was last drawn from
+
+
 def asked_dot():
     """Draw the count where it stands now (after a refresh, an ask looked at, the bar redrawn)."""
     try:
@@ -1122,6 +1141,13 @@ def asked_dot():
         if client().signed_in:
             from . import together
             n = len(together.asked_new())
+        # (drawn again only when it's new: this runs with every redraw of the bars. The chip it rides is
+        # drawn again when the bar's page or the chip itself is, which rooms._draw knows: its count says so)
+        from . import rooms
+        key = (app.page_of(top), rooms.drawn_count(top), n, _accent(), app.cfg().get("room_chip_side"), _t("Answer"))
+        if key == _Dot.key:
+            return
+        _Dot.key = key
         top.eval(asked_dot_js(n, _accent(), app.cfg().get("room_chip_side"),
                               _tn("{n} ask waiting for you", "{n} asks waiting for you", n) if n else ""))
     except Exception:

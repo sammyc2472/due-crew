@@ -27,6 +27,13 @@ def measure(s, px, weight):
 
 def paint(kind, size, data, on, look="light"):
     """The card as a QImage, at its full size."""
+    # 3.11.3: Pip in my own colour (its light or dark shade, as the card's look), not the card's green
+    try:
+        from ..app import cfg
+        from ..board import accent_pair
+        data = dict(data, pip=accent_pair(cfg().get("accent"))[1 if look == "dark" else 0])
+    except Exception:
+        pass
     W, H, ops = S.draw(kind, size, data, on, look, measure)
     pal = S.LOOKS[look]
     img = QImage(W, H, QImage.Format.Format_ARGB32_Premultiplied)

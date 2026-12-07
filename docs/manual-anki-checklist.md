@@ -1082,5 +1082,5 @@ Two Ankis, two accounts in each other's crew, sharing a deck. The Worker deploye
 - [ ] The line across the very top is cut in grey (done today), blue, red and green (what's left), and matches Anki's own counts; point at it: the numbers. No pill anywhere, and no "Cards left" row in Settings.
 - [ ] Start a Fifteen (from the top bar): the top line becomes its clock with "15 min left" at its end and counts down; no chip sits on the card; point at the line: the three counts at its end. On a break it's amber. When it ends the line is the sitting's again.
 - [ ] Leave the review: the top bar is back and no line is left on the next screen.
-- [ ] Move the pointer off the card (not onto the answers): the top bar slides down and the card moves with it; back on the card, it slides away. Onto the answers: it stays away. No "Hold Ctrl or ⌘" row in Settings.
+- [ ] Move the pointer off the card (not onto the answers): the top bar slides down over the page and the card's words step down under it, smoothly, with no stutter; back on the card, both go back up. Onto the answers: it stays away. No "Hold Ctrl or ⌘" row in Settings.
 - [ ] Full screen: all of the above stays on the card.

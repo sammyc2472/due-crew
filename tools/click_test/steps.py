@@ -1399,15 +1399,49 @@ class Run:
         self.check("quiet: the card's page is the whole window (the top bar put away gives up its room); the answers float over the "
                    "middle of its foot, a corner each side left free; the page draws the bar's strip edge to edge in the card's colour, "
                    "under where a Pip stands, and leaves the answers room",
-                   mw.web.geometry() == host.rect() and mw.mainLayout.indexOf(low) < 0 and mw.mainLayout.indexOf(mw.toolbarWeb) == 0
-                   and low.x() == 200 and low.geometry().bottom() == host.rect().bottom() and not mw.toolbarWeb.isVisible()
-                   and lift == "%dpx|%d" % (low.height() + 28, low.height())
+                   mw.web.geometry() == host.rect() and mw.mainLayout.indexOf(low) < 0 and mw.mainLayout.indexOf(mw.toolbarWeb) < 0
+                   and low.x() == (host.width() - 600) // 2 and low.width() == 600 and low.geometry().bottom() == host.rect().bottom() and not mw.toolbarWeb.isVisible()
+                   and lift == "%dpx|%d" % (low.height() + 14, low.height())
                    and foot == "rgb(209, 207, 206)|true|%d|true|50" % low.height(),
                    {"web": mw.web.geometry(), "low": low.geometry(), "lift": lift, "foot": foot})
         yield from self.snap("54-quiet-question")
+        probe.step = "quiet: a bubble by its Pip"
+        from due_crew import cards as _cards
+        seat_js = ("(function(){var c=document.getElementById('dc-knows-card');if(!c){return ''}var f=c.querySelector('[data-fig]'),"
+                   "b=[].filter.call(c.children,function(x){return x!==f})[0];if(!b||!f){return ''}var r=b.getBoundingClientRect(),"
+                   "p=f.getBoundingClientRect();return JSON.stringify({mb:getComputedStyle(b).marginBottom,right:Math.round(r.right),"
+                   "left:Math.round(r.left),gap:Math.round(p.top-r.bottom),w:innerWidth})})()")
+
+        def offer(words, side):
+            view = {"kind": "hook", "text": words, "short": words, "ask": False, "cmd": "hookadd", "act": "Add a tip",
+                    "peek": {"side": side, "uids": [_cards.ME], "head": words, "act": "Add a tip"}, "accent": list(_cards._accent())}
+            _cards._peek_pips(view, {})
+            _cards._show(view)
+        yield self.r.do(lambda: offer("Add a tip for next time", "left"))
+        yield self.r.pause(1200)
+        small = json.loads((yield has(mw.reviewer.web, seat_js)) or "{}")
+        small["bar"] = low.x()
+        yield from self.snap("54a-quiet-bubble")
+        yield self.r.do(lambda: mw.resize(900, mw.height()))  # a narrower window: the same bubble no longer fits its corner
+        yield self.r.do(quiet_flow.apply)
+        yield self.r.pause(300)
+        yield self.r.do(lambda: offer("Add a tip for next time", "left"))
+        yield self.r.pause(1200)
+        wide = json.loads((yield has(mw.reviewer.web, seat_js)) or "{}")
+        wide["bar"], wide["lift"] = low.x(), low.height() + 14
+        yield self.r.do(lambda: _cards._show(None))
+        yield self.r.do(lambda: mw.resize(1280, mw.height()))
+        yield self.r.do(quiet_flow.apply)
+        yield self.r.pause(300)
+        self.check("quiet: a bubble that fits its corner sits by its Pip, as on any card; one that would reach under the answers "
+                   "stands above them",
+                   small.get("mb") == "26px" and small.get("right", 999) <= small["bar"] - 8
+                   and wide.get("mb") == "%dpx" % wide["lift"] and wide.get("right", 0) > wide["bar"] - 8, {"small": small, "wide": wide})
         probe.step = "quiet: a card at rest"
         from . import cpu
-        yield self.r.pause(3000)  # the card's settled: its colour asked again, the bar's slide done
+        # the card's settled (its colour asked again, the bar's slide done) and a Pip on it has gone to rest
+        # (sev.REST_JS, 12 s after the last input), as on the board
+        yield self.r.pause(14000)
         c0 = cpu.sample()
         yield self.r.pause(12000)
         used = cpu.percent(c0, cpu.sample())
@@ -1417,6 +1451,10 @@ class Run:
         cid = mw.reviewer.card.id
         yield self.js("(function(){var b=document.getElementById('ansbut');if(b){b.click();return 1}return 0})()", bottom)
         yield self.r.until(lambda: mw.reviewer.state == "answer" and self.anki_idle(), 10, "the answer")
+        yield self.r.pause(600)  # (past the bar's own balance, which runs again 400 ms on)
+        mid = yield has(bottom, "(function(){var t=document.querySelector('#middle table').getBoundingClientRect();"
+                                "return Math.round(t.left+t.width/2-innerWidth/2)})()")
+        self.check("quiet: the answers' row stands in the middle of the bar", abs(int(mid if mid is not None else 99)) <= 1, mid)
         look = yield has(bottom, "(function(){var b=document.querySelector('#middle button[data-ease=\"3\"]');if(!b){return ''}"
                                  "var s=getComputedStyle(b);return [s.borderTopWidth,s.backgroundColor,b.id].join('|')})()")
         self.check("quiet: the answers are plain words, Anki's own buttons underneath", str(look).startswith("0px|rgba(0, 0, 0, 0)"), look)
@@ -1426,6 +1464,7 @@ class Run:
         yield from self.snap("55-quiet-answer")
         probe.step = "quiet: a picture behind the card"
         yield self.js("document.body.style.background='linear-gradient(90deg, rgb(200, 60, 60), rgb(60, 60, 200)) fixed';1", web)
+        quiet_flow._Run.ground_card = None  # (a picture comes with the page; changed under a card here, it's asked as for a new one)
         yield self.r.do(quiet_flow.apply)
         yield self.r.pause(400)
         pic = json.loads((yield has(bottom, "(function(){var d=document.getElementById('dc-quiet-bg');if(!d){return '{}'}var r=d.getBoundingClientRect(),"
@@ -1441,11 +1480,39 @@ class Run:
                    and strip == "true|fixed", {"bar": pic, "strip": strip, "low": low.geometry()})
         yield from self.snap("55a-quiet-picture")
         yield self.js("document.body.style.removeProperty('background');1", web)
+        quiet_flow._Run.ground_card = None
         yield self.r.do(quiet_flow.apply)
         yield self.r.pause(400)
         solid = yield has(bottom, "!document.getElementById('dc-quiet-bg')")
         strip = yield has(web, "getComputedStyle(document.getElementById('dc-quiet-foot')).backgroundImage")
         self.check("quiet: the picture gone, the bar and its strip are the card's solid colour again", solid and strip == "none", {"strip": strip})
+        # how much script Quiet review sends for a card, once the page has what it keeps (the efficiency pass)
+        yield self.r.pause(1100)  # (nothing of an earlier step's still on its way)
+        sent = {"card": 0, "bar": 0, "n": 0}
+        from due_crew import quiet as _quiet
+        ours = (_quiet.GROUND_FIND[:40], "if(window.dcQuietCard", "window.dcQuietCard =", "(function(T){var n=",
+                "document.body.style.setProperty('--dc-quiet-bg'", "(function(PX,MS")  # (the add-on's own, not this test's looks)
+        real = {}
+
+        def count(view, key):
+            real[key] = (view, view.eval, view.evalWithCallback)
+
+            def ev(js, _r=view.eval):
+                if js.startswith(ours):
+                    sent[key] += len(js)
+                    sent["n"] += 1
+                    sent.setdefault("what", []).append((key, len(js), js[:46]))
+                return _r(js)
+
+            def evc(js, cb, _r=view.evalWithCallback):
+                if js.startswith(ours):
+                    sent[key] += len(js)
+                    sent["n"] += 1
+                    sent.setdefault("what", []).append((key, len(js), js[:46]))
+                return _r(js, cb)
+            view.eval, view.evalWithCallback = ev, evc
+        count(mw.reviewer.web, "card")
+        count(bottom, "bar")
         left0 = sum(int(n) for n in anki())
         yield self.js("(function(){var b=document.querySelector('button[data-ease=\"3\"]');if(b){b.click();return 1}return 0})()", bottom)
         yield self.r.until(lambda: mw.state != "review" or (mw.reviewer.card and mw.reviewer.card.id != cid and mw.reviewer.state == "question"),
@@ -1456,6 +1523,13 @@ class Run:
         self.check("quiet: Good answers the card; the line moves on and its numbers count down with Anki",
                    mw.state == "review" and float(wide or 0) > 0 and sum(int(n) for n in anki()) <= left0 and cut.get("nums") == "".join(anki()) and away(),
                    {"line": wide, "left": (left0, cut.get("nums"))})
+        yield self.js("(function(){var b=document.getElementById('ansbut');if(b){b.click();return 1}return 0})()", bottom)
+        yield self.r.until(lambda: mw.reviewer.state == "answer" and self.anki_idle(), 10, "the next card's answer")
+        yield self.r.pause(1100)  # (past the colour's second look, were there one)
+        for view, ev, evc in real.values():
+            view.eval, view.evalWithCallback = ev, evc
+        self.check("quiet: a card (its question and its answer) costs little once the page has its drawing: under 1.5 KB of script to "
+                   "the card's page, nothing to the bar (it was 25 KB a card)", sent["card"] <= 1500 and sent["bar"] == 0, sent)
         kinds = 1 + sum(1 for n in mw.reviewer._v3.counts()[1] if n > 0)
         yield from self.snap("55b-quiet-line")
         probe.step = "quiet: a Fifteen"
@@ -1483,14 +1557,26 @@ class Run:
         for w in inner:
             QApplication.sendEvent(w, _QEvent(_QEvent.Type.Leave))  # the pointer leaves the card for the window's edge
         yield self.r.pause(200)
-        back = not away() and mw.toolbarWeb.isVisible()
+        yield self.r.pause(500)  # the words' step down, and the bar after them
+        down = yield has(mw.reviewer.web, "document.documentElement.classList.contains('dc-quiet-out') + '|' + "
+                                          "Math.round(document.getElementById('qa').getBoundingClientRect().top - "
+                                          "document.body.getBoundingClientRect().top - parseFloat(getComputedStyle(document.body).marginTop || 0)) + '|' + "
+                                          "getComputedStyle(document.documentElement).getPropertyValue('--dc-quiet-top').trim() + '|' + "
+                                          "document.documentElement.classList.contains('dc-quiet-anim')")
+        tall = mw.toolbarWeb.height()
+        back = not away() and mw.toolbarWeb.isVisible() and mw.toolbarWeb.pos().y() == 0 \
+            and mw.web.geometry() == mw.form.centralwidget.rect() \
+            and str(down).startswith("true|") and str(down).endswith("|%dpx|false" % tall)
+        yield from self.snap("55d-quiet-top-bar-out")
         for w in inner:
             QApplication.sendEvent(w, _QEvent(_QEvent.Type.Enter))
         yield self.r.until(lambda: away(), 6, "the top bar to go again")
-        self.check("quiet: the pointer leaving the card brings Anki's bar back, and coming back puts it away (Anki's own way)", back)
+        self.check("quiet: the pointer leaving the card brings Anki's bar out over the page, the card's words stepped down from under it "
+                   "by a transform (the page never resized or laid out again); coming back puts it away (Anki's own way)", back, down)
         yield self.r.until(lambda: not mw.toolbarWeb.isVisible(), 3, "the top bar's slide away")
-        self.check("quiet: put away, the top bar slides off and gives its room back to the card",
-                   not mw.toolbarWeb.isVisible() and mw.web.geometry() == mw.form.centralwidget.rect())
+        up = yield has(mw.reviewer.web, "document.documentElement.classList.contains('dc-quiet-out')")
+        self.check("quiet: put away, the top bar slides off and the card's words are back at the top",
+                   not mw.toolbarWeb.isVisible() and mw.web.geometry() == mw.form.centralwidget.rect() and not up)
         probe.step = "quiet: leaving"
         yield self.r.do(lambda: mw.moveToState("deckBrowser"))
         yield from self.wait_board("the board after a quiet review")
@@ -1517,7 +1603,7 @@ class Run:
         yield from self.wait_board("the board after a second quiet review")
         self.check("quiet: in a narrow window the answers stand under the card; wide again they float; and after any of it "
                    "the bars are where Anki has them (Overview, Decks)",
-                   narrow == [0, 1, 2] and wide == [0, 1, -1] and mid == [0, 1, 2] and order() == [0, 1, 2]
+                   narrow == [-1, 0, 1] and wide == [-1, 0, -1] and mid == [0, 1, 2] and order() == [0, 1, 2]
                    and mw.toolbarWeb.isVisible() and mw.bottomWeb.isVisible(),
                    {"narrow": narrow, "wide": wide, "overview": mid, "decks": order()})
         c = app.cfg()

@@ -1894,11 +1894,11 @@ def test_quiet_review_v3113():
           "dc-quiet-css" in on and "classList.add('dc-quiet')" in on and "#111" in on and "#eee" in on
           and "remove()" in off and "classList.remove('dc-quiet')" in off)
     check("quiet: the answers are Anki's own buttons, restyled where they stand: an interval in brackets beside each, "
-          "Edit and More there on a hover, no answer marked out (Show Answer has its line); nothing of ours answers a card or sends a command",
+          "Edit and More there on a hover, each answer in its own colour and none marked out (Show Answer in mine, with its line); nothing of ours answers a card or sends a command",
           '.nobold::before { content: "("; }' in quiet.BAR_CSS and "text-transform" not in quiet.BAR_CSS
-          and ".stat > button { opacity: 0" in quiet.BAR_CSS and 'button[data-ease="1"]:hover' in quiet.BAR_CSS
-          and "defease" not in quiet.BAR_CSS and "button#ansbut { border-bottom-color: currentColor" in quiet.BAR_CSS
-          and "#dc2626" in quiet.bar_js(True) and "pycmd" not in open(os.path.join(REPO, "due_crew", "quiet.py")).read().split('"""', 2)[2])
+          and ".stat > button { opacity: 0" in quiet.BAR_CSS and 'button[data-ease="1"] { color: __E1__ !important; }' in quiet.BAR_CSS and 'button[data-ease="4"] { color: __E4__' in quiet.BAR_CSS
+          and "defease" not in quiet.BAR_CSS and "button#ansbut { color: __ACC__ !important; font-weight: 700; border-bottom-color: __ACC__" in quiet.BAR_CSS
+          and "#dc2626" in quiet.bar_js(True) and "dcQuietFit" not in quiet.bar_js(True) and "pycmd" not in open(os.path.join(REPO, "due_crew", "quiet.py")).read().split('"""', 2)[2])
     plain = quiet.card_js(0.5)
     check("quiet: the line on the card's page sends nothing and is taken off whole",
           "pycmd" not in quiet._CARD_JS and "dc-quiet-nums" in quiet.CARD_OFF and "dc-quiet-line" in quiet.CARD_OFF
@@ -1908,14 +1908,17 @@ def test_quiet_review_v3113():
           "[20, 0, 27], 2, [[" in cut and "null, null, [[" in quiet.card_js(0.25, counts=None) and "backdrop-filter" not in quiet._CARD_JS)
     timed = quiet.card_js(0.25, counts=(20, 0, 27), clock={"end": 1700000000000, "total": 900, "brk": False, "say": "{n} min left"})
     check("quiet: a Fifteen makes the line its clock (when it ends, how long it is, the minutes said), and no clock, none",
-          '"end": 1700000000000' in timed and '"total": 900.0' in timed and '"say": "{n} min left"' in timed and plain.rstrip().endswith("null, 0, 28);"))
+          '"end": 1700000000000' in timed and '"total": 900.0' in timed and '"say": "{n} min left"' in timed and plain.rstrip().endswith('null, 0, 14, "0 2px 10px rgba(0,0,0,.2)", 0);}'))
     check("quiet: the answers float over the middle of the card's foot only where a corner each side stays free for the Pips; "
           "the page leaves them room and a Pip's bubble stands above them",
-          quiet.bar_width(839) is None and quiet.bar_width(840) == 440 and quiet.bar_width(1000) == 600 and quiet.bar_width(3000) == 2600
+          quiet.bar_width(839) is None and quiet.bar_width(840) == 440 and quiet.bar_width(1000) == 600 and quiet.bar_width(3000) == 600
           and "dc-quiet-foot" in quiet._CARD_JS and "background-color:var(--dc-quiet-ground" in quiet._CARD_JS
           and "__FIND__" not in quiet.card_js(0.5, pad=52) and "document.documentElement,document.getElementById('qa')" in quiet.GROUND_FIND
           and "pycmd" not in quiet.GROUND_FIND and "page.evalWithCallback(quiet.GROUND_FIND, ground)" in open(os.path.join(REPO, "due_crew", "quiet_flow.py")).read() and "dc-quiet-foot" in quiet.CARD_OFF
-          and quiet.card_js(0.5, pad=52).rstrip().endswith("null, 52, 28);") and "(PAD + SHADE) + 'px'" in quiet._CARD_JS and "--dc-quiet-lift" in quiet._CARD_JS
+          and quiet.card_js(0.5, pad=52).rstrip().endswith('null, 52, 14, "0 2px 10px rgba(0,0,0,.2)", 0);}') and "(PAD + SHADE) + 'px'" in quiet._CARD_JS
+          and "--dc-quiet-shadow" in quiet._CARD_JS and "--dc-quiet-corner', (CORNER || 0) + 'px'" in quiet.card_def()
+          and quiet.card_js(0.5, pad=52, corner=320).rstrip().endswith(', 320);}')
+          and "function seat()" in open(os.path.join(REPO, "due_crew", "cards.py")).read() and "var(--dc-quiet-shadow, 0 6px 18px rgba(0,0,0,.22))" in open(os.path.join(REPO, "due_crew", "cards.py")).read() and "--dc-quiet-lift" in quiet._CARD_JS
           and "dc-quiet-pad" in quiet.CARD_OFF and "--dc-quiet-lift" in quiet.CARD_OFF
           and "var(--dc-quiet-lift, 0px)" in open(os.path.join(REPO, "due_crew", "cards.py")).read())
     flow = open(os.path.join(REPO, "due_crew", "quiet_flow.py")).read()
@@ -1924,6 +1927,11 @@ def test_quiet_review_v3113():
           ".stattxt { display: none" in quiet.BAR_CSS and "dc-quiet-pill" not in quiet._CARD_JS and "line.onmouseenter = C ? function" in quiet._CARD_JS
           and "_Run.done = _done_today()" in flow and "day_cutoff" in flow and "_back(lay, top, last=False)" in flow and "_back(lay, bottom, last=True)" in flow
           and "setMask" not in flow and "for ms in (250, 900):" in flow and "quiet.found(said)" in flow
+          and "QPropertyAnimation" not in flow and "maximumHeight" not in flow and "QTimer.singleShot(int(SLIDE_MS * BAR_AT), reveal)" in flow
+          and "dc-quiet-out" in quiet.top_js(44) and quiet.top_js(44.126, 260).rstrip().endswith("(44.13,260,false);")
+          and quiet.top_js(-5, 260, True).rstrip().endswith("(0.0,260,true);") and "dc-quiet-topcss" in quiet.CARD_OFF
+          and "transform:translateY(var(--dc-quiet-top,0px))" in quiet._TOP_JS and "padding" not in quiet._TOP_JS
+          and "position" not in quiet._TOP_JS
           and "_on_answers()" in flow and "if colour != _Run.ground" not in flow)
     say = lambda **k: json.dumps(k)  # noqa: E731
     check("quiet: the bar takes the card's ground only when it's a colour the page computed",
@@ -2084,7 +2092,53 @@ def test_asks_land_v3113():
           and '_html.escape(str(t.get("line") or ""))' in draw and '"askedagainx": (1, None' in table and '"thankx": (1, lambda p: p[2].isdigit()' in table)
     check("a Pip brings an ask at the next question, once, never the card it's about, only a card I have; the dot is drawn with the "
           "chip, after a refresh and when an ask is looked at",
-          "_arrive(card)" in csrc and "(a[\"uid\"], a[\"guid\"]) not in _Arrive.said and a[\"guid\"] != here" in csrc
+          "_arrive(card)" in csrc and "(a[\"uid\"], a[\"guid\"]) not in _Arrive.said]" in csrc and "a[\"guid\"] != here and a[\"uid\"] in names" in csrc
           and "SELECT 1 FROM notes WHERE guid = ? LIMIT 1" in csrc and "cards.asked_dot()" in srcs.due_src("rooms.py")
           and "_crew_cards.asked_dot()" in srcs.glue_src() and "cards.asked_dot()" in srcs.due_src("together.py")
           and "if not from_card_page:  # the top bar's dot" in csrc)
+
+
+def test_share_picture_pip_colour_v3113():
+    """3.11.3: Pip on a picture I share is my own colour, not the card's green."""
+    from due_crew import sharecard as S
+    measure = lambda s, px, weight: len(s) * px * 0.5  # noqa: E731
+    days = {"2026-10-12": (80, 20 * 60000), "2026-10-13": (60, 15 * 60000), "2026-10-14": (60, 20 * 60000)}
+    wk = S.week(days, "2026-10-14", False, {}, 4, 2, sev=True)
+    pips = lambda ops: [o[5] for o in ops if o[0] == "sev"]  # noqa: E731
+    mine = pips(S.draw("week", "story", dict(wk, pip="#1e5fb4"), {}, "light", measure)[2])
+    check("a picture's Pip wears the colour it's given; none given, or one that isn't a colour, the card's green",
+          mine == ["#1e5fb4"] and pips(S.draw("week", "story", wk, {}, "light", measure)[2]) == [S.LOOKS["light"]["g"]]
+          and pips(S.draw("week", "story", dict(wk, pip="url(x)"), {}, "dark", measure)[2]) == [S.LOOKS["dark"]["g"]], mine)
+    check("the window that paints it gives it my accent, in the card's look; the site's twin takes one the same way",
+          'pip=accent_pair(cfg().get("accent"))[1 if look == "dark" else 0]' in open(os.path.join(REPO, "due_crew", "ui", "share_card_dialog.py")).read()
+          and "sevImg(d.pip || pal.g" in open(os.path.join(REPO, "site", "public", "cards.js")).read()
+          and "sevImg(pal.g" not in open(os.path.join(REPO, "site", "public", "cards.js")).read()
+          and "sevImg(pip || pal.g)" in open(os.path.join(REPO, "site", "public", "cards.js")).read()
+          and open(os.path.join(REPO, "site", "public", "cards.js")).read().count(", pal, d.pip);") == 2)
+
+
+def test_quiet_sends_little_v3113():
+    """3.11.3, the efficiency pass: what Quiet review and the ask's count put on a page is sent when it's
+    new, not at every question and answer."""
+    from due_crew import quiet
+    args = quiet.card_args(0.25, counts=(20, 0, 27), at=2, pad=45)
+    whole = quiet.card_js(0.25, counts=(20, 0, 27), at=2, pad=45)
+    check("the card's drawing is a function its page keeps, and a draw is a line: the two together are what was sent every time",
+          whole == quiet.card_def() + quiet.card_call(args) and quiet.card_def().startswith("window.dcQuietCard = (function (F, A, C,")
+          and quiet.card_def().rstrip().endswith("});") and len(quiet.card_call(args)) < 400 < 5000 < len(quiet.card_def())
+          and "window.dcQuietCard=null" in quiet.CARD_OFF, (len(quiet.card_call(args)), len(quiet.card_def())))
+    check("the same draw again is the same text (so it isn't sent), and a number that moved isn't",
+          args == quiet.card_args(0.25, counts=(20, 0, 27), at=2, pad=45) and args != quiet.card_args(0.26, counts=(20, 0, 26), at=2, pad=45))
+    flow = open(os.path.join(REPO, "due_crew", "quiet_flow.py")).read()
+    check("the glue sends the drawing once a page, a draw only when it changed, the bar's look once a page of its, its ground only "
+          "when it's new, and asks the card's colour at a question (again, settled, only on a page's first card)",
+          "if page != _Run.card_page:" in flow and "elif args != _Run.card_sent:" in flow and "if key != _Run.bar_key:" in flow
+          and "if key != _Run.ground_sent:" in flow and "if card != _Run.ground_card or _Run.ground is None:" in flow
+          and "web.loadFinished.connect(lambda _ok=True, w=which: _loaded(w))" in flow
+          and "if page != _Run.ground_page or not _Run.ground:" in flow
+          and "_Run.bar_key = _Run.card_page = _Run.card_sent = _Run.ground_sent = _Run.ground_page = None" in flow)
+    csrc = srcs.due_src("cards.py")
+    check("the top bar's count is drawn again only when it or its chip is new; an ask's arrival looks nothing up on a card with none",
+          "if key == _Dot.key:" in csrc and "rooms.drawn_count(top)" in csrc and "def drawn_count(web):" in srcs.due_src("rooms.py")
+          and csrc.index("return  # (nearly every card: nothing else is looked up)") < csrc.index("here = card.note().guid"))
+
