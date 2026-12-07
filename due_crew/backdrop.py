@@ -223,24 +223,40 @@ JS = r"""
       drop();
       if (!V || !document.body) { return; }
       var veil = V.night ? 'rgba(18,18,22,.55)' : 'rgba(255,255,255,.55)', halo = V.night ? 'rgba(10,10,14,.85)' : 'rgba(255,255,255,.9)';
-      var sheet = V.night ? 'rgba(30,30,34,.86)' : 'rgba(255,255,255,.88)';
       var css = '#dc-bg{position:fixed;z-index:-1;overflow:hidden;pointer-events:none;background:' + V.bg + ';}' +
         '#dc-bg .dc-bg-l{position:absolute;animation-timing-function:linear;animation-iteration-count:infinite;animation-play-state:paused;will-change:transform;}' +
         '#dc-bg .dc-bg-soft{position:absolute;inset:0;background:' + veil + ';}' +
         'html.dc-bg-on{background:none !important;}' + V.keys;
+      var FONT = '-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif', cardc = V.night ? '#2c2c2e' : '#ffffff',
+          edge = V.night ? 'rgba(255,255,255,.14)' : 'rgba(0,0,0,.08)', tint = V.night ? 'rgba(255,255,255,.09)' : 'rgba(0,0,0,.055)',
+          mute = V.night ? '#a1a1a6' : '#6b6b70', lift = '0 1px 3px rgba(0,0,0,.10),0 8px 28px rgba(0,0,0,.12)';
       if (V.kind === 'bar') {
-        css += 'html.dc-bg-on body,html.dc-bg-on #outer,html.dc-bg-on #header,html.dc-bg-on .header,html.dc-bg-on .toolbar{background:transparent !important;border-color:transparent !important;box-shadow:none !important;}' +
-          'html.dc-bg-on body{text-shadow:0 0 6px ' + halo + ';}';
+        // Anki's bars go clear, and the top bar's tabs are one pill in the board's look (Anki's slabs read as cut off on a picture)
+        css += 'html.dc-bg-on body,html.dc-bg-on #outer,html.dc-bg-on #header,html.dc-bg-on .header{background:transparent !important;border-color:transparent !important;box-shadow:none !important;}' +
+          'html.dc-bg-on body{text-shadow:0 0 6px ' + halo + ';}' +
+          'html.dc-bg-on .toolbar{background:' + cardc + ' !important;border:1px solid ' + edge + ' !important;border-radius:999px !important;padding:2px 5px !important;margin:4px 0 0 !important;' +
+          'box-shadow:0 1px 2px rgba(0,0,0,.10),0 2px 8px rgba(0,0,0,.08) !important;text-shadow:none;display:inline-flex;align-items:center;gap:1px;}' +
+          'html.dc-bg-on .toolbar .hitem{background:transparent !important;border:0 !important;border-radius:999px !important;box-shadow:none !important;padding:4px 12px !important;margin:0 !important;' +
+          'font:650 13px/1.3 ' + FONT + ';}' +
+          'html.dc-bg-on .toolbar .hitem:hover{background:' + tint + ' !important;text-decoration:none;}';
       } else if (V.kind === 'card') {
         css += 'html.dc-bg-on #dc-quiet-foot{background:transparent !important;}' +
           'html.dc-bg-sheet #qa{background:inherit;position:relative;transform:translateZ(0);max-width:calc(min(100vw - 44px, max(780px, 56vw)) * var(--dc-bg-w, 1));margin:22px auto;padding:22px 26px;border-radius:14px;box-sizing:border-box;' +
           'box-shadow:0 1px 3px rgba(0,0,0,.12),0 8px 28px rgba(0,0,0,.14);}' +
           'html.dc-bg-plain #qa{max-width:calc(100% * var(--dc-bg-w, 1));margin-left:auto;margin-right:auto;text-shadow:0 0 2px ' + halo + ',0 0 8px ' + halo + ',0 0 14px ' + halo + ';}';
       } else {
-        // Decks and Overview: Anki's own lists on a sheet in the page's colour, whichever way the card sits
+        // Decks and Overview: Anki's deck list as a card of the board's (its ground, corners, shadow and type), so it
+        // isn't the odd one out above the board; the line under it reads on the picture
+        var T = 'html.dc-bg-on center > table[cellpadding="3"]';
         css += 'html.dc-bg-on body{background:transparent !important;}' +
-          'html.dc-bg-on :is(table#deck-table, table.decks, .overview){background:' + sheet + ';border-radius:14px;padding:10px 14px;' +
-          'box-shadow:0 1px 3px rgba(0,0,0,.10),0 8px 28px rgba(0,0,0,.12);}';
+          T + '{background:' + cardc + ' !important;border:0 !important;border-radius:14px !important;padding:12px 16px 14px !important;box-shadow:' + lift + ' !important;' +
+          'font-family:' + FONT + ';font-size:14px;text-align:left;}' +
+          T + ' th{font-size:12px;font-weight:600;color:' + mute + ';border-bottom:1px solid ' + edge + ';padding:2px 12px 8px;}' +
+          T + ' tr.deck td{padding:6px 12px !important;border:0 !important;}' +
+          T + ' .current td,' + T + ' tr.deck:hover td{background:' + tint + ' !important;}' +
+          T + ' a.deck{font-weight:550;}' +
+          'html.dc-bg-on #studiedToday{font-family:' + FONT + ';font-size:13px;text-shadow:0 0 6px ' + halo + ',0 0 12px ' + halo + ';}' +
+          'html.dc-bg-on .overview,html.dc-bg-on #overview{text-shadow:0 0 6px ' + halo + ';}';
       }
       var st = document.createElement('style'); st.id = 'dc-bg-css'; st.textContent = css; document.head.appendChild(st);
       var b = document.createElement('div'); b.id = 'dc-bg'; b.setAttribute('aria-hidden', 'true');
