@@ -2192,9 +2192,9 @@ def test_backdrop_v3114():
     assert backdrop.chosen({}) == ("", "sheet", 0)
     assert backdrop.view({}, False, "card") is None
     assert backdrop.picked({"backdrop": "nowhere"}) == "" and backdrop.picked({"backdrop": "photo"}) == ""
-    assert set(backdrop.ORDER) == set(backdrop.SCENES) and set(backdrop.PICKS) == set(backdrop.names()) and len(backdrop.ORDER) == 8
+    assert set(backdrop.ORDER) == set(backdrop.SCENES) and set(backdrop.PICKS) == set(backdrop.names()) and len(backdrop.ORDER) == 7
     # the day's four are Follow the day's alone: never picked one by one, and each of them moves
-    assert backdrop.PICKS == ("meadow", "aurora", "snow", "paper") and all(backdrop.moving(k) for k in backdrop.DAY)
+    assert backdrop.PICKS == ("aurora", "snow", "paper") and all(backdrop.moving(k) for k in backdrop.DAY)
     assert backdrop.picked({"backdrop": "sky"}) == "day" and not backdrop_flow.look_ok(["duecrew", "look", "bg", "night"])
     hours = {"dawn": 6, "sky": 12, "dusk": 18, "night": 23}
     for k in backdrop.ORDER:
@@ -2241,5 +2241,5 @@ def test_backdrop_v3114():
                 ("font", "x"), ("quiet", "yes"), ("theme", "x"), ("accent", "x"), ("else", "1")):
         assert not ok(*bad), bad
     v = backdrop.look_view({"backdrop": "aurora", "backdrop_vary": True, "backdrop_photos": ["photo-1.png"]}, True, {"photo-1.png": "/p/photo-1.png"})
-    assert v["at"] == "aurora" and v["vary"]["on"] and len(v["tiles"]) == 4 and len(v["photos"]) == 1 and v["can_add"]
+    assert v["at"] == "aurora" and v["vary"]["on"] and len(v["tiles"]) == 3 and len(v["photos"]) == 1 and v["can_add"]
     assert "100%" in backdrop.look_js(v) and "__VIEW__" not in backdrop.look_js(v)

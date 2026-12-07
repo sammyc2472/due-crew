@@ -115,11 +115,6 @@ def _scenes():
                 _pic(_sky(("#5aa6ea", "#8fc6f5", "#c5e2fa", "#eef7fe")) + _glow(1250, 170, 330, "#ffffff", 0.55)),
                 _pic(_sky(("#081428", "#132a4c", "#22406a", "#35547a")) + _stars(6, 110, 0.9, 700) + _moon(1250, 190, 40, "#0d1e3a")),
                 ((cl % _clouds("#ffffff", 0.92), cl % _clouds("#b8c8e6", 0.2), "slide", 170),)),
-        "meadow": (False,
-                   _pic(_sky(("#7fbdee", "#bfe0f6", "#eaf5ee", "#f6f8dc")) + _glow(1180, 210, 300, "#fffbe6", 0.8)
-                        + _land(((7, 640, 30, "#a9d0c4"), (8, 710, 44, "#86c08c"), (9, 800, 50, "#62ad6c"), (10, 900, 42, "#468f58")))),
-                   _pic(_sky(("#070f1e", "#10202f", "#1b3040", "#25404a")) + _stars(8, 90, 0.85, 560) + _moon(1180, 210, 38, "#0b1726")
-                        + _land(((7, 640, 30, "#1f3b3a"), (8, 710, 44, "#183229"), (9, 800, 50, "#122820"), (10, 900, 42, "#0c1d17")))), ()),
         "dusk": (True,
                  _pic(_sky(("#57539a", "#a070a8", "#e98d7c", "#ffc78e")) + _glow(800, 720, 420, "#ffe0a6", 0.9) + "<circle cx='800' cy='728' r='58' fill='#ffedc2'/>"
                       + _land(((12, 700, 60, "#9a6695", 16, 40), (13, 790, 60, "#6c4680", 14, 40), (14, 880, 50, "#412d5c", 10, 40)))),
@@ -153,9 +148,9 @@ def _scenes():
 
 
 SCENES = _scenes()
-ORDER = ("dawn", "sky", "meadow", "dusk", "night", "aurora", "snow", "paper")
+ORDER = ("dawn", "sky", "dusk", "night", "aurora", "snow", "paper")
 DAY = ("dawn", "sky", "dusk", "night")  # Follow the day's four: never picked one by one (the picture says what time it is)
-PICKS = tuple(k for k in ORDER if k not in DAY)
+PICKS = ("aurora", "snow", "paper")  # with None, Follow the day and a photo's +: one line of the window
 
 _MOVES = {
     "slide": "@keyframes dc-bg-slide { from { transform: translateX(0); } to { transform: translateX(-50%); } }",
@@ -168,7 +163,7 @@ _MOVES = {
 
 def names():
     """What each scene is called, in the reader's language."""
-    return {"meadow": t("Meadow"), "aurora": t("Aurora"), "snow": t("Snow"), "paper": t("Paper")}
+    return {"aurora": t("Aurora"), "snow": t("Snow"), "paper": t("Paper")}
 
 
 PHOTOS_MAX = 8
@@ -326,15 +321,17 @@ JS = r"""
   // Anki's deck list as wide as the board under it (whatever width the board has here)
   function deckw() {
     var b = el('due-crew'), w = b ? Math.round(b.getBoundingClientRect().width) : 0;
-    if (w > 200) { document.documentElement.style.setProperty('--dc-bg-deckw', w + 'px'); }
+    var keep = {};
+    if (w > 200) { document.documentElement.style.setProperty('--dc-bg-deckw', w + 'px'); keep['--dc-bg-deckw'] = w + 'px'; }
     // and in the board's own colours (its Theme can differ from Anki's): its ground, ink, muted ink and line
     if (b) {
       var cs = getComputedStyle(b);
       [['bg', 'card'], ['ink', 'ink'], ['muted', 'mute'], ['line', 'line']].forEach(function (p) {
         var v = cs.getPropertyValue('--dc-' + p[0]).trim();
-        if (v) { document.documentElement.style.setProperty('--dc-bg-' + p[1], v); }
+        if (v) { document.documentElement.style.setProperty('--dc-bg-' + p[1], v); keep['--dc-bg-' + p[1]] = v; }
       });
     }
+    try { if (b) { sessionStorage.setItem('dcBgDeck', JSON.stringify(keep)); } } catch (x) { /* not kept: measured again */ }
   }
   window.addEventListener('resize', function () { if (el('dc-bg')) { deckw(); } });
   window.dcBackdrop = {
@@ -391,7 +388,7 @@ JS = r"""
           'font:500 12.5px/1.3 ' + FONT + ';color:' + mute + ';box-shadow:0 1px 2px rgba(0,0,0,.08);}';
         if (V.kind === 'over') {
           // Overview: the deck's name, its counts and Study Now as one card of the board's
-          css += 'html.dc-bg-on body > center{display:block;background:' + cardc + ';border:1px solid ' + edge + ';border-radius:12px;width:640px;max-width:calc(100vw - 32px);' +
+          css += 'html.dc-bg-on body > center{display:block;background:' + cardc + ';border:1px solid ' + edge + ';border-radius:12px;width:var(--dc-bg-deckw, 640px);max-width:calc(100vw - 32px);' +
             'box-sizing:border-box;margin:26px auto 0;padding:16px 20px 22px;font-family:' + FONT + ';' +
             'box-shadow:0px 2px 1px -1px rgba(20,20,20,.12),0px 1px 1px 0px rgba(20,20,20,.06),0px 1px 3px 0px rgba(20,20,20,.04);}' +
             'html.dc-bg-on body > center h3{font-size:17px;font-weight:650;margin:4px 0 12px;}' +
@@ -410,6 +407,10 @@ JS = r"""
       document.documentElement.classList.add('dc-bg-on');
       if (V.kind === 'card') { document.documentElement.classList.add(V.card === 'plain' ? 'dc-bg-plain' : 'dc-bg-sheet'); }
       if (V.wide) { window.dcBackdrop.wide(V.wide); }
+      if (V.kind === 'deck' || V.kind === 'over') {
+        // as the board was when this page last measured it (a page built again doesn't jump), then measured anew
+        try { var kept = JSON.parse(sessionStorage.getItem('dcBgDeck') || '{}'); Object.keys(kept).forEach(function (k) { if (/^--dc-bg-[a-z]+$/.test(k)) { document.documentElement.style.setProperty(k, String(kept[k])); } }); } catch (x) { /* none kept */ }
+      }
       if (V.kind === 'deck') { [0, 300, 1200].forEach(function (ms) { setTimeout(deckw, ms); }); }
       place(box || [0, 0, window.innerWidth, window.innerHeight]);
       if (V.layers && V.layers.length) { go(played || 0, live || 0); }
@@ -469,6 +470,7 @@ LOOK_JS = r"""
       'font:13px/1.4 ' + T.font + ';box-shadow:0 12px 40px rgba(0,0,0,.28);}' +
     '#dc-look-pop h2{font-size:15px;font-weight:700;margin:0;}' +
     '#dc-look-pop h3{font-size:11px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:' + mute + ';margin:14px 0 6px;}' +
+    '#dc-look-pop h3:first-child{margin-top:0;}' +
     '#dc-look-pop .lk-grid{display:grid;grid-template-columns:repeat(6,1fr);gap:8px;}' +
     '#dc-look-pop .lk-t{display:block;width:100%;padding:0;border:0;background:none;color:' + mute + ';font:inherit;font-size:11.5px;font-weight:600;cursor:pointer;text-align:center;position:relative;}' +
     '#dc-look-pop .lk-t.on{color:' + ink + ';}' +
@@ -520,7 +522,6 @@ LOOK_JS = r"""
   function mk(tag, cls, text) { var e = document.createElement(tag); if (cls) { e.className = cls; } if (text != null) { e.textContent = text; } return e; }
   var box = mk('div', 'lk'), grid = mk('div', 'lk-grid'), tiles = [], wayp = [], cur = null;
   function boxed() { cur = mk('div', 'lk-box'); box.appendChild(cur); }
-  box.appendChild(mk('h2', '', V.title));
   box.appendChild(mk('h3', '', V.bg.title));
   function now_css() {
     if (V.at === 'photo') { return (V.photos.filter(function (p) { return p.name === V.photo_at; })[0] || {}).css; }

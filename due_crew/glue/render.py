@@ -93,6 +93,8 @@ def _deck_counts(content):
 
 def _on_render(deck_browser, content):
     _deck_counts(content)  # 3.9.12: Anki's own list without the siblings it will bury (Settings › Study; on unless turned off)
+    if _state.get("tree_only"):
+        return  # 3.11.4: a deck opened or closed: Anki's list alone is being drawn again (commands._fold), not the page
     if onigiri.asked(mw, content):
         return  # 3.10.2: a dashboard's grid asking for a cell's worth: the board goes under it, whole (_under)
     _state["hook_drew"] = True  # 3.10.2: the page asked for the board (a dashboard in the Decks screen's place doesn't)

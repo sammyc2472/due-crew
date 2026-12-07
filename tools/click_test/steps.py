@@ -1707,6 +1707,35 @@ class Run:
                 c["backdrop" + ("_" + k if k != "bg" else "")] = v
             app.save_cfg(c)
             backdrop_flow.apply()
+        probe.step = "backdrop: a deck opened in the list"
+        sub = {}
+
+        def nest():
+            sub["id"] = mw.col.decks.id("Course::Part one")
+            sub["top"] = mw.col.decks.id_for_name("Course")
+            mw.deckBrowser.refresh()
+        yield self.r.do(nest)
+        yield from self.wait_board()
+        yield self.r.pause(400)
+        rows = lambda: self.js("document.querySelectorAll('tr.deck').length")  # noqa: E731
+        was, page = (yield rows()), app.page_of(mw.web)
+        yield self.js("pycmd('collapse:%d')" % sub["top"])
+        yield self.r.pause(500)
+        now, page2 = (yield rows()), app.page_of(mw.web)
+        self.check("fold: a deck opened or closed changes Anki's list", was is not None and now is not None and abs(now - was) == 1, str((was, now)))
+        self.check("fold: and the page is not built again for it", page == page2 and self.board_up(), str((page, page2)))
+        drag = yield self.js("!!(window.jQuery && jQuery('tr.deck').first().data('ui-draggable'))")
+        self.check("fold: its rows can still be dragged", drag is True, str(drag), warn=True)
+        yield self.js("pycmd('collapse:%d')" % sub["top"])
+        yield self.r.pause(400)
+        back = yield rows()
+        self.check("fold: and again puts it back", back == was, str((was, back)))
+
+        def unnest():
+            mw.col.decks.remove([sub["id"]])
+            mw.deckBrowser.refresh()
+        yield self.r.do(unnest)
+        yield from self.wait_board()
         probe.step = "backdrop: off"
         got = []
         for w in webs():
