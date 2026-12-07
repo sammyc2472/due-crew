@@ -2207,6 +2207,9 @@ def test_backdrop_v3114():
         assert "http" not in day["bg"].replace("http://www.w3.org/2000/svg", "").replace("http%3A//www.w3.org/2000/svg", ""), k  # nothing fetched
     assert backdrop.SCENES == backdrop._scenes()  # the same picture every time
     assert sum(len(backdrop.SCENES[k][1]) + len(backdrop.SCENES[k][2]) for k in backdrop.ORDER) < 120000
+    # a bar's page is never given a height of the window's: Anki sizes its top bar by the page's height, and one
+    # that follows the bar's own grows with it (a release candidate's top bar took half the window)
+    assert "100vh" not in backdrop.JS and "height:100%" not in backdrop.JS
     # Follow the day
     assert [backdrop.scene_now(h) for h in (4, 5, 8, 9, 16, 17, 20, 21, 23)] == ["night", "dawn", "dawn", "sky", "sky", "dusk", "dusk", "night", "night"]
     assert backdrop.picked({"backdrop": "day"}) == "day" and backdrop.chosen({"backdrop": "day"}, 7)[0] == "dawn"

@@ -1778,6 +1778,11 @@ class Run:
         same = yield self.js("(function(){var t=document.querySelector('center > table[cellpadding=\"3\"]'),b=document.getElementById('due-crew');"
                              "var f=b.querySelector('.dc-frame, .du, .dc-sheet')||b;return [getComputedStyle(t).backgroundColor, getComputedStyle(b).getPropertyValue('--dc-bg').trim()];})()")
         self.check("backdrop: the deck list's ground is the board's own", bool(same) and same[0] in ("rgb(255, 255, 255)",) or bool(same) and same[1] not in ("#ffffff", "#fff"), str(same))
+        # as Anki measures its top bar (toolbar.adjustHeightToFit): the body's own min-height off, the page's height read
+        tall = yield self.js("(function(){var b=document.body,was=b.style.minHeight;b.style.minHeight='0px';var h=document.documentElement.offsetHeight;"
+                             "var v=getComputedStyle(document.querySelector('.header')).height;b.style.minHeight=was;return [h, v];})()", mw.toolbar.web)
+        self.check("backdrop: the top bar's page is as tall as its tabs need, whatever the bar's height (Anki sizes the bar by it)",
+                   bool(tall) and tall[0] < 60, str(tall))
         self.shot("72-decks-sky")
         probe.step = "backdrop: one picture"
         ok, said = True, []

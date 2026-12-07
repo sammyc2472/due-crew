@@ -389,7 +389,7 @@ JS = r"""
         css += 'html.dc-bg-on body,html.dc-bg-on #outer,html.dc-bg-on #header,html.dc-bg-on .header{background:transparent !important;border-color:transparent !important;box-shadow:none !important;}' +
           'html.dc-bg-on body{text-shadow:0 0 6px ' + halo + ';}' +
           // the tabs' pill in the bar's middle, where Due Crew's chips are (one line)
-          'html.dc-bg-on .header{align-items:center !important;height:100vh;}' +
+          'html.dc-bg-on .header{padding:4px 0 !important;}' +  // (never a height of the window's: Anki sizes the bar by what's in it)
           'html.dc-bg-on .toolbar{background:' + cardc + ' !important;border:1px solid ' + edge + ' !important;border-radius:999px !important;padding:2px 5px !important;margin:0 !important;' +
           'box-shadow:0 1px 2px rgba(0,0,0,.10),0 2px 8px rgba(0,0,0,.08) !important;text-shadow:none;display:inline-flex;align-items:center;gap:1px;}' +
           'html.dc-bg-on .toolbar .hitem{background:transparent !important;border:0 !important;border-radius:999px !important;box-shadow:none !important;padding:4px 12px !important;margin:0 !important;' +
