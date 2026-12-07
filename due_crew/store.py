@@ -40,6 +40,22 @@ def write_text(path, text, private=False):
         return False
 
 
+def copy_in(src, path):
+    """3.11.4: a file a person picked (a background photo), copied whole then swapped in. True when it's there."""
+    import shutil
+    tmp = str(path) + ".tmp"
+    try:
+        shutil.copyfile(src, tmp)
+        os.replace(tmp, path)
+        return True
+    except OSError:
+        try:
+            os.remove(tmp)
+        except OSError:
+            pass
+        return False
+
+
 def write_json(path, data, private=False, **dumps):
     """`data` as JSON, whole then swapped in. True when it's there."""
     return write_text(path, json.dumps(data, **dumps), private=private)

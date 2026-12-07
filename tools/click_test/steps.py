@@ -120,7 +120,7 @@ class Run:
         yield from self.part("boot", self.boot)
         for name, fn in (("plans", self.plans), ("due", self.due_items), ("windows", self.dc_windows),
                          ("views", self.sweep_views), ("bars", self.top_bar), ("study", self.study), ("quiet", self.quiet),
-                         ("energy", self.energy)):
+                         ("backdrop", self.backdrop), ("energy", self.energy)):
             if not self.only or name in self.only:
                 yield from self.part(name, fn)
 
@@ -1687,6 +1687,139 @@ class Run:
             c.pop(k, None)
         app.save_cfg(c)
         yield self.r.do(quiet_flow.switched)
+
+    # ---- backgrounds ----
+    def backdrop(self):
+        """3.11.4: off, no page has a picture; on, the three pages draw one box each, the window's size, moved by
+        where the page sits; the Look button opens its window from the Decks bar, a click there is drawn at
+        once; a card sits on a sheet (its width a share of it when it varies) or its words on the picture, in
+        the usual review and the quiet one; a moving scene rests; off again, nothing is left."""
+        from due_crew import app, backdrop_flow, quiet_flow
+        mw, probe = self.mw, self.probe
+        yield from self.to_base()
+        webs = lambda: (mw.toolbar.web, mw.web, mw.bottomWeb)  # noqa: E731
+        HAS = "!!document.getElementById('dc-bg')"
+        BOX = "(function(){var b=document.getElementById('dc-bg');if(!b){return null;}var r=b.getBoundingClientRect();return [r.left,r.top,r.width,r.height];})()"
+
+        def put(**kv):
+            c = app.cfg()
+            for k, v in kv.items():
+                c["backdrop" + ("_" + k if k != "bg" else "")] = v
+            app.save_cfg(c)
+            backdrop_flow.apply()
+        probe.step = "backdrop: off"
+        got = []
+        for w in webs():
+            got.append((yield self.js(HAS, w)))
+        self.check("backdrop: off, no page has a picture", got == [False, False, False], str(got))
+        look = yield self.js("!!document.getElementById('dc-look')", mw.bottomWeb)
+        self.check("backdrop: the Look button is in the Decks bar", look is True)
+        probe.step = "backdrop: the Look window"
+        yield self.js("document.getElementById('dc-look').click()", mw.bottomWeb)
+        yield self.r.until(lambda: True, 2, "a moment")
+        yield self.r.pause(600)
+        up = yield self.js("!!document.getElementById('dc-look-pop')")
+        self.check("backdrop: the Look button opens its window", up is True)
+        self.shot("70-look-window")
+        yield self.js("[].slice.call(document.querySelectorAll('#dc-look-pop .lk-t'))[2].click()")
+        yield self.r.pause(500)
+        self.check("backdrop: a scene clicked is the setting", app.cfg().get("backdrop") == "sky", str(app.cfg().get("backdrop")))
+        got = []
+        for w in webs():
+            got.append((yield self.js(HAS, w)))
+        self.check("backdrop: and every page draws it at once", got == [True, True, True], str(got))
+        self.shot("71-look-window-sky")
+        yield self.js("document.querySelector('#dc-look-pop .lk-btn.main').click()")
+        yield self.r.pause(400)
+        self.shot("72-decks-sky")
+        probe.step = "backdrop: one picture"
+        ok, said = True, []
+        for w in webs():
+            b = yield self.js(BOX, w)
+            z = w.zoomFactor() or 1.0
+            from aqt.qt import QPoint
+            at = w.mapTo(mw, QPoint(0, 0))
+            said.append((b, at.x(), at.y()))
+            ok = ok and b is not None and abs(b[0] * z + at.x()) < 2 and abs(b[1] * z + at.y()) < 2 \
+                and abs(b[2] * z - mw.width()) < 2 and abs(b[3] * z - mw.height()) < 2
+        self.check("backdrop: each page's box is the window's, moved by where the page sits", ok, str(said))
+
+        def over():
+            mw.col.decks.select(mw.col.decks.id_for_name("Course"))
+            mw.moveToState("overview")
+        yield self.r.do(over)
+        yield self.r.until(lambda: mw.state == "overview" and self.anki_idle(), 10, "Overview")
+        yield self.r.pause(500)
+        got = []
+        for w in webs():
+            got.append((yield self.js(HAS, w)))
+        self.check("backdrop: Overview has it too, and its bar the Look button",
+                   got == [True, True, True] and (yield self.js("!!document.getElementById('dc-look')", mw.bottomWeb)) is True, str(got))
+        self.shot("73-overview-sky")
+        probe.step = "backdrop: the review screen"
+        yield self.r.do(lambda: mw.moveToState("review"))
+        yield self.r.until(lambda: mw.state == "review" and mw.reviewer.card is not None and self.anki_idle(), 15, "a card")
+        yield self.r.pause(700)
+        sheet = yield self.js("(function(){var q=document.getElementById('qa'),c=getComputedStyle(q);return [document.documentElement.classList.contains('dc-bg-sheet'),"
+                              "c.backgroundColor,q.getBoundingClientRect().width];})()")
+        self.check("backdrop: a card is on a sheet in its own colour",
+                   bool(sheet) and sheet[0] is True and sheet[1] not in ("rgba(0, 0, 0, 0)", "transparent"), str(sheet))
+        self.shot("74-review-sheet")
+        yield self.r.do(lambda: put(vary=True))
+        seen = set()
+        for _i in range(3):
+            yield self.r.do(lambda: mw.reviewer._showAnswer())
+            yield self.r.pause(250)
+            a = yield self.js("document.getElementById('qa').getBoundingClientRect().width")
+            yield self.r.do(lambda: mw.reviewer._answerCard(3))
+            yield self.r.until(lambda: mw.state != "review" or (mw.reviewer.card is not None and self.anki_idle()), 10, "the next card")
+            yield self.r.pause(300)
+            if mw.state != "review":
+                break
+            q = yield self.js("document.getElementById('qa').getBoundingClientRect().width")
+            seen.add(round(q))
+            seen.add(round(a))
+        self.check("backdrop: with Vary on, a new card's sheet is another width", len(seen) >= 2, str(sorted(seen)))
+        yield self.r.do(lambda: put(vary=False, card="plain"))
+        yield self.r.pause(400)
+        plain = yield self.js("[document.documentElement.classList.contains('dc-bg-plain'), getComputedStyle(document.getElementById('qa')).textShadow !== 'none']")
+        self.check("backdrop: or its words straight on the picture, with a halo", plain == [True, True], str(plain))
+        self.shot("75-review-plain")
+        probe.step = "backdrop: quiet review"
+
+        def quiet(on):
+            c = app.cfg()
+            c["quiet"] = on
+            app.save_cfg(c)
+            quiet_flow.switched()
+        yield self.r.do(lambda: (put(bg="aurora", card="sheet"), quiet(True)))
+        yield self.r.pause(1500)
+        foot = yield self.js("(function(){var f=document.getElementById('dc-quiet-foot');return f?getComputedStyle(f).backgroundColor:null;})()")
+        self.check("backdrop: in Quiet review the card's foot strip is clear", foot in ("rgba(0, 0, 0, 0)", "transparent"), str(foot))
+        b = yield self.js(BOX, mw.bottomWeb)
+        from aqt.qt import QPoint
+        at = mw.bottomWeb.mapTo(mw, QPoint(0, 0))
+        z = mw.bottomWeb.zoomFactor() or 1.0
+        self.check("backdrop: and the floating bar's picture is where the window's is",
+                   b is not None and abs(b[0] * z + at.x()) < 2 and abs(b[1] * z + at.y()) < 2, str((b, at.x(), at.y())))
+        self.shot("76-quiet-aurora")
+        run = yield self.js("(function(){var n=0;[].forEach.call(document.querySelectorAll('#dc-bg .dc-bg-l'),function(l){l.getAnimations().forEach(function(a){if(a.playState==='running'){n++;}});});return n;})()")
+        self.check("backdrop: a moving scene moves after a card", (run or 0) > 0, str(run), warn=True)
+        yield self.r.pause(11500)
+        run = yield self.js("(function(){var n=0;[].forEach.call(document.querySelectorAll('#dc-bg .dc-bg-l'),function(l){l.getAnimations().forEach(function(a){if(a.playState==='running'){n++;}});});return n;})()")
+        self.check("backdrop: and rests when nothing has happened for a while", run == 0, str(run))
+        yield self.r.do(lambda: (quiet(False), put(bg="", card="sheet")))
+        yield self.r.pause(600)
+        got = []
+        for w in webs():
+            got.append((yield self.js("[!!document.getElementById('dc-bg'), document.documentElement.classList.contains('dc-bg-on')]", w)))
+        self.check("backdrop: off again, nothing is left on any page", all(g == [False, False] for g in got), str(got))
+        yield self.r.do(lambda: mw.moveToState("deckBrowser"))
+        yield from self.wait_board()
+        c = app.cfg()
+        for k in ("backdrop", "backdrop_card", "backdrop_soft", "backdrop_vary", "quiet"):
+            c.pop(k, None)
+        app.save_cfg(c)
 
     # ---- energy ----
     def energy(self):

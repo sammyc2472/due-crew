@@ -1509,7 +1509,7 @@ def test_the_fifteens_sound_v3103():
     check("picked from Fifteen?'s arrow, heard at once, and every redraw of the bars tells the player",
           "for kind in focus_sound.KINDS:" in src and "act.setCheckable(True)" in src and "set_sound(k)" in src
           and "t, m, b = [_sound_js(top, room)], [], []" in src
-          and 'setWebExports(__name__.split(".")[0], r"sounds/[^/]+\\.ogg")' in srcs.due_src("glue/joined.py"))
+          and 'setWebExports(__name__.split(".")[0], r"(sounds/[^/]+\\.ogg|' in srcs.due_src("glue/joined.py"))  # 3.11.4: and a background photo
     check("the recording's credit and licence are said", "inchadney" in open(os.path.join(REPO, "due_crew", "sounds", "CREDITS.md")).read()
           and "sounds/fire.ogg" in open(os.path.join(REPO, "LICENSE")).read())
 
@@ -2181,4 +2181,44 @@ def test_quiet_answers_v3114():
           and "WA_NoSystemBackground" in flow and "def enterEvent(self, ev):\n                _peek(True)" in flow
           and "_QW.setVisible(bottom, True)  # (hidden answers: there again)" in flow
           and '"quiet" in changed or "quiet_answers" in changed' in srcs.glue_src())
+
+
+def test_backdrop_v3114():
+    """3.11.4 Backgrounds: off till picked; a scene has a day and a night picture; only a file Due Crew named is a
+    photo; a moving scene's clock counts only while it played; a varied width is never the last one, never past
+    the widest; the Look window's clicks are checked before they're taken."""
+    from due_crew import backdrop, backdrop_flow
+    assert backdrop.chosen({}) == ("", "sheet", False)
+    assert backdrop.view({}, False, "card") is None
+    assert backdrop.chosen({"backdrop": "nowhere"})[0] == "" and backdrop.chosen({"backdrop": "photo"})[0] == ""
+    assert set(backdrop.ORDER) == set(backdrop.SCENES) == set(backdrop.names())
+    for k in backdrop.ORDER:
+        day, night = backdrop.view({"backdrop": k}, False, "deck"), backdrop.view({"backdrop": k}, True, "deck")
+        assert day["bg"] != night["bg"], k
+        assert bool(day["layers"]) == backdrop.moving(k), k
+        for layer in day["layers"]:
+            assert "dc-bg-" + layer["move"] in day["keys"], k
+    # a photo: a name of ours only, never a path
+    assert backdrop.photo_name({"backdrop_photo": "photo-17.jpg"}) == "photo-17.jpg"
+    for bad in ("../x.jpg", "photo-1.svg", "photo-.png", "a/photo-1.png", "photo-1.jpg.tmp"):
+        assert backdrop.photo_name({"backdrop_photo": bad}) == "", bad
+    assert backdrop.photo_ok("/x/A.JPG", 10) and not backdrop.photo_ok("/x/a.gif", 10) and not backdrop.photo_ok("/x/a.png", backdrop.PHOTO_MAX + 1)
+    assert "url('/p/a%27b.png')" in backdrop.ground("photo", False, "/p/a'b.png")
+    # the clock: at rest it stands; playing, it runs to its end and no further
+    assert backdrop.clock(500, None, None, 99.0) == 500
+    assert backdrop.clock(500, 10.0, 20.0, 12.0) == 2500 and backdrop.clock(500, 10.0, 20.0, 50.0) == 10500
+    # widths: shares of the widest, the last one never again
+    assert max(backdrop.WIDTHS) == 100 and min(backdrop.WIDTHS) >= 70
+    for last in backdrop.WIDTHS:
+        assert all(backdrop.next_width(last, lambda xs, i=i: xs[i % len(xs)]) != last for i in range(8))
+    assert backdrop.view({"backdrop": "sky"}, False, "card", wide=82)["wide"] == 0.82
+    assert backdrop.view({"backdrop": "sky"}, False, "deck", wide=82)["wide"] == 0
+    # the window's commands
+    ok = lambda *p: backdrop_flow.look_ok(["duecrew", "look"] + list(p))  # noqa: E731
+    assert ok("bg", "sky") and ok("bg", "none") and ok("bg", "photo") and ok("card", "plain") and ok("soft", "1") and ok("vary", "0") and ok("photo", "1")
+    assert not ok("bg", "x") and not ok("card", "1") and not ok("soft", "yes") and not ok("else", "1")
+    # every word of the window is said through words.py, and its script takes any text
+    v = backdrop.look_view({"backdrop": "dusk", "backdrop_vary": True}, True)
+    assert v["at"] == "dusk" and v["vary"]["on"] and len(v["tiles"]) == len(backdrop.ORDER)
+    assert "100%" in backdrop.look_js(v) and "__VIEW__" not in backdrop.look_js(v)
 

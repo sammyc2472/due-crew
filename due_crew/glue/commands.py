@@ -54,6 +54,11 @@ def _our_page(context):
 def _on_js(handled, message, context):
     if rooms.swallow(message):
         return (True, None)  # 2.12: no answering under the break
+    if message == "duecrew:lookopen" and type(context).__name__ in ("DeckBrowserBottomBar", "OverviewBottomBar"):
+        # 3.11.4: the Look button in the Decks and Overview bars (Anki's own pages: no card's or deck's script runs there)
+        from .. import backdrop_flow
+        backdrop_flow.open_look()
+        return (True, None)
     card_page = False
     if message.startswith("duecrew:"):
         # the reviewer's page runs the card's own script too: from there only

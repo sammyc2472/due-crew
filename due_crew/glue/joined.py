@@ -3,6 +3,7 @@
 from aqt import gui_hooks
 from aqt import mw
 
+from .. import backdrop_flow
 from .. import quiet_flow
 from .. import account
 from .. import ahead_flow
@@ -24,7 +25,8 @@ from .refresh import refresh_board
 
 
 # 3.10.3: the Fifteen's recording, for the top bar's page (rooms._sound_files)
-mw.addonManager.setWebExports(__name__.split(".")[0], r"sounds/[^/]+\.ogg")
+# 3.11.4: and a background photo of the person's own (backdrop_flow), by the name Due Crew gave it
+mw.addonManager.setWebExports(__name__.split(".")[0], r"(sounds/[^/]+\.ogg|user_files/backdrop/photo-\d+\.(jpg|jpeg|png|webp))")
 
 gui_hooks.deck_browser_will_render_content.append(_on_render)
 
@@ -61,6 +63,11 @@ if hasattr(gui_hooks, "reviewer_did_answer_card"):
     gui_hooks.reviewer_did_answer_card.append(quiet_flow.on_answered)
 gui_hooks.state_did_change.append(quiet_flow.on_state)
 gui_hooks.profile_will_close.append(quiet_flow.reset)
+# 3.11.4: Backgrounds (backdrop_flow.py): the picture into each page as it's built; a moving scene moves after a card or a screen
+gui_hooks.webview_will_set_content.append(backdrop_flow.on_set_content)
+gui_hooks.state_did_change.append(backdrop_flow.on_state)
+gui_hooks.reviewer_did_show_question.append(backdrop_flow.on_question)
+gui_hooks.reviewer_did_show_answer.append(backdrop_flow.on_answer)
 gui_hooks.state_did_change.append(crew_cards.panes_off)  # 3.11.1: the ask's pane is the review screen's
 
 

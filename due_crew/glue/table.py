@@ -3,6 +3,7 @@
 from urllib.parse import unquote as _unquote
 
 from .. import app
+from .. import backdrop_flow
 from .. import board
 from .. import due_flow
 from .. import errs_flow
@@ -88,6 +89,7 @@ BOARD_CMDS = {
     # 3.11.3: an ask that came back once (× on it), and a thank-you seen
     "askedagainx": (1, None, lambda c, p: (together.asked_again_off(p[2]), _swap(cfg()))),
     "thankx": (1, lambda p: p[2].isdigit(), lambda c, p: (together.thanked_off(int(p[2])), _swap(cfg()))),
+    "look": (2, lambda p: backdrop_flow.look_ok(p), lambda c, p: backdrop_flow.on_look(p)),  # 3.11.4: the Look window's clicks
     "refresh": (0, None, _cmd_refresh),
     "friends": (0, None, lambda c, p: open_friends()),
     "livetold": (0, None, lambda c, p: (together.live_told(), _swap(cfg()))),  # 3.9.10: the foot's note on the dot, Got it
