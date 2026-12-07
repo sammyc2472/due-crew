@@ -264,6 +264,11 @@ def _settings_study(cfg, fsrs=None, reach=None, stops=()):
             # 3.11.3: the review screen with less on it
             + _st_row(_t("Quiet review"), _st_switch("quiet", g("quiet", False), _t("Quiet review")),
                       _t("No bars while you review; the answers are plain words. The bars come back at the screen&rsquo;s edges."))
+            # 3.11.4: its answers, in their colours, in one ink, or away till the pointer is at the foot of the window
+            + (_st_row(_t("Answers"), _st_seg("quiet_answers", (("colour", _t("Colour")), ("plain", _t("Plain")), ("hidden", _t("Hidden"))),
+                                               cfg.get("quiet_answers") if cfg.get("quiet_answers") in ("plain", "hidden") else "colour",
+                                               _t("Answers")),
+                       _t("Hidden: they show when the pointer is at the bottom. The keys work as ever.")) if g("quiet", False) else "")
             # 3.10.1:
             # the two things that come up by themselves on a card's answer, each its own switch; what someone left
             # for me (a tip, a question, a plan's note) always shows
@@ -390,6 +395,7 @@ FIND_WORDS = {
     "set:two_buttons:": "hard easy again good pass fail answer buttons keys review",
     "set:tip_offer:": "tip tips hook pip popup pop-up prompt offer add review card corner",
     "set:quiet:": "quiet focus calm distraction bars hide review screen minimal zen",
+    "set:quiet_answers:": "answers buttons again hard good easy colour color plain hidden hide minimal keyboard quiet",
     "set:knows_show:": "knows friend friends ask pip popup pop-up review card corner crew",
     # 3.9.6: study soundtrack (song of the moment in code)
     "dance": "music song songs soundtrack dj party floor dancing pip motion animation corner",

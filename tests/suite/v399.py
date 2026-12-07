@@ -2142,3 +2142,35 @@ def test_quiet_sends_little_v3113():
           "if key == _Dot.key:" in csrc and "rooms.drawn_count(top)" in csrc and "def drawn_count(web):" in srcs.due_src("rooms.py")
           and csrc.index("return  # (nearly every card: nothing else is looked up)") < csrc.index("here = card.note().guid"))
 
+
+def test_quiet_answers_v3114():
+    """3.11.4: Quiet review's answers as I like them: in their colours, in one ink, or away till the
+    pointer is at the window's foot."""
+    from due_crew import account, quiet, settings_model
+    check("three ways, colour the one a person starts with; anything else is colour",
+          quiet.ANSWERS == ("colour", "plain", "hidden") == settings_model.CHOICES["quiet_answers"]
+          and "quiet_answers" in account.ACCOUNT_KEYS and quiet.answers_mode("x") == quiet.answers_mode(None) == "colour"
+          and quiet.answers_mode("hidden") == "hidden")
+    plain, colour, hidden = (quiet.bar_js(True, answers=a) for a in ("plain", "colour", "hidden"))
+    check("plain is one class on the bar (the answers in one ink, Show Answer still mine); hidden looks as colour does when it's out; "
+          "off, the class goes",
+          "classList.toggle('dc-quiet-plain',true)" in plain and "classList.toggle('dc-quiet-plain',false)" in colour
+          and hidden == colour and "body.dc-quiet.dc-quiet-plain #middle button[data-ease] { color: var(--fg-subtle" in quiet.BAR_CSS
+          and "classList.remove('dc-quiet-plain')" in quiet.bar_js(False))
+    off = board.settings_html({"tab": "study", "signed_in": True}, {})
+    on = board.settings_html({"tab": "study", "signed_in": True}, {"quiet": True, "quiet_answers": "hidden"})
+    check("its row shows once Quiet review is on, with the one in use pressed",
+          "set:quiet_answers:" not in off and all(f"set:quiet_answers:{a}" in on for a in quiet.ANSWERS)
+          and re.search(r'class="on" aria-pressed="true"[^>]*set:quiet_answers:hidden', on) is not None)
+    check("a little air: 12 px more above the card, a spacer of ours before the card's holder, taken off with the rest",
+          quiet.AIR == 12 and "air.style.cssText = 'height:12px;pointer-events:none;'" in quiet.card_def()
+          and "document.body.insertBefore(air, document.body.firstChild)" in quiet.card_def() and "'dc-quiet-air'" in quiet.CARD_OFF
+          and "__AIR__" not in quiet.card_js(0.5))
+    flow = open(os.path.join(REPO, "due_crew", "quiet_flow.py")).read()
+    check("hidden: the bar floats in a window of any width and is away, the card runs to the foot, and a strip that draws nothing "
+          "brings it out; put back, the bar is there again",
+          'if host is not None and _answers() == "hidden":\n        return True' in flow and "return 0  # hidden answers cover nothing" in flow
+          and "WA_NoSystemBackground" in flow and "def enterEvent(self, ev):\n                _peek(True)" in flow
+          and "_QW.setVisible(bottom, True)  # (hidden answers: there again)" in flow
+          and '"quiet" in changed or "quiet_answers" in changed' in srcs.glue_src())
+

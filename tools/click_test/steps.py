@@ -1404,6 +1404,10 @@ class Run:
                    and lift == "%dpx|%d" % (low.height() + 14, low.height())
                    and foot == "rgb(209, 207, 206)|true|%d|true|50" % low.height(),
                    {"web": mw.web.geometry(), "low": low.geometry(), "lift": lift, "foot": foot})
+        air = yield has(mw.reviewer.web, "(function(){var a=document.getElementById('dc-quiet-air'),q=document.getElementById('qa');"
+                                         "return a&&q?(document.body.firstElementChild===a)+'|'+a.offsetHeight+'|'+"
+                                         "Math.round(q.getBoundingClientRect().top-a.getBoundingClientRect().top):''})()")
+        self.check("quiet: a little air: the card starts 12 px lower, by a spacer of ours before its holder", air == "true|12|12", air)
         yield from self.snap("54-quiet-question")
         probe.step = "quiet: a bubble by its Pip"
         from due_crew import cards as _cards
@@ -1550,6 +1554,57 @@ class Run:
         yield self.r.pause(300)
         back = yield has(web, "!window.dcQuietTick && document.getElementById('dc-quiet-line').children.length")
         self.check("quiet: the Fifteen over, the line is the sitting's again", back == kinds, {"bits": back})
+        probe.step = "quiet: the answers, plain and hidden"
+        from aqt.qt import QEvent as _QE, Qt as _Qt
+        from PyQt6.QtTest import QTest as _QTest
+        ink = lambda: has(bottom, "(function(){var b=document.querySelector('#middle button[data-ease=\"1\"]')||document.getElementById('ansbut');"  # noqa: E731
+                                  "return b?getComputedStyle(b).color+'|'+b.id:''})()")
+        if mw.reviewer.state != "answer":
+            yield self.js("(function(){var b=document.getElementById('ansbut');if(b){b.click();return 1}return 0})()", bottom)
+            yield self.r.until(lambda: mw.reviewer.state == "answer" and self.anki_idle(), 10, "an answer")
+        red = yield ink()
+        c = app.cfg()
+        c["quiet_answers"] = "plain"
+        app.save_cfg(c)
+        yield self.r.do(quiet_flow.switched)
+        yield self.r.pause(300)
+        grey = yield ink()
+        self.check("quiet: Plain takes the answers' colours off (one ink)", red != grey and "220, 38, 38" in str(red) and "220, 38, 38" not in str(grey),
+                   {"colour": red, "plain": grey})
+        c = app.cfg()
+        c["quiet_answers"] = "hidden"
+        app.save_cfg(c)
+        yield self.r.do(quiet_flow.switched)
+        yield self.r.pause(400)
+        hid = yield has(mw.reviewer.web, "(document.getElementById('dc-quiet-pad')?1:0) + '|' + (document.getElementById('dc-quiet-foot')?1:0)")
+        zone = quiet_flow._Run.zone
+        self.check("quiet: Hidden: the bar is away, the card runs to the window's foot, and a strip that draws nothing waits there, "
+                   "as wide as the bar",
+                   not low.isVisible() and mw.mainLayout.indexOf(low) < 0 and hid == "0|0" and zone is not None and zone.isVisible()
+                   and zone.geometry().bottom() == host.rect().bottom() and zone.height() == quiet_flow.ZONE
+                   and zone.x() == low.x() and zone.width() == low.width(), {"low": low.isVisible(), "page": hid})
+        yield from self.snap("55e-quiet-hidden")
+        cid = mw.reviewer.card.id
+        _QTest.keyClick(mw, _Qt.Key.Key_3)
+        yield self.r.until(lambda: mw.reviewer.card is not None and mw.reviewer.card.id != cid and mw.reviewer.state == "question", 10,
+                           "the next card, by key")
+        _QTest.keyClick(mw, _Qt.Key.Key_Space)
+        yield self.r.until(lambda: mw.reviewer.state == "answer", 10, "the answer, by key")
+        self.check("quiet: hidden, the keys answer as ever (3, then Space), and the bar stays away", not low.isVisible() and mw.state == "review")
+        QApplication.sendEvent(zone, _QE(_QE.Type.Enter))
+        yield self.r.pause(150)
+        out = low.isVisible()
+        yield from self.snap("55f-quiet-hidden-out")
+        QApplication.sendEvent(low, _QE(_QE.Type.Leave))
+        yield self.r.until(lambda: not low.isVisible(), 3, "the answers to go again")
+        self.check("quiet: the pointer at the foot brings the answers out, and leaving them puts them away", out and not low.isVisible())
+        c = app.cfg()
+        c.pop("quiet_answers", None)
+        app.save_cfg(c)
+        yield self.r.do(quiet_flow.switched)
+        yield self.r.pause(400)
+        self.check("quiet: back to Colour, the bar is there again with its strip under it",
+                   low.isVisible() and quiet_flow._Run.zone is not None and not quiet_flow._Run.zone.isVisible())
         probe.step = "quiet: the bar comes back"
         from aqt.qt import QEvent as _QEvent
         from aqt.qt import QWidget as _QWidget
