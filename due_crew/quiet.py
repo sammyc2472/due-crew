@@ -58,6 +58,7 @@ body.dc-quiet #middle .stattxt { display: none !important; }
 BAR_INK = {"E1": ("#dc2626", "#f87171"), "E2": ("#b26a00", "#f0b45a"), "E3": ("#16a34a", "#4ade80"), "E4": ("#2563eb", "#93c5fd")}
 
 
+STILL_MS = 3000  # 3.11.4: how long the pointer rests over the card before it's hidden
 AIR = 12  # 3.11.4: how much more room the card's first line has under the line, in px
 
 ANSWERS = ("colour", "plain", "hidden")  # 3.11.4, how the answers are shown; the first is the default
@@ -218,6 +219,24 @@ _CARD_JS = r"""
     into.appendChild(i);
   }
   F = Math.max(0, Math.min(1, F));
+  // 3.11.4, the pointer goes when it's still: __STILL__ ms without a move over the card and it's hidden, back at
+  // the first move. One timer, set again as the pointer moves; nothing runs while it rests
+  if (!window.dcQuietIdle) {
+    window.dcQuietIdle = 1;
+    var hide = document.createElement('style');
+    hide.id = 'dc-quiet-idle';
+    hide.textContent = 'html.dc-quiet-still, html.dc-quiet-still * { cursor: none !important; }';
+    document.head.appendChild(hide);
+    var rest = function () {
+      clearTimeout(window.dcQuietIdleT);
+      if (!window.dcQuietCard) { return; }  // Quiet review went off: the pointer is Anki's again
+      window.dcQuietIdleT = setTimeout(function () { if (window.dcQuietCard) { document.documentElement.classList.add('dc-quiet-still'); } }, __STILL__);
+    };
+    var moved = function () { document.documentElement.classList.remove('dc-quiet-still'); rest(); };
+    document.addEventListener('mousemove', moved, {passive: true});
+    document.addEventListener('mousedown', moved, {passive: true});
+    rest();
+  }
   // 3.11.4, a little air: with the top bar away the card's first line sat right under the line. A spacer of
   // ours before the card's holder (AIR px); the card's own template and margins are not touched
   var air = document.getElementById('dc-quiet-air');
@@ -300,8 +319,9 @@ _CARD_JS = r"""
 CARD_OFF = ("(function(){if(window.dcQuietTick){clearInterval(window.dcQuietTick);window.dcQuietTick=null;}"
             "['--dc-quiet-lift','--dc-quiet-ground','--dc-quiet-shadow','--dc-quiet-top','--dc-quiet-corner'].forEach(function(v){document.documentElement.style.removeProperty(v);});"
             "document.documentElement.classList.remove('dc-quiet-out');document.documentElement.classList.remove('dc-quiet-anim');"
-            "window.dcQuietCard=null;"
-            "['dc-quiet-line','dc-quiet-nums','dc-quiet-pad','dc-quiet-foot','dc-quiet-topcss','dc-quiet-air'].forEach(function(i){var e=document.getElementById(i);if(e){e.remove();}});})();")
+            "window.dcQuietCard=null;window.dcQuietIdle=0;clearTimeout(window.dcQuietIdleT);"
+            "document.documentElement.classList.remove('dc-quiet-still');"
+            "['dc-quiet-line','dc-quiet-nums','dc-quiet-pad','dc-quiet-foot','dc-quiet-topcss','dc-quiet-air','dc-quiet-idle'].forEach(function(i){var e=document.getElementById(i);if(e){e.remove();}});})();")
 
 
 def card_args(frac, accent=("#2e7d32", "#7cc47f"), counts=None, at=None, names=COUNT_NAMES, clock=None, pad=0, corner=0):
@@ -325,7 +345,7 @@ def card_args(frac, accent=("#2e7d32", "#7cc47f"), counts=None, at=None, names=C
 def card_def():
     """The card's page's own drawing, as a function it keeps (window.dcQuietCard): sent once a page
     (3.11.3, the efficiency pass: it was 7 KB sent and run again at every question and every answer)."""
-    body = _CARD_JS.strip().replace("__FIND__", GROUND_FIND).replace("__AIR__", str(AIR))
+    body = _CARD_JS.strip().replace("__FIND__", GROUND_FIND).replace("__AIR__", str(AIR)).replace("__STILL__", str(STILL_MS))
     assert body.endswith("(__ARGS__);")
     return "window.dcQuietCard = " + body[:-len("(__ARGS__);")] + ";"
 

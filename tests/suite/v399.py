@@ -2166,6 +2166,14 @@ def test_quiet_answers_v3114():
           quiet.AIR == 12 and "air.style.cssText = 'height:12px;pointer-events:none;'" in quiet.card_def()
           and "document.body.insertBefore(air, document.body.firstChild)" in quiet.card_def() and "'dc-quiet-air'" in quiet.CARD_OFF
           and "__AIR__" not in quiet.card_js(0.5))
+    check("the pointer goes when it's still over the card (one timer, set again as it moves) and is back at a move; off, it's Anki's",
+          quiet.STILL_MS == 3000 and "cursor: none !important" in quiet.card_def() and "}, 3000);" in quiet.card_def()
+          and "addEventListener('mousemove', moved" in quiet.card_def() and "setInterval" not in quiet.card_def().split("dcQuietIdle")[1][:900]
+          and "dc-quiet-idle" in quiet.CARD_OFF and "classList.remove('dc-quiet-still')" in quiet.CARD_OFF)
+    rsrc = srcs.due_src("rooms.py")
+    check("Quiet review's switch is on ▶ Fifteen?'s arrow too, saved as Settings saves it",
+          'quiet = menu.addAction(_t("Quiet review"))' in rsrc and '_apply_settings({"quiet": bool(on)})' in rsrc
+          and 'quiet.setChecked(bool(cfg().get("quiet", False)))' in rsrc)
     flow = open(os.path.join(REPO, "due_crew", "quiet_flow.py")).read()
     check("hidden: the bar floats in a window of any width and is away, the card runs to the foot, and a strip that draws nothing "
           "brings it out; put back, the bar is there again",

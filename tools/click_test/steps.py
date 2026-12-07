@@ -1441,6 +1441,27 @@ class Run:
                    "stands above them",
                    small.get("mb") == "26px" and small.get("right", 999) <= small["bar"] - 8
                    and wide.get("mb") == "%dpx" % wide["lift"] and wide.get("right", 0) > wide["bar"] - 8, {"small": small, "wide": wide})
+        probe.step = "quiet: the pointer goes when it's still"
+        yield self.js("document.dispatchEvent(new MouseEvent('mousemove', {bubbles: true}));1", mw.reviewer.web)
+        yield self.r.pause(300)
+        shown = yield has(mw.reviewer.web, "document.documentElement.classList.contains('dc-quiet-still')")
+        yield self.r.pause(3100)
+        gone = yield has(mw.reviewer.web, "document.documentElement.classList.contains('dc-quiet-still') && "
+                                          "getComputedStyle(document.body).cursor")
+        yield self.js("document.dispatchEvent(new MouseEvent('mousemove', {bubbles: true}));1", mw.reviewer.web)
+        yield self.r.pause(150)
+        again = yield has(mw.reviewer.web, "document.documentElement.classList.contains('dc-quiet-still')")
+        self.check("quiet: the pointer is hidden after three seconds still over the card, and back at the first move",
+                   not shown and gone == "none" and not again, {"at once": shown, "still": gone, "moved": again})
+        probe.step = "quiet: its switch on the Fifteen's arrow"
+        from due_crew import rooms as _rm
+        yield self.r.do(lambda: _rm.set_quiet(False))
+        yield self.r.until(lambda: not quiet_flow._Run.on and not app.cfg().get("quiet"), 5, "Quiet review off from the arrow")
+        was_off = mw.mainLayout.indexOf(mw.bottomWeb) >= 0 and mw.toolbarWeb.isVisible()
+        yield self.r.do(lambda: _rm.set_quiet(True))
+        yield self.r.until(lambda: quiet_flow._Run.on and away() and quiet_flow._Run.low is not None, 5, "Quiet review on from the arrow")
+        yield self.r.until(self.anki_idle, 10, "its pages")
+        self.check("quiet: the arrow beside Fifteen? switches Quiet review off and on, mid-review, the bars as each says", was_off)
         probe.step = "quiet: a card at rest"
         from . import cpu
         # the card's settled (its colour asked again, the bar's slide done) and a Pip on it has gone to rest
