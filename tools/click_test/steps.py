@@ -1611,7 +1611,13 @@ class Run:
         cid = mw.reviewer.card.id
         # (a moment first: in the whole run, a key sent the instant the bar went was lost about every time, and never
         # with a breath before it; a person is never that quick after a switch made on another screen)
-        yield self.r.pause(1500)
+        yield self.r.pause(600)
+        if mw.reviewer.state != "answer":
+            # the card may be on either side here (which, turned on how long the part before took); a key answers
+            # from the answer side only, as in Anki: the answer first, by key, as a person would
+            _QTest.keyClick(mw, _Qt.Key.Key_Space)
+            yield self.r.until(lambda: mw.reviewer.state == "answer", 10, "the answer, by key (before the first answer)")
+        print("quiet: Hidden, before the key:", mw.state, mw.reviewer.state, type(QApplication.focusWidget()).__name__)
         _QTest.keyClick(mw, _Qt.Key.Key_3)
         yield self.r.until(lambda: mw.reviewer.card is not None and mw.reviewer.card.id != cid and mw.reviewer.state == "question", 10,
                            "the next card, by key")
