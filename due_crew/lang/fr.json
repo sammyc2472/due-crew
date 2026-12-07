@@ -488,6 +488,7 @@
 "Due, but today's {n} reviews in {deck} are done.": "À réviser, mais les {n} révisions du jour dans {deck} sont faites.",
 "Due, but {deck} takes no reviews a day.": "À réviser, mais {deck} n’accepte aucune révision par jour.",
 "Dusk": "Crépuscule",
+"Each card's lines break somewhere new, so you learn the card, not where its words sit.": "Les lignes de chaque carte se coupent ailleurs : on apprend la carte, pas la place de ses mots.",
 "Each fix is Anki's own, and Edit › Undo takes it back.": "Chaque correction est celle d’Anki, et Édition › Annuler la défait.",
 "Each morning, that day's cards open.": "Chaque matin, les cartes du jour s’ouvrent.",
 "Each open set is a deck of its own under Due Crew in Anki's deck list: its new cards and the ones you're learning. Reviews stay where they are.": "Chaque bloc ouvert est un paquet à part sous Due Crew dans la liste des paquets d’Anki : ses nouvelles cartes et celles en cours d’apprentissage. Les révisions restent où elles sont.",

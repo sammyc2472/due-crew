@@ -488,6 +488,7 @@
 "Due, but today's {n} reviews in {deck} are done.": "Pendente, mas as {n} revisões de hoje em {deck} já foram feitas.",
 "Due, but {deck} takes no reviews a day.": "Pendente, mas {deck} não aceita revisões por dia.",
 "Dusk": "Entardecer",
+"Each card's lines break somewhere new, so you learn the card, not where its words sit.": "As linhas de cada cartão quebram noutro lugar, para aprender o cartão e não onde ficam as palavras.",
 "Each fix is Anki's own, and Edit › Undo takes it back.": "Cada correção é do próprio Anki, e Editar › Desfazer a reverte.",
 "Each morning, that day's cards open.": "Toda manhã, os cartões daquele dia se abrem.",
 "Each open set is a deck of its own under Due Crew in Anki's deck list: its new cards and the ones you're learning. Reviews stay where they are.": "Cada bloco aberto é um baralho próprio sob Due Crew na lista de baralhos do Anki: seus cartões novos e os que você está aprendendo. As revisões ficam onde estão.",

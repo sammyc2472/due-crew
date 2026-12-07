@@ -233,7 +233,7 @@ JS = r"""
           'html.dc-bg-on body{text-shadow:0 0 6px ' + halo + ';}';
       } else if (V.kind === 'card') {
         css += 'html.dc-bg-on #dc-quiet-foot{background:transparent !important;}' +
-          'html.dc-bg-sheet #qa{background:inherit;max-width:calc(min(100vw - 44px, max(780px, 56vw)) * var(--dc-bg-w, 1));margin:22px auto;padding:22px 26px;border-radius:14px;box-sizing:border-box;' +
+          'html.dc-bg-sheet #qa{background:inherit;position:relative;transform:translateZ(0);max-width:calc(min(100vw - 44px, max(780px, 56vw)) * var(--dc-bg-w, 1));margin:22px auto;padding:22px 26px;border-radius:14px;box-sizing:border-box;' +
           'box-shadow:0 1px 3px rgba(0,0,0,.12),0 8px 28px rgba(0,0,0,.14);}' +
           'html.dc-bg-plain #qa{max-width:calc(100% * var(--dc-bg-w, 1));margin-left:auto;margin-right:auto;text-shadow:0 0 2px ' + halo + ',0 0 8px ' + halo + ',0 0 14px ' + halo + ';}';
       } else {
@@ -284,9 +284,17 @@ def clock(played, since, until, now):
 
 
 # The Look button, bottom left in the Decks and Overview bars (Anki's own button look, like its neighbours).
-def button_html():
-    return ('<button id="dc-look" title="%s" onclick="pycmd(\'duecrew:lookopen\');return false;" '
-            'style="position:fixed;left:10px;bottom:8px;z-index:5;">%s</button>' % (t("Background and more"), t("Look")))
+def button_html(accent="#2e7d32", night=False):
+    """In Due Crew's look (the Fifteen chip's pill, the accent's ink), so it reads as ours among Anki's buttons."""
+    ground, edge = ("#2c2c2e", "rgba(255,255,255,.16)") if night else ("#ffffff", "rgba(0,0,0,.10)")
+    css = ("position:fixed;left:12px;bottom:9px;z-index:5;-webkit-appearance:none;appearance:none;margin:0;display:inline-flex;align-items:center;gap:7px;"
+           "height:28px;padding:0 13px 0 9px;border-radius:14px;border:1px solid %s;background:%s;color:%s;"
+           "font:650 13px/1 -apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;letter-spacing:0;text-shadow:none;"
+           "box-shadow:0 1px 2px rgba(0,0,0,.10),0 2px 8px rgba(0,0,0,.08);cursor:pointer;min-width:0;" % (edge, ground, accent))
+    swatch = ("<span aria-hidden='true' style='width:14px;height:14px;border-radius:4px;flex:none;"
+              "background:linear-gradient(160deg,%s 0 46%%,rgba(255,255,255,.75) 46%% 54%%,%s 54%%);opacity:.9;'></span>" % (accent, accent))
+    return ('<button id="dc-look" title="%s" onclick="pycmd(\'duecrew:lookopen\');return false;" style="%s">%s%s</button>'
+            % (t("Background and more"), css, swatch, t("Look")))
 
 
 # The Look window (a dcPop on the Decks screen). V: {title, bg: {title, none, photo, pick, moves}, tiles:
@@ -312,13 +320,17 @@ LOOK_JS = r"""
     '#dc-look-pop .lk-m{position:absolute;right:5px;bottom:4px;font-size:10px;line-height:1;padding:2px 5px;border-radius:8px;background:rgba(0,0,0,.45);color:#fff;}' +
     '#dc-look-pop .lk-none{display:flex;align-items:center;justify-content:center;color:' + mute + ';background:transparent;}' +
     '#dc-look-pop .lk-row{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:12px;}' +
-    '#dc-look-pop .lk-seg{display:inline-flex;border:1px solid ' + line + ';border-radius:9px;overflow:hidden;}' +
-    '#dc-look-pop .lk-seg button{border:0;background:none;color:' + ink + ';font:inherit;font-size:13px;padding:5px 11px;cursor:pointer;}' +
-    '#dc-look-pop .lk-seg button.on{background:' + accent + ';color:#fff;}' +
     '#dc-look-pop .lk-sw{width:38px;height:22px;padding:0;box-sizing:border-box;border-radius:11px;border:0;background:' + line + ';position:relative;cursor:pointer;flex:none;}' +
     '#dc-look-pop .lk-sw::after{content:"";position:absolute;left:2px;top:2px;width:18px;height:18px;border-radius:50%;background:#fff;transition:transform .15s;}' +
     '#dc-look-pop .lk-sw.on{background:' + accent + ';}' +
     '#dc-look-pop .lk-sw.on::after{transform:translateX(16px);}' +
+    '#dc-look-pop .lk-ways{display:grid;grid-template-columns:1fr 1fr;gap:12px;}' +
+    '#dc-look-pop .lk-way .lk-p{height:92px;display:flex;align-items:center;justify-content:center;}' +
+    '#dc-look-pop .lk-sheet,#dc-look-pop .lk-plain{display:flex;flex-direction:column;align-items:center;gap:6px;width:62%;box-sizing:border-box;}' +
+    '#dc-look-pop .lk-sheet{background:' + (T.night ? '#2c2c2e' : '#fff') + ';border-radius:7px;padding:12px 10px;box-shadow:0 1px 2px rgba(0,0,0,.14),0 4px 12px rgba(0,0,0,.16);}' +
+    '#dc-look-pop .lk-way i{display:block;height:4px;border-radius:2px;background:' + (T.night ? '#e8e8ec' : '#3a3a3e') + ';}' +
+    '#dc-look-pop .lk-plain i{box-shadow:0 0 0 2px ' + (T.night ? 'rgba(10,10,14,.55)' : 'rgba(255,255,255,.7)') + ';}' +
+    '#dc-look-pop .lk-lab small{display:block;font-size:12px;color:' + mute + ';margin-top:2px;max-width:40ch;}' +
     '#dc-look-pop .lk-foot{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:16px;}' +
     '#dc-look-pop .lk-note{font-size:12px;color:' + mute + ';}' +
     '#dc-look-pop .lk-btn{border:1px solid ' + line + ';background:none;color:' + ink + ';font:inherit;font-size:13px;padding:6px 14px;border-radius:9px;cursor:pointer;}' +
@@ -345,6 +357,7 @@ LOOK_JS = r"""
   }
   function pick(id) {
     V.at = id;
+    if (window.dcLookScene) { window.dcLookScene(); }
     Object.keys(tiles).forEach(function (k) { tiles[k].classList.toggle('on', k === id); tiles[k].setAttribute('aria-pressed', k === id ? 'true' : 'false'); });
   }
   tile('', V.bg.none, '', false);
@@ -356,24 +369,35 @@ LOOK_JS = r"""
   pbtn.type = 'button'; pbtn.onclick = function () { send('photo', '1'); };
   prow.appendChild(mk('span', 'lk-note', V.note)); prow.appendChild(pbtn);
   box.appendChild(prow);
-  var crow = mk('div', 'lk-row'), seg = mk('span', 'lk-seg');
-  seg.setAttribute('role', 'group'); seg.setAttribute('aria-label', V.card.title);
+  // the two ways a card sits on it, each as a small picture of itself on the scene picked
+  box.appendChild(mk('h3', '', V.card.title));
+  var ways = mk('div', 'lk-ways'), wayp = [];
+  ways.setAttribute('role', 'group'); ways.setAttribute('aria-label', V.card.title);
   V.card.items.forEach(function (it) {
-    var b = mk('button', it[0] === V.card.at ? 'on' : '', it[1]);
+    var b = mk('button', 'lk-t lk-way' + (it[0] === V.card.at ? ' on' : '')), p = mk('span', 'lk-p'), in_ = mk('span', 'lk-' + it[0]);
     b.type = 'button'; b.setAttribute('aria-pressed', it[0] === V.card.at ? 'true' : 'false');
+    [70, 88, 52].forEach(function (w) { var l = mk('i'); l.style.width = w + '%'; in_.appendChild(l); });
+    p.appendChild(in_); b.appendChild(p); b.appendChild(mk('span', '', it[1]));
     b.onclick = function () {
-      [].forEach.call(seg.children, function (x) { x.classList.toggle('on', x === b); x.setAttribute('aria-pressed', x === b ? 'true' : 'false'); });
+      [].forEach.call(ways.children, function (x) { x.classList.toggle('on', x === b); x.setAttribute('aria-pressed', x === b ? 'true' : 'false'); });
       send('card', it[0]);
     };
-    seg.appendChild(b);
+    wayp.push(p); ways.appendChild(b);
   });
-  crow.appendChild(mk('span', '', V.card.title)); crow.appendChild(seg);
-  box.appendChild(crow);
+  box.appendChild(ways);
+  function scene() {
+    var css = V.at === 'photo' ? V.photo : (V.tiles.filter(function (s) { return s.id === V.at; })[0] || {}).css;
+    wayp.forEach(function (p) { p.style.background = css || V.plain; p.style.backgroundSize = 'cover'; });
+  }
+  scene();
+  window.dcLookScene = scene;
   function flip(S, key) {
     var row = mk('div', 'lk-row'), sw = mk('button', 'lk-sw' + (S.on ? ' on' : ''));
     sw.type = 'button'; sw.setAttribute('role', 'switch'); sw.setAttribute('aria-checked', S.on ? 'true' : 'false'); sw.setAttribute('aria-label', S.title);
     sw.onclick = function () { var on = !sw.classList.contains('on'); sw.classList.toggle('on', on); sw.setAttribute('aria-checked', on ? 'true' : 'false'); send(key, on ? '1' : '0'); };
-    row.appendChild(mk('span', '', S.title)); row.appendChild(sw);
+    var lab = mk('span', 'lk-lab', S.title);
+    if (S.sub) { lab.appendChild(mk('small', '', S.sub)); }
+    row.appendChild(lab); row.appendChild(sw);
     box.appendChild(row);
   }
   flip(V.vary, 'vary');
@@ -389,6 +413,7 @@ LOOK_JS = r"""
     if (p) { p.textContent = ''; p.classList.remove('lk-none'); p.style.background = css; p.style.backgroundSize = 'cover'; }
     pick('photo');
   };
+
   back.appendChild(box);
   pop.show(box);
   (tiles[V.at] || done).focus();
@@ -406,7 +431,9 @@ def look_view(cfg, night, photo_url=""):
             "photo": ground("photo", night, photo_url) if photo_url else "",
             "at": what,
             "card": {"title": t("On the review screen"), "items": [["sheet", t("Card on a sheet")], ["plain", t("Words on the picture")]], "at": card},
-            "vary": {"title": t("Vary the card's width"), "on": vary(cfg)},
+            "vary": {"title": t("Vary the card's width"), "on": vary(cfg),
+                     "sub": t("Each card's lines break somewhere new, so you learn the card, not where its words sit.")},
+            "plain": "linear-gradient(180deg, #3a3a40, #2a2a2e)" if night else "linear-gradient(180deg, #e9e9ee, #dcdce3)",
             "soft": {"title": t("Soften the picture"), "on": soft},
             "note": t("A photo stays on this computer."),
             "done": t("Done")}

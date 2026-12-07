@@ -488,6 +488,7 @@
 "Due, but today's {n} reviews in {deck} are done.": "Fällig, aber die {n} Wiederholungen von heute in {deck} sind erledigt.",
 "Due, but {deck} takes no reviews a day.": "Fällig, aber {deck} nimmt keine Wiederholungen pro Tag.",
 "Dusk": "Dämmerung",
+"Each card's lines break somewhere new, so you learn the card, not where its words sit.": "Jede Karte bricht ihre Zeilen woanders um: Du lernst die Karte, nicht die Stelle ihrer Wörter.",
 "Each fix is Anki's own, and Edit › Undo takes it back.": "Jede Korrektur ist Ankis eigene, und Bearbeiten › Rückgängig nimmt sie zurück.",
 "Each morning, that day's cards open.": "Jeden Morgen öffnen sich die Karten des Tages.",
 "Each open set is a deck of its own under Due Crew in Anki's deck list: its new cards and the ones you're learning. Reviews stay where they are.": "Jeder offene Block ist ein eigener Stapel unter Due Crew in Ankis Stapelliste: seine neuen Karten und die, die du gerade lernst. Wiederholungen bleiben, wo sie sind.",

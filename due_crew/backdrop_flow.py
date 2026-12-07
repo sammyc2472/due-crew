@@ -97,7 +97,11 @@ def on_set_content(web_content, context):
     try:
         name = type(context).__name__
         if name in ("DeckBrowserBottomBar", "OverviewBottomBar"):
-            web_content.body += backdrop.button_html()
+            from . import board
+            c = app.cfg()
+            shade = "dark" if _night() else "light"
+            ink = board.ACCENTS.get(c.get("accent"), board.ACCENTS[board.DEFAULT_ACCENT])[shade][0]
+            web_content.body += backdrop.button_html(ink, _night())
         kind = _kind(context)
         v = _view(app.cfg(), kind) if kind else None
         web = _web_of(context)

@@ -1728,6 +1728,10 @@ class Run:
         for w in webs():
             got.append((yield self.js(HAS, w)))
         self.check("backdrop: and every page draws it at once", got == [True, True, True], str(got))
+        veil = yield self.js("(function(){var v=document.getElementById('dc-veil');return !!v&&v.style.opacity==='1';})()", mw.bottomWeb)
+        self.check("backdrop: the bars are shaded with the window up", veil is True, str(veil))
+        ways = yield self.js("document.querySelectorAll('#dc-look-pop .lk-way').length")
+        self.check("backdrop: the two ways a card sits are pictures", ways == 2, str(ways))
         self.shot("71-look-window-sky")
         yield self.js("document.querySelector('#dc-look-pop .lk-btn.main').click()")
         yield self.r.pause(400)
