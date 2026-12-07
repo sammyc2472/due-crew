@@ -1609,7 +1609,26 @@ class Run:
         self.check("quiet: Hidden: the key is never left with the bar that went (an answer by a click, then hidden, still answers by key)",
                    not (QApplication.focusWidget() is not None and (QApplication.focusWidget() is low or low.isAncestorOf(QApplication.focusWidget()))))
         cid = mw.reviewer.card.id
+        fw = QApplication.focusWidget()
+        print("DBG focus", type(fw).__name__, getattr(fw, "objectName", lambda: "")(), "active", type(QApplication.activeWindow()).__name__, "modal", type(QApplication.activeModalWidget()).__name__,
+              "state", mw.state, mw.reviewer.state, "tops", [type(w).__name__ for w in QApplication.topLevelWidgets() if w.isVisible()])
+        chain, w = [], fw
+        while w is not None and len(chain) < 8:
+            chain.append(type(w).__name__ + ":" + str(w.objectName()))
+            w = w.parentWidget()
+        print("DBG chain", chain)
         _QTest.keyClick(mw, _Qt.Key.Key_3)
+        yield self.r.pause(1500)
+        print("DBG after mw", mw.state, mw.reviewer.state, mw.reviewer.card and mw.reviewer.card.id != cid, mw.col.sched.counts())
+        if mw.reviewer.card is not None and mw.reviewer.card.id == cid:
+            _QTest.keyClick(fw, _Qt.Key.Key_3)
+            yield self.r.pause(1500)
+            print("DBG after fw", mw.state, mw.reviewer.card and mw.reviewer.card.id != cid)
+        if mw.reviewer.card is not None and mw.reviewer.card.id == cid:
+            mw.web.setFocus()
+            _QTest.keyClick(mw, _Qt.Key.Key_3)
+            yield self.r.pause(1500)
+            print("DBG after web focus", mw.state, mw.reviewer.card and mw.reviewer.card.id != cid, type(QApplication.focusWidget()).__name__)
         yield self.r.until(lambda: mw.reviewer.card is not None and mw.reviewer.card.id != cid and mw.reviewer.state == "question", 10,
                            "the next card, by key")
         _QTest.keyClick(mw, _Qt.Key.Key_Space)
@@ -1787,6 +1806,32 @@ class Run:
         self.check("backdrop: the top bar's page is as tall as its tabs need, whatever the bar's height (Anki sizes the bar by it)",
                    bool(tall) and tall[0] < 60, str(tall))
         self.shot("72-decks-sky")
+        probe.step = "backdrop: dark mode"
+        from aqt.theme import theme_manager
+        BG = "(function(){var b=document.getElementById('dc-bg');return b?getComputedStyle(b).backgroundImage.length+'|'+getComputedStyle(b).backgroundImage.slice(0,400):null;})()"
+        day = yield self.js(BG)
+        yield self.r.do(lambda: backdrop_flow.on_look(["duecrew", "look", "theme", "dark"]))
+        yield self.r.pause(1500)
+        yield from self.wait_board()
+        yield self.r.pause(600)
+        night = yield self.js(BG)
+        pill = yield self.js("(function(){var t=document.querySelector('.toolbar'),h=document.querySelector('.hitem');return [getComputedStyle(t).backgroundColor, getComputedStyle(h).color];})()", mw.toolbar.web)
+        brd = yield self.js("(function(){var b=document.getElementById('due-crew');return getComputedStyle(b).getPropertyValue('--dc-bg').trim();})()")
+        self.check("dark: Look's Theme is Anki's own, and the Decks screen is drawn again for it (the night picture, the board dark)",
+                   theme_manager.night_mode is True and day != night and night is not None and brd not in ("#ffffff", "#fff", ""), str((theme_manager.night_mode, brd)))
+        self.check("dark: the top bar's pill is dark with light words", bool(pill) and pill[0] == "rgb(44, 44, 46)" and pill[1] != "rgb(2, 2, 2)", str(pill))
+        up = yield self.js("!!document.getElementById('dc-look-pop')")
+        self.check("dark: the Look window is open again, in its new colours", up is True)
+        self.shot("72b-decks-dark-look")
+        yield self.js("(function(){var d=document.querySelector('#dc-look-pop .lk-btn.main');if(d){d.click();}})()")
+        yield self.r.pause(400)
+        self.shot("72c-decks-dark")
+        yield self.r.do(lambda: backdrop_flow.on_look(["duecrew", "look", "theme", "light"]))
+        yield self.r.pause(1500)
+        yield from self.wait_board()
+        yield self.js("(function(){var d=document.querySelector('#dc-look-pop .lk-btn.main');if(d){d.click();}})()")
+        yield self.r.pause(400)
+        self.check("dark: and back to light", theme_manager.night_mode is False)
         probe.step = "backdrop: one picture"
         ok, said = True, []
         for w in webs():

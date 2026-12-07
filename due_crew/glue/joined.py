@@ -102,6 +102,7 @@ gui_hooks.state_will_change.append(app.on_state_will_change)  # 3.9.1: the Decks
 gui_hooks.state_will_change.append(ahead_flow.on_state)  # 3.9.2's audit: Stop new is set before I study
 if hasattr(gui_hooks, "theme_did_change"):
     gui_hooks.theme_did_change.append(rooms.on_theme)  # the widgets pick their colours as they're drawn
+    gui_hooks.theme_did_change.append(backdrop_flow.on_theme)  # 3.11.4: and the pages drawn for the other theme are drawn again
 
 # the modules that need a redraw or a refresh reach it through app
 app.swap = _swap

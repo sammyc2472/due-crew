@@ -711,7 +711,7 @@ LOOK_JS = r"""
 """
 
 
-def look_view(cfg, night, urls=None, hour=12, accents=()):
+def look_view(cfg, night, urls=None, hour=12, accents=(), theme="auto"):
     """The Look window's view. urls: {a kept photo's name: its address}; accents: [(id, colour, name)]."""
     from . import quiet
     urls = urls or {}
@@ -737,9 +737,10 @@ def look_view(cfg, night, urls=None, hour=12, accents=()):
             "quiet": {"title": t("Quiet review"), "on": bool(cfg.get("quiet"))},
             "answers": {"title": t("Answers"), "items": [["colour", t("Colour")], ["plain", t("Plain")], ["hidden", t("Hidden")]],
                         "at": answers if answers in quiet.ANSWERS else "colour"},
-            "board": {"title": t("Board")},
-            "theme": {"title": t("Theme"), "items": [["auto", t("Match Anki")], ["light", t("Light")], ["dark", t("Dark")]],
-                      "at": cfg.get("theme") if cfg.get("theme") in ("auto", "light", "dark") else "auto"},
+            "board": {"title": t("Anki and the board")},
+            # Anki's own theme (the whole app; the board follows it)
+            "theme": {"title": t("Theme"), "items": [["auto", t("System")], ["light", t("Light")], ["dark", t("Dark")]],
+                      "at": theme if theme in ("auto", "light", "dark") else "auto"},
             "accent": {"title": t("Accent"), "items": [list(a) for a in accents], "at": cfg.get("accent") or "green"},
             "plain": "linear-gradient(180deg, #3a3a40, #2a2a2e)" if night else "linear-gradient(180deg, #e9e9ee, #dcdce3)"}
 

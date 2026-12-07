@@ -307,7 +307,7 @@ def open_look(tries=8):
     names = {"green": t("Green"), "blue": t("Blue"), "purple": t("Purple"), "teal": t("Teal"), "amber": t("Amber"), "rose": t("Rose")}
     accents = [(k, board.ACCENTS[k][shade][0], names.get(k, k)) for k in board.ACCENTS]
     urls = {n: _url(n) for n in backdrop.photos(cfg) if os.path.exists(os.path.join(_dir(), n))}
-    app.board_eval(board.POP_JS + backdrop.look_js(backdrop.look_view(cfg, _night(), urls, _hour(), accents)))
+    app.board_eval(board.POP_JS + backdrop.look_js(backdrop.look_view(cfg, _night(), urls, _hour(), accents, _anki_theme())))
 
 
 _SETTINGS = {"theme": ("auto", "light", "dark"), "answers": ("colour", "plain", "hidden")}
@@ -322,6 +322,46 @@ def look_ok(parts):
             or (what == "font" and val in backdrop.FONTS) or (what in _SETTINGS and val in _SETTINGS[what]) or (what == "accent" and val in board.ACCENTS))
 
 
+def _anki_theme():
+    """Anki's own theme as Look's three: "auto" (follow the system), "light", "dark"."""
+    try:
+        from aqt.theme import Theme
+        return {Theme.LIGHT: "light", Theme.DARK: "dark"}.get(mw.pm.theme(), "auto")
+    except Exception:
+        return "auto"
+
+
+def set_theme(val):
+    """Look's Theme is Anki's own (the whole app, not the board alone): set as Anki's Preferences set it, and the
+    board follows Anki. The pages are drawn again by on_theme; the window opens again in its new colours."""
+    from aqt.qt import QTimer
+    from aqt.theme import Theme
+    th = {"auto": Theme.FOLLOW_SYSTEM, "light": Theme.LIGHT, "dark": Theme.DARK}[val]
+    if app.cfg().get("theme", "auto") != "auto":
+        _settings({"theme": "auto"})
+    mw.pm.set_theme(th)
+    mw.set_theme(th)
+    QTimer.singleShot(500, open_look)
+
+
+def on_theme(*_a):
+    """Anki's theme changed. Anki flips a class on the pages that are up, it doesn't build them again: what was
+    drawn for the other theme (the board, a background's picture, the pills, the chips) would stay as it was."""
+    from aqt.qt import QTimer
+
+    def go():
+        try:
+            st = getattr(mw, "state", "")
+            if st == "deckBrowser":
+                mw.deckBrowser.refresh()
+            elif st == "overview":
+                mw.overview.refresh()
+            apply()
+        except Exception:
+            oops()
+    QTimer.singleShot(60, go)
+
+
 def _settings(changed):
     """One of Settings' own (Theme, Accent, Quiet review, its answers): saved as Settings saves it."""
     import sys
@@ -333,8 +373,10 @@ def on_look(parts):
     what, val = parts[2], parts[3]
     if what == "photo":
         return pick_photo()
-    if what in ("theme", "accent", "quiet", "answers"):
-        _settings({"theme": {"theme": val}, "accent": {"accent": val}, "quiet": {"quiet": val == "1"}, "answers": {"quiet_answers": val}}[what])
+    if what == "theme":
+        return set_theme(val)
+    if what in ("accent", "quiet", "answers"):
+        _settings({"accent": {"accent": val}, "quiet": {"quiet": val == "1"}, "answers": {"quiet_answers": val}}[what])
         if what != "answers":
             open_look()  # its own colours, or what it holds, changed
         return
