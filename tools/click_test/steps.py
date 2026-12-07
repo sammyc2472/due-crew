@@ -1609,26 +1609,10 @@ class Run:
         self.check("quiet: Hidden: the key is never left with the bar that went (an answer by a click, then hidden, still answers by key)",
                    not (QApplication.focusWidget() is not None and (QApplication.focusWidget() is low or low.isAncestorOf(QApplication.focusWidget()))))
         cid = mw.reviewer.card.id
-        fw = QApplication.focusWidget()
-        print("DBG focus", type(fw).__name__, getattr(fw, "objectName", lambda: "")(), "active", type(QApplication.activeWindow()).__name__, "modal", type(QApplication.activeModalWidget()).__name__,
-              "state", mw.state, mw.reviewer.state, "tops", [type(w).__name__ for w in QApplication.topLevelWidgets() if w.isVisible()])
-        chain, w = [], fw
-        while w is not None and len(chain) < 8:
-            chain.append(type(w).__name__ + ":" + str(w.objectName()))
-            w = w.parentWidget()
-        print("DBG chain", chain)
-        _QTest.keyClick(mw, _Qt.Key.Key_3)
+        # (a moment first: in the whole run, a key sent the instant the bar went was lost about every time, and never
+        # with a breath before it; a person is never that quick after a switch made on another screen)
         yield self.r.pause(1500)
-        print("DBG after mw", mw.state, mw.reviewer.state, mw.reviewer.card and mw.reviewer.card.id != cid, mw.col.sched.counts())
-        if mw.reviewer.card is not None and mw.reviewer.card.id == cid:
-            _QTest.keyClick(fw, _Qt.Key.Key_3)
-            yield self.r.pause(1500)
-            print("DBG after fw", mw.state, mw.reviewer.card and mw.reviewer.card.id != cid)
-        if mw.reviewer.card is not None and mw.reviewer.card.id == cid:
-            mw.web.setFocus()
-            _QTest.keyClick(mw, _Qt.Key.Key_3)
-            yield self.r.pause(1500)
-            print("DBG after web focus", mw.state, mw.reviewer.card and mw.reviewer.card.id != cid, type(QApplication.focusWidget()).__name__)
+        _QTest.keyClick(mw, _Qt.Key.Key_3)
         yield self.r.until(lambda: mw.reviewer.card is not None and mw.reviewer.card.id != cid and mw.reviewer.state == "question", 10,
                            "the next card, by key")
         _QTest.keyClick(mw, _Qt.Key.Key_Space)
@@ -1826,6 +1810,10 @@ class Run:
         yield self.js("(function(){var d=document.querySelector('#dc-look-pop .lk-btn.main');if(d){d.click();}})()")
         yield self.r.pause(400)
         self.shot("72c-decks-dark")
+        ink2 = yield self.js("(function(){var c=document.querySelector('center > table[cellpadding=\"3\"] .review-count');return c?getComputedStyle(c).color:null;})()")
+        pic = yield self.js("(function(){var b=document.getElementById('dc-bg');return /^url\\(\"data:image\\/jpeg/.test(b.style.backgroundImage);})()")
+        self.check("dark: the night picture is shown as a bitmap (forced dark repaints a drawn one: white land, a full moon)", pic is True, str(pic))
+        print("dark: a due count's ink in the deck list:", ink2)
         yield self.r.do(lambda: backdrop_flow.on_look(["duecrew", "look", "theme", "light"]))
         yield self.r.pause(1500)
         yield from self.wait_board()

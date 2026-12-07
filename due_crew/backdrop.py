@@ -369,15 +369,40 @@ JS = r"""
     q._dcHush = 1;
     new MutationObserver(function () { if (!hushing) { hushing = setTimeout(function () { hushing = 0; hush(); }, 60); } }).observe(q, { childList: true, subtree: true, characterData: true });
   }
+  // At night Anki turns Chromium's forced dark mode on, which repaints the dark shapes inside a drawn (SVG) picture
+  // light: the land goes white, the moon full. A bitmap is left as it is, so at night the scene is drawn once to
+  // a canvas and shown as that (kept for the page's session; till it's ready, the sky's own dark, never the wrong picture).
+  function bitmap(el, bg, night) {
+    var m = /url\("(data:image\/svg\+xml,[^"]+)"\)/.exec(bg || '');
+    if (!night || !m) { return; }
+    var key = 'dcBgPng:' + m[1].length + ':' + m[1].slice(-48);
+    function show(u) { el.style.backgroundImage = 'url("' + u + '")'; el.style.backgroundSize = 'cover'; el.style.backgroundPosition = 'center'; }
+    try { var kept = sessionStorage.getItem(key); if (kept) { show(kept); return; } } catch (x) { /* not kept */ }
+    el.style.backgroundImage = 'none';
+    var im = new Image();
+    im.onload = function () {
+      try {
+        var cv = document.createElement('canvas'); cv.width = 1600; cv.height = 1000;
+        cv.getContext('2d').drawImage(im, 0, 0, 1600, 1000);
+        var u = cv.toDataURL('image/jpeg', 0.9);
+        show(u);
+        try { sessionStorage.setItem(key, u); } catch (x) { /* drawn again next time */ }
+      } catch (x) { el.style.backgroundImage = ''; }
+    };
+    im.onerror = function () { el.style.backgroundImage = ''; };
+    im.src = m[1];
+  }
   window.dcBackdrop = {
-    at: place, go: go,
+    at: place, go: go, bitmap: bitmap,
     hush: function () { hush(); watch(); setTimeout(hush, 350); },
     wide: function (share) { document.documentElement.style.setProperty('--dc-bg-w', share); },
     set: function (V, box, played, live) {
       drop();
       if (!V || !document.body) { return; }
       var veil = (V.night ? 'rgba(18,18,22,' : 'rgba(255,255,255,') + (V.dim || 0) + ')', ink = V.night ? '#f2f2f7' : '#1c1c1e', halo = V.night ? 'rgba(10,10,14,.85)' : 'rgba(255,255,255,.9)';
-      var css = '#dc-bg{position:fixed;z-index:-1;overflow:hidden;pointer-events:none;background:' + V.bg + ';}' +
+      // (color-scheme: Anki turns Chromium's forced dark mode on at night, which repaints a dark picture light: the picture is ours, as drawn)
+      var css = '#dc-bg{position:fixed;z-index:-1;overflow:hidden;pointer-events:none;color-scheme:only light;background:' + V.bg + ';}' +
+        '#dc-bg *{color-scheme:only light;}' +
         '#dc-bg .dc-bg-l{position:absolute;animation-timing-function:linear;animation-iteration-count:infinite;animation-play-state:paused;will-change:transform;}' +
         '#dc-bg .dc-bg-soft{position:absolute;inset:0;background:' + veil + ';}' +
         'html.dc-bg-on{background:none !important;}' + V.keys;
@@ -411,7 +436,7 @@ JS = r"""
         // isn't the odd one out above the board; the line under it reads on the picture
         var T = 'html.dc-bg-on center > table[cellpadding="3"]';
         css += 'html.dc-bg-on body{background:transparent !important;}' +
-          T + '{background:var(--dc-bg-card,' + cardc + ') !important;color:var(--dc-bg-ink,' + ink + ');border:1px solid var(--dc-bg-line,' + edge + ') !important;border-radius:12px !important;padding:12px 14px 12px !important;' +
+          T + '{color-scheme:only light;background:var(--dc-bg-card,' + cardc + ') !important;color:var(--dc-bg-ink,' + ink + ');border:1px solid var(--dc-bg-line,' + edge + ') !important;border-radius:12px !important;padding:12px 14px 12px !important;' +
           'box-shadow:0px 2px 1px -1px rgba(20,20,20,.12),0px 1px 1px 0px rgba(20,20,20,.06),0px 1px 3px 0px rgba(20,20,20,.04) !important;' +
           'width:var(--dc-bg-deckw, 640px);max-width:calc(100vw - 32px);box-sizing:border-box;border-collapse:separate;border-spacing:0;' +
           'font-family:' + FONT + ';font-size:14px;line-height:1.35;text-align:left;font-variant-numeric:tabular-nums;}' +
@@ -441,7 +466,9 @@ JS = r"""
         b.appendChild(l);
       });
       if (V.dim) { var s = document.createElement('div'); s.className = 'dc-bg-soft'; b.appendChild(s); }
+      b.style.backgroundColor = V.night ? '#0a1024' : '';
       document.body.appendChild(b);
+      bitmap(b, V.bg, V.night);
       document.documentElement.classList.add('dc-bg-on');
       if (V.kind === 'card') { document.documentElement.classList.add(V.card === 'plain' ? 'dc-bg-plain' : 'dc-bg-sheet'); }
       if (V.wide) { window.dcBackdrop.wide(V.wide); }
@@ -541,14 +568,16 @@ LOOK_JS = r"""
     '#dc-look-pop .lk-grid{display:grid;grid-template-columns:repeat(6,1fr);gap:8px;}' +
     '#dc-look-pop .lk-t{display:block;width:100%;padding:0;border:0;background:none;color:' + mute + ';font:inherit;font-size:11.5px;font-weight:600;cursor:pointer;text-align:center;position:relative;}' +
     '#dc-look-pop .lk-t.on{color:' + ink + ';}' +
-    '#dc-look-pop .lk-p{display:block;height:54px;border-radius:9px;border:1px solid ' + line + ';margin-bottom:3px;position:relative;overflow:hidden;background-size:cover;background-position:center;}' +
+    '#dc-look-pop .lk-p{color-scheme:only light;display:block;height:54px;border-radius:9px;border:1px solid ' + line + ';margin-bottom:3px;position:relative;overflow:hidden;background-size:cover;background-position:center;}' +
     '#dc-look-pop .lk-t.on .lk-p{box-shadow:0 0 0 2px ' + card + ',0 0 0 4px ' + accent + ';}' +
     '#dc-look-pop .lk-t:focus-visible{outline:none !important;}' +
     '#dc-look-pop .lk-t:focus-visible .lk-p{box-shadow:0 0 0 2px ' + card + ',0 0 0 4px ' + ink + ';}' +
+    '#dc-look-pop .lk-cv{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block;}' +
+    '#dc-look-pop .lk-sheet,#dc-look-pop .lk-plain{position:relative;}' +
     '#dc-look-pop .lk-m{position:absolute;right:4px;bottom:4px;font-size:9.5px;font-weight:700;line-height:1;padding:2px 5px;border-radius:99px;background:rgba(0,0,0,.45);color:#fff;}' +
     '#dc-look-pop .lk-none{display:flex;align-items:center;justify-content:center;color:' + mute + ';background:transparent;font-size:16px;font-weight:400;}' +
     '#dc-look-pop .lk-day{display:grid;grid-template-columns:repeat(4,1fr);}' +
-    '#dc-look-pop .lk-day i{display:block;background-size:cover;background-position:center;}' +
+    '#dc-look-pop .lk-day i{color-scheme:only light;display:block;background-size:cover;background-position:center;}' +
     '#dc-look-pop .lk-x{position:absolute;right:4px;top:4px;width:17px;height:17px;border-radius:50%;border:0;padding:0;background:rgba(0,0,0,.55);color:#fff;font:700 11px/17px ' + T.font + ';' +
       'cursor:pointer;opacity:0;}' +
     '#dc-look-pop .lk-ph:hover .lk-x,#dc-look-pop .lk-x:focus-visible{opacity:1;}' +
@@ -576,6 +605,7 @@ LOOK_JS = r"""
     '#dc-look-pop .lk-way .lk-p{height:78px;display:flex;align-items:center;justify-content:center;}' +
     '#dc-look-pop .lk-sheet,#dc-look-pop .lk-plain{display:flex;flex-direction:column;align-items:center;gap:5px;width:58%;box-sizing:border-box;}' +
     '#dc-look-pop .lk-sheet{background:' + (T.night ? '#2c2c2e' : '#fff') + ';border-radius:7px;padding:10px 10px;box-shadow:0 1px 2px rgba(0,0,0,.14),0 4px 12px rgba(0,0,0,.16);}' +
+    '#dc-look-pop .lk-way i,#dc-look-pop .lk-sheet{color-scheme:only light;}' +
     '#dc-look-pop .lk-way i{display:block;height:4px;border-radius:2px;background:' + (T.night ? '#e8e8ec' : '#3a3a3e') + ';}' +
     '#dc-look-pop .lk-plain i{box-shadow:0 0 0 2px ' + (T.night ? 'rgba(10,10,14,.55)' : 'rgba(255,255,255,.7)') + ';}' +
     '#dc-look-pop .lk-foot{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:14px;}' +
@@ -586,6 +616,21 @@ LOOK_JS = r"""
     '@media (max-width:520px){#dc-look-pop .lk-grid{grid-template-columns:repeat(3,1fr);}}');
   back.appendChild(st);
   function send(what, val) { if (typeof pycmd !== 'undefined') { pycmd('duecrew:look:' + what + ':' + val + '|' + window.dcBK); } }
+  // a small picture of a scene. At night Anki's forced dark mode repaints a small image light (a drawn one's dark
+  // shapes, and any small bitmap): a canvas is left alone, so at night the picture is drawn on one inside the tile
+  function thumb(el, css) {
+    var old = el.querySelector(':scope > canvas.lk-cv');
+    if (old) { old.remove(); }
+    var m = /url\("(data:image\/svg\+xml,[^"]+)"\)/.exec(css || '');
+    el.style.background = css || '';
+    if (!V.night || !m) { return; }
+    el.style.background = '#0a1024';
+    var cv = document.createElement('canvas'), im = new Image();
+    cv.className = 'lk-cv'; cv.width = 480; cv.height = 300; cv.setAttribute('aria-hidden', 'true');
+    el.insertBefore(cv, el.firstChild);
+    im.onload = function () { try { cv.getContext('2d').drawImage(im, 0, 0, 480, 300); } catch (x) { cv.remove(); el.style.background = css; } };
+    im.src = m[1];
+  }
   function mk(tag, cls, text) { var e = document.createElement(tag); if (cls) { e.className = cls; } if (text != null) { e.textContent = text; } return e; }
   var box = mk('div', 'lk'), grid = mk('div', 'lk-grid'), tiles = [], wayp = [], cur = null;
   function boxed() { cur = mk('div', 'lk-box'); box.appendChild(cur); }
@@ -595,12 +640,12 @@ LOOK_JS = r"""
     if (V.at === 'day') { return V.day_css; }
     return (V.tiles.filter(function (s) { return s.id === V.at; })[0] || {}).css;
   }
-  function scene() { var css = now_css(); wayp.forEach(function (p) { p.style.background = css || V.plain; }); }
+  function scene() { var css = now_css(); wayp.forEach(function (p) { if (css) { thumb(p, css); } else { thumb(p, ''); p.style.background = V.plain; } }); }
   function mark() { tiles.forEach(function (x) { var on = x.is(); x.b.classList.toggle('on', on); x.b.setAttribute('aria-pressed', on ? 'true' : 'false'); }); scene(); }
   function tile(name, css, is, go) {
     var b = mk('button', 'lk-t'), p = mk('span', 'lk-p' + (css ? '' : ' lk-none'), css ? null : '–');
     b.type = 'button';
-    if (css) { p.style.background = css; }
+    if (css) { thumb(p, css); }
     b.appendChild(p); b.appendChild(mk('span', '', name));
     b.onclick = go;
     tiles.push({ b: b, is: is });
@@ -616,7 +661,7 @@ LOOK_JS = r"""
   var day = scene_tile('day', V.bg.day, 'none', false).firstChild;
   day.classList.add('lk-day'); day.style.background = '';
   var dm = mk('span', 'lk-m', V.bg.moves); dm.style.gridColumn = '4'; day.appendChild(dm);
-  V.day_strip.forEach(function (css) { var i = mk('i'); i.style.background = css; day.insertBefore(i, day.firstChild); });
+  V.day_strip.forEach(function (css) { var i = mk('i'); i.style.position = 'relative'; i.style.overflow = 'hidden'; thumb(i, css); day.insertBefore(i, day.firstChild); });
   V.tiles.forEach(function (s) { scene_tile(s.id, s.name, s.css, s.moving); });
   V.photos.forEach(function (ph, n) {
     var wrap = mk('span', 'lk-ph'), x = mk('button', 'lk-x', '×');
@@ -718,7 +763,7 @@ def look_view(cfg, night, urls=None, hour=12, accents=(), theme="auto"):
     what, card, veil = chosen(cfg, hour)
     nm = names()
     answers = cfg.get("quiet_answers")
-    return {"title": t("Look"), "done": t("Done"), "at": picked(cfg), "photo_at": photo_name(cfg),
+    return {"title": t("Look"), "done": t("Done"), "night": bool(night), "at": picked(cfg), "photo_at": photo_name(cfg),
             "bg": {"title": t("Background"), "none": t("None"), "day": t("Follow the day"), "photo": t("Photo"), "add": t("Add a photo…"), "moves": t("Moves"),
                    "drop": t("Remove this photo"), "note": t("Photos stay on this computer.")},
             "tiles": [{"id": k, "name": nm[k], "css": ground(k, night), "moving": SCENES[k][0]} for k in PICKS],
@@ -746,4 +791,4 @@ def look_view(cfg, night, urls=None, hour=12, accents=(), theme="auto"):
 
 
 def look_js(v):
-    return LOOK_JS.replace("__VIEW__", _json.dumps(v))
+    return JS + LOOK_JS.replace("__VIEW__", _json.dumps(v))  # (JS: its bitmap, for the tiles at night)
