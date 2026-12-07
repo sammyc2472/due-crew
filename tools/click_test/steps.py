@@ -1836,6 +1836,11 @@ class Run:
         self.check("backdrop: Dim lays a veil over the picture", veil2 is True)
         self.shot("75b-review-dim")
         yield self.r.do(lambda: put(dim=0))
+        hid = yield self.js("(function(){var q=document.getElementById('qa'),bg=getComputedStyle(document.body).backgroundColor;"
+                            "q.insertAdjacentHTML('beforeend','<span class=\"timer\" id=\"s2\" style=\"color:'+bg+'\">0:08</span><span class=\"timer\" id=\"ct-seen\" style=\"color:#c00\">0:08</span>');"
+                            "dcBackdrop.hush();return [getComputedStyle(document.getElementById('s2')).visibility, getComputedStyle(document.getElementById('ct-seen')).visibility];})()")
+        self.check("backdrop: a timer the card colours into its own ground stays unseen on the picture; one that's read stays",
+                   hid == ["hidden", "visible"], str(hid))
         self.shot("75-review-plain")
         probe.step = "backdrop: quiet review"
 

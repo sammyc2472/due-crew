@@ -334,8 +334,26 @@ JS = r"""
     try { if (b) { sessionStorage.setItem('dcBgDeck', JSON.stringify(keep)); } } catch (x) { /* not kept: measured again */ }
   }
   window.addEventListener('resize', function () { if (el('dc-bg')) { deckw(); } });
+  // Words on the picture: a card's timer that its note type colours into the card's own ground (there, never
+  // seen) would show on a picture, in the halo. One that can't be read on the card isn't shown here either.
+  function lum(c) {
+    var m = /rgba?\(([\d.]+),\s*([\d.]+),\s*([\d.]+)(?:,\s*([\d.]+))?/.exec(c || '');
+    if (!m || (m[4] !== undefined && parseFloat(m[4]) < 0.5)) { return null; }
+    var v = [m[1], m[2], m[3]].map(function (x) { x = parseFloat(x) / 255; return x <= 0.03928 ? x / 12.92 : Math.pow((x + 0.055) / 1.055, 2.4); });
+    return 0.2126 * v[0] + 0.7152 * v[1] + 0.0722 * v[2];
+  }
+  function hush() {
+    if (!document.documentElement.classList.contains('dc-bg-plain') || !document.body) { return; }
+    var bg = lum(getComputedStyle(document.body).backgroundColor);
+    if (bg === null) { return; }
+    [].forEach.call(document.querySelectorAll('#qa [class*="timer" i], #qa [id*="timer" i], #qa #s2'), function (e) {
+      var c = lum(getComputedStyle(e).color);
+      if (c !== null && (Math.max(c, bg) + 0.05) / (Math.min(c, bg) + 0.05) < 1.6) { e.style.visibility = 'hidden'; }
+    });
+  }
   window.dcBackdrop = {
     at: place, go: go,
+    hush: function () { hush(); setTimeout(hush, 350); },
     wide: function (share) { document.documentElement.style.setProperty('--dc-bg-w', share); },
     set: function (V, box, played, live) {
       drop();
@@ -407,6 +425,7 @@ JS = r"""
       document.documentElement.classList.add('dc-bg-on');
       if (V.kind === 'card') { document.documentElement.classList.add(V.card === 'plain' ? 'dc-bg-plain' : 'dc-bg-sheet'); }
       if (V.wide) { window.dcBackdrop.wide(V.wide); }
+      if (V.kind === 'card') { window.dcBackdrop.hush(); }
       if (V.kind === 'deck' || V.kind === 'over') {
         // as the board was when this page last measured it (a page built again doesn't jump), then measured anew
         try { var kept = JSON.parse(sessionStorage.getItem('dcBgDeck') || '{}'); Object.keys(kept).forEach(function (k) { if (/^--dc-bg-[a-z]+$/.test(k)) { document.documentElement.style.setProperty(k, String(kept[k])); } }); } catch (x) { /* none kept */ }
@@ -423,6 +442,9 @@ JS = r"""
 def set_js(v, box, played=0, live=0):
     """The page's script and one call: draw this view here (None: clear)."""
     return JS + "dcBackdrop.set(%s, %s, %d, %d);" % (_json.dumps(v), _json.dumps([int(x) for x in box]), int(played), int(live))
+
+
+HUSH_JS = "if(window.dcBackdrop){dcBackdrop.hush();}"  # a card was drawn: its hidden timer stays hidden
 
 
 def at_js(box):

@@ -206,10 +206,17 @@ def on_question(*_a):
     if backdrop.picked(cfg) and backdrop.vary(cfg):
         _Run.wide = backdrop.next_width(_Run.wide, random.choice)
         mw.web.eval(backdrop.wide_js(_Run.wide))
+    _hush()
     live()
 
 
+def _hush():
+    if backdrop.picked(app.cfg()):
+        mw.web.eval(backdrop.HUSH_JS)
+
+
 def on_answer(*_a):
+    _hush()
     live()
 
 
