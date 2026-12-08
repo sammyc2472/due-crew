@@ -471,7 +471,7 @@ def notes():
         if n and "recovered" not in (st.get("dismissed") or []) else []
 
 
-YOU_TABS = D.TABS + ("plans", "insights", "party")  # 3.8.0: the You bubble's tabs, Due's lists first; 3.9.5: Pip Party
+YOU_TABS = D.TABS + ("plans", "insights", "test", "party")  # 3.8.0: the You bubble's tabs, Due's lists first; 3.9.5: Pip Party
 
 
 def you_tab(c):
@@ -512,9 +512,6 @@ def view(c):
         # 3.9.5: today's misses, under a done Reviews row
         rv = next((r for r in v.get("rows") or [] if r.get("kind") == "reviews"), None)
         v["misses"] = _misses(mw.col) if mw.col and rv and rv.get("done") else None
-        # 3.11.5: my exam's line (examday): what I'd know on the day, and today's part
-        from . import examday_flow
-        v["exam"] = examday_flow.line(c) if mw.col else None
         # 3.8.1: "Fifteen?", when the day hasn't started by my usual time
         from . import rooms
         v["nudge"] = rooms.nudge(c, v, _day_state()[1].get("dismissed") or ())

@@ -1,7 +1,7 @@
-"""3.11.5 The exam target's glue (`examday.py` is the pure part): the basket read from the collection, the
-forecast (kept for a minute: a board draw doesn't read thirty thousand cards), Today's line, the window, Study
-(one filtered deck of today's cards, rescheduled by my answers), a mark from the review screen, and the record
-of what was said against what happened. Main thread throughout: the collection is never read from another."""
+"""3.11.5 The Test tab's glue (`examday.py` is the pure part): the basket read from the collection, the forecast
+(kept for a minute: a board draw doesn't read thirty thousand cards), the tab's view, Study (one filtered deck,
+rescheduled by my answers), Later, a mark from the review screen, and the record of what was said against what
+happened. Main thread throughout: the collection is never read from another."""
 
 import datetime
 import json
@@ -13,7 +13,7 @@ from . import app, examday as E, team as T
 from .errs import oops
 from .words import t
 
-AHEAD_MAX = 120  # days: an exam further off than this has no line yet
+AHEAD_MAX = E.SOON  # days: a test further off than this has no tab yet
 KEEP_SECS = 90
 _kept = {"key": None, "at": 0.0, "out": None}
 
@@ -32,24 +32,6 @@ def _save(st):
     data["exam"] = st
     _pf()._psave(data)
     _kept["key"] = None
-    share(st)
-
-
-def share(st=None):
-    """What rides my week when I share my exam's set with my crew: its topics and its decks' names (never a card,
-    never a mark). Kept in the session for the next sync's week (api.week_doc); off, nothing rides."""
-    try:
-        from .app import client
-        st = st or _st()
-        col = mw.col
-        if not st.get("share") or not col:
-            client().session.pop("exam_set", None)
-            return
-        b = st["basket"]
-        decks = [str(col.decks.name(d) or "").split("::")[-1] for d in b["decks"] if col.decks.get(d, default=False)]
-        client().session["exam_set"] = {"tags": b["tags"][:20], "decks": [d for d in decks if d][:10]}
-    except Exception:
-        oops()
 
 
 def _aim():
@@ -164,6 +146,8 @@ def work(force=False):
     if not col or not day:
         return None
     st = _st()
+    if not E.shown(st, day, k):
+        return None
     key = (day, today, json.dumps(st["basket"], sort_keys=True), st["target"], st["every"], st["ceiling"], st["eve"])
     if not force and _kept["key"] == key and time.time() - _kept["at"] < KEEP_SECS:
         return _kept["out"]
@@ -175,12 +159,12 @@ def work(force=False):
     if fsrs and cids:
         cards, dr = _cards(col, cids)
         f = E.forecast(cards, k, st, _secs(col), dr)
-    view = E.line_view(f, st, day, k, "", fsrs, empty=not cids)
-    out = {"view": view, "plan": f["plan"] if f else [], "counts": counts, "st": st, "day": day, "k": k, "first_day": first_day, "n": len(cids)}
+    out = {"plan": f["plan"] if f else [], "late": f["late"] if f else [], "counts": counts, "st": st, "day": day, "k": k,
+           "first_day": first_day, "n": len(cids)}
+    out["view"] = E.tab_view(f, st, day, k, _when(day), fsrs, _rows(out))
     _kept.update(key=key, at=time.time(), out=out)
-    share(st)  # what rides my week, as it is now (a new session after a restart has none)
-    if f and view.get("reach") is not None:
-        _say(st, day, first_day, view["reach"])
+    if f and out["view"].get("reach") is not None:
+        _say(st, day, first_day, out["view"]["reach"])
     return out
 
 
@@ -222,122 +206,63 @@ def settle():
     _save(st)
 
 
-def line(c=None):
-    """Today's line (due_flow.view's `exam`), or None."""
+def tab():
+    """The Test tab's view (the You box's `test`), or None when there's no tab now."""
+    if not app.cfg().get("exam_date") or getattr(mw.col, "sched", None) is None:
+        return None  # no exam set (most people, most days): nothing is read
     try:
         settle()
         w = work()
-        return w["view"] if w and w["view"] else None
+        return w["view"] if w else None
     except Exception:
         oops()
         return None
 
 
-def _when(day, k):
+def _when(day):
     try:
         d = datetime.date.fromisoformat(day)
-        nice = f"{d.strftime('%a')} {d.day} {d.strftime('%b')}"
+        return f"{d.strftime('%a')} {d.day} {d.strftime('%b')}"
     except ValueError:
-        nice = day
-    return t("{day} · in {n} days", day=nice, n=k) if k != 1 else t("{day} · tomorrow", day=nice)
+        return str(day)
 
 
 def _rows(w):
-    """The basket's rows for the window."""
+    """What's on it, a row a rule: {title, kind, n, cmd}."""
     col, counts, b = mw.col, w["counts"], w["st"]["basket"]
     rows = []
-    if w["first_day"]:
-        on = b["since"]
-        rows.append({"title": t("Everything since my last exam"), "sub": t("First seen from {day} on. The date is in Settings.", day=w["first_day"]),
-                     "n": f'{counts.get("since", 0):,}' if on else t("off"), "cmd": "aimset:since:%d" % (0 if on else 1),
-                     "tip": t("Leave these out") if on else t("Count these"), "x": "" if on else t("Count these")})
+    if w["first_day"] and b["since"]:
+        rows.append({"title": t("Since last exam"), "kind": _when(w["first_day"]), "n": counts.get("since", 0), "cmd": "aimset:since:0"})
     for i, did in enumerate(b["decks"]):
-        name = str(col.decks.name(did) or "?") if col.decks.get(did, default=False) else t("A deck that's gone")
-        rows.append({"title": name.split("::")[-1], "sub": t("Deck"), "n": f'{counts.get(("deck", did), 0):,}', "cmd": f"aimdrop:deck:{i}", "tip": t("Take it off")})
+        name = str(col.decks.name(did) or "?") if col.decks.get(did, default=False) else "?"
+        rows.append({"title": name.split("::")[-1], "kind": t("deck"), "n": counts.get(("deck", did), 0), "cmd": f"aimdrop:deck:{i}"})
     for i, tag in enumerate(b["tags"]):
-        rows.append({"title": tag.split("::")[-1].replace("_", " "), "sub": t("Topic"), "n": f'{counts.get(("tag", tag), 0):,}', "cmd": f"aimdrop:tag:{i}", "tip": t("Take it off")})
+        rows.append({"title": tag.split("::")[-1].replace("_", " "), "kind": t("topic"), "n": counts.get(("tag", tag), 0), "cmd": f"aimdrop:tag:{i}"})
     if b["marks"]:
-        rows.append({"title": t("Marked while reviewing"), "sub": "", "n": f'{counts.get("marks", 0):,}', "cmd": "aimdrop:marks:0", "tip": t("Clear the marks")})
+        rows.append({"title": t("Marked"), "kind": "", "n": counts.get("marks", 0), "cmd": "aimdrop:marks:0"})
     for i, tag in enumerate(b["out_tags"]):
-        rows.append({"title": tag.split("::")[-1].replace("_", " "), "sub": t("Left out"), "n": None, "cmd": f"aimdrop:out:{i}", "tip": t("Count it again")})
+        rows.append({"title": tag.split("::")[-1].replace("_", " "), "kind": t("left out"), "n": None, "cmd": f"aimdrop:out:{i}"})
     if b["out"]:
-        rows.append({"title": t("Cards you said aren't on it"), "sub": "", "n": f'{len(b["out"]):,}', "cmd": "aimdrop:outs:0", "tip": t("Count them again")})
-    if not rows:
-        rows.append({"title": t("Nothing yet"), "sub": t("Add a deck or a topic."), "n": None})
-    # a crewmate's own set, when they share one: Use it puts their topics and decks (the ones I have) on mine
-    for e in app._state.get("entries") or []:
-        got = e.get("exam_set") if not e.get("you") else None
-        if got and e.get("exam_date"):
-            n = len(got["tags"]) + len(got["decks"])
-            rows.append({"title": t("{name}'s exam", name=str(e.get("name") or "?")), "sub": t("What they say is on it: {n} topics and decks", n=n),
-                         "n": None, "cmd": "aimuse:" + str(e.get("user_id") or ""), "tip": t("Put the ones you have on yours"), "x": t("Use it")})
-    rows.append({"title": t("Share mine with my crew"), "sub": t("Its topics and decks, by name. Never a card."), "n": None,
-                 "cmd": "aimset:share:%d" % (0 if w["st"].get("share") else 1), "tip": t("Share mine with my crew"),
-                 "x": t("Stop sharing") if w["st"].get("share") else t("Share")})
+        rows.append({"title": t("Cards left out"), "kind": "", "n": len(b["out"]), "cmd": "aimdrop:outs:0"})
+    if w["first_day"] and not b["since"]:
+        rows.append({"title": t("Since last exam"), "kind": t("left out"), "n": None, "cmd": "aimset:since:1"})
     return rows
 
 
-def use(uid):
-    """A crewmate's set onto mine: their topics that my collection has, their decks I have by name."""
-    from aqt.utils import tooltip
-    col = mw.col
-    e = next((x for x in app._state.get("entries") or [] if str(x.get("user_id")) == str(uid) and not x.get("you")), None)
-    got = (e or {}).get("exam_set")
-    if not col or not got:
-        return
-    st = _st()
-    b = st["basket"]
-    have = {x.lower(): x for x in _tags(col)}
-    added = 0
-    for tag in got["tags"]:
-        mine = have.get(tag.lower())
-        if mine and mine not in b["tags"] and len(b["tags"]) < E.RULES_MAX:
-            b["tags"].append(mine)
-            added += 1
-    names = {}
-    for d in col.decks.all_names_and_ids():
-        if not col.decks.is_filtered(int(d.id)):
-            names.setdefault(str(d.name).split("::")[-1].lower(), int(d.id))
-    for name in got["decks"]:
-        did = names.get(name.lower())
-        if did and did not in b["decks"] and len(b["decks"]) < E.RULES_MAX:
-            b["decks"].append(did)
-            added += 1
-    _save(st)
-    tooltip(t("{n} of theirs are on yours now.", n=added) if added else t("None of theirs match your collection."))
-    _redraw()
-
-
-def open_window(force=True, tries=8):
-    if getattr(mw, "state", "") != "deckBrowser":
-        mw.moveToState("deckBrowser")
-    if not app.board_up():
-        from aqt.qt import QTimer
-        if tries > 0:
-            QTimer.singleShot(250, lambda: open_window(force, tries - 1))
-        return
-    w = work(force)
-    if not w:
-        return
-    from . import board
-    v = dict(w["view"], name=t("Your exam"))
-    app.board_eval(board.POP_JS + E.window_js(E.window_view(v, _rows(w), _when(w["day"], w["k"]))))
-
-
 def study():
-    """Today's cards brought forward, in Due Crew's filtered deck (until the exam's day)."""
+    """The cards I'd forget by the day, today's part: the overdue and today's early ones, in Due Crew's filtered
+    deck (until the test's day), rescheduled by my answers."""
     w = work(True)
-    cids = (w["plan"][0] if w and w["plan"] else [])
+    cids = (list(w["late"]) + list(w["plan"][0] if w["plan"] else [])) if w else []
     if not cids:
         return False
     from . import team_flow as TF
-    return TF.study_deck(t("Exam"), cids, until=w["day"])
+    return TF.study_deck(t("Test"), cids, until=w["day"])
 
 
 def _redraw():
     from .glue.render import _swap
     _swap(app.cfg())
-    open_window()
 
 
 def _tags(col):
@@ -348,7 +273,7 @@ def _tags(col):
 
 
 def add(what):
-    """Add a deck…, Add a topic…, Leave a topic out…: one of the collection's own, picked from a list."""
+    """+ Deck, + Topic, Leave out: one of the collection's own, picked from a list."""
     from . import sheets
     col = mw.col
     if not col:
@@ -364,7 +289,7 @@ def add(what):
             b["decks"] = (b["decks"] + [decks[i][1]])[:E.RULES_MAX]
             _save(st)
             _redraw()
-        sheets.ask_item(t("Add a deck"), t("Its cards, and its subdecks', are on your exam."), [n.replace("::", " › ") for n, _i in decks], took, yes=t("Add"))
+        sheets.ask_item(t("Add a deck"), "", [n.replace("::", " › ") for n, _i in decks], took, yes=t("Add"))
         return
     key = "out_tags" if what == "out" else "tags"
     tags = [x for x in _tags(col) if x not in b[key]]
@@ -375,24 +300,41 @@ def add(what):
         b[key] = (b[key] + [tags[i]])[:E.RULES_MAX]
         _save(st)
         _redraw()
-    sheets.ask_item(t("Leave a topic out") if what == "out" else t("Add a topic"),
-                    t("A topic is one of the deck's own tags, with everything under it."), [x.replace("::", " › ").replace("_", " ") for x in tags], took_tag,
+    sheets.ask_item(t("Leave a topic out") if what == "out" else t("Add a topic"), "", [x.replace("::", " › ").replace("_", " ") for x in tags], took_tag,
                     yes=t("Leave out") if what == "out" else t("Add"))
 
 
+def later():
+    """Later: the tab goes till closer to the day, or for this test."""
+    from . import sheets
+    day, k, _today = _aim()
+    if not day:
+        return
+    picks = [(n, t("Hide until {n} days before", n=n)) for n in E.LATERS if n and n < k] + [(0, t("Not this test"))]
+
+    def took(i):
+        st = _st()
+        st["later"] = {"day": day, "until": picks[i][0]}
+        _save(st)
+        if app.cfg().get("due_tab") == "test":
+            c = app.cfg()
+            c["due_tab"] = "today"
+            app.save_cfg(c)
+        _redraw()
+    sheets.ask_item(t("Hide the Test tab"), t("It comes back by itself. A new exam date brings it back too."), [x[1] for x in picks], took, yes=t("Hide"))
+
+
 def on_message(cmd, parts):
-    """The board's exam commands (duecrew:aim…)."""
+    """The board's Test commands (duecrew:aim…)."""
     st = _st()
     b = st["basket"]
     arg = parts[2:] if len(parts) > 2 else []
-    if cmd == "aimopen":
-        return open_window()
     if cmd == "aimstudy":
         return study()
+    if cmd == "aimlater":
+        return later()
     if cmd == "aimadd" and arg and arg[0] in ("deck", "tag", "out"):
         return add(arg[0])
-    if cmd == "aimuse" and arg:
-        return use(arg[0])
     if cmd == "aimset" and len(arg) == 2:
         key, val = arg
         if key == "target" and val.isdigit() and E.TARGET_MIN <= int(val) <= E.TARGET_MAX:
@@ -405,8 +347,6 @@ def on_message(cmd, parts):
             st["ceiling"] = int(val)
         elif key == "since" and val in ("0", "1"):
             b["since"] = val == "1"
-        elif key == "share" and val in ("0", "1"):
-            st["share"] = val == "1"
         else:
             return None
         _save(st)
@@ -447,7 +387,7 @@ def mark(card, on=True):
 
 
 def reviewer_menu(reviewer, menu):
-    """The review screen's More menu and a right-click: On my exam, with an exam ahead."""
+    """The review screen's More menu and a right-click: On my exam, with a test near enough for its tab."""
     try:
         card = getattr(reviewer, "card", None)
         if card is None or not _aim()[0]:

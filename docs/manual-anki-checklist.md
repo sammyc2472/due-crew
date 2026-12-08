@@ -1091,13 +1091,13 @@ Two Ankis, two accounts in each other's crew, sharing a deck. The Worker deploye
 - [ ] Review, usual and Quiet: card on a sheet, and words on the picture; Vary the card's width changes where the lines break card to card, never between a question and its answer.
 - [ ] A moving scene moves after a card and rests a few seconds later; with Reduce motion it never moves. Night mode has the night picture.
 
-## 3.11.5: The exam target, a look each session
-- [ ] Settings › You: an exam date two weeks out, FSRS on. Today gains Your exam's line; Open shows the mix, the dial, What's on it.
-- [ ] Add a deck…, Add a topic…, Leave a topic out…: each is in the list with its count, and × takes it off.
-- [ ] The dial to 96%: more to bring forward. Every card: more again. A light last day: nothing the day before.
-- [ ] Study N ahead: one deck, Due Crew › Exam. Answer a card: it's back in its own deck, due after the exam. Leave one: it's back as it was next morning.
-- [ ] While reviewing, right-click: Due Crew: on my exam; again: not on my exam. The window counts the mark.
-- [ ] Two accounts, mutual friends, both with an exam date: Share on one; after both sync, the other's window has "<name>'s exam" with Use it.
+## 3.11.5: The Test tab, a look each session
+- [ ] Settings › You: an exam date two weeks out, FSRS on. The You box gains a tab, "Test · 14d": the day, the bar, "N you'd forget by then", the target, On it.
+- [ ] An exam date two months out: no tab. Later › Hide until 7 days before: the tab goes, and is back at 7 days. Not this test: gone till the date changes.
+- [ ] + Deck, + Topic, Leave out: each is a row with its count, and × takes it off.
+- [ ] The dial to 96%: more to forget. Every card: more again. Early cards a day: Any. Day before off.
+- [ ] Study N: one deck, Due Crew › Test, the overdue and today's early ones. Answer a card: it's back in its own deck, due after the test.
+- [ ] While reviewing, right-click: Due Crew: on my exam; again: not on my exam. The tab counts the mark.
 - [ ] Look › A new look each session: Width, Placement, Alignment, Text size. Start a review three times: three looks, each steady from card to card.
 - [ ] Cheer a crewmate whose accent isn't yours: their Pip is in their colour.
 

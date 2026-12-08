@@ -322,8 +322,14 @@ def _you(c, due, plans):
            "party_on": "party" not in hidden and gamenight_flow.shown()}  # 3.9.5: You › Pip Party, unless hidden in Settings
     if you["folded"]:
         return you
+    try:
+        from .. import examday_flow
+        you["test"] = examday_flow.tab() if mw.col else None  # 3.11.5: a test within thirty days has its tab
+    except Exception:
+        oops()
+        you["test"] = None
     keys = ((["today", "upcoming", "later"] if due else []) + [k for k, _l in board.YOU_MORE if k not in hidden]
-            + ([board.PARTY_TAB[0]] if you["party_on"] else []))
+            + (["test"] if you["test"] else []) + ([board.PARTY_TAB[0]] if you["party_on"] else []))
     shown = you["tab"] if you["tab"] in keys else (keys[0] if keys else None)
     if shown:
         errs.used(shown if shown in ("plans", "insights", "party") else "due")  # 3.9.9: the tab on screen, once a day

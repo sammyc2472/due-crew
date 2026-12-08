@@ -128,19 +128,6 @@ def clean_accent(name):
     return name if isinstance(name, str) and name in ACCENTS else ""
 
 
-EXAM_SET_TAGS, EXAM_SET_DECKS, EXAM_SET_TAG, EXAM_SET_DECK = 20, 10, 120, 80
-
-
-def clean_exam_set(v):
-    """3.11.5: what's on a crewmate's exam, as they chose to share it: topics (the deck's own tag names) and deck
-    names, never a card or its text. {tags, decks}, or None. The Worker holds to the same limits (validate.ts)."""
-    if not isinstance(v, dict):
-        return None
-    one = lambda xs, cap, n: [" ".join(str(x).split())[:n] for x in (xs if isinstance(xs, list) else []) if isinstance(x, str) and x.strip()][:cap]  # noqa: E731
-    out = {"tags": one(v.get("tags"), EXAM_SET_TAGS, EXAM_SET_TAG), "decks": one(v.get("decks"), EXAM_SET_DECKS, EXAM_SET_DECK)}
-    return out if out["tags"] or out["decks"] else None
-
-
 def clean_look(v):
     """3.8.2: a crewmate's look from GET /board (what their Pip has on): only
     things the closet knows, as it would wear them (closet.clean); names,

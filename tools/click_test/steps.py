@@ -1969,8 +1969,9 @@ class Run:
         mw, probe = self.mw, self.probe
         yield from self.to_base()
         probe.step = "exam: none ahead"
-        line = yield self.js("!!document.querySelector('#due-crew .du-exam')")
-        self.check("exam: with no exam date there's no line", line is False, str(line))
+        TAB = "!!document.querySelector('#due-crew .du-tabs a[onclick*=\"duetab:test\"]')"
+        line = yield self.js(TAB)
+        self.check("test: with no exam date there's no tab", line is False, str(line))
         col, keep = mw.col, {}
 
         def setup():
@@ -2000,36 +2001,37 @@ class Run:
         yield self.r.do(setup)
         yield from self.wait_board()
         yield self.r.pause(500)
-        probe.step = "exam: the line"
+        probe.step = "test: the tab"
         w = examday_flow.work(True)
         v = (w or {}).get("view") or {}
-        self.check("exam: an exam ahead with a deck on it: a forecast, the cards sorted by what happens to them",
-                   bool(v.get("n")) and 0 < v.get("now", 0) <= 100 and v.get("mix", {}).get("forward", 0) > 0 and v.get("ahead") is not None, str(v))
-        said = yield self.js("(function(){var e=document.querySelector('#due-crew .du-exam');return e?e.textContent:null;})()")
-        self.check("exam: Today has its line", bool(said) and "%" in said, str(said))
-        self.shot("80-exam-line")
-        probe.step = "exam: the window"
-        yield self.js("(function(){var a=[].slice.call(document.querySelectorAll('#due-crew .du-exam a'));a[a.length-1].click();})()")
+        self.check("test: a test ten days off with a deck on it: a forecast, and cards I'd forget by then",
+                   bool(v.get("n")) and 0 < v.get("now", 0) <= 100 and v.get("forget", 0) > 0 and v.get("label"), str(v))
+        self.check("test: its tab is in the You box, named as a countdown", (yield self.js(TAB)) is True)
+        yield self.js("document.querySelector('#due-crew .du-tabs a[onclick*=\"duetab:test\"]').click()")
         yield self.r.pause(700)
-        up = yield self.js("!!document.getElementById('dc-exam')")
-        self.check("exam: Open shows its window", up is True)
-        self.shot("81-exam-window")
-        before = (examday_flow.work() or {}).get("view", {}).get("picked")
-        yield self.js("(function(){var d=document.querySelector('#dc-exam .ex-dial');d.value=96;d.dispatchEvent(new Event('change'));})()")
+        up = yield self.js("(function(){var e=document.querySelector('#due-crew .tx');return e?e.textContent:null;})()")
+        self.check("test: the tab shows the day, the bar, the target and what's on it", bool(up) and "%" in up and "Course" in up, str(up)[:200])
+        self.shot("81-test-tab")
+        before = v.get("forget")
+        yield self.js("(function(){var d=document.querySelector('#due-crew .tx-dial');d.value=96;d.dispatchEvent(new Event('change'));})()")
         yield self.r.pause(900)
         after = (examday_flow.work() or {}).get("view", {})
-        self.check("exam: a higher target brings more forward, and the window is drawn again",
-                   after.get("target") == 96 and (after.get("picked") or 0) >= (before or 0) and (yield self.js("!!document.getElementById('dc-exam')")) is True,
-                   str((before, after.get("picked"), after.get("target"))))
-        self.shot("82-exam-window-96")
-        yield self.js("(function(){var b=[].slice.call(document.querySelectorAll('#dc-exam .ex-seg button')).filter(function(x){return x.getAttribute('aria-pressed')==='false';})[0];b.click();})()")
+        self.check("test: a higher target means more I'd forget, and the tab is drawn again",
+                   after.get("target") == 96 and (after.get("forget") or 0) >= (before or 0) and (yield self.js("!!document.querySelector('#due-crew .tx')")) is True,
+                   str((before, after.get("forget"), after.get("target"))))
+        self.shot("82-test-tab-96")
+        yield self.js("(function(){var b=[].slice.call(document.querySelectorAll('#due-crew .tx-seg a')).filter(function(x){return x.getAttribute('aria-pressed')==='false';})[0];b.click();})()")
         yield self.r.pause(900)
-        self.check("exam: Every card is a choice", examday_flow._st()["every"] is True)
-        yield self.js("(function(){var d=document.querySelector('#dc-exam .ex-btn.main:last-of-type');var all=document.querySelectorAll('#dc-exam .ex-foot .ex-btn.main');all[all.length-1].click();})()")
-        yield self.r.pause(400)
+        self.check("test: Every card is a choice", examday_flow._st()["every"] is True)
+        st = examday_flow._st()
+        st["later"] = {"day": app.cfg().get("exam_date"), "until": 7}
+        yield self.r.do(lambda: examday_flow._save(st))
+        self.check("test: Later hides the tab till closer to the day", examday_flow.tab() is None)
+        st["later"] = None
+        yield self.r.do(lambda: examday_flow._save(st))
         probe.step = "exam: Study"
         w = examday_flow.work(True)
-        today_cids = list((w or {}).get("plan", [[]])[0]) if w and w.get("plan") else []
+        today_cids = (list(w["late"]) + list(w["plan"][0] if w["plan"] else [])) if w else []
         if not today_cids:  # as late as fits: with ten days to go, today's part can be empty; a day off the exam, it isn't
             def near():
                 c = app.cfg()
@@ -2038,11 +2040,11 @@ class Run:
                 examday_flow._kept["key"] = None
             yield self.r.do(near)
             w = examday_flow.work(True)
-            today_cids = list(w["plan"][0])
-        self.check("exam: there are cards to bring forward today (the day before, at the latest)", len(today_cids) > 0, str(len(today_cids)))
+            today_cids = list(w["late"]) + list(w["plan"][0])
+        self.check("test: there are cards to study today (the day before, at the latest)", len(today_cids) > 0, str(len(today_cids)))
         yield self.r.do(examday_flow.study)
         yield self.r.until(lambda: mw.state == "overview", 10, "the exam's deck")
-        fid = col.decks.id_for_name("Due Crew::Exam")
+        fid = col.decks.id_for_name("Due Crew::Test")
         inside = col.db.list("SELECT id FROM cards WHERE did = ?", fid) if fid else []
         self.check("exam: Study builds one filtered deck of today's cards, rescheduled by my answers",
                    bool(fid) and col.decks.is_filtered(fid) and set(inside) == set(today_cids) and bool(col.decks.get(fid)["resched"]),

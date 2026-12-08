@@ -642,19 +642,95 @@ def _due_reviews(r):
             f'<span class="end"><span class="n">{_due_count(r, _later("{n} due"))}</span></span>{bar}</div>')
 
 
-def _due_exam(x):
-    """3.11.5: my exam's line on Today (examday.line_view): what I'd know on the day, today's part, Study
-    and its window. Every word is ours or a number."""
-    from .. import examday as _E
-    _views.seen("exam", x)
+TEST_CSS = """
+    #due-crew .tx { display: grid; gap: 9px; text-align: left; }
+    #due-crew .tx-r { display: flex; align-items: center; justify-content: space-between; gap: 6px 12px; flex-wrap: wrap; }
+    #due-crew .tx-r b.w { font-size: 15px; }
+    #due-crew .tx .mu { color: var(--dc-muted); }
+    #due-crew .tx-bar { display: flex; height: 9px; border-radius: 99px; overflow: hidden; gap: 2px; background: var(--dc-well); }
+    #due-crew .tx-bar i { display: block; min-width: 2px; }
+    #due-crew .tx-bar .f { background: var(--dc-accent); } #due-crew .tx-bar .g { background: #c0392b; } #due-crew .tx-bar .n { background: var(--dc-muted); opacity: .45; }
+    #due-crew .tx-h { font-size: 11px; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; color: var(--dc-muted); margin-top: 3px; }
+    #due-crew .tx-box { border: 1px solid var(--dc-line); border-radius: 9px; }
+    #due-crew .tx-box .tx-r { padding: 7px 11px; }
+    #due-crew .tx-box .tx-r + .tx-r { border-top: 1px solid var(--dc-line); }
+    #due-crew .tx-seg { display: inline-flex; }
+    #due-crew .tx-seg a { font-size: 11.5px; font-weight: 700; border: 1px solid var(--dc-line); color: var(--dc-muted); padding: 2px 10px; text-decoration: none; }
+    #due-crew .tx-seg a:first-child { border-radius: 99px 0 0 99px; } #due-crew .tx-seg a:last-child { border-radius: 0 99px 99px 0; }
+    #due-crew .tx-seg a + a { border-left: none; }
+    #due-crew .tx-seg a.on { background: var(--dc-accent); border-color: var(--dc-accent); color: var(--dc-accent-ink); }
+    #due-crew .tx-sw { width: 30px; height: 17px; border-radius: 99px; background: var(--dc-line); display: inline-block; position: relative; flex: none; }
+    #due-crew .tx-sw::after { content: ""; position: absolute; left: 2px; top: 2px; width: 13px; height: 13px; border-radius: 50%; background: var(--dc-bg); }
+    #due-crew .tx-sw.on { background: var(--dc-accent); } #due-crew .tx-sw.on::after { left: 15px; }
+    #due-crew .tx-dial { width: 150px; accent-color: var(--dc-accent); margin: 0; vertical-align: middle; }
+    #due-crew .tx-bt { border: 1px solid var(--dc-line); border-radius: 99px; padding: 3px 11px; font-weight: 700; font-size: 12px; color: var(--dc-ink); text-decoration: none; margin-right: 5px; }
+    #due-crew .tx-x { color: var(--dc-muted); text-decoration: none; font-size: 15px; padding: 0 4px; }
+    #due-crew .tx a:focus-visible { outline: 2px solid var(--dc-ink); outline-offset: 2px; }
+"""
+
+
+def _test_html(x):
+    """3.11.5: the Test tab (examday.tab_view): what I'd know on the day, the cards I'd forget by then with their
+    Study, the target, and what's on it. A label and its control; the one sentence is the line under the bar.
+    Deck and topic names are the collection's: escaped here."""
+    _views.seen("test", x)
     if not x:
         return ""
     e = _html.escape
-    todo = _E.parts(x) if x.get("fsrs") and not x.get("empty") else []
-    more = f'<small> &middot; {e(", ".join(todo))}</small>' if todo else ""
-    go = (f'<a href="#" class="du-go" onclick="{_pycmd("aimstudy")}">{e(_t("Study {n} ahead", n=x["ahead"]))}</a>' if x.get("ahead") else "")
-    return (f'<div class="du-line du-exam"><span><b>{e(_t("Your exam"))}</b> {e(_E.said(x))}{more}</span>'
-            f'<span class="acts">{go}<a href="#" onclick="{_pycmd("aimopen")}">{e(_t("Open"))}</a></span></div>')
+    head = (f'<div class="tx-r"><b class="w">{e(str(x.get("when") or ""))}</b><span class="mu">'
+            + (_t("{n} cards · target {p}%", n=f'{int(x["n"]):,}', p=int(x["target"])) if x.get("n") else "") + '</span>'
+            f'<a href="#" onclick="{_pycmd("aimlater")}">{_t("Later")}</a></div>')
+    body = ""
+    if not x.get("fsrs"):
+        body = f'<div class="mu">{_t("Needs FSRS on, in Anki’s deck options.")}</div>'
+    elif x.get("empty"):
+        body = f'<div class="mu">{_t("Nothing on it yet.")}</div>'
+    else:
+        fine, forget, new = int(x["fine"]), int(x["forget"]), int(x["new"])
+        bar = "".join(f'<i class="{k}" style="flex:{n}"></i>' for k, n in (("f", fine), ("g", forget), ("n", new)) if n)
+        if x.get("there"):
+            said = f'<b>{int(x["now"])}%</b> {_t("on the day")} <span class="mu">&middot; {_t("on track")}</span>'
+        else:
+            more = [_t("{n} you’d forget by then", n=f"{forget:,}")] if forget else []
+            if x.get("unfit"):
+                more.append(_t("{a} of {b} fit", a=f'{int(x["fit"]):,}', b=f'{int(x["fit"]) + int(x["unfit"]):,}'))
+            if forget and not x.get("study") and x.get("first"):
+                more.append(_t("starts in {n} days", n=int(x["first"])))  # as late as fits: nothing to study yet
+            if new:
+                more.append(_t("{n} not started, {m} a day", n=f"{new:,}", m=int(x["new_per_day"])) if x.get("new_per_day")
+                            else _t("{n} not started", n=f"{new:,}"))
+            said = (f'<b>{int(x["now"])}%</b> {_t("now")} &rarr; <b>{int(x["reach"])}%</b>'
+                    + (f' <span class="mu">&middot; {" &middot; ".join(more)}</span>' if more else ""))
+        go = (f'<a href="#" class="du-go" onclick="{_pycmd("aimstudy")}">{_t("Study {n}", n=f"""{int(x["study"]):,}""")}</a>' if x.get("study") else "")
+        body = f'<div class="tx-bar" aria-hidden="true">{bar}</div><div class="tx-r"><span>{said}</span>{go}</div>'
+
+        def seg(key, at, items):
+            return '<span class="tx-seg" role="group">' + "".join(
+                f'<a href="#" class="{"on" if v == at else ""}" aria-pressed="{"true" if v == at else "false"}" onclick="{_pycmd(f"aimset:{key}:{v}")}">{lb}</a>'
+                for v, lb in items) + '</span>'
+        from .. import examday as _E
+        dial = ('<input class="tx-dial" type="range" min="%d" max="%d" value="%d" aria-label="%s" '
+                'oninput="this.nextElementSibling.textContent=this.value+\'%%\'" '
+                'onchange="if(typeof pycmd!==\'undefined\'){pycmd(\'duecrew:aimset:target:\'+this.value+\'|\'+window.dcBK);}"> <b>%d%%</b>'
+                % (_E.TARGET_MIN, _E.TARGET_MAX, int(x["target"]), e(_t("Know on the day"), quote=True), int(x["target"])))
+        eve = (f'<a href="#" role="switch" aria-checked="{"true" if x["eve"] else "false"}" aria-label="{_t("Day before off")}" '
+               f'class="tx-sw{" on" if x["eve"] else ""}" onclick="{_pycmd("aimset:eve:" + ("0" if x["eve"] else "1"))}"></a>')
+        body += (f'<div class="tx-h">{_t("Target")}</div><div class="tx-box">'
+                 f'<div class="tx-r"><span>{_t("Know on the day")}</span><span>{dial}</span></div>'
+                 f'<div class="tx-r"><span>{_t("Count")}</span>{seg("every", "1" if x["every"] else "0", (("0", _t("Average")), ("1", _t("Every card"))))}</div>'
+                 f'<div class="tx-r"><span>{_t("Early cards a day")}</span>'
+                 f'{seg("ceiling", str(int(x["ceiling"])), [(str(c), f"{c:,}" if c else _t("Any")) for c in _E.CEILINGS])}</div>'
+                 f'<div class="tx-r"><span>{_t("Day before off")}</span>{eve}</div></div>')
+    rows = ""
+    for r in x.get("rows") or []:
+        n = f'<span class="mu">{int(r["n"]):,}</span> ' if r.get("n") is not None else ""
+        kind = f' <span class="mu">&middot; {e(str(r["kind"]))}</span>' if r.get("kind") else ""
+        rows += (f'<div class="tx-r"><span>{e(str(r.get("title") or "?"))}{kind}</span><span>{n}'
+                 f'<a href="#" class="tx-x" title="{_t("Take it off")}" aria-label="{_t("Take it off")}" onclick="{_pycmd(str(r.get("cmd") or ""))}">&times;</a></span></div>')
+    adds = "".join(f'<a href="#" class="tx-bt" onclick="{_pycmd("aimadd:" + k)}">{lb}</a>'
+                   for k, lb in (("deck", _t("+ Deck")), ("tag", _t("+ Topic")), ("out", _t("Leave out"))))
+    on_it = (f'<div class="tx-h">{_t("On it")}</div><div class="tx-box">{rows}<div class="tx-r"><span>{adds}</span></div></div>' if x.get("fsrs") else "")
+    return f'<style>{TEST_CSS}</style><div class="tx">{head}{body}{on_it}</div>'
 
 
 def _due_misses(m):
@@ -942,7 +1018,6 @@ def _due_html(v, more=(), more_tab=None, more_body="", folded=None, magic=False)
                      f'onclick="{_pycmd("room15")}">{_t("Start")}</a>'
                      f'<a href="#" class="x" title="{_t("Not today")}" onclick="{_pycmd("duex:fifteen")}">&times;</a></span></div>')
         body += _due_behind(v)
-        body += _due_exam(v.get("exam"))
         for r in v["rows"]:
             if r["kind"] == "reviews":
                 if r.get("whole") is not None:

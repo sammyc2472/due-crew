@@ -2254,9 +2254,8 @@ def test_exam_target_v3115():
     """3.11.5 The exam target: the basket's settings are held to their limits; a forecast sorts the cards by what
     happens to them, counts unseen as unknown, and brings forward only what Anki won't show before the day; the
     plan packs backwards (the fragile nearest the day) under the ceiling; Every card brings more than On average;
-    a shared set is topics and deck names, to its limits; the cheer window's Pip wears their colour."""
+    the tab is there only near the day; the cheer window's Pip wears their colour."""
     from due_crew import examday as E, board
-    from due_crew.backend.shapes import clean_exam_set
     st = E.clean({"target": 200, "ceiling": 7, "basket": {"decks": [1, "2", "x"], "tags": ["A::B", 5], "marks": ["g"] * 3000, "since": False}})
     assert st["target"] == E.TARGET_MAX and st["ceiling"] == E.CEILING and st["basket"]["decks"] == [1, 2] and st["basket"]["tags"] == ["A::B"]
     assert len(st["basket"]["marks"]) == E.MARKS_MAX and st["basket"]["since"] is False and E.clean(None)["target"] == E.TARGET
@@ -2289,18 +2288,20 @@ def test_exam_target_v3115():
     assert max(len(d) for d in tight["plan"]) <= tight["cap"] == 25 and tight["unplaced"] > 0
     free = E.forecast(many, k, E.clean({"target": 97, "every": True, "ceiling": 0}), secs=12.0)
     assert free["unplaced"] == 0 and free["picked"] > tight["picked"] and E.clean({"ceiling": 15})["ceiling"] == E.CEILING
-    # the line: said, and its shape
-    v = E.line_view(f, st, "2026-12-18", k)
+    # the tab: there within thirty days, not when Later hid it; its view fits its shape; three groups
+    assert E.shown(st, "2026-12-18", 30) and not E.shown(st, "2026-12-18", 31) and not E.shown(st, "", 5) and not E.shown(st, "2026-12-18", 0)
+    hid = dict(st, later={"day": "2026-12-18", "until": 7})
+    assert not E.shown(hid, "2026-12-18", 10) and E.shown(hid, "2026-12-18", 7) and E.shown(hid, "2027-01-20", 10)
+    assert not E.shown(dict(st, later={"day": "2026-12-18", "until": 0}), "2026-12-18", 3)
     from due_crew import views
-    assert not views.exam_wrong(v) and v["now"] <= v["reach"] <= 100 and "%" in E.said(v)
-    assert E.line_view(None, st, "", 0) == {} and "FSRS" in E.said(E.line_view(None, st, "2026-12-18", k, fsrs=False))
+    v = E.tab_view(f, st, "2026-12-18", k, "Fri 18 Dec", True, [{"title": "Course", "kind": "deck", "n": 240, "cmd": "aimdrop:deck:0"}])
+    assert not views.test_wrong(v) and v["fine"] + v["forget"] + v["new"] == f["n"] and v["study"] == len(f["late"]) + len(f["plan"][0])
+    assert v["forget"] == m["forward"] + m["overdue"] and v["now"] <= v["reach"] <= 100 and v["label"]
+    html = board._test_html(v)
+    assert "aimstudy" in html and "aimset:target:" in html and "aimadd:deck" in html and "aimlater" in html and "Course" in html
+    assert "aimstudy" not in board._test_html(E.tab_view(None, st, "2026-12-18", k, "Fri 18 Dec", False)) and board._test_html(None) == ""
     assert E.lean([{"said": 90, "got": 86, "n": 100}, {"said": 91, "got": 89, "n": 50}, {"said": 99, "got": 10, "n": 3}]) == 3.0
     assert E.tag_match("Cardio::Murmurs leech", ["cardio"]) and not E.tag_match("Cardiology", ["cardio"])
-    w = E.window_view(dict(v, name="Your exam"), [{"title": "Course", "sub": "Deck", "n": "240", "cmd": "aimdrop:deck:0", "tip": "x"}], "Fri 18 Dec")
-    assert w["mix"][0]["k"] == "ontrack" and "__VIEW__" not in E.window_js(w) and "aimset:target:" in E.window_js(w)
-    # a shared set: names only, to the Worker's limits
-    assert clean_exam_set({"tags": ["A::B"] * 30, "decks": ["x" * 200], "cards": ["g"]}) == {"tags": ["A::B"] * 20, "decks": ["x" * 80]}
-    assert clean_exam_set({"tags": [], "decks": []}) is None and clean_exam_set("x") is None
     # the cheer window: their Pip in their colour
     js = board.cheer_overlay_js({"uid": "u", "name": "Lina", "emojis": ["x"], "pip": "<svg></svg>", "accent": "rose", "pen": "#2e7d32"})
     assert '"a": ["' + board.accent_pair("rose")[0] in js and "--sv-a" in js

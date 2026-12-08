@@ -197,17 +197,17 @@ def dance_wrong(view):
     return out
 
 
-# 3.11.5: my exam's line on Today and its window (examday.line_view)
-EXAM = {"day": str, "in": int, "name": str, "fsrs": bool, "empty": bool, "target": int, "every": bool, "eve": bool, "ceiling": int,
-        "n": int, "now": int, "reach": int, "mix": dict, "ahead": int, "ahead_min": int, "per_day": list, "picked": int, "unplaced": int,
-        "new_per_day": int, "new_days": int, "lean": (int, float), "record": list, "there": bool}
+# 3.11.5: the Test tab (examday.tab_view; board._test_html reads exactly these)
+TEST = {"day": str, "in": int, "label": str, "when": str, "fsrs": bool, "empty": bool, "target": int, "every": bool, "eve": bool, "ceiling": int,
+        "rows": list, "n": int, "now": int, "reach": int, "fine": int, "forget": int, "new": int, "new_per_day": int, "study": int,
+        "fit": int, "unfit": int, "first": int, "there": bool}
 
 
-def exam_wrong(view):
-    return wrong(view, EXAM)
+def test_wrong(view):
+    return wrong(view, TEST)
 
 
-CHECKS = {"exam": exam_wrong, "chip": chip_wrong, "plan": plan_wrong, "insights": insights_wrong, "dance": dance_wrong}
+CHECKS = {"test": test_wrong, "chip": chip_wrong, "plan": plan_wrong, "insights": insights_wrong, "dance": dance_wrong}
 
 SLIPS = []
 

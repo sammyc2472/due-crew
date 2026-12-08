@@ -29,7 +29,7 @@ from ..room_model import clean_room, is_fifteen, is_over
 from ..songs import clean as clean_song
 from .shapes import (
     AuthError, NOTE_MAX, REPORT_NOTE_MAX, TIP_MAX, TransportError, TIMEOUT, WEEK_WINDOW, _clean_day, _clean_decks, _clean_member,
-    _exam_value, _live_room, _week_days, away_range, clean_accent, clean_days, clean_doodle, clean_exam_set, clean_look, clean_emoji, clean_squad_name, clean_note, clean_offer, clean_authored, clean_plan, clean_sched, clean_recap, clean_cards, clean_notice,
+    _exam_value, _live_room, _week_days, away_range, clean_accent, clean_days, clean_doodle, clean_look, clean_emoji, clean_squad_name, clean_note, clean_offer, clean_authored, clean_plan, clean_sched, clean_recap, clean_cards, clean_notice,
     TRICKY_MAX, clean_tricky, day_doc, friend_code_from, invite_code_from, live_now, normalize_code,
     clean_team_view, clean_teams, clean_plan_invites,
 )
@@ -386,8 +386,6 @@ class ApiClient:
                 "paused": bool(week.get("paused")),
                 "last_updated": max(stamps),
                 "exam_date": str(week.get("examDate") or ""),
-                # 3.11.5: what's on their exam, when they share it (topics and deck names; mine is this computer's)
-                "exam_set": None if you else clean_exam_set(week.get("examSet")),
                 "days": days,
                 "decks": None if decks is None else _clean_decks((decks or {}).get(uid)),
                 # 2.10: studying now, and the cards they've flagged
@@ -574,10 +572,6 @@ class ApiClient:
         exam = _exam_value(cfg.get("exam_date"), labels[0]) if labels else None
         if exam:
             doc["examDate"] = exam
-            # 3.11.5: what's on it, when I share it with my crew (examday_flow.share: topics and deck names)
-            mine = clean_exam_set(self.session.get("exam_set"))
-            if mine:
-                doc["examSet"] = mine
         rng = away_range(cfg)
         if rng:
             doc["awayFrom"], doc["awayTo"] = rng[0].isoformat(), rng[1].isoformat()
