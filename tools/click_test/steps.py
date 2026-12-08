@@ -1711,7 +1711,7 @@ class Run:
         where the page sits; the Look button opens its window from the Decks bar, a click there is drawn at
         once; a card sits on a sheet (its width a share of it when it varies) or its words on the picture, in
         the usual review and the quiet one; a moving scene rests; off again, nothing is left."""
-        from due_crew import app, backdrop_flow, quiet_flow
+        from due_crew import app, backdrop, backdrop_flow, quiet_flow
         mw, probe = self.mw, self.probe
         yield from self.to_base()
         webs = lambda: (mw.toolbar.web, mw.web, mw.bottomWeb)  # noqa: E731
@@ -1864,22 +1864,36 @@ class Run:
         self.check("backdrop: a card is on a sheet in its own colour",
                    bool(sheet) and sheet[0] is True and sheet[1] not in ("rgba(0, 0, 0, 0)", "transparent"), str(sheet))
         self.shot("74-review-sheet")
-        yield self.r.do(lambda: put(vary=True))
-        seen = set()
-        for _i in range(3):
+        # a session's look: drawn as a review begins, the same for every card of it, another the next time
+        yield self.r.do(lambda: put(vary=["width", "place", "align", "size"]))
+        import random as _random
+        geo = "(function(){var q=document.getElementById('qa'),r=q.getBoundingClientRect(),c=getComputedStyle(q);return [Math.round(r.width),Math.round(r.left),Math.round(r.top),c.textAlign,c.zoom].join('|');})()"
+        looks, steady, pairs = set(), True, []
+        for n in range(4):
+            _random.seed(n * 7 + 1)
+            yield self.r.do(lambda: mw.moveToState("overview"))
+            yield self.r.until(lambda: mw.state == "overview", 10, "Overview")
+            yield self.r.do(lambda: mw.moveToState("review"))
+            yield self.r.until(lambda: mw.state == "review" and mw.reviewer.card is not None and self.anki_idle(), 15, "a card")
+            yield self.r.pause(500)
+            q = yield self.js(geo)
             yield self.r.do(lambda: mw.reviewer._showAnswer())
             yield self.r.pause(250)
-            a = yield self.js("document.getElementById('qa').getBoundingClientRect().width")
             yield self.r.do(lambda: mw.reviewer._answerCard(3))
             yield self.r.until(lambda: mw.state != "review" or (mw.reviewer.card is not None and self.anki_idle()), 10, "the next card")
-            yield self.r.pause(300)
-            if mw.state != "review":
+            yield self.r.pause(400)
+            if mw.state != "review" or q is None:
                 break
-            q = yield self.js("document.getElementById('qa').getBoundingClientRect().width")
-            seen.add(round(q))
-            seen.add(round(a))
-        self.check("backdrop: with Vary on, a new card's sheet is another width", len(seen) >= 2, str(sorted(seen)))
-        yield self.r.do(lambda: put(vary=False, card="plain"))
+            q2 = yield self.js(geo)
+            if q2 is None:
+                break
+            steady = steady and q is not None and q.split("|")[0] == q2.split("|")[0] and q.split("|")[1] == q2.split("|")[1] and q.split("|")[3:] == q2.split("|")[3:]
+            looks.add(q)
+            pairs.append((q, q2))
+        self.check("backdrop: with Vary on, a session keeps one look from card to card", steady, str(pairs))
+        self.check("backdrop: and another session draws another", len(looks) >= 2, str(sorted(looks)))
+        self.shot("74b-review-session-look")
+        yield self.r.do(lambda: (put(vary=[], card="plain"), backdrop_flow.new_session(), mw.web.eval(backdrop.session_js({}))))
         yield self.r.pause(400)
         plain = yield self.js("[document.documentElement.classList.contains('dc-bg-plain'), getComputedStyle(document.getElementById('qa')).textShadow !== 'none']")
         self.check("backdrop: or its words straight on the picture, with a halo", plain == [True, True], str(plain))

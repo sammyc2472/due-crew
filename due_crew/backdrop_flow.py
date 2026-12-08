@@ -16,7 +16,7 @@ class _Run:
     played = 0  # a moving scene's clock: ms played before `since`
     since = None
     until = None
-    wide = 0  # the sheet's width for the card up now (0: as it comes)
+    look = {}  # this session's look (backdrop.draw_look), drawn as a review begins
     scene = None  # what's drawn now (Follow the day moves on with the clock)
     watch = None
     placing = False
@@ -82,7 +82,7 @@ def _clock():
 
 
 def _view(cfg, kind):
-    return backdrop.view(cfg, _night(), kind, _photo_url(cfg), _Run.wide, _hour())
+    return backdrop.view(cfg, _night(), kind, _photo_url(cfg), _Run.look, _hour())
 
 
 def _kind(context):
@@ -268,6 +268,19 @@ def _hear():
         w.installEventFilter(_Run.watch)
 
 
+def new_session():
+    """A review begins: its look is drawn once, from the kinds picked."""
+    cfg = app.cfg()
+    _Run.look = backdrop.draw_look(backdrop.vary(cfg), random.choice) if backdrop.picked(cfg) else {}
+
+
+def on_state_will(new=None, old=None, *_a):
+    """Before a review's page is built (state_will_change): its look is drawn, so its first card wears it. (Drawn
+    after, as state_did_change comes, the first card of a session wore the session before's.)"""
+    if new == "review" and old != "review":
+        new_session()
+
+
 def on_state(*_a):
     from aqt.qt import QTimer
     QTimer.singleShot(0, lambda: (place(), live()))
@@ -275,9 +288,8 @@ def on_state(*_a):
 
 def on_question(*_a):
     cfg = app.cfg()
-    if backdrop.picked(cfg) and backdrop.vary(cfg):
-        _Run.wide = backdrop.next_width(_Run.wide, random.choice)
-        mw.web.eval(backdrop.wide_js(_Run.wide))
+    if backdrop.picked(cfg):
+        mw.web.eval(backdrop.session_js(_Run.look))  # this session's, as drawn when it began (the same call, card after card)
     _hush()
     live()
 
@@ -317,7 +329,7 @@ def look_ok(parts):
     what, val = parts[2], parts[3] if len(parts) > 3 else ""
     from . import board
     return ((what == "bg" and (val in ("none", "day") or val in backdrop.PICKS)) or (what == "card" and val in backdrop.CARD)
-            or (what in ("vary", "photo", "quiet") and val in ("0", "1")) or (what == "dim" and val.isdigit() and int(val) <= backdrop.DIM_MAX)
+            or (what in ("photo", "quiet") and val in ("0", "1")) or (what == "varyk" and val in backdrop.VARY) or (what == "dim" and val.isdigit() and int(val) <= backdrop.DIM_MAX)
             or (what in ("use", "drop") and backdrop._photo_ok_name(val)) or (what == "text" and val in backdrop.TEXT)
             or (what == "font" and val in backdrop.FONTS) or (what in _SETTINGS and val in _SETTINGS[what]) or (what == "accent" and val in board.ACCENTS))
 
@@ -408,9 +420,9 @@ def on_look(parts):
     elif what == "font":
         c["card_font"] = val
     else:
-        c["backdrop_vary"] = val == "1"
-        if val == "0":
-            _Run.wide = 0
+        kinds = backdrop.vary(c)
+        c["backdrop_vary"] = [k for k in backdrop.VARY if (k in kinds) != (k == val)]
+        new_session()
     app.save_cfg(c)
     apply()
     if again:

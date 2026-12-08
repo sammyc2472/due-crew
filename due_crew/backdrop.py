@@ -241,9 +241,10 @@ def text_look(cfg):
 
 
 def text_js(scale, font=""):
-    """Card text on the review screen: a step smaller or larger (everything on the card with it), and in another
-    face (the card's own where a part of it names one: a formula's, an icon's)."""
-    css = ("#qa{zoom:%s;}" % float(scale) if scale != 1 else "") + ("#qa{font-family:%s !important;}" % font if font else "")
+    """Card text on the review screen: a step smaller or larger (everything on the card with it; a session's own
+    size, when it varies, multiplies it), and in another face (the card's own where a part of it names one)."""
+    css = ((":root{--dc-text-z:%s;}#qa{zoom:calc(var(--dc-text-z, 1) * var(--dc-bg-fs, 1));}" % float(scale)) if scale != 1 else "") + (
+        "#qa{font-family:%s !important;}" % font if font else "")
     return ("(function(c){var e=document.getElementById('dc-text');if(e){e.remove();}if(!c){return;}"
             "e=document.createElement('style');e.id='dc-text';e.textContent=c;document.head.appendChild(e);})(%s);" % _json.dumps(css))
 
@@ -260,25 +261,45 @@ def ground(what, night, photo_url=""):
     return SCENES[what][2 if night else 1]
 
 
-# a card's widths when they vary, in hundredths of the widest it goes as it is (a sheet's own width, which follows the
-# window; on the picture, the page's): never wider than that, and the lines break somewhere new each card
+# 3.12.0: a session's look. With Vary on, one combination is drawn as a review begins and kept till it's left
+# (nothing shifts between a question and its answer, or card to card), from the kinds picked: the card's width (in
+# hundredths of the widest it goes as it is: never wider), where it sits, how its lines are set, and its text's size.
+# So nobody learns a card by where its words fall; a one-line card, which no width re-wraps, still moves.
+VARY = ("width", "place", "align", "size")
 WIDTHS = (76, 82, 88, 94, 100)
+PLACES_H = ("", "left", "right")  # "" as it is (centred)
+PLACES_V = ("", "", "upper", "middle")
+ALIGNS = ("", "", "left")  # as the card has it, or from the left (the easy one to read; never the right)
+SIZES = (0.95, 1.0, 1.08)
 
 
 def vary(cfg):
-    return bool(cfg.get("backdrop_vary"))
+    """The kinds that vary: a list of VARY's (3.11.4's switch, on, was the width alone)."""
+    got = cfg.get("backdrop_vary")
+    if got is True:
+        return ["width"]
+    return [k for k in VARY if isinstance(got, list) and k in got]
 
 
-def next_width(last, pick):
-    """A sheet's width for a new card: any of WIDTHS but the last one. pick: random.choice."""
-    return pick([w for w in WIDTHS if w != last])
+def draw_look(kinds, pick):
+    """One session's look from the kinds picked ({} with none). pick: random.choice."""
+    out = {}
+    if "width" in kinds:
+        out["w"] = pick(WIDTHS) / 100.0
+    if "place" in kinds:
+        out["h"], out["v"] = pick(PLACES_H), pick(PLACES_V)
+    if "align" in kinds:
+        out["a"] = pick(ALIGNS)
+    if "size" in kinds:
+        out["z"] = pick(SIZES)
+    return out
 
 
-def wide_js(share):
-    return "if(window.dcBackdrop){dcBackdrop.wide(%.2f);}" % (int(share) / 100.0)
+def session_js(look):
+    return "if(window.dcBackdrop){dcBackdrop.look(%s);}" % _json.dumps(look or {})
 
 
-def view(cfg, night, kind, photo_url="", wide=0, hour=12):
+def view(cfg, night, kind, photo_url="", look=None, hour=12):
     """What a page is told to draw, or None (no background). kind: "deck" (Decks), "over" (Overview),
     "card" (the review screen), "bar" (the top bar, a bottom bar)."""
     what, card, veil = chosen(cfg, hour)
@@ -291,7 +312,7 @@ def view(cfg, night, kind, photo_url="", wide=0, hour=12):
     moves = sorted(set(x["move"] for x in layers))
     return {"bg": ground(what, night, photo_url), "layers": layers, "keys": " ".join(_MOVES[m] for m in moves),
             "night": bool(night), "card": card, "dim": veil / 100.0, "kind": kind,
-            "wide": int(wide) / 100.0 if kind == "card" else 0}
+            "look": dict(look or {}) if kind == "card" else {}}
 
 
 # The page's side. dcBackdrop.set(view, box, played, live): draws (or, view null, clears); at(box) moves the
@@ -395,7 +416,17 @@ JS = r"""
   window.dcBackdrop = {
     at: place, go: go, bitmap: bitmap,
     hush: function () { hush(); watch(); setTimeout(hush, 350); },
-    wide: function (share) { document.documentElement.style.setProperty('--dc-bg-w', share); },
+    // a session's look (backdrop.draw_look): the card's width, where it sits, how its lines are set, its text's size
+    look: function (L) {
+      var r = document.documentElement.style, H = { left: ['5vw', 'auto'], right: ['auto', '5vw'] }, V = { upper: '11vh', middle: '24vh' };
+      L = L || {};
+      function put(name, val) { if (val) { r.setProperty(name, val); } else { r.removeProperty(name); } }
+      put('--dc-bg-w', L.w ? String(L.w) : '');
+      put('--dc-bg-ml', H[L.h] ? H[L.h][0] : ''); put('--dc-bg-mr', H[L.h] ? H[L.h][1] : '');
+      put('--dc-bg-mt', V[L.v] || '');
+      put('--dc-bg-ta', L.a === 'left' ? 'left' : '');
+      put('--dc-bg-fs', L.z && L.z !== 1 ? String(L.z) : '');
+    },
     set: function (V, box, played, live) {
       drop();
       if (!V || !document.body) { return; }
@@ -428,9 +459,10 @@ JS = r"""
           'html.dc-bg-on body:not(.dc-quiet) #outer button:focus-visible{outline:2px solid ' + ink + ' !important;outline-offset:2px;}';
       } else if (V.kind === 'card') {
         css += 'html.dc-bg-on #dc-quiet-foot{background:transparent !important;}' +
-          'html.dc-bg-sheet #qa{background:inherit;position:relative;transform:translateZ(0);max-width:calc(min(100vw - 44px, max(780px, 56vw)) * var(--dc-bg-w, 1));margin:22px auto;padding:22px 26px;border-radius:14px;box-sizing:border-box;' +
+          'html.dc-bg-sheet #qa{background:inherit;position:relative;transform:translateZ(0);max-width:calc(min(100vw - 44px, max(780px, 56vw)) * var(--dc-bg-w, 1));margin:var(--dc-bg-mt, 22px) var(--dc-bg-mr, auto) 22px var(--dc-bg-ml, auto);text-align:var(--dc-bg-ta);padding:22px 26px;border-radius:14px;box-sizing:border-box;' +
           'box-shadow:0 1px 3px rgba(0,0,0,.12),0 8px 28px rgba(0,0,0,.14);}' +
-          'html.dc-bg-plain #qa{max-width:calc(100% * var(--dc-bg-w, 1));margin-left:auto;margin-right:auto;text-shadow:0 0 2px ' + halo + ',0 0 8px ' + halo + ',0 0 14px ' + halo + ';}';
+          'html.dc-bg-on #qa{zoom:calc(var(--dc-text-z, 1) * var(--dc-bg-fs, 1));}' +
+          'html.dc-bg-plain #qa{max-width:calc(100% * var(--dc-bg-w, 1));margin:var(--dc-bg-mt, 0px) var(--dc-bg-mr, auto) 0 var(--dc-bg-ml, auto);text-align:var(--dc-bg-ta);text-shadow:0 0 2px ' + halo + ',0 0 8px ' + halo + ',0 0 14px ' + halo + ';}';
       } else {
         // Decks and Overview: Anki's deck list as a card of the board's (its ground, corners, shadow and type), so it
         // isn't the odd one out above the board; the line under it reads on the picture
@@ -471,7 +503,7 @@ JS = r"""
       bitmap(b, V.bg, V.night);
       document.documentElement.classList.add('dc-bg-on');
       if (V.kind === 'card') { document.documentElement.classList.add(V.card === 'plain' ? 'dc-bg-plain' : 'dc-bg-sheet'); }
-      if (V.wide) { window.dcBackdrop.wide(V.wide); }
+      if (V.kind === 'card') { window.dcBackdrop.look(V.look); }
       if (V.kind === 'card') { window.dcBackdrop.hush(); }
       if (V.kind === 'deck' || V.kind === 'over') {
         // as the board was when this page last measured it (a page built again doesn't jump), then measured anew
@@ -593,6 +625,9 @@ LOOK_JS = r"""
     '#dc-look-pop .lk-seg button:last-child{border-radius:0 99px 99px 0;}' +
     '#dc-look-pop .lk-seg button + button{border-left:none;}' +
     '#dc-look-pop .lk-seg button.on{background:' + accent + ';border-color:' + accent + ';color:' + tok('accent-ink', '#fff', '#122912') + ';}' +
+    '#dc-look-pop .lk-pills{display:inline-flex;gap:5px;flex-wrap:wrap;justify-content:flex-end;}' +
+    '#dc-look-pop .lk-pills button{font:inherit;font-size:11.5px;font-weight:700;cursor:pointer;border:1px solid ' + line + ';background:transparent;color:' + mute + ';padding:2px 10px;border-radius:99px;}' +
+    '#dc-look-pop .lk-pills button.on{border-color:' + accent + ';background:' + tok('you-bg', '#e9f2e9', '#2c372b') + ';color:' + ink + ';}' +
     '#dc-look-pop .lk-sw{width:30px;height:17px;padding:0;box-sizing:border-box;border-radius:99px;border:0;background:' + line + ';position:relative;cursor:pointer;flex:none;}' +
     '#dc-look-pop .lk-sw::after{content:"";position:absolute;left:2px;top:2px;width:13px;height:13px;border-radius:50%;background:' + card + ';}' +
     '#dc-look-pop .lk-sw.on{background:' + accent + ';}' +
@@ -726,7 +761,15 @@ LOOK_JS = r"""
   });
   box.appendChild(ways);
   boxed();
-  flip(V.vary, 'vary');
+  var vr = row(V.vary), vg = mk('span', 'lk-pills');
+  vg.setAttribute('role', 'group'); vg.setAttribute('aria-label', V.vary.title);
+  V.vary.items.forEach(function (it) {
+    var b = mk('button', it[2] ? 'on' : '', it[1]);
+    b.type = 'button'; b.setAttribute('aria-pressed', it[2] ? 'true' : 'false');
+    b.onclick = function () { var on = b.getAttribute('aria-pressed') !== 'true'; b.setAttribute('aria-pressed', on ? 'true' : 'false'); b.classList.toggle('on', on); send('varyk', it[0]); };
+    vg.appendChild(b);
+  });
+  vr.appendChild(vg);
   seg(V.text, 'text');
   seg(V.font, 'font');
   flip(V.quiet, 'quiet');
@@ -773,8 +816,8 @@ def look_view(cfg, night, urls=None, hour=12, accents=(), theme="auto"):
             "can_add": len(photos(cfg)) < PHOTOS_MAX,
             "dim": {"title": t("Dim the picture"), "at": veil, "max": DIM_MAX},
             "card": {"title": t("On the review screen"), "items": [["sheet", t("Card on a sheet")], ["plain", t("Words on the picture")]], "at": card},
-            "vary": {"title": t("Vary the card's width"), "on": vary(cfg),
-                     "sub": t("Each card's lines break somewhere new, so you learn the card, not where its words sit.")},
+            "vary": {"title": t("A new look each session"), "sub": t("So you learn the card, not where its words sit. Kept from the first card to the last."),
+                     "items": [[k, {"width": t("Width"), "place": t("Placement"), "align": t("Alignment"), "size": t("Text size")}[k], k in vary(cfg)] for k in VARY]},
             "text": {"title": t("Card text"), "items": [["small", t("Small")], ["normal", t("Normal")], ["large", t("Large")], ["larger", t("Larger")]],
                      "at": cfg.get("card_text") if cfg.get("card_text") in TEXT else "normal"},
             "font": {"title": t("Card font"), "items": [["card", t("The card's")], ["sans", t("Sans")], ["serif", t("Serif")], ["round", t("Rounded")]],

@@ -2226,25 +2226,27 @@ def test_backdrop_v3114():
     # the clock: at rest it stands; playing, it runs to its end and no further
     assert backdrop.clock(500, None, None, 99.0) == 500
     assert backdrop.clock(500, 10.0, 20.0, 12.0) == 2500 and backdrop.clock(500, 10.0, 20.0, 50.0) == 10500
-    # widths: shares of the widest, the last one never again
-    assert max(backdrop.WIDTHS) == 100 and min(backdrop.WIDTHS) >= 70
-    for last in backdrop.WIDTHS:
-        assert all(backdrop.next_width(last, lambda xs, i=i: xs[i % len(xs)]) != last for i in range(8))
-    assert backdrop.view({"backdrop": "snow"}, False, "card", wide=82)["wide"] == 0.82
-    assert backdrop.view({"backdrop": "snow"}, False, "deck", wide=82)["wide"] == 0
+    # a session's look (3.12.0): drawn once from the kinds picked; a width never past the widest; lines from the left or as they are
+    assert backdrop.vary({"backdrop_vary": True}) == ["width"] and backdrop.vary({"backdrop_vary": ["size", "nope", "place"]}) == ["place", "size"]
+    assert backdrop.vary({}) == [] and backdrop.draw_look([], lambda xs: xs[0]) == {}
+    assert max(backdrop.WIDTHS) == 100 and min(backdrop.WIDTHS) >= 70 and "right" not in backdrop.ALIGNS and max(backdrop.SIZES) <= 1.1
+    L = backdrop.draw_look(backdrop.VARY, lambda xs: xs[-1])
+    assert L == {"w": 1.0, "h": "right", "v": "middle", "a": "left", "z": 1.08}
+    assert backdrop.view({"backdrop": "snow"}, False, "card", look=L)["look"] == L and backdrop.view({"backdrop": "snow"}, False, "deck", look=L)["look"] == {}
+    assert "dcBackdrop.look(" in backdrop.session_js(L) and "--dc-bg-mt" in backdrop.JS and "--dc-bg-fs" in backdrop.JS
     # card text: nothing said when it's as the card has it
     assert backdrop.text_look({}) == (1.0, "") and backdrop.text_look({"card_text": "large", "card_font": "serif"})[0] == 1.15
-    assert "zoom" not in backdrop.text_js(1, "") and "zoom:1.15" in backdrop.text_js(1.15, "") and "font-family" in backdrop.text_js(1, backdrop.FONTS["serif"])
+    assert "zoom" not in backdrop.text_js(1, "") and "--dc-text-z:1.15" in backdrop.text_js(1.15, "") and "font-family" in backdrop.text_js(1, backdrop.FONTS["serif"])
     # the window's commands
     ok = lambda *p: backdrop_flow.look_ok(["duecrew", "look"] + list(p))  # noqa: E731
-    for good in (("bg", "snow"), ("bg", "none"), ("bg", "day"), ("card", "plain"), ("dim", "80"), ("vary", "0"), ("photo", "1"), ("use", "photo-3.png"),
+    for good in (("bg", "snow"), ("bg", "none"), ("bg", "day"), ("card", "plain"), ("dim", "80"), ("varyk", "place"), ("photo", "1"), ("use", "photo-3.png"),
                  ("drop", "photo-3.png"), ("text", "larger"), ("font", "round"), ("quiet", "1"), ("answers", "hidden"), ("theme", "dark"), ("accent", "rose")):
         assert ok(*good), good
     for bad in (("bg", "x"), ("bg", "photo"), ("card", "1"), ("dim", "81"), ("dim", "-1"), ("use", "../a.png"), ("drop", "x"), ("text", "huge"),
-                ("font", "x"), ("quiet", "yes"), ("theme", "x"), ("accent", "x"), ("else", "1")):
+                ("font", "x"), ("varyk", "shape"), ("vary", "1"), ("quiet", "yes"), ("theme", "x"), ("accent", "x"), ("else", "1")):
         assert not ok(*bad), bad
-    v = backdrop.look_view({"backdrop": "aurora", "backdrop_vary": True, "backdrop_photos": ["photo-1.png"]}, True, {"photo-1.png": "/p/photo-1.png"})
-    assert v["at"] == "aurora" and v["vary"]["on"] and len(v["tiles"]) == 3 and len(v["photos"]) == 1 and v["can_add"]
+    v = backdrop.look_view({"backdrop": "aurora", "backdrop_vary": ["width", "align"], "backdrop_photos": ["photo-1.png"]}, True, {"photo-1.png": "/p/photo-1.png"})
+    assert v["at"] == "aurora" and [x[2] for x in v["vary"]["items"]] == [True, False, True, False] and len(v["tiles"]) == 3 and len(v["photos"]) == 1 and v["can_add"]
     assert "100%" in backdrop.look_js(v) and "__VIEW__" not in backdrop.look_js(v)
 
 
