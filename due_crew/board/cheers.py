@@ -146,7 +146,13 @@ CHEER_WINDOW_JS = r"""
 
     // who it's for: their Pip (or emoji) and name
     var hd = el('div', 'hd');
-    if (V.pip) { var pp = el('div', 'pp'); pp.innerHTML = V.pip; hd.appendChild(pp); }
+    if (V.pip) {
+        var pp = el('div', 'pp'); pp.innerHTML = V.pip;
+        // 3.12.0: in their own colour, as on their card (it wore mine: the page's accent)
+        var dk = /^#[0-9a-fA-F]{6}$/.test(bg) ? parseInt(bg.substr(1, 2), 16) < 128 : T.night, ac = V.a && V.a.length === 2 ? V.a[dk ? 1 : 0] : '';
+        if (/^#[0-9a-fA-F]{6}$/.test(ac)) { pp.style.setProperty('--sv-a', ac); }
+        hd.appendChild(pp);
+    }
     var ht = el('div');
     ht.appendChild(el('b', null, say('Cheer {name}').replace('{name}', V.name)));
     ht.appendChild(el('small', null, say('Lands after their next sync.')));
@@ -521,7 +527,7 @@ def cheer_overlay_js(view):
     inks = [[accent_pair(n)[0], n.capitalize()] for n in DOODLE_INKS]
     data = {"uid": str(view.get("uid") or ""), "name": str(view.get("name") or "?"),
             "emojis": [str(x) for x in view.get("emojis") or []][:8] or ["\U0001F389"],
-            "pip": view.get("pip") or "", "pen": pen, "inks": inks,
+            "pip": view.get("pip") or "", "a": list(accent_pair(view.get("accent"))), "pen": pen, "inks": inks,
             "mine": next((i for i, x in enumerate(inks) if x[0].lower() == pen.lower()), -1),
             "drawer": _emoji_drawer.view(), "native": bool(view.get("native")), "w": _cheer_words()}
     return POP_JS + CHEER_WINDOW_JS.replace("__VIEW__", _json.dumps(data).replace("</", "<\\/"))

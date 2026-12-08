@@ -9,6 +9,7 @@ import re as _re
 import sys as _sys
 
 from .. import due as _D
+from .. import views as _views
 from ..words import lang as _lang, later as _later, month as _month, t as _t, weekday as _weekday
 
 from .base import _pycmd, _tab_word
@@ -641,6 +642,21 @@ def _due_reviews(r):
             f'<span class="end"><span class="n">{_due_count(r, _later("{n} due"))}</span></span>{bar}</div>')
 
 
+def _due_exam(x):
+    """3.12.0: my exam's line on Today (examday.line_view): what I'd know on the day, today's part, Study
+    and its window. Every word is ours or a number."""
+    from .. import examday as _E
+    _views.seen("exam", x)
+    if not x:
+        return ""
+    e = _html.escape
+    todo = _E.parts(x) if x.get("fsrs") and not x.get("empty") else []
+    more = f'<small> &middot; {e(", ".join(todo))}</small>' if todo else ""
+    go = (f'<a href="#" class="du-go" onclick="{_pycmd("aimstudy")}">{e(_t("Study {n} ahead", n=x["ahead"]))}</a>' if x.get("ahead") else "")
+    return (f'<div class="du-line du-exam"><span><b>{e(_t("Your exam"))}</b> {e(_E.said(x))}{more}</span>'
+            f'<span class="acts">{go}<a href="#" onclick="{_pycmd("aimopen")}">{e(_t("Open"))}</a></span></div>')
+
+
 def _due_misses(m):
     """3.9.5: under a done Reviews row, today's misses, and where they were
     (each part opens Browse). A line, not a deck. m:
@@ -926,6 +942,7 @@ def _due_html(v, more=(), more_tab=None, more_body="", folded=None, magic=False)
                      f'onclick="{_pycmd("room15")}">{_t("Start")}</a>'
                      f'<a href="#" class="x" title="{_t("Not today")}" onclick="{_pycmd("duex:fifteen")}">&times;</a></span></div>')
         body += _due_behind(v)
+        body += _due_exam(v.get("exam"))
         for r in v["rows"]:
             if r["kind"] == "reviews":
                 if r.get("whole") is not None:
