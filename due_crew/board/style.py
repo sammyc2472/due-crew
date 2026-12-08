@@ -514,6 +514,8 @@ def _css(cfg):
       border: 1px solid var(--dc-muted); border-radius: 3px; box-sizing: border-box; }}
     #due-crew .dc-pc .pmo .ck.on {{ color: var(--dc-ink); }}
     #due-crew .dc-pc .pmo .ck.on::before {{ background: var(--dc-accent); border-color: var(--dc-accent); }}
+    #due-crew .dc-pc .pls .plx {{ max-height: 264px; overflow-y: auto; }}
+    #due-crew .dc-pc .pls .plr a.ig {{ color: var(--dc-accent); }}
     /* 3.5.0: a plan's week (Anki centres the Decks screen's text; the plan reads left to right) */
     #due-crew .dc-pc, #due-crew .dc-pways {{ text-align: left; }}
     #due-crew .wbar {{ display: block; height: 5px; background: var(--dc-well); border-radius: 3px; overflow: hidden; }}

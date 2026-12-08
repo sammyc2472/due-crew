@@ -1625,9 +1625,9 @@ def test_up_next_any_date_v381():
         v = F.card_view(p, F._state_cfg()[pid], F._state["plan_progress"][pid], _day(0))
         items = v["own"]["then_items"]
         check("then: each date after Up next, with its id", [x["uid"] for x in items] == ["ar", "ex", "cz"], str(items))
-        h = board._plan_card_html(dict(v, own=dict(v["own"], by="set", then_items=[dict(items[0], name="Arr <b>")] + items[1:])))
+        h = board._plan_card_html(dict(v, own=dict(v["own"], by="set", sets=[v["own"]["sets"][0], dict(items[0], name="Arr <b>")] + items[1:])))
         check("then: each name a link that opens it, escaped", f"duecrew:planpaceopen:{pid}:ex" in h
-              and "Arr &lt;b&gt;</a> 1 &middot; " in h and "Arr <b>" not in h, h[:1500])
+              and "<b>Arr &lt;b&gt;</b>" in h and "Arr <b>" not in h, h[:1500])
         dc._on_js(False, as_board(f"duecrew:planpaceopen:{pid}:ex"), DeckBrowser())
         st = F._state_cfg()[pid]
         F._state["plan_progress"] = F.progress(col, F.followed(), F._state_cfg())
@@ -1637,8 +1637,8 @@ def test_up_next_any_date_v381():
               4 in _open(col) and not ({1, 2} & _open(col)) and col.undo_status().undo == "Due Crew: open Extras"
               and st["own_opened"] == {"ex": _day(0)} and v["own"]["next"]["uid"] == "hf"
               and P.up_next(p["doc"], st["applied"])[0]["id"] == "hf", str(st.get("own_opened")))
-        check("then: the line says it went ahead of which, with its Undo",
-              v["own"]["last"] == "Started Extras (ahead of Heart failure) · 1 card unsuspended."
+        check("then: the line says it started, with its Undo (3.11.5: no order at my own pace, so no ahead of)",
+              v["own"]["last"] == "Started Extras · 1 card unsuspended."
               and f"duecrew:planpaceundo:{pid}" in board._plan_card_html(v), v["own"]["last"])
         _undo_here(F, col, lambda: F.own_undo(pid))
         st = F._state_cfg()[pid]
@@ -2522,11 +2522,11 @@ def test_own_pace_v380():
               and col.undo_status().undo == "Due Crew: open Heart failure" and st["own_opened"] == {"hf": _day(0)}, str(dues))
         F._state["plan_progress"] = F.progress(col, F.followed(), F._state_cfg())
         v = F.card_view(next(x for x in F.followed() if x["id"] == pid), st, F._state["plan_progress"][pid], _day(0))
-        html = board._plan_card_html(dict(v, own=dict(v["own"], next=dict(v["own"]["next"], name="<Arr>"))))
+        html = board._plan_card_html(dict(v, own=dict(v["own"], by="set", sets=[dict(v["own"]["sets"][0], name="<Arr>")] + v["own"]["sets"][1:])))
         check("own: the card moves on, says what it did with Undo, names escaped",
               v["own"]["next"]["name"] == "Arrhythmia" and v["own"]["last"] == "Started Heart failure · 2 cards unsuspended."
               and "&lt;Arr&gt;" in html and f"duecrew:planpaceopen:{pid}" in html and f"duecrew:planpacestudy:{pid}" in html
-              and f"duecrew:planpaceundo:{pid}" in html and ">Unsuspend<" in html and ">Filtered deck<" in html and "Behind" not in html, html[:400])
+              and f"duecrew:planpaceundo:{pid}" in html and "Behind" not in html, html[:400])
         dates, _e, _r = due_flow.plan_dates(_day(0))
         check("own: Due shows the date I opened as today's, and no date I haven't",
               [(d["uid"], d["opens"]) for d in dates if d["pid"] == pid] == [("hf", _day(0))], str([(d["uid"], d["opens"]) for d in dates]))

@@ -259,9 +259,6 @@ def own_view(plan, st, prog, today):
         name = ol.get("name") or "?"
         if ol.get("kind") != "open":
             last = P.tn("Put back {name} · {n} card.", "Put back {name} · {n} cards.", n, name=name)
-        elif ol.get("ahead"):  # 3.8.1: a later date, opened first
-            last = P.tn("Started {name} (ahead of {other}) · {n} card unsuspended.",
-                        "Started {name} (ahead of {other}) · {n} cards unsuspended.", n, name=name, other=ol["ahead"])
         else:
             last = P.tn("Started {name} · {n} card unsuspended.", "Started {name} · {n} cards unsuspended.", n, name=name)
     back = None
@@ -284,6 +281,7 @@ def own_view(plan, st, prog, today):
     return {"mode": plan.get("own"), "open": opened,
             # 3.11.5: by date (the week) or by set (the list), kept here per plan; where I am, in sets
             "by": "set" if st.get("own_by") == "set" else "date", "counts": [done, len(opened), len(left)],
+            "sets": [{"uid": u["id"], "name": str(u.get("name") or "?"), "n": to_open(u)} for u in left],
             "next": {"uid": left[0]["id"], "name": str(left[0].get("name") or "?"), "n": to_open(left[0])} if left else None,
             "then": [f"{u.get('name') or '?'} · {to_open(u):,}" for u in left[1:4]], "more": max(0, len(left) - 4),
             # 3.8.1: each a link, Open on that date (open_next(pid, uid))

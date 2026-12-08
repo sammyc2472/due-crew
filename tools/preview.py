@@ -280,8 +280,9 @@ sections.append("<h3>round five, pick 3: two plans followed, one at a time (thei
 # 3.11.5: its top line (its dates or my pace, by date or by set, the next by itself), Unsuspend and Filtered deck
 _OWN = {"mode": "ready", "by": "date", "counts": [4, 2, 27],
         "open": [{"uid": "u0", "name": "SLG 11 · Cardiac cycle", "left": 31}, {"uid": "u1", "name": "SLG 12 · Cardiac receptors", "left": 84}],
-        "then_items": [{"uid": "u3", "name": "SLG 14 · Arrhythmias", "n": 96}, {"uid": "u4", "name": "SLG 15 · Valves", "n": 122},
-                       {"uid": "u5", "name": "SLG 16", "n": 140}],
+        "sets": [{"uid": "u2", "name": "SLG 13 · Heart failure", "n": 180}, {"uid": "u3", "name": "SLG 14 · Arrhythmias", "n": 96},
+                 {"uid": "u4", "name": "SLG 15 · Valves", "n": 122}, {"uid": "u5", "name": "SLG 16", "n": 140}]
+        + [{"uid": f"v{i}", "name": f"SLG {17 + i}", "n": 60 + i * 7} for i in range(23)],
         "next": {"uid": "u2", "name": "SLG 13 · Heart failure", "n": 180},
         "then": ["SLG 14 · Arrhythmias · 96", "SLG 15 · Valves · 122", "SLG 16 · 140"], "more": 29,
         "at": "The plan's sets are at SLG 14 today.", "pace": "You opened 5 sets in the last two weeks.",
