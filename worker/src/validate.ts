@@ -143,7 +143,7 @@ export function week(v: unknown): Obj {
         out[k] = x;
         break;
       case "examSet": {
-        // 3.12.0: what's on my exam, when I share it: topics (my deck's tag names) and deck names, never a card
+        // 3.11.5: what's on my exam, when I share it: topics (my deck's tag names) and deck names, never a card
         if (!isObj(x) || Object.keys(x).some((n) => n !== "tags" && n !== "decks")) throw bad("week");
         const list = (v: unknown, cap: number, len: number): string[] => {
           if (v === undefined) return [];

@@ -386,7 +386,7 @@ class ApiClient:
                 "paused": bool(week.get("paused")),
                 "last_updated": max(stamps),
                 "exam_date": str(week.get("examDate") or ""),
-                # 3.12.0: what's on their exam, when they share it (topics and deck names; mine is this computer's)
+                # 3.11.5: what's on their exam, when they share it (topics and deck names; mine is this computer's)
                 "exam_set": None if you else clean_exam_set(week.get("examSet")),
                 "days": days,
                 "decks": None if decks is None else _clean_decks((decks or {}).get(uid)),
@@ -574,7 +574,7 @@ class ApiClient:
         exam = _exam_value(cfg.get("exam_date"), labels[0]) if labels else None
         if exam:
             doc["examDate"] = exam
-            # 3.12.0: what's on it, when I share it with my crew (examday_flow.share: topics and deck names)
+            # 3.11.5: what's on it, when I share it with my crew (examday_flow.share: topics and deck names)
             mine = clean_exam_set(self.session.get("exam_set"))
             if mine:
                 doc["examSet"] = mine

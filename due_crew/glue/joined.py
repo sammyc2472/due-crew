@@ -55,7 +55,7 @@ gui_hooks.profile_will_close.append(_on_profile_close)
 # under the answer; the chip beside Edit shows it, and who knows the card
 # (nothing is drawn inside a card).
 gui_hooks.reviewer_will_show_context_menu.append(together.reviewer_menu)
-gui_hooks.reviewer_will_show_context_menu.append(examday_flow.reviewer_menu)  # 3.12.0: On my exam
+gui_hooks.reviewer_will_show_context_menu.append(examday_flow.reviewer_menu)  # 3.11.5: On my exam
 gui_hooks.reviewer_did_show_answer.append(crew_cards.on_answer)
 gui_hooks.reviewer_did_show_question.append(crew_cards.on_question)
 # 3.11.3: Quiet review (quiet_flow.py), behind its switch
@@ -68,7 +68,7 @@ gui_hooks.profile_will_close.append(quiet_flow.reset)
 # 3.11.4: Backgrounds (backdrop_flow.py): the picture into each page as it's built; a moving scene moves after a card or a screen
 gui_hooks.webview_will_set_content.append(backdrop_flow.on_set_content)
 gui_hooks.state_did_change.append(backdrop_flow.on_state)
-gui_hooks.state_will_change.append(backdrop_flow.on_state_will)  # 3.12.0: a session's look, drawn before its first card
+gui_hooks.state_will_change.append(backdrop_flow.on_state_will)  # 3.11.5: a session's look, drawn before its first card
 gui_hooks.reviewer_did_show_question.append(backdrop_flow.on_question)
 gui_hooks.reviewer_did_show_answer.append(backdrop_flow.on_answer)
 gui_hooks.state_did_change.append(crew_cards.panes_off)  # 3.11.1: the ask's pane is the review screen's

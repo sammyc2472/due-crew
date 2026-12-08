@@ -61,7 +61,7 @@ _FAMILIES = (
     ("closet", lambda c, p: _closet_cmd(p[1], p[2:])),  # 3.8.2: Pip's closet
     ("wrapped", lambda c, p: _scrap_cmd(p[1], p[2:])),  # 3.9.0's line: its x (wrappedx)
     ("scrap", lambda c, p: _scrap_cmd(p[1], p[2:])),  # 3.9.10: the scrapbook
-    ("aim", lambda c, p: examday_flow.on_message(p[1], p)),  # 3.12.0: my exam's line and window (aimopen, aimstudy, aimset…; "exam…" is the date's)
+    ("aim", lambda c, p: examday_flow.on_message(p[1], p)),  # 3.11.5: my exam's line and window (aimopen, aimstudy, aimset…; "exam…" is the date's)
 )
 
 # a command: (how many values after its name, a check on them, what it does with (cfg, parts))

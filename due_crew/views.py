@@ -197,7 +197,7 @@ def dance_wrong(view):
     return out
 
 
-# 3.12.0: my exam's line on Today and its window (examday.line_view)
+# 3.11.5: my exam's line on Today and its window (examday.line_view)
 EXAM = {"day": str, "in": int, "name": str, "fsrs": bool, "empty": bool, "target": int, "every": bool, "eve": bool, "ceiling": int,
         "n": int, "now": int, "reach": int, "mix": dict, "ahead": int, "ahead_min": int, "per_day": list, "picked": int, "unplaced": int,
         "new_per_day": int, "new_days": int, "lean": (int, float), "record": list, "there": bool}

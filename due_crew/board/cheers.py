@@ -148,7 +148,7 @@ CHEER_WINDOW_JS = r"""
     var hd = el('div', 'hd');
     if (V.pip) {
         var pp = el('div', 'pp'); pp.innerHTML = V.pip;
-        // 3.12.0: in their own colour, as on their card (it wore mine: the page's accent)
+        // 3.11.5: in their own colour, as on their card (it wore mine: the page's accent)
         var dk = /^#[0-9a-fA-F]{6}$/.test(bg) ? parseInt(bg.substr(1, 2), 16) < 128 : T.night, ac = V.a && V.a.length === 2 ? V.a[dk ? 1 : 0] : '';
         if (/^#[0-9a-fA-F]{6}$/.test(ac)) { pp.style.setProperty('--sv-a', ac); }
         hd.appendChild(pp);

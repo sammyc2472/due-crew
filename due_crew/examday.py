@@ -1,4 +1,4 @@
-"""3.12.0 The exam target: know a share of my exam's cards by its day. Pure: what the cards are in, the
+"""3.11.5 The exam target: know a share of my exam's cards by its day. Pure: what the cards are in, the
 forecast, the days' plan and the window's script out. `examday_flow` is its glue.
 
 The exam is Settings › You's own date. What's on it is a basket, kept as rules read again each time (so a

@@ -229,7 +229,7 @@ def keep_me_in_view_js(scripts=True):
 # bottom bars to match (app.veil) while one is up. This tells it when: a
 # window comes, or the last one goes (a closing one gives up its id as it
 # starts to fade, motion.js, so the bars fade with it).
-VEIL_IDS = ("dc-cheer", "dc-profile", "dc-sheet", "dc-song", "dc-magic", "dc-look-pop")  # 3.9.6: the song search; 3.9.7: Magic search's how-to
+VEIL_IDS = ("dc-cheer", "dc-profile", "dc-sheet", "dc-song", "dc-magic", "dc-look-pop", "dc-exam")  # 3.9.6: the song search; 3.9.7: Magic search's how-to
 # 3.9.9: what isn't a link or a button but is pressed (a week's day, a set on the path, a pick's chip)
 # is one to the keyboard: role="button" with a tabindex, pressed by Enter or Space; a row marked
 # data-rove is one Tab stop, walked with the arrows. Once a page.

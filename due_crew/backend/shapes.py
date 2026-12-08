@@ -132,7 +132,7 @@ EXAM_SET_TAGS, EXAM_SET_DECKS, EXAM_SET_TAG, EXAM_SET_DECK = 20, 10, 120, 80
 
 
 def clean_exam_set(v):
-    """3.12.0: what's on a crewmate's exam, as they chose to share it: topics (the deck's own tag names) and deck
+    """3.11.5: what's on a crewmate's exam, as they chose to share it: topics (the deck's own tag names) and deck
     names, never a card or its text. {tags, decks}, or None. The Worker holds to the same limits (validate.ts)."""
     if not isinstance(v, dict):
         return None

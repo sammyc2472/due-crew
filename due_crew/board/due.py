@@ -643,7 +643,7 @@ def _due_reviews(r):
 
 
 def _due_exam(x):
-    """3.12.0: my exam's line on Today (examday.line_view): what I'd know on the day, today's part, Study
+    """3.11.5: my exam's line on Today (examday.line_view): what I'd know on the day, today's part, Study
     and its window. Every word is ours or a number."""
     from .. import examday as _E
     _views.seen("exam", x)

@@ -182,7 +182,7 @@ version (`docs/history.md` is its index). Read a feature's entry there before ch
   the leeches view (plans.json: `new_off`, `ahead_trust`, `ahead_line_x`,
   `leech_out`); my exam's scope rides my settings (`exam_last`, `exam_since`).
   3.9.5: How you study; Pip Party's kept picks (`game_night.json`).
-  3.12.0: my exam's target, what's on it and its record (plans.json's `exam`); what's on it is shared (topics and deck names, `examSet`) only when I say.
+  3.11.5: my exam's target, what's on it and its record (plans.json's `exam`); what's on it is shared (topics and deck names, `examSet`) only when I say.
   3.9.9: `errs.json` (beside `wrap.json`) is the exception: what went wrong
   in this install by code (`errs.py`: `save:`, `py:`, `cmd:`, `req:`; never a
   message, card text, a name or an id), sent to the maintainer as counts behind

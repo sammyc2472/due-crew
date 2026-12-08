@@ -512,7 +512,7 @@ def view(c):
         # 3.9.5: today's misses, under a done Reviews row
         rv = next((r for r in v.get("rows") or [] if r.get("kind") == "reviews"), None)
         v["misses"] = _misses(mw.col) if mw.col and rv and rv.get("done") else None
-        # 3.12.0: my exam's line (examday): what I'd know on the day, and today's part
+        # 3.11.5: my exam's line (examday): what I'd know on the day, and today's part
         from . import examday_flow
         v["exam"] = examday_flow.line(c) if mw.col else None
         # 3.8.1: "Fifteen?", when the day hasn't started by my usual time

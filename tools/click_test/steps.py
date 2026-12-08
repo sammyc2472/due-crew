@@ -1960,7 +1960,7 @@ class Run:
 
     # ---- the exam target ----
     def exam(self):
-        """3.12.0: no exam, no line; an exam ahead and a deck on it, Today says what I'd know on the day; its
+        """3.11.5: no exam, no line; an exam ahead and a deck on it, Today says what I'd know on the day; its
         window opens, a target changes the plan, Study builds one filtered deck of today's cards (rescheduled
         by my answers) and an answered card goes home; the review menu marks a card; all put back after."""
         import datetime

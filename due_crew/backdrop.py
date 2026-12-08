@@ -261,7 +261,7 @@ def ground(what, night, photo_url=""):
     return SCENES[what][2 if night else 1]
 
 
-# 3.12.0: a session's look. With Vary on, one combination is drawn as a review begins and kept till it's left
+# 3.11.5: a session's look. With Vary on, one combination is drawn as a review begins and kept till it's left
 # (nothing shifts between a question and its answer, or card to card), from the kinds picked: the card's width (in
 # hundredths of the widest it goes as it is: never wider), where it sits, how its lines are set, and its text's size.
 # So nobody learns a card by where its words fall; a one-line card, which no width re-wraps, still moves.

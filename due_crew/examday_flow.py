@@ -1,4 +1,4 @@
-"""3.12.0 The exam target's glue (`examday.py` is the pure part): the basket read from the collection, the
+"""3.11.5 The exam target's glue (`examday.py` is the pure part): the basket read from the collection, the
 forecast (kept for a minute: a board draw doesn't read thirty thousand cards), Today's line, the window, Study
 (one filtered deck of today's cards, rescheduled by my answers), a mark from the review screen, and the record
 of what was said against what happened. Main thread throughout: the collection is never read from another."""

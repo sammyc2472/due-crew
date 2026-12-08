@@ -1091,7 +1091,7 @@ Two Ankis, two accounts in each other's crew, sharing a deck. The Worker deploye
 - [ ] Review, usual and Quiet: card on a sheet, and words on the picture; Vary the card's width changes where the lines break card to card, never between a question and its answer.
 - [ ] A moving scene moves after a card and rests a few seconds later; with Reduce motion it never moves. Night mode has the night picture.
 
-## 3.12.0: The exam target, a look each session
+## 3.11.5: The exam target, a look each session
 - [ ] Settings › You: an exam date two weeks out, FSRS on. Today gains Your exam's line; Open shows the mix, the dial, What's on it.
 - [ ] Add a deck…, Add a topic…, Leave a topic out…: each is in the list with its count, and × takes it off.
 - [ ] The dial to 96%: more to bring forward. Every card: more again. A light last day: nothing the day before.

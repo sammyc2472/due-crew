@@ -2226,7 +2226,7 @@ def test_backdrop_v3114():
     # the clock: at rest it stands; playing, it runs to its end and no further
     assert backdrop.clock(500, None, None, 99.0) == 500
     assert backdrop.clock(500, 10.0, 20.0, 12.0) == 2500 and backdrop.clock(500, 10.0, 20.0, 50.0) == 10500
-    # a session's look (3.12.0): drawn once from the kinds picked; a width never past the widest; lines from the left or as they are
+    # a session's look (3.11.5): drawn once from the kinds picked; a width never past the widest; lines from the left or as they are
     assert backdrop.vary({"backdrop_vary": True}) == ["width"] and backdrop.vary({"backdrop_vary": ["size", "nope", "place"]}) == ["place", "size"]
     assert backdrop.vary({}) == [] and backdrop.draw_look([], lambda xs: xs[0]) == {}
     assert max(backdrop.WIDTHS) == 100 and min(backdrop.WIDTHS) >= 70 and "right" not in backdrop.ALIGNS and max(backdrop.SIZES) <= 1.1
@@ -2250,8 +2250,8 @@ def test_backdrop_v3114():
     assert "100%" in backdrop.look_js(v) and "__VIEW__" not in backdrop.look_js(v)
 
 
-def test_exam_target_v3120():
-    """3.12.0 The exam target: the basket's settings are held to their limits; a forecast sorts the cards by what
+def test_exam_target_v3115():
+    """3.11.5 The exam target: the basket's settings are held to their limits; a forecast sorts the cards by what
     happens to them, counts unseen as unknown, and brings forward only what Anki won't show before the day; the
     plan packs backwards (the fragile nearest the day) under the ceiling; Every card brings more than On average;
     a shared set is topics and deck names, to its limits; the cheer window's Pip wears their colour."""

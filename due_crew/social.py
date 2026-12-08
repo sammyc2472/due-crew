@@ -93,7 +93,7 @@ def _cheer_menu(to_uid):
     app.board_eval(board.cheer_overlay_js({
         "uid": to_uid, "name": entry["name"], "emojis": list(quick),
         "pip": board.card_sev(entry, c),  # their Pip, as on their card; None with Pip off
-        "accent": entry.get("accent"),  # 3.12.0: and in their colour
+        "accent": entry.get("accent"),  # 3.11.5: and in their colour
         "pen": board.accent_pair(c.get("accent"))[0],
         "native": native_emoji.available()}))  # "other" opens the computer's own emoji picker
 

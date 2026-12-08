@@ -956,7 +956,7 @@ class FakeWorker:
             if "status" in d and (not isinstance(d["status"], str) or len(d["status"]) > 80):
                 raise Bad(400, "bad_week")
         out = dict(w, v=1, days=days, paused=bool(w.get("paused")))
-        if "examSet" in w:  # 3.12.0: topics and deck names (validate.ts)
+        if "examSet" in w:  # 3.11.5: topics and deck names (validate.ts)
             x = w["examSet"]
             if not isinstance(x, dict) or not set(x) <= {"tags", "decks"}:
                 raise Bad(400, "bad_week")
