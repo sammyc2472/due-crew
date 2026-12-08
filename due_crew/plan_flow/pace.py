@@ -224,6 +224,23 @@ def set_own(pid, own):
     _bg(lambda: cl.set_own(pid, own or None), done)
 
 
+def set_by(pid, by):
+    """3.11.5, at my own pace: the card by date (the week) or by set (the
+    list). Kept with the plan's state here; nothing sent."""
+    c = _pcfg()
+    state = _state_cfg(c)
+    st = state.get(pid)
+    if not st:
+        return
+    if by == "set":
+        st["own_by"] = "set"
+    else:
+        st.pop("own_by", None)
+    c["plans"] = state
+    _psave(c)
+    app.swap(cfg())
+
+
 def own_view(plan, st, prog, today):
     """card_view's part at my own pace: Up next, then, where the plan's dates
     are, my pace (and the exam), the last step with its Undo, Put back."""
@@ -243,10 +260,10 @@ def own_view(plan, st, prog, today):
         if ol.get("kind") != "open":
             last = P.tn("Put back {name} · {n} card.", "Put back {name} · {n} cards.", n, name=name)
         elif ol.get("ahead"):  # 3.8.1: a later date, opened first
-            last = P.tn("Opened {name} (ahead of {other}) · {n} card, first in line.",
-                        "Opened {name} (ahead of {other}) · {n} cards, first in line.", n, name=name, other=ol["ahead"])
+            last = P.tn("Started {name} (ahead of {other}) · {n} card unsuspended.",
+                        "Started {name} (ahead of {other}) · {n} cards unsuspended.", n, name=name, other=ol["ahead"])
         else:
-            last = P.tn("Opened {name} · {n} card, first in line.", "Opened {name} · {n} cards, first in line.", n, name=name)
+            last = P.tn("Started {name} · {n} card unsuspended.", "Started {name} · {n} cards unsuspended.", n, name=name)
     back = None
     lu = P.own_last(doc, days)
     if lu and not last and P.opened_here(applied, lu, prog):
@@ -255,12 +272,18 @@ def own_view(plan, st, prog, today):
             back = {"name": str(lu.get("name") or "?"), "n": int(o) - int(s2)}
     # 3.9.10: what I opened and haven't finished, a row each, Study or Ignore;
     # the lines measuring me against the author's dates (where the plan is, my pace, the finish) are gone
-    opened = []
+    opened, done = [], 0
     for u in P.units(doc):
         o, s3, _tot = (int(x or 0) for x in (list(prog.get(u["id"]) or []) + [0, 0, 0])[:3])
-        if o > s3 and P.opened_here(applied, u, prog):
+        if not P.opened_here(applied, u, prog):
+            continue
+        if o > s3:
             opened.append({"uid": u["id"], "name": str(u.get("name") or "?"), "left": o - s3})
+        elif o:
+            done += 1
     return {"mode": plan.get("own"), "open": opened,
+            # 3.11.5: by date (the week) or by set (the list), kept here per plan; where I am, in sets
+            "by": "set" if st.get("own_by") == "set" else "date", "counts": [done, len(opened), len(left)],
             "next": {"uid": left[0]["id"], "name": str(left[0].get("name") or "?"), "n": to_open(left[0])} if left else None,
             "then": [f"{u.get('name') or '?'} · {to_open(u):,}" for u in left[1:4]], "more": max(0, len(left) - 4),
             # 3.8.1: each a link, Open on that date (open_next(pid, uid))

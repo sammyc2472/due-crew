@@ -1625,7 +1625,7 @@ def test_up_next_any_date_v381():
         v = F.card_view(p, F._state_cfg()[pid], F._state["plan_progress"][pid], _day(0))
         items = v["own"]["then_items"]
         check("then: each date after Up next, with its id", [x["uid"] for x in items] == ["ar", "ex", "cz"], str(items))
-        h = board._plan_card_html(dict(v, own=dict(v["own"], then_items=[dict(items[0], name="Arr <b>")] + items[1:])))
+        h = board._plan_card_html(dict(v, own=dict(v["own"], by="set", then_items=[dict(items[0], name="Arr <b>")] + items[1:])))
         check("then: each name a link that opens it, escaped", f"duecrew:planpaceopen:{pid}:ex" in h
               and "Arr &lt;b&gt;</a> 1 &middot; " in h and "Arr <b>" not in h, h[:1500])
         dc._on_js(False, as_board(f"duecrew:planpaceopen:{pid}:ex"), DeckBrowser())
@@ -1638,7 +1638,7 @@ def test_up_next_any_date_v381():
               and st["own_opened"] == {"ex": _day(0)} and v["own"]["next"]["uid"] == "hf"
               and P.up_next(p["doc"], st["applied"])[0]["id"] == "hf", str(st.get("own_opened")))
         check("then: the line says it went ahead of which, with its Undo",
-              v["own"]["last"] == "Opened Extras (ahead of Heart failure) · 1 card, first in line."
+              v["own"]["last"] == "Started Extras (ahead of Heart failure) · 1 card unsuspended."
               and f"duecrew:planpaceundo:{pid}" in board._plan_card_html(v), v["own"]["last"])
         _undo_here(F, col, lambda: F.own_undo(pid))
         st = F._state_cfg()[pid]
@@ -2524,9 +2524,9 @@ def test_own_pace_v380():
         v = F.card_view(next(x for x in F.followed() if x["id"] == pid), st, F._state["plan_progress"][pid], _day(0))
         html = board._plan_card_html(dict(v, own=dict(v["own"], next=dict(v["own"]["next"], name="<Arr>"))))
         check("own: the card moves on, says what it did with Undo, names escaped",
-              v["own"]["next"]["name"] == "Arrhythmia" and v["own"]["last"] == "Opened Heart failure · 2 cards, first in line."
+              v["own"]["next"]["name"] == "Arrhythmia" and v["own"]["last"] == "Started Heart failure · 2 cards unsuspended."
               and "&lt;Arr&gt;" in html and f"duecrew:planpaceopen:{pid}" in html and f"duecrew:planpacestudy:{pid}" in html
-              and f"duecrew:planpaceundo:{pid}" in html and "Up next" in html and "Behind" not in html, html[:400])
+              and f"duecrew:planpaceundo:{pid}" in html and ">Unsuspend<" in html and ">Filtered deck<" in html and "Behind" not in html, html[:400])
         dates, _e, _r = due_flow.plan_dates(_day(0))
         check("own: Due shows the date I opened as today's, and no date I haven't",
               [(d["uid"], d["opens"]) for d in dates if d["pid"] == pid] == [("hf", _day(0))], str([(d["uid"], d["opens"]) for d in dates]))
@@ -2604,7 +2604,7 @@ def test_own_pace_v380():
         # the card's commands reach their handlers, through the board's own path
         got = []
         saved = {k: getattr(F, k) for k in ("open_next", "own_undo", "put_back_own")}
-        F.open_next = lambda p2, study=False: got.append(("open", p2, study))
+        F.open_next = lambda p2, study=False, uid=None: got.append(("open", p2, study))
         F.own_undo = lambda p2: got.append(("undo", p2))
         F.put_back_own = lambda p2: got.append(("back", p2))
         try:
@@ -2615,6 +2615,27 @@ def test_own_pace_v380():
                 setattr(F, k, val)
         check("own: Open, Open and study, Undo and Put back reach their handlers",
               got == [("open", pid, False), ("open", pid, True), ("undo", pid), ("back", pid)], str(got))
+        # 3.11.5: the card's top line, sent as the board does: my pace or its dates, by date or by set
+        saved = {k: getattr(F, k) for k in ("set_own", "set_by")}
+        got = []
+        F.set_own = lambda p2, own: got.append(("own", p2, own))
+        F.set_by = lambda p2, by: got.append(("by", p2, by))
+        try:
+            for cmd in ("planown:%s:next", "planown:%s:ready", "planown:%s:", "planown:%s:junk", "planby:%s:set", "planby:%s:date"):
+                dc._on_js(False, as_board("duecrew:" + cmd % pid), DeckBrowser())
+        finally:
+            for k, val in saved.items():
+                setattr(F, k, val)
+        check("3.11.5 own: the next by itself, when I'm ready, back on its dates (junk too); by set, by date",
+              got == [("own", pid, "next"), ("own", pid, "ready"), ("own", pid, ""), ("own", pid, ""),
+                      ("by", pid, "set"), ("by", pid, "date")], str(got))
+        F.set_by(pid, "set")
+        v2 = F.card_view(next(x for x in F.followed() if x["id"] == pid), F._state_cfg()[pid],
+                         (F._state.get("plan_progress") or {}).get(pid) or {}, _day(0))
+        check("3.11.5 own: by set is kept with the plan here; where I am counts sets",
+              v2["own"]["by"] == "set" and len(v2["own"]["counts"]) == 3, str(v2["own"]))
+        F.set_by(pid, "date")
+        check("3.11.5 own: and back by date", "own_by" not in F._state_cfg()[pid])
     check("own: back to the plan's dates with one request", maya.set_own(pid, None)["own"] == ""
           and "own" not in store.follows[(pid, "maya")] or store.follows[(pid, "maya")].get("own") is None)
 

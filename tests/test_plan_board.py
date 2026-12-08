@@ -828,10 +828,30 @@ def test_own_pace_matches_v3910():
           "next": {"uid": "l4", "name": "4 · Heme", "n": 20}, "then": [], "more": 0, "then_items": [], "last": None, "back": None,
           "at": "The plan's dates are at Heme today.", "pace": "You opened 2 sets in the last two weeks.", "finish": "At this pace…"}
     h = board._own_html(ow, "p1")
-    check("own pace: Open · 2 sets, 115 new; a row each with Study and Ignore; Up next under it; names escaped",
-          "<b>Open</b> &middot; 2 sets, 115 new" in h and h.count(">Study</a>") == 2 == h.count(">Ignore</a>")
-          and "duecrew:planstudydate:p1:l2" in h and "duecrew:planskip:p1:l3" in h and "Up next" in h
-          and h.index('class="pln"') < h.index("Up next") and "Inflammation &lt;b&gt;" in h, h[:300])
+    check("own pace: Started · 2 sets, 115 new; a row each with Study and Skip; Next under it; names escaped",
+          "<b>Started</b> &middot; 2 sets, 115 new" in h and h.count(">Study</a>") == 2 == h.count(">Skip</a>")
+          and "duecrew:planstudydate:p1:l2" in h and "duecrew:planskip:p1:l3" in h and ">Next<" in h
+          and h.index('class="pln"') < h.index(">Next<") and "Inflammation &lt;b&gt;" in h, h[:300])
+    # 3.11.5: said plainly, and its top line: on its dates or my pace, by date or by set, the next by itself
+    check("3.11.5: Unsuspend is the main way in, Filtered deck beside it; nothing says Open or Up next",
+          'class="bt"' in h and ">Unsuspend</a>" in h and ">Filtered deck</a>" in h and "Up next" not in h
+          and ">Open</a>" not in h and "Open and study" not in h and "Ignore" not in h)
+    check("3.11.5: its top line: back on its dates, by date or by set, the next by itself (off here)",
+          "duecrew:planown:p1:|" in h or "duecrew:planown:p1:&" in h or "duecrew:planown:p1:'" in h, h[:400])
+    check("3.11.5: by date is the default, with the switch to by set; the next by itself turns on with next",
+          "duecrew:planby:p1:set" in h and "duecrew:planby:p1:date" in h and "duecrew:planown:p1:next" in h
+          and 'aria-checked="false"' in h
+          and 'aria-checked="true"' in board._own_html(dict(ow, mode="next"), "p1")
+          and "duecrew:planown:p1:ready" in board._own_html(dict(ow, mode="next"), "p1"))
+    hs = board._own_html(dict(ow, by="set", counts=[4, 2, 18],
+                              then_items=[{"uid": "l5", "name": "5 · Renal", "n": 9}]), "p1")
+    check("3.11.5: by set lists what follows, each a link that starts it; by date leaves that to the week",
+          "duecrew:planpaceopen:p1:l5" in hs
+          and "planpaceopen:p1:l5" not in board._own_html(dict(ow, then_items=[{"uid": "l5", "name": "x", "n": 9}]), "p1"))
+    check("3.11.5: where I am, in sets", "4 done · 2 started · 18 to go" in hs and "to go" not in h)
+    card = {"id": "p1", "title": "T", "sub": "", "rows": [], "own": dict(ow, by="set")}
+    check("3.11.5: by set, the card has no week",
+          'class="pmo"' in board._plan_card_html(card) and 'class="pwh"' not in board._plan_card_html(card))
     check("own pace: no line about the plan's dates, my pace or the finish, even handed them",
           "plan's dates" not in h and "plan&#x27;s dates" not in h and "last two weeks" not in h and "At this pace" not in h)
     check("own pace: nothing open, no list", 'class="pln"' not in board._own_html(dict(ow, open=[]), "p1"))
