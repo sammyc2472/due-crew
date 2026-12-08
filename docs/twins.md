@@ -71,3 +71,4 @@ same commit, each with its test:
   after changing the Python, the suite checks it changes nothing). A new shared constant goes there
 - the Worker ↔ `tests/fakes.FakeWorker` (the suite's server)
 - **Asks for one person (3.11.0)**: `board.ts` `weekFor` and the fake's `_week_for` (3.11.3: a squad's too, and the board's `squads[].crew`); `shapes.ASKS_MAX` and `validate.ts` `TRICKY_MAX`; `shapes.TIP_MAX`, `validate.ts` `TIP_MAX` and the fake's (3.11.3: a hook's text and a card cheer's note).
+- **An exam's shared set (3.12.0)**: `shapes.clean_exam_set` (`EXAM_SET_*`) ↔ `examSet` in `worker/src/validate.ts` `week` ↔ the fake's `_clean_week`: topics (twenty, 120 characters) and deck names (ten, 80), nothing else.

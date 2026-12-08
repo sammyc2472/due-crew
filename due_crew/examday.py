@@ -6,7 +6,7 @@ card that joins a topic next week joins the exam): the cards I started since my 
 decks, topics (tags), and marks (note guids, the one list), less what I said isn't on it. Each started card
 has a memory (FSRS's, read on this computer), so its chance on the day is arithmetic; the cards Anki won't
 show me before the day that would be under my target are brought forward, one early review each, as late as
-fits under a ceiling of minutes a day: the fragile nearest the day. They're studied in one filtered deck that
+fits under a limit of cards a day (or none): the fragile nearest the day. They're studied in one filtered deck that
 reschedules by my answers (Anki credits an early review by the real gap: checked on Anki's own engine), so an
 unanswered card goes home as it was. Mine alone, never sent; kept per profile in plans.json's `exam`.
 """
@@ -18,8 +18,8 @@ from .words import t, tn
 
 TARGET_MIN, TARGET_MAX, TARGET = 80, 97, 90
 FLOOR = 0.75  # on average: no card is left under this on the day
-CEILINGS = (10, 15, 20, 30)  # minutes a day for the cards brought forward
-CEILING = 15
+CEILINGS = (25, 50, 100, 200, 0)  # cards a day brought forward (0: no limit). Cards, as Anki's own limits are: nothing estimated
+CEILING = 50
 SECS = 12.0  # a card's answer, till my own average is known
 LEAD = 4  # a new card needs this many days before the day to count
 NEW_AT = 0.85  # a card started in time, on the day (a guess, said as one)
@@ -125,7 +125,7 @@ def forecast(cards, k, st, secs=SECS, dr=0.9):
     # which of them: every card under the target, or the weakest until the average is there (and none under the floor)
     cands.sort(key=lambda x: x[0])
     days = [i for i in range(k) if not (st.get("eve") and i == k - 1 and k > 1)]
-    cap = max(1, int(st["ceiling"] * 60 / max(float(secs), 3.0)))
+    cap = int(st["ceiling"]) or 10 ** 9
     plan, load = [[] for _ in range(k)], [0] * k
     picked, unplaced = 0, 0
     total = sum(reach)
@@ -332,7 +332,7 @@ EXAM_JS = r"""
 def window_view(v, basket_rows, when):
     """The window's view. v: line_view's; basket_rows: [{title, sub, n, cmd, tip, x}] (the glue's, counted)."""
     out = {"title": v.get("name") or t("Your exam"), "when": when, "done": t("Done"),
-           "foot": t("Yours alone. Nothing here is sent."),
+           "foot": t("Yours alone, unless you share what's on it."),
            "basket": {"head": t("What's on it"), "rows": basket_rows,
                       "add": [["aimadd:deck", t("Add a deck…")], ["aimadd:tag", t("Add a topic…")], ["aimadd:out", t("Leave a topic out…")]],
                       "hint": t("While reviewing, right-click a card: On my exam.")}}
@@ -365,21 +365,21 @@ def window_view(v, basket_rows, when):
     todo = parts(v)
     first = next((i for i, n in enumerate(v.get("per_day") or []) if n), None)
     if v.get("picked") and not v.get("ahead") and first:
-        todo.append(t("{n} ahead, from {d} days from now", n=f'{v["picked"]:,}', d=first))
+        todo.append(t("{n} ahead, starting in {d} days", n=f'{v["picked"]:,}', d=first))
     if v.get("there") and not todo:
         out["today"] = {"head": t("On track."), "text": t("Nothing to bring forward."), "study": ""}
     else:
         text = ", ".join(todo) if todo else t("Nothing today.")
         if v.get("unplaced"):
-            text += " " + t("{n} don't fit under your ceiling.", n=f'{v["unplaced"]:,}')
+            text += " " + t("{n} don't fit under your limit.", n=f'{v["unplaced"]:,}')
         out["today"] = {"head": t("Today's part, for {q}%:", q=v["reach"]), "text": text,
                         "study": t("Study {n} ahead", n=f'{v["ahead"]:,}') if v.get("ahead") else ""}
     out["dial"] = {"head": t("The target"), "title": t("Know on the day"), "at": v["target"], "min": TARGET_MIN, "max": TARGET_MAX}
     out["every"] = {"key": "every", "title": t("Counted"), "at": "1" if v["every"] else "0",
                     "sub": t("On average, with no card under {p}%; or every card at the target.", p=int(FLOOR * 100)),
                     "items": [["0", t("On average")], ["1", t("Every card")]]}
-    out["ceiling"] = {"key": "ceiling", "title": t("At most a day"), "at": str(v["ceiling"]), "sub": t("For the cards brought forward, after your reviews."),
-                      "items": [[str(c), t("{m} min", m=c)] for c in CEILINGS]}
+    out["ceiling"] = {"key": "ceiling", "title": t("At most a day"), "at": str(v["ceiling"]), "sub": t("Cards brought forward, after your reviews."),
+                      "items": [[str(c), f"{c:,}" if c else t("No limit")] for c in CEILINGS]}
     out["eve"] = {"title": t("A light last day"), "on": v["eve"], "sub": t("Nothing brought forward the day before.")}
     return out
 

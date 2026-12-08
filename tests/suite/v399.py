@@ -2284,8 +2284,11 @@ def test_exam_target_v3120():
     assert every["picked"] >= f["picked"] and every["mix"]["forward"] >= m["forward"]
     eve = E.forecast(cards, k, E.clean({"target": 90, "every": True, "eve": True}), secs=12.0)
     assert not eve["plan"][k - 1] and eve["picked"] == every["picked"]
-    tight = E.forecast(cards * 1, k, E.clean({"target": 97, "every": True, "ceiling": 10}), secs=40.0)  # 15 cards a day
-    assert max(len(d) for d in tight["plan"]) <= tight["cap"] == 15
+    many = cards + [{"cid": 1000 + i, "state": "ok", "s": 9.0, "d": 5, "ago": 5, "due": 14} for i in range(400)]
+    tight = E.forecast(many, k, E.clean({"target": 97, "every": True, "ceiling": 25}), secs=12.0)
+    assert max(len(d) for d in tight["plan"]) <= tight["cap"] == 25 and tight["unplaced"] > 0
+    free = E.forecast(many, k, E.clean({"target": 97, "every": True, "ceiling": 0}), secs=12.0)
+    assert free["unplaced"] == 0 and free["picked"] > tight["picked"] and E.clean({"ceiling": 15})["ceiling"] == E.CEILING
     # the line: said, and its shape
     v = E.line_view(f, st, "2026-12-18", k)
     from due_crew import views

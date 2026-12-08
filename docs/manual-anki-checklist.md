@@ -1090,3 +1090,14 @@ Two Ankis, two accounts in each other's crew, sharing a deck. The Worker deploye
 - [ ] A photo: Choose a photo…, it's the background at once; quit and reopen Anki, still there. None takes it all away.
 - [ ] Review, usual and Quiet: card on a sheet, and words on the picture; Vary the card's width changes where the lines break card to card, never between a question and its answer.
 - [ ] A moving scene moves after a card and rests a few seconds later; with Reduce motion it never moves. Night mode has the night picture.
+
+## 3.12.0: The exam target, a look each session
+- [ ] Settings › You: an exam date two weeks out, FSRS on. Today gains Your exam's line; Open shows the mix, the dial, What's on it.
+- [ ] Add a deck…, Add a topic…, Leave a topic out…: each is in the list with its count, and × takes it off.
+- [ ] The dial to 96%: more to bring forward. Every card: more again. A light last day: nothing the day before.
+- [ ] Study N ahead: one deck, Due Crew › Exam. Answer a card: it's back in its own deck, due after the exam. Leave one: it's back as it was next morning.
+- [ ] While reviewing, right-click: Due Crew: on my exam; again: not on my exam. The window counts the mark.
+- [ ] Two accounts, mutual friends, both with an exam date: Share on one; after both sync, the other's window has "<name>'s exam" with Use it.
+- [ ] Look › A new look each session: Width, Placement, Alignment, Text size. Start a review three times: three looks, each steady from card to card.
+- [ ] Cheer a crewmate whose accent isn't yours: their Pip is in their colour.
+
