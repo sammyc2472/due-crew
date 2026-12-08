@@ -130,6 +130,13 @@ describe("POST /sync", () => {
     expect(JSON.parse(stored!).tricky).toEqual([{ guid: "Ab3$kQ", deck: "Geo", at: TODAY }]);
   });
 
+  it("an exam's set is topics and deck names, kept as sent (3.12.0)", async () => {
+    const week = { ...WEEK(TODAY), examDate: TODAY, examSet: { tags: ["Cardio::Murmurs", "Renal"], decks: ["Block 3"] } };
+    expect((await sam.call("POST", "/sync", { week })).status).toBe(200);
+    const stored = JSON.parse((await db().prepare("SELECT doc FROM weeks WHERE uid = 'sam'").first<string>("doc"))!);
+    expect(stored.examSet).toEqual({ tags: ["Cardio::Murmurs", "Renal"], decks: ["Block 3"] });
+  });
+
   it("the week's shape is checked, and a bad part writes nothing at all", async () => {
     const bads = [
       { days: { nope: {} } },
@@ -138,6 +145,9 @@ describe("POST /sync", () => {
       { days: { [TODAY]: { status: "x".repeat(81) } } },
       { days: { [TODAY]: { secret: 1 } } },
       { examDate: "soon" },
+      { examSet: { tags: new Array(21).fill("t") } },  // 3.12.0: twenty topics, ten decks
+      { examSet: { decks: ["x".repeat(81)] } },
+      { examSet: { cards: ["guid"] } },
       { awayFrom: TODAY },
       { tricky: new Array(13).fill({ guid: "g", at: TODAY }) },  // 3.11.0: twelve stay open (it was three)
       { tricky: [{ guid: "g", at: TODAY, to: "not a uid!" }] },

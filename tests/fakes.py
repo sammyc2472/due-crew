@@ -936,7 +936,7 @@ class FakeWorker:
             out.pop("tricky", None)
         return out
 
-    WEEK_KEYS = {"v", "days", "paused", "examDate", "awayFrom", "awayTo", "liveUntil", "tricky", "room", "recap"}
+    WEEK_KEYS = {"v", "days", "paused", "examDate", "examSet", "awayFrom", "awayTo", "liveUntil", "tricky", "room", "recap"}
     DAY_KEYS = {"studied", "reviews", "studyTimeMs", "streak", "newCards", "accuracy", "status"}
 
     def _clean_week(self, w):
@@ -956,6 +956,17 @@ class FakeWorker:
             if "status" in d and (not isinstance(d["status"], str) or len(d["status"]) > 80):
                 raise Bad(400, "bad_week")
         out = dict(w, v=1, days=days, paused=bool(w.get("paused")))
+        if "examSet" in w:  # 3.12.0: topics and deck names (validate.ts)
+            x = w["examSet"]
+            if not isinstance(x, dict) or not set(x) <= {"tags", "decks"}:
+                raise Bad(400, "bad_week")
+            for key, cap, n in (("tags", 20, 120), ("decks", 10, 80)):
+                xs = x.get(key, [])
+                if not isinstance(xs, list) or len(xs) > cap or any(not isinstance(s, str) or not s.strip() or len(s) > n for s in xs):
+                    raise Bad(400, "bad_week")
+            out["examSet"] = {"tags": list(x.get("tags", [])), "decks": list(x.get("decks", []))}
+            if not out["examSet"]["tags"] and not out["examSet"]["decks"]:
+                out.pop("examSet")
         if "tricky" in w:
             if not isinstance(w["tricky"], list) or len(w["tricky"]) > self.TRICKY_MAX:
                 raise Bad(400, "bad_week")

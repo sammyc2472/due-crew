@@ -120,7 +120,7 @@ class Run:
         yield from self.part("boot", self.boot)
         for name, fn in (("plans", self.plans), ("due", self.due_items), ("windows", self.dc_windows),
                          ("views", self.sweep_views), ("bars", self.top_bar), ("study", self.study), ("quiet", self.quiet),
-                         ("backdrop", self.backdrop), ("energy", self.energy)):
+                         ("backdrop", self.backdrop), ("exam", self.exam), ("energy", self.energy)):
             if not self.only or name in self.only:
                 yield from self.part(name, fn)
 
@@ -1943,6 +1943,132 @@ class Run:
         for k in ("backdrop", "backdrop_card", "backdrop_dim", "backdrop_vary", "card_text", "card_font", "quiet"):
             c.pop(k, None)
         app.save_cfg(c)
+
+    # ---- the exam target ----
+    def exam(self):
+        """3.12.0: no exam, no line; an exam ahead and a deck on it, Today says what I'd know on the day; its
+        window opens, a target changes the plan, Study builds one filtered deck of today's cards (rescheduled
+        by my answers) and an answered card goes home; the review menu marks a card; all put back after."""
+        import datetime
+        import json as _json
+        from due_crew import app, examday_flow, plan_flow
+        mw, probe = self.mw, self.probe
+        yield from self.to_base()
+        probe.step = "exam: none ahead"
+        line = yield self.js("!!document.querySelector('#due-crew .du-exam')")
+        self.check("exam: with no exam date there's no line", line is False, str(line))
+        col, keep = mw.col, {}
+
+        def setup():
+            keep["fsrs"] = col.get_config("fsrs", False)
+            col.set_config("fsrs", True)
+            did = col.decks.id_for_name("Course")
+            keep["did"] = did
+            cids = col.db.list("SELECT id FROM cards WHERE did = ? AND type = 2 AND queue = 2", did)
+            keep["cids"] = cids
+            sday, cutoff = int(col.sched.today), int(col.sched.day_cutoff)
+            for i, cid in enumerate(cids):
+                # a memory each, last seen 6 days ago, due in 12 to 20 days: after the exam, some under the target by then
+                col.db.execute("UPDATE cards SET data = ?, due = ?, ivl = ? WHERE id = ?", _json.dumps({"s": 2.5 + i % 8, "d": 5.0, "dr": 0.9}), sday + 12 + i % 9, 18 + i % 9, cid)
+                if not col.db.scalar("SELECT 1 FROM revlog WHERE cid = ? AND ease > 0", cid):
+                    col.db.execute("INSERT INTO revlog (id, cid, usn, ease, ivl, lastIvl, factor, time, type) VALUES (?, ?, -1, 3, 18, 6, 2500, 6000, 1)",
+                                   (cutoff - 6 * 86400 - 3600) * 1000 + i, cid)
+                else:
+                    col.db.execute("UPDATE revlog SET id = ? WHERE id = (SELECT max(id) FROM revlog WHERE cid = ?)", (cutoff - 6 * 86400 - 3600) * 1000 + i, cid)
+            c = app.cfg()
+            c["exam_date"] = (datetime.date.fromisoformat(plan_flow._today()) + datetime.timedelta(days=10)).isoformat()
+            app.save_cfg(c)
+            data = plan_flow._pcfg()
+            data["exam"] = {"basket": {"since": False, "decks": [did]}}
+            plan_flow._psave(data)
+            examday_flow._kept["key"] = None
+            mw.deckBrowser.refresh()
+        yield self.r.do(setup)
+        yield from self.wait_board()
+        yield self.r.pause(500)
+        probe.step = "exam: the line"
+        w = examday_flow.work(True)
+        v = (w or {}).get("view") or {}
+        self.check("exam: an exam ahead with a deck on it: a forecast, the cards sorted by what happens to them",
+                   bool(v.get("n")) and 0 < v.get("now", 0) <= 100 and v.get("mix", {}).get("forward", 0) > 0 and v.get("ahead") is not None, str(v))
+        said = yield self.js("(function(){var e=document.querySelector('#due-crew .du-exam');return e?e.textContent:null;})()")
+        self.check("exam: Today has its line", bool(said) and "%" in said, str(said))
+        self.shot("80-exam-line")
+        probe.step = "exam: the window"
+        yield self.js("(function(){var a=[].slice.call(document.querySelectorAll('#due-crew .du-exam a'));a[a.length-1].click();})()")
+        yield self.r.pause(700)
+        up = yield self.js("!!document.getElementById('dc-exam')")
+        self.check("exam: Open shows its window", up is True)
+        self.shot("81-exam-window")
+        before = (examday_flow.work() or {}).get("view", {}).get("picked")
+        yield self.js("(function(){var d=document.querySelector('#dc-exam .ex-dial');d.value=96;d.dispatchEvent(new Event('change'));})()")
+        yield self.r.pause(900)
+        after = (examday_flow.work() or {}).get("view", {})
+        self.check("exam: a higher target brings more forward, and the window is drawn again",
+                   after.get("target") == 96 and (after.get("picked") or 0) >= (before or 0) and (yield self.js("!!document.getElementById('dc-exam')")) is True,
+                   str((before, after.get("picked"), after.get("target"))))
+        self.shot("82-exam-window-96")
+        yield self.js("(function(){var b=[].slice.call(document.querySelectorAll('#dc-exam .ex-seg button')).filter(function(x){return x.getAttribute('aria-pressed')==='false';})[0];b.click();})()")
+        yield self.r.pause(900)
+        self.check("exam: Every card is a choice", examday_flow._st()["every"] is True)
+        yield self.js("(function(){var d=document.querySelector('#dc-exam .ex-btn.main:last-of-type');var all=document.querySelectorAll('#dc-exam .ex-foot .ex-btn.main');all[all.length-1].click();})()")
+        yield self.r.pause(400)
+        probe.step = "exam: Study"
+        w = examday_flow.work(True)
+        today_cids = list((w or {}).get("plan", [[]])[0]) if w and w.get("plan") else []
+        if not today_cids:  # as late as fits: with ten days to go, today's part can be empty; a day off the exam, it isn't
+            def near():
+                c = app.cfg()
+                c["exam_date"] = (datetime.date.fromisoformat(plan_flow._today()) + datetime.timedelta(days=1)).isoformat()
+                app.save_cfg(c)
+                examday_flow._kept["key"] = None
+            yield self.r.do(near)
+            w = examday_flow.work(True)
+            today_cids = list(w["plan"][0])
+        self.check("exam: there are cards to bring forward today (the day before, at the latest)", len(today_cids) > 0, str(len(today_cids)))
+        yield self.r.do(examday_flow.study)
+        yield self.r.until(lambda: mw.state == "overview", 10, "the exam's deck")
+        fid = col.decks.id_for_name("Due Crew::Exam")
+        inside = col.db.list("SELECT id FROM cards WHERE did = ?", fid) if fid else []
+        self.check("exam: Study builds one filtered deck of today's cards, rescheduled by my answers",
+                   bool(fid) and col.decks.is_filtered(fid) and set(inside) == set(today_cids) and bool(col.decks.get(fid)["resched"]),
+                   str((fid, len(inside), len(today_cids))))
+        self.shot("83-exam-deck")
+        yield self.r.do(lambda: mw.moveToState("review"))
+        yield self.r.until(lambda: mw.state == "review" and mw.reviewer.card is not None and self.anki_idle(), 15, "an exam card")
+        cid = mw.reviewer.card.id
+        s0 = _json.loads(col.db.scalar("SELECT data FROM cards WHERE id = ?", cid) or "{}").get("s")
+        yield self.r.do(lambda: mw.reviewer._showAnswer())
+        yield self.r.pause(300)
+        yield self.r.do(lambda: mw.reviewer._answerCard(3))
+        yield self.r.pause(800)
+        row = col.db.first("SELECT did, odid, due, data FROM cards WHERE id = ?", cid)
+        s1 = _json.loads(row[3] or "{}").get("s")
+        self.check("exam: an answered card goes home at once, its memory grown and its next day past the exam",
+                   row[0] == keep["did"] and row[1] == 0 and (s1 or 0) > (s0 or 0) and row[2] - int(col.sched.today) > 1, str((row[:3], s0, s1)))
+        probe.step = "exam: a mark"
+        card = mw.reviewer.card
+        if card is not None:
+            yield self.r.do(lambda: examday_flow.mark(card, True))
+            self.check("exam: On my exam marks the card's note", card.note().guid in examday_flow._st()["basket"]["marks"])
+            yield self.r.do(lambda: examday_flow.mark(card, False))
+            b = examday_flow._st()["basket"]
+            self.check("exam: Not on my exam takes it off and leaves it out", card.note().guid not in b["marks"] and card.note().guid in b["out"])
+
+        def undo():
+            c = app.cfg()
+            c.pop("exam_date", None)
+            app.save_cfg(c)
+            data = plan_flow._pcfg()
+            data.pop("exam", None)
+            plan_flow._psave(data)
+            examday_flow._kept["key"] = None
+            if fid:
+                col.decks.remove([fid])
+            col.set_config("fsrs", keep["fsrs"])
+            mw.moveToState("deckBrowser")
+        yield self.r.do(undo)
+        yield from self.wait_board()
 
     # ---- energy ----
     def energy(self):

@@ -62,6 +62,7 @@ def clean(st):
             "basket": {"since": b.get("since") is not False, "decks": ints(b.get("decks")), "tags": strs(b.get("tags"), 200, RULES_MAX),
                        "marks": strs(b.get("marks"), 64, MARKS_MAX), "out": strs(b.get("out"), 64, MARKS_MAX),
                        "out_tags": strs(b.get("out_tags"), 200, RULES_MAX)},
+            "share": bool(st.get("share")),
             "trust": [x for x in (st.get("trust") if isinstance(st.get("trust"), list) else []) if isinstance(x, dict)][-TRUST_KEEP:],
             "said": st.get("said") if isinstance(st.get("said"), dict) else None}
 
@@ -362,6 +363,9 @@ def window_view(v, basket_rows, when):
         left.append(t("Last time it said {a}%; you got {b}%", a=r["said"], b=r["got"]))
     out["left"] = " · ".join(left)
     todo = parts(v)
+    first = next((i for i, n in enumerate(v.get("per_day") or []) if n), None)
+    if v.get("picked") and not v.get("ahead") and first:
+        todo.append(t("{n} ahead, from {d} days from now", n=f'{v["picked"]:,}', d=first))
     if v.get("there") and not todo:
         out["today"] = {"head": t("On track."), "text": t("Nothing to bring forward."), "study": ""}
     else:

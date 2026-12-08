@@ -32,6 +32,24 @@ def _save(st):
     data["exam"] = st
     _pf()._psave(data)
     _kept["key"] = None
+    share(st)
+
+
+def share(st=None):
+    """What rides my week when I share my exam's set with my crew: its topics and its decks' names (never a card,
+    never a mark). Kept in the session for the next sync's week (api.week_doc); off, nothing rides."""
+    try:
+        from .app import client
+        st = st or _st()
+        col = mw.col
+        if not st.get("share") or not col:
+            client().session.pop("exam_set", None)
+            return
+        b = st["basket"]
+        decks = [str(col.decks.name(d) or "").split("::")[-1] for d in b["decks"] if col.decks.get(d, default=False)]
+        client().session["exam_set"] = {"tags": b["tags"][:20], "decks": [d for d in decks if d][:10]}
+    except Exception:
+        oops()
 
 
 def _aim():
@@ -160,6 +178,7 @@ def work(force=False):
     view = E.line_view(f, st, day, k, "", fsrs, empty=not cids)
     out = {"view": view, "plan": f["plan"] if f else [], "counts": counts, "st": st, "day": day, "k": k, "first_day": first_day, "n": len(cids)}
     _kept.update(key=key, at=time.time(), out=out)
+    share(st)  # what rides my week, as it is now (a new session after a restart has none)
     if f and view.get("reach") is not None:
         _say(st, day, first_day, view["reach"])
     return out
@@ -245,7 +264,48 @@ def _rows(w):
         rows.append({"title": t("Cards you said aren't on it"), "sub": "", "n": f'{len(b["out"]):,}', "cmd": "aimdrop:outs:0", "tip": t("Count them again")})
     if not rows:
         rows.append({"title": t("Nothing yet"), "sub": t("Add a deck or a topic."), "n": None})
+    # a crewmate's own set, when they share one: Use it puts their topics and decks (the ones I have) on mine
+    for e in app._state.get("entries") or []:
+        got = e.get("exam_set") if not e.get("you") else None
+        if got and e.get("exam_date"):
+            n = len(got["tags"]) + len(got["decks"])
+            rows.append({"title": t("{name}'s exam", name=str(e.get("name") or "?")), "sub": t("What they say is on it: {n} topics and decks", n=n),
+                         "n": None, "cmd": "aimuse:" + str(e.get("user_id") or ""), "tip": t("Put the ones you have on yours"), "x": t("Use it")})
+    rows.append({"title": t("Share mine with my crew"), "sub": t("Its topics and decks, by name. Never a card."), "n": None,
+                 "cmd": "aimset:share:%d" % (0 if w["st"].get("share") else 1), "tip": t("Share mine with my crew"),
+                 "x": t("Stop sharing") if w["st"].get("share") else t("Share")})
     return rows
+
+
+def use(uid):
+    """A crewmate's set onto mine: their topics that my collection has, their decks I have by name."""
+    from aqt.utils import tooltip
+    col = mw.col
+    e = next((x for x in app._state.get("entries") or [] if str(x.get("user_id")) == str(uid) and not x.get("you")), None)
+    got = (e or {}).get("exam_set")
+    if not col or not got:
+        return
+    st = _st()
+    b = st["basket"]
+    have = {x.lower(): x for x in _tags(col)}
+    added = 0
+    for tag in got["tags"]:
+        mine = have.get(tag.lower())
+        if mine and mine not in b["tags"] and len(b["tags"]) < E.RULES_MAX:
+            b["tags"].append(mine)
+            added += 1
+    names = {}
+    for d in col.decks.all_names_and_ids():
+        if not col.decks.is_filtered(int(d.id)):
+            names.setdefault(str(d.name).split("::")[-1].lower(), int(d.id))
+    for name in got["decks"]:
+        did = names.get(name.lower())
+        if did and did not in b["decks"] and len(b["decks"]) < E.RULES_MAX:
+            b["decks"].append(did)
+            added += 1
+    _save(st)
+    tooltip(t("{n} of theirs are on yours now.", n=added) if added else t("None of theirs match your collection."))
+    _redraw()
 
 
 def open_window(force=True, tries=8):
@@ -331,6 +391,8 @@ def on_message(cmd, parts):
         return study()
     if cmd == "aimadd" and arg and arg[0] in ("deck", "tag", "out"):
         return add(arg[0])
+    if cmd == "aimuse" and arg:
+        return use(arg[0])
     if cmd == "aimset" and len(arg) == 2:
         key, val = arg
         if key == "target" and val.isdigit() and E.TARGET_MIN <= int(val) <= E.TARGET_MAX:
@@ -343,6 +405,8 @@ def on_message(cmd, parts):
             st["ceiling"] = int(val)
         elif key == "since" and val in ("0", "1"):
             b["since"] = val == "1"
+        elif key == "share" and val in ("0", "1"):
+            st["share"] = val == "1"
         else:
             return None
         _save(st)

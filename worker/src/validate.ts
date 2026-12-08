@@ -142,6 +142,18 @@ export function week(v: unknown): Obj {
         if (!isIso(x)) throw bad("week");
         out[k] = x;
         break;
+      case "examSet": {
+        // 3.12.0: what's on my exam, when I share it: topics (my deck's tag names) and deck names, never a card
+        if (!isObj(x) || Object.keys(x).some((n) => n !== "tags" && n !== "decks")) throw bad("week");
+        const list = (v: unknown, cap: number, len: number): string[] => {
+          if (v === undefined) return [];
+          if (!Array.isArray(v) || v.length > cap || v.some((s) => typeof s !== "string" || !oneLine(s, len) || s.length > len)) throw bad("week");
+          return (v as string[]).map((s) => oneLine(s, len));
+        };
+        const set = { tags: list(x.tags, 20, 120), decks: list(x.decks, 10, 80) };
+        if (set.tags.length || set.decks.length) out[k] = set;
+        break;
+      }
       case "tricky": {
         if (!Array.isArray(x) || x.length > TRICKY_MAX) throw bad("week");
         out[k] = x.map((t) => {
