@@ -1,4 +1,4 @@
-"""3.11.5: Anki's deck list with each deck's progress. Detail, a pill in the list's
+"""3.11.5: Anki's deck list with each deck's progress. Progress, a small icon in the list's
 heading, slides two bars in beside every deck: today (done of what there was to do) and the
 whole deck (mature, young, not seen, suspended). A deck's bars open its numbers under it, one
 deck at a time: Today, Deck, Size.
@@ -97,8 +97,10 @@ def rewrite(tree, on, detail, words):
     detail: roll_up's; words: {"detail", "today", "deck"} as the person reads them (escaped here)."""
     e = _html.escape
     try:
-        pill = (f'<button id="dc-dd-pill" type="button" aria-pressed="{"true" if on else "false"}" '
-                f'onclick="event.stopPropagation();dcDD.flip(this)">{e(words["detail"])}</button>')
+        # 3.11.5, after a look: a small icon of three bars, grey till it's on; its word (Progress) is its tooltip
+        word = e(words["detail"], quote=True)
+        pill = (f'<button id="dc-dd-pill" type="button" title="{word}" aria-label="{word}" aria-pressed="{"true" if on else "false"}" '
+                f'onclick="event.stopPropagation();dcDD.flip(this)"><i></i><i></i><i></i></button>')
         cols = (f'<th class="dc-dd-h"><span class="dc-dd-w"><span>{e(words["today"])}</span><span>{e(words["deck"])}</span></span></th>'
                 if on else "")
         # the pill is the heading of the last column, right of Due (and of the bars, when they're in)
@@ -129,13 +131,14 @@ def css(light, dark, by_theme, lift=""):
 
 
 _CSS = """
-#dc-dd-pill { -webkit-appearance: none; appearance: none; margin: 0; box-shadow: none; min-width: 0; text-shadow: none;
-  background: transparent; color: inherit; border: 1px solid color-mix(in srgb, currentColor 22%, transparent); border-radius: 999px;
-  padding: 2px 10px; font: 700 11px/1.3 inherit; font-family: inherit; cursor: pointer; opacity: .8; }
-#dc-dd-pill:hover { opacity: 1; }
+#dc-dd-pill { -webkit-appearance: none; appearance: none; margin: 0; box-shadow: none; min-width: 0; min-height: 0; text-shadow: none;
+  background: transparent; color: inherit; border: 0; border-radius: 5px; padding: 3px 4px; cursor: pointer; opacity: .5;
+  display: inline-flex; gap: 2px; align-items: flex-end; height: 18px; box-sizing: border-box; vertical-align: middle; }
+#dc-dd-pill i { display: block; width: 3px; border-radius: 1px; background: currentColor; }
+#dc-dd-pill i:nth-child(1) { height: 5px; } #dc-dd-pill i:nth-child(2) { height: 10px; } #dc-dd-pill i:nth-child(3) { height: 7px; }
+#dc-dd-pill:hover { opacity: 1; background: color-mix(in srgb, currentColor 10%, transparent); }
 #dc-dd-pill:focus-visible { outline: 2px solid var(--dc-dd-a) !important; outline-offset: 2px; }
-#dc-dd-pill[aria-pressed="true"] { background: var(--dc-dd-a); border-color: var(--dc-dd-a); color: #fff; opacity: 1; }
-.night-mode #dc-dd-pill[aria-pressed="true"], .nightMode #dc-dd-pill[aria-pressed="true"] { color: #10210f; }
+#dc-dd-pill[aria-pressed="true"] { color: var(--dc-dd-a); opacity: 1; }
 html.dc-dd-on.dc-bg-on """ + T + """ { width: min(880px, calc(100vw - 32px)); }
 html.dc-bg-on """ + T + """ { transition: width .32s cubic-bezier(.2,.7,.2,1), box-shadow .2s; }
 """ + T + """ td.dc-dd, """ + T + """ th.dc-dd-h { padding: 0 6px !important; text-align: left !important; width: 1px !important; min-width: 0 !important; }

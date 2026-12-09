@@ -828,7 +828,7 @@ def look_view(cfg, night, urls=None, hour=12, accents=(), theme="auto"):
             "answers": {"title": t("Answers"), "items": [["colour", t("Colour")], ["plain", t("Plain")], ["hidden", t("Hidden")]],
                         "at": answers if answers in quiet.ANSWERS else "colour"},
             "board": {"title": t("Anki and the board")},
-            "detail": {"title": t("Deck progress"), "sub": t("A Detail switch on the deck list"), "on": cfg.get("deck_pill", True) is not False},
+            "detail": {"title": t("Deck progress"), "sub": t("An icon on the deck list: bars beside each deck"), "on": cfg.get("deck_pill", True) is not False},
             "heatby": {"title": t("Shaded by"), "items": [["count", t("Reviews")], ["time", t("Time")]],
                        "at": "time" if cfg.get("heat_by") == "time" else "count"},
             "heat": {"title": t("Heat map"), "sub": t("Your year of reviews on the Decks screen, and each deck's on its own"), "on": bool(cfg.get("heat_map"))},

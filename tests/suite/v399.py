@@ -2334,7 +2334,8 @@ def test_deck_detail_v3115():
     words = {"detail": "Detail <b>", "today": "Today", "deck": "Deck"}
     off = DD.rewrite(tree, False, {}, words)
     check("detail, off: the pill in the heading (escaped), not pressed; every row as Anki wrote it",
-          'id="dc-dd-pill"' in off and 'aria-pressed="false"' in off and "Detail &lt;b&gt;" in off and "dc-dd-h" not in off
+          'id="dc-dd-pill"' in off and 'aria-pressed="false"' in off and 'title="Detail &lt;b&gt;"' in off and "<i></i><i></i><i></i></button>" in off
+          and ">Detail" not in off and "dc-dd-h" not in off
           and off.index("Due</th>") < off.index('id="dc-dd-pill"')
           and row(1, 3, 1, 5) in off and "td class=\"dc-dd\"" not in off)
     on = DD.rewrite(tree, True, got, words)

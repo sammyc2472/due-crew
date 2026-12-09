@@ -117,7 +117,7 @@ def _deck_detail(content):
                 _DD["detail"] = DD.roll_up(col.db.all(DD.CARDS), col.db.all(DD.MARKED), col.db.all(DD.TODAY, start), names)
                 _DD["key"] = key
             detail = _DD["detail"]
-        words = {"detail": _t("Detail"), "today": _t("Today"), "deck": _t("Deck")}
+        words = {"detail": _t("Progress"), "today": _t("Today"), "deck": _t("Deck")}
         tree = DD.rewrite(content.tree, on, detail, words)
         if tree is content.tree or tree == content.tree:
             return
