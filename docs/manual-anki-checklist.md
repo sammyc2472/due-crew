@@ -1101,4 +1101,4 @@ Two Ankis, two accounts in each other's crew, sharing a deck. The Worker deploye
 - [ ] While reviewing, right-click: Due Crew: on my exam; again: not on my exam. The tab counts the mark.
 - [ ] Look › A new look each session: Width, Placement, Alignment, Text size. Start a review three times: three looks, each steady from card to card.
 - [ ] Cheer a crewmate whose accent isn't yours: their Pip is in their colour.
-
+- [ ] 3.11.5, Detail: the deck list's heading has a Detail pill. On: two bars slide in beside every deck (today; the deck: mature, young, not seen, suspended), on your real collection without a wait. Click a deck's bars: its numbers open under it (Today, Deck, Size); another deck's close the first; again shuts it. The deck's name still studies it, its arrow still folds it (the bars stay), and dragging a deck still works. Study a few cards and come back: today's bar moved. Off: Anki's list as it was. With a background on and off, light and dark.

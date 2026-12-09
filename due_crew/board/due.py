@@ -862,6 +862,8 @@ _MAGIC_FIELD_CSS = """
 #dc-mgf.live, #dc-mgf:hover, #dc-mgf:focus-within { animation: dc-mgf-glint 4.5s linear infinite; }
 #dc-mgf { box-shadow: __SH__; } #dc-mgf:hover { box-shadow: __SHH__; }
 #dc-mgf:focus-within { box-shadow: 0 0 0 2px var(--dc-you-bg), __SHH__; }
+/* 3.11.5: a pointer left on it, or the caret in it, and nothing for a while: the glint rests with the page (sev.REST_JS) */
+html.dc-rest #dc-mgf:hover, html.dc-rest #dc-mgf:focus-within { animation-play-state: paused; }
 @keyframes dc-mgf-glint { to { --dc-ga: 360deg; } }
 #dc-mgf button.go { appearance: none; -webkit-appearance: none; all: unset; display: inline-flex; flex: none; cursor: pointer; color: var(--dc-accent);
   margin: 0; padding: 2px; min-width: 0; box-shadow: none; border-radius: 6px; }

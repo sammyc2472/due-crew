@@ -2306,3 +2306,98 @@ def test_exam_target_v3115():
     js = board.cheer_overlay_js({"uid": "u", "name": "Lina", "emojis": ["x"], "pip": "<svg></svg>", "accent": "rose", "pen": "#2e7d32"})
     assert '"a": ["' + board.accent_pair("rose")[0] in js and "--sv-a" in js
 
+
+
+def test_deck_detail_v3115():
+    """3.11.5 (deck_detail.py): the deck list's Detail pill and, on, each deck's bars with its numbers; a deck
+    with the decks under it; nothing read while it's off; the pill sent as the page sends it."""
+    import due_crew as dc
+    from aqt.deckbrowser import DeckBrowser
+    from due_crew import deck_detail as DD
+    names = {1: "T", 2: "T::Kid", 3: "Plain", 4: "Tx", 5: "T::Kid::Deep"}
+    # did, mature, young, unseen, suspended, buried, cards, notes
+    cards = [(1, 10, 5, 5, 0, 1, 20, 12), (2, 4, 0, 6, 30, 0, 40, 40), (5, 1, 1, 0, 0, 0, 2, 2), (3, 0, 0, 9, 0, 0, 9, 9), (99, 1, 1, 1, 1, 1, 4, 4)]
+    got = DD.roll_up(cards, [(2, 3), (3, 1)], [(1, 7, 2), (5, 4, 1)], names)
+    check("detail: a deck with the decks under it, a name that only starts the same apart, a deck it has no name for left out",
+          got[1] == [11, 3, 1, 15, 6, 11, 30, 62, 54, 3] and got[2] == [4, 1, 0, 5, 1, 6, 30, 42, 42, 3]
+          and got[5] == [4, 1, 0, 1, 1, 0, 0, 2, 2, 0] and got[3] == [0, 0, 0, 0, 0, 9, 0, 9, 9, 1] and got[4] == [0] * 10 and 99 not in got, got)
+    check("detail: a suspended pile is at most three eighths of the bar; nothing active, all of it",
+          abs(DD.shown_suspended(got[2]) - 7.2) < 1e-9 and DD.shown_suspended([0, 0, 0, 0, 0, 0, 30, 30, 30, 0]) == 30)
+
+    def row(did, new, learn, due):
+        span = lambda n, k: f'<span class="{k if n else "zero-count"}">{n}</span>'  # noqa: E731
+        return (f"<tr class='deck' id='{did}' onclick='if(event.shiftKey) return pycmd(\"select:{did}\")'><td class=decktd colspan=5>x</td>"
+                f"<td align=end>{span(new, 'new-count')}</td><td align=end>{span(learn, 'learn-count')}</td>"
+                f"<td align=end>{span(due, 'review-count')}</td><td align=center class=opts>o</td></tr>")
+    head = "\n<tr><th colspan=5 align=start>Deck</th>\n<th class=count>New</th>\n<th class=count>Learn</th>\n<th class=count>Due</th>\n<th class=optscol></th></tr>"
+    tree = head + row(1, 3, 1, 5) + row(2, 0, 0, 2) + row(77, 1, 0, 0)
+    words = {"detail": "Detail <b>", "today": "Today", "deck": "Deck"}
+    off = DD.rewrite(tree, False, {}, words)
+    check("detail, off: the pill in the heading (escaped), not pressed; every row as Anki wrote it",
+          'id="dc-dd-pill"' in off and 'aria-pressed="false"' in off and "Detail &lt;b&gt;" in off and "dc-dd-h" not in off
+          and row(1, 3, 1, 5) in off and "td class=\"dc-dd\"" not in off)
+    on = DD.rewrite(tree, True, got, words)
+    check("detail, on: the pill pressed, a heading for the bars, and each deck's numbers on its bars: done, left (Anki's own counts), the rest",
+          'aria-pressed="true"' in on and on.count('class="dc-dd-h"') == 1 and 'data-d="11,9,3,1,15,6,11,30,62,54,3"' in on
+          and 'data-d="4,2,1,0,5,1,6,30,42,42,3"' in on and on.count("dcDD.open(this)") == 2, on[:600])
+    check("detail, on: a deck it wasn't told about has an empty cell, so the columns line up; today's bar is done of done and left",
+          "<td class=\"dc-dd\"></td><td align=center class=opts>" in on and 'style="width:55.00%"' in on)
+    check("detail: a page that isn't shaped as expected is left alone", DD.rewrite("<table>x</table>", True, got, words) == "<table>x</table>"
+          and DD.rewrite(None, True, got, words) is None)
+    check("detail: its script carries the panel's words, escaped; its styles the accent by theme",
+          "Not &lt;seen&gt;" in DD.js({"unseen": "Not <seen>"}) and "--dc-dd-a: #123456" in DD.css("#123456", "#abcdef", lambda sel, lt, dk: f"{sel} {{ {lt} }}"))
+    check("detail: this computer's, never the account's", "deck_detail" not in __import__("due_crew.account", fromlist=["x"]).ACCOUNT_KEYS)
+    # the glue: nothing read while it's off; on, three reads, and none again till the collection changes
+    asked, stamp = [], [1]
+    col = types.SimpleNamespace(
+        decks=types.SimpleNamespace(all_names_and_ids=lambda: [types.SimpleNamespace(id=k, name=v) for k, v in names.items()]),
+        db=types.SimpleNamespace(all=lambda q, *a: asked.append(q) or (cards if q == DD.CARDS else []),
+                                 scalar=lambda q, *a: stamp[0]),
+        sched=types.SimpleNamespace(today=100, day_cutoff=1_800_000_000))
+    from due_crew.glue import render as R
+    saved = (R.cfg, R.mw.col, dict(R._DD))
+    box = {"cfg": {}}
+    try:
+        R.cfg = lambda: box["cfg"]
+        R.mw.col = col
+        R._DD.clear()
+        content = types.SimpleNamespace(tree=tree, stats="")
+        R._deck_detail(content)
+        check("glue, off: the pill, its styles and script on the page, nothing read",
+              'id="dc-dd-pill"' in content.tree and asked == [] and "dcDD" in content.stats and "<style>" in content.stats
+              and "classList.toggle('dc-dd-on', false)" in content.stats)
+        box["cfg"] = {"deck_detail": True}
+        content = types.SimpleNamespace(tree=tree, stats="")
+        R._deck_detail(content)
+        check("glue, on: three reads, the bars drawn", asked == [DD.CARDS, DD.MARKED, DD.TODAY] and "data-d=" in content.tree
+              and "classList.toggle('dc-dd-on', true)" in content.stats)
+        R._deck_detail(types.SimpleNamespace(tree=tree, stats=""))
+        check("glue, on, nothing changed: not read again", len(asked) == 3)
+        stamp[0] = 2
+        R._deck_detail(types.SimpleNamespace(tree=tree, stats=""))
+        check("glue, on, the collection changed: read again", len(asked) == 6)
+        col.db.all = lambda q, *a: 1 / 0
+        stamp[0] = 3
+        content = types.SimpleNamespace(tree=tree, stats="")
+        R._deck_detail(content)
+        check("glue, on, and a read fails: Anki's list as it was", content.tree == tree)
+    finally:
+        R.cfg, R.mw.col = saved[0], saved[1]
+        R._DD.clear()
+        R._DD.update(saved[2])
+    # the pill, sent as the page sends it
+    from due_crew.glue import commands as C
+    saved = (C.save_cfg, C._rerender, dc.cfg)
+    kept, drew = {}, []
+    try:
+        C.save_cfg = lambda c: kept.update(c)
+        C._rerender = lambda: drew.append(1)
+        dc._on_js(False, as_board("duecrew:deckdetail:1"), DeckBrowser())
+        check("the pill: on is kept; with no list to draw again in place, the page is drawn again", kept.get("deck_detail") is True and drew == [1], str((kept.get("deck_detail"), drew)))
+        dc._on_js(False, as_board("duecrew:deckdetail:0"), DeckBrowser())
+        check("the pill: off is kept", kept.get("deck_detail") is False)
+        n = len(drew)
+        dc._on_js(False, as_board("duecrew:deckdetail:junk"), DeckBrowser())
+        check("the pill: anything else is not taken", len(drew) == n and kept.get("deck_detail") is False)
+    finally:
+        C.save_cfg, C._rerender = saved[0], saved[1]

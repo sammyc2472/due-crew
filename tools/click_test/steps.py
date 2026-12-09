@@ -120,7 +120,7 @@ class Run:
         yield from self.part("boot", self.boot)
         for name, fn in (("plans", self.plans), ("due", self.due_items), ("windows", self.dc_windows),
                          ("views", self.sweep_views), ("bars", self.top_bar), ("study", self.study), ("quiet", self.quiet),
-                         ("backdrop", self.backdrop), ("exam", self.exam), ("energy", self.energy)):
+                         ("backdrop", self.backdrop), ("exam", self.exam), ("detail", self.detail), ("energy", self.energy)):
             if not self.only or name in self.only:
                 yield from self.part(name, fn)
 
@@ -1957,6 +1957,74 @@ class Run:
         for k in ("backdrop", "backdrop_card", "backdrop_dim", "backdrop_vary", "card_text", "card_font", "quiet"):
             c.pop(k, None)
         app.save_cfg(c)
+
+    # ---- the deck list's Detail ----
+    def detail(self):
+        """3.11.5 (deck_detail.py): the pill is in the deck list's heading; on, every deck has its bars and its
+        numbers add up to the collection's; a deck's bars open its panel, again shuts it; a fold keeps the bars;
+        off, Anki's list is as it was. With a background on, the same in the board's card."""
+        from due_crew import app, backdrop_flow
+        mw, probe = self.mw, self.probe
+        yield from self.to_base()
+        T = "center > table[cellpadding=\"3\"]"
+        probe.step = "detail: the pill"
+        got = yield self.js("(function(){var b=document.getElementById('dc-dd-pill');return b?[b.getAttribute('aria-pressed'),document.querySelectorAll('td.dc-dd').length]:null;})()")
+        self.check("detail: the pill is in the list's heading, off, and no deck has bars", got == ["false", 0], str(got))
+        yield self.js("document.getElementById('dc-dd-pill').click()")
+        yield self.r.pause(900)
+        rows = yield self.js("(function(){return [].map.call(document.querySelectorAll('%s tr.deck'),function(r){var d=r.querySelector('td.dc-dd');"
+                             "return [r.id,d?d.getAttribute('data-d'):null,d?d.querySelector('.dc-dd-w').getBoundingClientRect().width:0];});})()" % T)
+        self.check("detail: on, kept on this computer, and every deck has its bars, slid in", bool(app.cfg().get("deck_detail")) and bool(rows)
+                   and all(r[1] and r[2] > 80 for r in rows), str(rows)[:300])
+        col = mw.col
+        tops = [int(r[0]) for r in rows if "::" not in col.decks.name(int(r[0]))]
+        by = {int(r[0]): [int(x) for x in r[1].split(",")] for r in rows}
+        self.check("detail: the top decks' cards add up to the collection's", sum(by[d][8] for d in tops) == col.card_count(),
+                   str((sum(by[d][8] for d in tops), col.card_count())))
+        self.shot("90-decks-detail")
+        sh = yield self.js("getComputedStyle(document.querySelector('%s')).boxShadow" % T)
+        self.check("detail: the deck list keeps its card's shadow with the bars in", bool(sh) and sh != "none", str(sh))
+        probe.step = "detail: a deck's panel"
+        yield self.js("document.querySelector('%s tr.deck td.dc-dd').click()" % T)
+        yield self.r.pause(600)
+        pan = yield self.js("(function(){var p=document.querySelector('tr.dc-dd-row .dc-dd-p');return p?[p.querySelectorAll('.dc-dd-k').length,p.getBoundingClientRect().height]:null;})()")
+        self.check("detail: its bars open its numbers under it, eleven of them in three groups", bool(pan) and pan[1] > 60 and pan[0] == 11, str(pan)[:200])
+        self.shot("91-decks-detail-panel")
+        yield self.js("document.querySelector('%s tr.deck td.dc-dd').click()" % T)
+        yield self.r.pause(700)
+        self.check("detail: again shuts it", (yield self.js("!document.querySelector('tr.dc-dd-row')")) is True)
+        fold = yield self.js("(function(){var a=document.querySelector('%s a.collapse');if(!a){return null;}a.click();return true;})()" % T)
+        if fold:
+            yield self.r.pause(700)
+            self.check("detail: a deck folded, the list drawn again keeps the pill and the bars",
+                       (yield self.js("!!document.getElementById('dc-dd-pill')&&document.querySelectorAll('td.dc-dd').length>0")) is True)
+            yield self.js("document.querySelector('%s a.collapse').click()" % T)
+            yield self.r.pause(700)
+        probe.step = "detail: in the board's card (a background on)"
+
+        def bg(on):
+            c = app.cfg()
+            c["backdrop"] = "paper" if on else ""
+            app.save_cfg(c)
+            backdrop_flow.apply()
+            mw.deckBrowser.refresh()
+        yield self.r.do(lambda: bg(True))
+        yield from self.wait_board()
+        yield self.r.pause(700)
+        w = yield self.js("(function(){var t=document.querySelector('%s');return [t.getBoundingClientRect().width,innerWidth,document.querySelectorAll('td.dc-dd').length];})()" % T)
+        self.check("detail: with a background, the card widens for the bars and stays in the window", bool(w) and w[2] > 0 and 640 < w[0] <= w[1], str(w))
+        yield self.js("document.querySelector('%s tr.deck td.dc-dd').click()" % T)
+        yield self.r.pause(600)
+        self.shot("92-decks-detail-card")
+        sh = yield self.js("getComputedStyle(document.querySelector('%s')).boxShadow" % T)
+        self.check("detail: and over a background, a deck open", bool(sh) and sh != "none", str(sh))
+        yield self.r.do(lambda: bg(False))
+        yield from self.wait_board()
+        probe.step = "detail: off"
+        yield self.js("document.getElementById('dc-dd-pill').click()")
+        yield self.r.pause(1100)
+        got = yield self.js("(function(){var b=document.getElementById('dc-dd-pill');return b?[b.getAttribute('aria-pressed'),document.querySelectorAll('td.dc-dd').length]:null;})()")
+        self.check("detail: off again, the list as Anki draws it", got == ["false", 0] and not app.cfg().get("deck_detail"), str(got))
 
     # ---- the exam target ----
     def exam(self):

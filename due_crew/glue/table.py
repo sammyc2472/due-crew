@@ -43,7 +43,7 @@ from ..squads import open_squads
 from .render import _bingo_cmd, _calm_cmd, _closet
 from .settings import _browse_day, _pick_exam_day, open_settings
 from .windows import _closet_cmd, _scrap_cmd, _share_menu, open_auth, open_decks, open_friends
-from .commands import _cmd_addcode, _cmd_cheer_back, _cmd_cheer_send, _cmd_css, _cmd_emoji_picker, _cmd_emoji_picker_off, _cmd_notice_open, _cmd_period, _cmd_privacy, _cmd_refresh, _cmd_sort, _cmd_wrap_copy, _fridge_spot, _settings_family, _song, _swap, _swapping, _team, _team_squad, _wrap_put
+from .commands import _detail_cmd, _cmd_addcode, _cmd_cheer_back, _cmd_cheer_send, _cmd_css, _cmd_emoji_picker, _cmd_emoji_picker_off, _cmd_notice_open, _cmd_period, _cmd_privacy, _cmd_refresh, _cmd_sort, _cmd_wrap_copy, _fridge_spot, _settings_family, _song, _swap, _swapping, _team, _team_squad, _wrap_put
 from .refresh import _copy_friend_invite
 from .profile import open_magic
 
@@ -109,6 +109,7 @@ BOARD_CMDS = {
     "errsee": (0, None, lambda c, p: errs_flow.see_what_went()),  # 3.9.9: Privacy's See what went
     "sharemenu": (0, None, lambda c, p: _share_menu(c)),  # 3.7.1, H3
     "decks": (0, None, lambda c, p: open_decks()),
+    "deckdetail": (1, lambda p: p[2] in ("0", "1"), _detail_cmd),  # 3.11.5: the deck list's Detail pill (deck_detail.py)
     "setup": (0, None, lambda c, p: open_auth()),
     "cheerpick": (1, None, lambda c, p: _cheer_menu(p[2])),
     # 3.9.1: the fridge: a Polaroid moved (no redraw), taken down (an Undo in its place for a few seconds), put back

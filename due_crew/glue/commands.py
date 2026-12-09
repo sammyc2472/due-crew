@@ -163,6 +163,29 @@ def _fold(message):
         return False
 
 
+def _detail_cmd(c, parts):
+    """3.11.5 (deck_detail.py), the deck list's Detail pill: kept here (this computer's), and the list alone
+    drawn again in place, as a fold's is, its bars sliding in or out. Anything not as expected: the page again."""
+    on = parts[2] == "1"
+    c["deck_detail"] = on
+    save_cfg(c)
+    try:
+        import json
+        from aqt import gui_hooks, mw
+        from aqt.deckbrowser import DeckBrowserContent
+        db = mw.deckBrowser
+        content = DeckBrowserContent(tree=db._renderDeckTree(db._render_data.tree), stats="")
+        _state["tree_only"] = True
+        try:
+            gui_hooks.deck_browser_will_render_content(db, content)
+        finally:
+            _state["tree_only"] = False
+        app.board_eval("if(window.dcDD){dcDD.swap(%s,%s,true);}" % (json.dumps(content.tree), "true" if on else "false"))
+    except Exception:
+        oops()
+        _rerender()
+
+
 def _board_cmd(cmd, parts):
     """3.9.8 (the tidy-ups): what a Decks-screen command does, or None when
     it's none of ours or its values don't pass. A family by its first

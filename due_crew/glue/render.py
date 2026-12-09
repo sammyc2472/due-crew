@@ -91,8 +91,52 @@ def _deck_counts(content):
         oops()
 
 
+_DD = {}  # 3.11.5: the deck list's numbers as last read, and what they were read for
+
+
+def _deck_detail(content):
+    """3.11.5 (deck_detail.py): the Detail pill in the deck list's heading and, while it's on, each deck's bars.
+    Three queries a draw, on the main thread, only while it's on; whatever goes wrong, Anki's list is as it was."""
+    try:
+        from .. import deck_detail as DD
+        if mw.col is None or not getattr(content, "tree", ""):
+            return
+        c = cfg()
+        on = bool(c.get(DD.SWITCH))
+        detail = {}
+        if on:
+            col = mw.col
+            names = {int(d.id): d.name for d in col.decks.all_names_and_ids()}
+            start = (int(col.sched.day_cutoff) - 86400) * 1000
+            # read again only when the collection changed (its own stamp, the newest answer, the decks' names)
+            key = (col.db.scalar("SELECT mod FROM col"), col.db.scalar("SELECT max(id) FROM revlog"), start, hash(frozenset(names.items())))
+            if _DD.get("key") != key:
+                _DD["detail"] = DD.roll_up(col.db.all(DD.CARDS), col.db.all(DD.MARKED), col.db.all(DD.TODAY, start), names)
+                _DD["key"] = key
+            detail = _DD["detail"]
+        words = {"detail": _t("Detail"), "today": _t("Today"), "deck": _t("Deck")}
+        tree = DD.rewrite(content.tree, on, detail, words)
+        if tree is content.tree or tree == content.tree:
+            return
+        content.tree = tree
+        if _state.get("tree_only"):
+            return  # the list alone, drawn again: the page has its styles and script
+        accent = c.get("accent", board.DEFAULT_ACCENT)
+        words.update({"done": _t("Done"), "left": _t("To do"), "again": _t("Again"), "buried": _t("Buried"), "mature": _t("Mature"),
+                      "young": _t("Young"), "unseen": _t("Not seen"), "suspended": _t("Suspended"), "size": _t("Size"),
+                      "cards": _t("Cards"), "notes": _t("Notes"), "marked": _t("Marked"), "seen": _t("{n}% seen")})
+        content.stats = ((content.stats or "") + "<style>"
+                         + DD.css(board.palette("light", accent)["accent"], board.palette("dark", accent)["accent"],
+                                  lambda sel, lt, dk: board._by_theme(c, sel, lt, dk))
+                         + "</style><script>" + DD.js(words)
+                         + "document.documentElement.classList.toggle('dc-dd-on', %s);</script>" % ("true" if on else "false"))
+    except Exception:
+        oops()
+
+
 def _on_render(deck_browser, content):
-    _deck_counts(content)  # 3.9.12: Anki's own list without the siblings it will bury (Settings › Study; on unless turned off)
+    _deck_counts(content)
+    _deck_detail(content)  # 3.11.5: each deck's progress, behind the list's own Detail pill  # 3.9.12: Anki's own list without the siblings it will bury (Settings › Study; on unless turned off)
     if _state.get("tree_only"):
         return  # 3.11.4: a deck opened or closed: Anki's list alone is being drawn again (commands._fold), not the page
     if onigiri.asked(mw, content):
