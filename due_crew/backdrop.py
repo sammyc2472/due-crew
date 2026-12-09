@@ -479,6 +479,10 @@ JS = r"""
           T + ' td.decktd{width:100%;max-width:none;}' +
           T + ' .current td,' + T + ' tr.deck:hover td{background:' + tint + ' !important;}' +
           T + ' a.deck{font-weight:600;color:var(--dc-bg-ink,' + ink + ');}' +
+          // 3.11.5: Anki's Studied line is the card's last line (glue.render._studied_in): a rule over it, centred, no pill
+          T + ' tr.dc-st td{padding:9px 10px 4px !important;border:0 !important;border-top:1px solid var(--dc-bg-line,' + edge + ') !important;text-align:center !important;width:auto !important;background:transparent !important;}' +
+          T + ' tr.dc-st:hover td{background:transparent !important;}' +
+          T + ' #studiedToday{display:block;background:none;border:0;border-radius:0;padding:0;margin:0;box-shadow:none;font:500 12px/1.3 ' + FONT + ';color:var(--dc-bg-mute,' + mute + ');}' +
           'html.dc-bg-on #studiedToday{display:inline-block;background:var(--dc-bg-card,' + cardc + ');border:1px solid var(--dc-bg-line,' + edge + ');border-radius:999px;padding:5px 14px;margin:14px 0 6px;' +
           'font:500 12.5px/1.3 ' + FONT + ';color:' + mute + ';box-shadow:0 1px 2px rgba(0,0,0,.08);}';
         if (V.kind === 'over') {

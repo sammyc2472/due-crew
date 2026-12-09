@@ -2001,6 +2001,20 @@ class Run:
         tipped = yield self.js("(function(){var p=document.querySelector('#dc-heat .pop');return [p.hidden,p.textContent];})()")
         self.check("heat: pointing at a day says its date and how many, at the square", bool(tipped) and tipped[0] is False and len(tipped[1]) > 6, str(tipped))
         self.shot("95-heat-now")
+        probe.step = "heat: from the keyboard"
+        keys = yield self.js("(function(){var hm=document.querySelector('#dc-heat .hm'),n=hm.querySelector('.now');"
+                             "var stops=hm.querySelectorAll('i[tabindex=\"0\"]').length;n.focus();"
+                             "var k=function(key){document.activeElement.dispatchEvent(new KeyboardEvent('keydown',{key:key,bubbles:true,cancelable:true}));};"
+                             "var d0=document.activeElement.getAttribute('data-d');k('ArrowUp');var d1=document.activeElement.getAttribute('data-d');"
+                             "k('ArrowLeft');var d2=document.activeElement.getAttribute('data-d');"
+                             "for(var i=0;i<8;i++){k('ArrowLeft');}var d3=document.activeElement.getAttribute('data-d');"
+                             "var p=document.querySelector('#dc-heat .pop');return [stops,d0,d1,d2,d3,p.hidden,document.activeElement.getAttribute('aria-label'),"
+                             "hm.querySelectorAll('i[tabindex=\"0\"]').length];})()")
+        import datetime as _dtm
+        dd = lambda a, b: (_dtm.date.fromisoformat(a) - _dtm.date.fromisoformat(b)).days  # noqa: E731
+        self.check("heat: the map is one Tab stop; up is the day before, left the week before, and on across a month's gap; the day in focus is said",
+                   bool(keys) and keys[0] == 1 and dd(keys[1], keys[2]) == 1 and dd(keys[2], keys[3]) == 7 and dd(keys[3], keys[4]) == 56
+                   and keys[5] is False and bool(keys[6]) and keys[7] == 1, str(keys))
         probe.step = "heat: its place, and back"
         place = yield self.js("(function(){var s=document.getElementById('studiedToday'),h=document.getElementById('dc-heat'),b=document.getElementById('due-crew');"
                               "return [s?s.getBoundingClientRect().top:null,h.getBoundingClientRect().top,b?b.getBoundingClientRect().top:null];})()")
@@ -2022,6 +2036,11 @@ class Run:
                                "return [r.length,r[0].children.length,e.querySelector('.fold').getBoundingClientRect().height,e.scrollWidth<=e.clientWidth+1];})()")
             self.check("heat: the crew pulled down: a strip each, a hundred days, inside the panel; kept",
                        bool(rb) and rb[0] >= 2 and rb[1] == 100 and rb[2] > 20 and rb[3] and app.cfg().get("heat_crew") is True, str(rb))
+            lab = yield self.js("(function(){var r=document.querySelectorAll('#dc-heat .rib')[1],c=r.querySelector('i[class]');"
+                                "c.dispatchEvent(new MouseEvent('mouseover',{bubbles:true}));var p=document.querySelector('#dc-heat .pop');"
+                                "return [p.hidden,p.textContent,!!document.querySelector('#dc-heat a.who[data-u]')];})()")
+            self.check("heat: a day on a friend's strip says who and when; their name is a way to their card",
+                       bool(lab) and lab[0] is False and lab[1].count(" · ") == 2 and lab[2] is True, str(lab))
             self.shot("97-heat-crew")
         probe.step = "heat: a deck's own"
         did = mw.col.decks.id_for_name("Course")

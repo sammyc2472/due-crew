@@ -2321,9 +2321,10 @@ def test_deck_detail_v3115():
     check("detail: a deck with the decks under it, a name that only starts the same apart, a deck it has no name for left out",
           got[1] == [11, 3, 1, 15, 6, 11, 30, 62, 54, 3] and got[2] == [4, 1, 0, 5, 1, 6, 30, 42, 42, 3]
           and got[5] == [4, 1, 0, 1, 1, 0, 0, 2, 2, 0] and got[3] == [0, 0, 0, 0, 0, 9, 0, 9, 9, 1] and got[4] == [0] * 10 and 99 not in got, got)
-    check("detail: a suspended pile is at most three eighths of the bar; nothing active, all of it",
-          abs(DD.shown_suspended(got[2]) - 7.2) < 1e-9 and DD.shown_suspended([0, 0, 0, 0, 0, 0, 30, 30, 30, 0]) == 30)
-
+    cellh = DD.cell(got[2], 2)
+    check("detail: the deck's bar is true to the whole deck: suspended its real share (30 of 42), nothing held back",
+          'class="s" style="width:71.43%"' in cellh and 'class="m" style="width:11.90%"' in cellh and "all = d[4] + d[5] + d[6] + d[7]" in DD.JS
+          and "<em>" in DD.JS)
     def row(did, new, learn, due):
         span = lambda n, k: f'<span class="{k if n else "zero-count"}">{n}</span>'  # noqa: E731
         return (f"<tr class='deck' id='{did}' onclick='if(event.shiftKey) return pycmd(\"select:{did}\")'><td class=decktd colspan=5>x</td>"
@@ -2460,6 +2461,12 @@ def test_heat_map_v3115():
     check("heat: company: who studied today (the board's), and my run of days shared with one crewmate, now and at its best",
           vd["with"] == ["Dre", "Ana <i>"] and vd["me_today"] and vd["duet"] == {"cur": ("Dre", 3), "best": ("Dre", 9)}, str(vd["duet"]))
     hd = board.heat_panel(vd, {})
+    check("heat, the strips: a crewmate's name opens their card (their uid, cleaned), mine doesn't; the days and words for a day's label ride once",
+          'data-u="dre"' in hd and hd.count("data-u=") == 2 and 'class="who me"' in hd and 'class="rbd"' in hd and '"both": "you both studied"' in hd
+          and "send('profile:' + u)" in hd and len(vd["row_days"]) == 100 and vd["row_days"][-1] == iso(today)
+          and 'data-u="abc"' in board.heat_panel(dict(vd, rows=[vd["rows"][0], dict(vd["rows"][1], uid='a"b<c')]), {}))
+    check("heat, the keys: the map is one stop; arrows, Enter and Page Up and Down are its own; the day in focus is said",
+          "ArrowLeft: -7" in hd and "'PageUp'" in hd and "hm.addEventListener('focusin'" in hd and "aria-label" in hd and "home.tabIndex = 0" in hd)
     check("heat, the panel: those two said, names escaped; shaded by time, a day says how long and the average is a time",
           "2 studied with you today: Dre, Ana &lt;i&gt;" in hd and "3 days in a row with Dre" in hd and "best 9 days with Dre" in hd
           and [c["l"] for c in vd["cells"] if isinstance(c, dict) and c["day"] == iso(today)] == [3] and "31m" in hd and vd["by"] == "time", hd[-900:-500])

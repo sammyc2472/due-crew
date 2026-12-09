@@ -2,6 +2,8 @@
 Decks page, never by a swap, so it carries its own sheet, tokens and script, as Magic search's
 field does. Its squares fit the panel's width: no sideways scroll, a year or the last 365 days."""
 import html as _html
+import json as _json
+import re as _re
 
 from .. import plans as _P
 from .. import words as _words
@@ -70,6 +72,10 @@ __RESET__
   margin-top: 8px; border-top: 1px solid var(--dc-line); }
 #dc-heat .who { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 #dc-heat .who.me { color: var(--dc-accent); }
+#dc-heat a.who { color: var(--dc-ink); text-decoration: none; }
+#dc-heat a.who:hover { text-decoration: underline; }
+#dc-heat .hm i:focus { outline: none; }
+#dc-heat .hm i:focus-visible { box-shadow: inset 0 0 0 2px var(--dc-ink), 0 0 0 2px var(--dc-bg), 0 0 0 4px var(--dc-ink); position: relative; z-index: 1; }
 #dc-heat .rib { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 1px; }
 #dc-heat .rib i { display: block; height: 12px; border-radius: 2px; background: var(--dc-well); }
 @media (prefers-reduced-motion: reduce) { #dc-heat .fold, #dc-heat .cw::after { transition: none; } }
@@ -85,13 +91,69 @@ _HEAT_JS = """
   hm.addEventListener('mouseover', function (e) {
     var t = e.target, say = t.getAttribute && t.getAttribute('data-t');
     if (!say) { pop.hidden = true; return; }
-    pop.innerHTML = say; pop.hidden = false;
-    var a = t.getBoundingClientRect(), b = el.getBoundingClientRect(), half = pop.offsetWidth / 2;
-    var x = a.left + a.width / 2 - b.left;
-    pop.style.left = Math.max(half + 4, Math.min(b.width - half - 4, x)) + 'px';
-    pop.style.top = (a.top - b.top - 5) + 'px';
+    show(t, say);
   });
   hm.addEventListener('mouseleave', function () { pop.hidden = true; });
+  function show(t, say) {
+    pop.innerHTML = say; pop.hidden = false;
+    var a = t.getBoundingClientRect(), b = el.getBoundingClientRect(), half = pop.offsetWidth / 2;
+    pop.style.left = Math.max(half + 4, Math.min(b.width - half - 4, a.left + a.width / 2 - b.left)) + 'px';
+    pop.style.top = (a.top - b.top - 5) + 'px';
+  }
+  // the keyboard: the map is one stop (today, or the day last on); the arrows walk days and weeks, Enter opens
+  // the day, Page Up and Down change the view; the day in focus says what a pointed-at one does
+  var days = [].slice.call(hm.children);
+  function into(c) {
+    if (!c) { return; }
+    days.forEach(function (x) { if (x.tabIndex === 0) { x.tabIndex = -1; } });
+    c.tabIndex = 0; c.focus();
+  }
+  var home = hm.querySelector('.now') || hm.querySelector('i[data-d]');
+  if (home) { home.tabIndex = 0; }
+  hm.setAttribute('role', 'grid');
+  hm.addEventListener('focusin', function (e) {
+    var t = e.target, say = t.getAttribute && t.getAttribute('data-t');
+    if (!say) { return; }
+    if (!t.getAttribute('aria-label')) { var d = document.createElement('div'); d.innerHTML = say; t.setAttribute('aria-label', d.textContent); t.setAttribute('role', 'gridcell'); }
+    show(t, say);
+  });
+  hm.addEventListener('focusout', function () { pop.hidden = true; });
+  hm.addEventListener('keydown', function (e) {
+    var step = { ArrowLeft: -7, ArrowRight: 7, ArrowUp: -1, ArrowDown: 1 }[e.key], i = days.indexOf(e.target);
+    if (e.key === 'Enter' || e.key === ' ') {
+      var d = e.target.getAttribute('data-d'); if (d) { e.preventDefault(); send('hmday:' + d); }
+      return;
+    }
+    if (e.key === 'PageUp' || e.key === 'PageDown') {
+      var b = el.querySelector('.ar[data-b=' + (e.key === 'PageUp' ? 'older' : 'newer') + ']');
+      if (b && !b.disabled) { e.preventDefault(); window.dcHeatKeys = 1; b.click(); }
+      return;
+    }
+    if (!step || i < 0) { return; }
+    e.preventDefault();
+    for (var j = i + step; j >= 0 && j < days.length; j += step) {  // over a gap between months, and a month's ragged edge
+      if (days[j].getAttribute('data-d')) { into(days[j]); return; }
+    }
+  });
+  if (window.dcHeatKeys) { window.dcHeatKeys = 0; if (home) { home.focus(); } }  // a view changed from the keys: back in the map
+  // the crew's strips: a name opens their card; a day they studied says who, when, and whether I did too
+  var rb = el.querySelector('.rb'), meta = el.querySelector('.rbd');
+  if (rb && meta) {
+    var M = {}; try { M = JSON.parse(meta.textContent); } catch (x) { M = {}; }
+    var mine = rb.querySelector('.rib');
+    rb.addEventListener('mouseover', function (e) {
+      var t = e.target, strip = t.parentNode;
+      if (t.tagName !== 'I' || !strip || !strip.classList.contains('rib') || !strip.getAttribute('data-n') || !t.className) { pop.hidden = true; return; }
+      var k = [].indexOf.call(strip.children, t), both = mine && mine.children[k] && mine.children[k].className;
+      var name = document.createElement('b'); name.textContent = strip.getAttribute('data-n');
+      show(t, name.outerHTML + ' &middot; ' + ((M.days || [])[k] || '') + ' &middot; ' + (both ? M.w.both : M.w.one));
+    });
+    rb.addEventListener('mouseleave', function () { pop.hidden = true; });
+    rb.addEventListener('click', function (e) {
+      var u = e.target.getAttribute && e.target.getAttribute('data-u');
+      if (u) { e.preventDefault(); send('profile:' + u); }
+    });
+  }
   hm.addEventListener('click', function (e) { var d = e.target.getAttribute && e.target.getAttribute('data-d'); if (d) { pop.hidden = true; send('hmday:' + d); } });
   [].forEach.call(el.querySelectorAll('.ar'), function (b) { b.onclick = function () { send('hmback:' + b.getAttribute('data-b')); }; });
   var cw = el.querySelector('.cw');
@@ -166,10 +228,20 @@ def heat_panel(v, cfg, keyed=True):
     crew = fold = ""
     if v.get("crew"):
         crew = (f'<button type="button" class="cw" aria-expanded="{"true" if v["open"] else "false"}">{_t("Crew")}</button>')
+        # 3.11.5: a name opens their card (Cheer is on it); a day they studied says who and when, and whether I did too
+        def who(r):
+            if r["you"]:
+                return f'<span class="who me">{_t("You")}</span>'
+            uid = _re.sub(r"[^A-Za-z0-9_-]", "", str(r.get("uid") or ""))
+            return (f'<a class="who" href="#" data-u="{uid}" title="{_t("Their card")}">{e(r["name"])}</a>' if uid
+                    else f'<span class="who">{e(r["name"])}</span>')
         rows = "".join(
-            f'<span class="who{" me" if r["you"] else ""}">{_t("You") if r["you"] else e(r["name"])}</span>'
-            f'<span class="rib">{"".join(f"""<i class="l{n}"></i>""" if n else "<i></i>" for n in r["cells"])}</span>'
+            who(r) + f'<span class="rib" data-n="{e("" if r["you"] else r["name"], quote=True)}">'
+            + "".join(f"""<i class="l{n}"></i>""" if n else "<i></i>" for n in r["cells"]) + '</span>'
             for r in v["rows"])
+        days = _json.dumps([_P.day_said(d) for d in v.get("row_days") or []])
+        words = _json.dumps({"both": _t("you both studied"), "one": _t("studied")})
+        rows += f'<script type="application/json" class="rbd">{{"days": {days}, "w": {words}}}</script>'
         fold = f'<div class="fold{" on" if v["open"] else ""}"><div><div class="rb">{rows}</div></div></div>'
     sheet = _HEAT_CSS.replace("__SHH__", CARD_SHADOW_HOVER).replace("__SH__", CARD_SHADOW).replace("__RESET__", button_reset(
         "#dc-heat button", "background: transparent; color: var(--dc-muted); border: 1px solid var(--dc-line); padding: 2px 9px; "

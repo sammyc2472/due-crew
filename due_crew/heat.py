@@ -173,7 +173,7 @@ def view(today_iso, counts, due, mode, crew=None, names=None, opened=False, back
     days = [today - datetime.timedelta(days=CREW_DAYS - 1 - i) for i in range(CREW_DAYS)]
     rows.append({"name": "", "you": True, "cells": [level(int(counts.get(d.isoformat()) or 0)) for d in days]})
     for uid, name in sharing:
-        rows.append({"name": str(name or "?"), "you": False, "cells": [int(crew[uid].get(d.isoformat()) or 0) for d in days]})
+        rows.append({"name": str(name or "?"), "you": False, "uid": str(uid), "cells": [int(crew[uid].get(d.isoformat()) or 0) for d in days]})
     # my run of days in a row shared with one crewmate: the longest running now, and the best there is
     # (of the days the server keeps of theirs); never one person set against another, each is a pair with me
     duet = {"cur": None, "best": None}
@@ -191,7 +191,7 @@ def view(today_iso, counts, due, mode, crew=None, names=None, opened=False, back
             "newer": deck is None and back > near,
             "by": by, "deck": deck, "arrows": deck is None, "avg_secs": round(secs / len(shown)) if shown else 0,
             "avg": round(total / len(shown)) if shown else 0, "pct": round(100 * len(shown) / span_days) if span_days > 0 else 0,
-            "streak": cur, "best": best, "rows": rows, "crew": len(sharing), "open": bool(opened) and bool(sharing)}
+            "streak": cur, "best": best, "rows": rows, "row_days": [d.isoformat() for d in days], "crew": len(sharing), "open": bool(opened) and bool(sharing)}
 
 
 def search(today_iso, day_iso):

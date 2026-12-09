@@ -68,17 +68,11 @@ def _pct(n, of):
     return max(0.0, min(100.0, 100.0 * n / of)) if of > 0 else 0.0
 
 
-def shown_suspended(v):
-    """A big shared deck is mostly suspended: its share of the bar stops at three eighths, so the rest reads."""
-    active = v[3] + v[4] + v[5]
-    return min(v[6], active * 0.6) if active else v[6]
-
-
 def cell(v, left):
     """A deck's bars: today (done of done + left) and the deck. Its numbers ride `data-d`."""
     done = v[0]
-    sus = shown_suspended(v)
-    whole = v[3] + v[4] + v[5] + sus
+    sus = v[6]
+    whole = v[3] + v[4] + v[5] + sus  # 3.11.5: every part its real share of the deck (a capped suspended pile made a fifth look like half)
     data = ",".join(str(int(x)) for x in [done, left] + list(v[1:]))
     seg = "".join(f'<i class="{c}" style="width:{_pct(n, whole):.2f}%"></i>'
                   for c, n in (("m", v[3]), ("y", v[4]), ("u", v[5]), ("s", sus)) if n > 0)
@@ -178,6 +172,8 @@ tr.dc-dd-row > td { padding: 0 !important; border: 0 !important; background: tra
 .dc-dd-k > span { opacity: .68; }
 .dc-dd-k.q { opacity: .72; }
 .dc-dd-k b { font-weight: 600; }
+.dc-dd-k b { margin-left: auto; }
+.dc-dd-k em { font-style: normal; opacity: .62; min-width: 34px; text-align: right; }
 .dc-dd-k i { display: inline-block; width: 8px; height: 8px; border-radius: 3px; margin-right: 6px; }
 @media (max-width: 640px) { .dc-dd-w { width: 96px; } .dc-dd-w > :first-child { display: none; } }
 @media (prefers-reduced-motion: reduce) { .dc-dd-w, .dc-dd-fold, """ + T + """ { transition: none !important; } }
@@ -191,8 +187,9 @@ JS = r"""
   if (window.dcDD) { return; }
   var W = %s, SEL = 'center > table[cellpadding="3"]';
   function f(n) { return Number(n).toLocaleString(); }
-  function kv(k, v, c, q) {
-    return '<div class="dc-dd-k' + (q ? ' q' : '') + '"><span>' + (c ? '<i class="' + c + '"></i>' : '') + k + '</span><b>' + f(v) + '</b></div>';
+  function kv(k, v, c, q, of) {
+    var pc = of ? '<em>' + Math.round(100 * v / of) + '%%</em>' : '';
+    return '<div class="dc-dd-k' + (q ? ' q' : '') + '"><span>' + (c ? '<i class="' + c + '"></i>' : '') + k + '</span><b>' + f(v) + '</b>' + pc + '</div>';
   }
   function shut() {
     var o = document.querySelector('tr.dc-dd-open'); if (o) { o.classList.remove('dc-dd-open'); }
@@ -229,12 +226,12 @@ JS = r"""
       if (again || !td.getAttribute('data-d')) { settle(); return; }
       var d = td.getAttribute('data-d').split(',').map(Number);
       // done, left, again, buried, mature, young, unseen, suspended, cards, notes, marked
-      var act = d[4] + d[5] + d[6], bars = td.querySelectorAll('.dc-dd-b');
+      var all = d[4] + d[5] + d[6] + d[7], bars = td.querySelectorAll('.dc-dd-b');  // of the whole deck, suspended too
       var p = '<div class="dc-dd-p">' +
         '<div class="g"><h4>' + W.today + ' <b>' + (d[0] + d[1] ? Math.round(100 * d[0] / (d[0] + d[1])) + '%%' : '') + '</b></h4>' + bars[0].outerHTML +
         kv(W.done, d[0]) + kv(W.left, d[1]) + kv(W.again, d[2], '', 1) + kv(W.buried, d[3], '', 1) + '</div>' +
-        '<div class="g"><h4>' + W.deck + ' <b>' + (act ? W.seen.replace('{n}', Math.round(100 * (d[4] + d[5]) / act)) : '') + '</b></h4>' + bars[1].outerHTML +
-        kv(W.mature, d[4], 'm') + kv(W.young, d[5], 'y') + kv(W.unseen, d[6], 'u') + kv(W.suspended, d[7], 's') + '</div>' +
+        '<div class="g"><h4>' + W.deck + ' <b>' + (all ? W.seen.replace('{n}', Math.round(100 * (d[4] + d[5]) / all)) : '') + '</b></h4>' + bars[1].outerHTML +
+        kv(W.mature, d[4], 'm', 0, all) + kv(W.young, d[5], 'y', 0, all) + kv(W.unseen, d[6], 'u', 0, all) + kv(W.suspended, d[7], 's', 0, all) + '</div>' +
         '<div class="g"><h4>' + W.size + '</h4>' + kv(W.cards, d[8]) + kv(W.notes, d[9]) + kv(W.marked, d[10], '', 1) + '</div></div>';
       var row = document.createElement('tr'); row.className = 'dc-dd-row';
       row.innerHTML = '<td colspan="' + (tr.cells.length + 4) + '"><div class="dc-dd-fold"><div>' + p + '</div></div></td>';

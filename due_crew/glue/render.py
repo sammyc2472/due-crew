@@ -137,7 +137,32 @@ def _deck_detail(content):
         oops()
 
 
+_STUDIED = __import__("re").compile(r'<div id="studiedToday">.*?</div>', __import__("re").S)
+
+
+def _studied_in(content):
+    """3.11.5: Anki's "Studied N cards in… today" as the deck list's last line, centred, in the list's own card
+    (it floated between the list and the board). Anki's own words and its id, moved, not changed. A fold draws
+    the list alone, with no line of Anki's to move: the one last seen goes back in."""
+    try:
+        tree = getattr(content, "tree", "")
+        if not tree:
+            return
+        m = _STUDIED.search(content.stats or "")
+        if m:
+            _DD["studied"] = m.group(0)
+            content.stats = content.stats.replace(m.group(0), "", 1)
+        elif not _state.get("tree_only"):
+            _DD.pop("studied", None)
+        line = _DD.get("studied")
+        if line:
+            content.tree = tree + '<tr class="dc-st"><td colspan="12">' + line + "</td></tr>"
+    except Exception:
+        oops()
+
+
 def _on_render(deck_browser, content):
+    _studied_in(content)
     _deck_counts(content)
     _deck_detail(content)  # 3.11.5: each deck's progress, behind the list's own Detail pill  # 3.9.12: Anki's own list without the siblings it will bury (Settings › Study; on unless turned off)
     if _state.get("tree_only"):
