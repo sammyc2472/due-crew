@@ -198,6 +198,8 @@ JS = r"""
     was.classList.add('out'); was.firstChild.firstChild.classList.remove('on');
     setTimeout(function () { if (was.parentNode) { was.parentNode.removeChild(was); } }, 320);
   }
+  // the doodles pinned beside the board step out of the list's way once it has settled (board/fridge.py's place)
+  function settle() { setTimeout(function () { if (window.dcFridge) { try { window.dcFridge(); } catch (e) {} } }, 380); }
   window.dcDD = {
     flip: function (b) {
       var on = b.getAttribute('aria-pressed') !== 'true';
@@ -214,13 +216,14 @@ JS = r"""
         if (typeof init === 'function') { try { init(); } catch (e) {} }
         if (on && fresh) { void t.offsetWidth; requestAnimationFrame(function () { t.classList.remove('dc-dd-in'); }); }
         else { t.classList.remove('dc-dd-in'); }
+        settle();
       };
       if (!on && fresh) { setTimeout(go, 300); } else { go(); }
     },
     open: function (td) {
       var tr = td.parentNode, again = tr.classList.contains('dc-dd-open');
       shut();
-      if (again || !td.getAttribute('data-d')) { return; }
+      if (again || !td.getAttribute('data-d')) { settle(); return; }
       var d = td.getAttribute('data-d').split(',').map(Number);
       // done, left, again, buried, mature, young, unseen, suspended, cards, notes, marked
       var act = d[4] + d[5] + d[6], bars = td.querySelectorAll('.dc-dd-b');
@@ -235,6 +238,7 @@ JS = r"""
       tr.parentNode.insertBefore(row, tr.nextSibling);
       tr.classList.add('dc-dd-open');
       void row.offsetHeight; row.firstChild.firstChild.classList.add('on');
+      settle();
     }
   };
 })();

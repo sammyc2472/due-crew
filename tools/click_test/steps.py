@@ -2128,6 +2128,15 @@ class Run:
         self.check("detail: with a background, the card widens for the bars and stays in the window", bool(w) and w[2] > 0 and 640 < w[0] <= w[1], str(w))
         yield self.js("document.querySelector('%s tr.deck td.dc-dd').click()" % T)
         yield self.r.pause(600)
+        # a doodle pinned where the widened list now is steps out of its way (board/fridge.py's place)
+        hit = yield self.js("(function(){var old=document.getElementById('dc-fridge');if(old){old.remove();}"
+                            "var t=document.querySelector('%s').getBoundingClientRect(),b=document.getElementById('due-crew').getBoundingClientRect();"
+                            "var f=document.createElement('div');f.id='dc-fridge';f.style.cssText='position:fixed;left:0;top:0;right:0;bottom:0;pointer-events:none;z-index:5';"
+                            "var n=document.createElement('div');n.className='fz';n.style.cssText='position:fixed;width:120px;height:120px;background:#eee';"
+                            "n.dataset.s='l';n.dataset.x=String(t.left-b.left+10);n.dataset.y=String(Math.round(t.top+10));f.appendChild(n);document.body.appendChild(f);"
+                            "window.dcFridge();var r=n.getBoundingClientRect();"
+                            "var over=r.left<t.right&&r.right>t.left&&r.top<t.bottom&&r.bottom>t.top;f.remove();return [over,Math.round(r.left),Math.round(r.top),Math.round(t.left),Math.round(t.bottom)];})()" % T)
+        self.check("detail: a doodle pinned where the wide list is steps out of its way", bool(hit) and hit[0] is False, str(hit))
         self.shot("92-decks-detail-card")
         sh = yield self.js("getComputedStyle(document.querySelector('%s')).boxShadow" % T)
         self.check("detail: and over a background, a deck open", bool(sh) and sh != "none", str(sh))
