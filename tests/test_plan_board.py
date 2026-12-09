@@ -837,11 +837,9 @@ def test_own_pace_matches_v3910():
           and ">Open</a>" not in h and "Open and study" not in h and "Ignore" not in h)
     check("3.11.5: its top line: back on its dates",
           "duecrew:planown:p1:|" in h or "duecrew:planown:p1:&" in h or "duecrew:planown:p1:'" in h, h[:400])
-    check("3.11.5: by date is the default, with the switch to by set; the next by itself turns on with next",
-          "duecrew:planby:p1:set" in h and "duecrew:planby:p1:date" in h and "duecrew:planown:p1:next" in h
-          and 'aria-checked="false"' in h
-          and 'aria-checked="true"' in board._own_html(dict(ow, mode="next"), "p1")
-          and "duecrew:planown:p1:ready" in board._own_html(dict(ow, mode="next"), "p1"))
+    check("3.11.5: by date is the default, with the switch to by set; no switch for the next by itself (it assumed the plan's order)",
+          "duecrew:planby:p1:set" in h and "duecrew:planby:p1:date" in h and 'role="switch"' not in h and "when I finish" not in h
+          and "duecrew:planown:p1:next" in board._own_html(dict(ow, mode="next"), "p1"))
     sets = [{"uid": "l4", "name": "4 · Heme", "n": 20}, {"uid": "l5", "name": "5 · Renal <i>", "n": 9}]
     hs = board._own_html(dict(ow, by="set", counts=[4, 2, 18], sets=sets), "p1")
     check("3.11.5: by set lists every set not started, each with Unsuspend and Filtered deck, escaped; by date leaves that to the week",

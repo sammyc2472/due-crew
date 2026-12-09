@@ -509,11 +509,6 @@ def _css(cfg):
     #due-crew .dc-pc .pmo .sg {{ display: inline-flex; border: 1px solid var(--dc-line); border-radius: 7px; overflow: hidden; }}
     #due-crew .dc-pc .pmo .sg a {{ padding: 3px 9px; color: var(--dc-muted); font-weight: 600; text-decoration: none; white-space: nowrap; }}
     #due-crew .dc-pc .pmo .sg a.on {{ background: var(--dc-you-bg); color: var(--dc-accent); font-weight: 700; }}
-    #due-crew .dc-pc .pmo .ck {{ color: var(--dc-muted); font-weight: 600; text-decoration: none; margin-left: auto; }}
-    #due-crew .dc-pc .pmo .ck::before {{ content: ""; display: inline-block; width: 11px; height: 11px; margin-right: 5px; vertical-align: -1px;
-      border: 1px solid var(--dc-muted); border-radius: 3px; box-sizing: border-box; }}
-    #due-crew .dc-pc .pmo .ck.on {{ color: var(--dc-ink); }}
-    #due-crew .dc-pc .pmo .ck.on::before {{ background: var(--dc-accent); border-color: var(--dc-accent); }}
     #due-crew .dc-pc .pls .plx {{ max-height: 264px; overflow-y: auto; }}
     #due-crew .dc-pc .pls .plr a.ig {{ color: var(--dc-accent); }}
     /* 3.5.0: a plan's week (Anki centres the Decks screen's text; the plan reads left to right) */

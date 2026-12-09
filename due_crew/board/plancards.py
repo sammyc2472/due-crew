@@ -604,8 +604,6 @@ def _own_html(ow, pid):
            f'{seg(f"planown:{pid}:" + ("next" if auto else "ready"), _t("My pace"), True)}</span>'
            f'<span class="sg">{seg(f"planby:{pid}:date", _t("By date"), by == "date")}'
            f'{seg(f"planby:{pid}:set", _t("By set"), by == "set")}</span>'
-           f'<a href="#" class="ck{" on" if auto else ""}" role="switch" aria-checked="{"true" if auto else "false"}" '
-           f'onclick="{_pycmd(f"planown:{pid}:" + ("ready" if auto else "next"))}">{_t("Start the next when I finish one")}</a>'
            '</div>')
     cn = ow.get("counts")
     if cn:
