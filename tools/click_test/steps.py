@@ -1872,7 +1872,9 @@ class Run:
         for n in range(4):
             _random.seed(n * 7 + 1)
             yield self.r.do(lambda: mw.moveToState("overview"))
-            yield self.r.until(lambda: mw.state == "overview", 10, "Overview")
+            # Overview draws itself from a background task: left before it's done, Anki draws it over the card
+            yield self.r.until(lambda: mw.state == "overview" and self.anki_idle(), 10, "Overview")
+            yield self.r.pause(450)
             yield self.r.do(lambda: mw.moveToState("review"))
             yield self.r.until(lambda: mw.state == "review" and mw.reviewer.card is not None and self.anki_idle(), 15, "a card")
             yield self.r.pause(500)
@@ -1992,9 +1994,13 @@ class Run:
                             "e.getBoundingClientRect().width,document.documentElement.scrollWidth<=innerWidth+1,!!e.querySelector('.cw'),"
                             "getComputedStyle(e).boxShadow!=='none',e.getBoundingClientRect().height];})()")
         self.check("heat: on, the panel is under the deck list, its squares fit its width (nothing scrolls sideways), a card's shadow",
-                   bool(box) and box[0] and box[1] > 360 and box[2] <= box[3] and box[4] and box[6], str(box))
-        self.check("heat: closed, it's short (the crew is pulled down, not there)", bool(box) and box[7] < 190, str(box))
-        self.shot("95-heat-365")
+                   bool(box) and box[0] and box[1] > 240 and box[2] <= box[3] and box[4] and box[6], str(box))
+        self.check("heat: closed, it's short (the crew is pulled down, not there)", bool(box) and box[7] < 230, str(box))
+        yield self.js("(function(){var c=document.querySelector('#dc-heat .hm i.now');c.dispatchEvent(new MouseEvent('mouseover',{bubbles:true}));})()")
+        yield self.r.pause(200)
+        tipped = yield self.js("(function(){var p=document.querySelector('#dc-heat .pop');return [p.hidden,p.textContent];})()")
+        self.check("heat: pointing at a day says its date and how many, at the square", bool(tipped) and tipped[0] is False and len(tipped[1]) > 6, str(tipped))
+        self.shot("95-heat-now")
         probe.step = "heat: the year, and back"
         from due_crew import heat_flow
         yield self.r.do(lambda: heat_flow.set_mode("year"))
@@ -2009,14 +2015,14 @@ class Run:
         self.check("heat: under Anki's Studied line, over the board", bool(place) and place[0] is not None and place[0] < place[1]
                    and (place[2] is None or place[1] < place[2]), str(place))
         self.shot("96-heat-year")
+        yield self.js("window.dcSamePage=1")
         older = yield self.js("(function(){var b=document.querySelector('#dc-heat .ar[data-b=older]');if(b.disabled){return false;}b.click();return true;})()")
         if older:
-            yield from self.wait_board()
-            yield self.r.pause(400)
+            yield self.r.pause(700)
+            self.check("heat: a year back is drawn in place: the page isn't built again", (yield self.js("window.dcSamePage===1")) is True)
             self.check("heat: a year back, and the way on is there", (yield self.js("document.querySelector('#dc-heat .ar[data-b=newer]').disabled")) is False)
             yield self.js("document.querySelector('#dc-heat .ar[data-b=newer]').click()")
-            yield from self.wait_board()
-            yield self.r.pause(400)
+            yield self.r.pause(700)
         probe.step = "heat: the crew"
         if box and box[5]:
             yield self.js("document.querySelector('#dc-heat .cw').click()")
@@ -2026,6 +2032,32 @@ class Run:
             self.check("heat: the crew pulled down: a strip each, a hundred days, inside the panel; kept",
                        bool(rb) and rb[0] >= 2 and rb[1] == 100 and rb[2] > 20 and rb[3] and app.cfg().get("heat_crew") is True, str(rb))
             self.shot("97-heat-crew")
+        probe.step = "heat: a deck's own"
+        did = mw.col.decks.id_for_name("Course")
+
+        def over():
+            mw.col.decks.select(did)
+            mw.moveToState("overview")
+        yield self.r.do(over)
+        yield self.r.until(lambda: mw.state == "overview", 10, "the deck's screen")
+        yield self.r.pause(900)
+        ov = yield self.js("(function(){var e=document.getElementById('dc-heat');if(!e){return null;}return [e.querySelectorAll('.hm i[data-d]').length,"
+                           "!e.querySelector('.ar'),!e.querySelector('.cw'),e.querySelector('.tip').textContent,typeof window.dcBK,e.scrollWidth<=e.clientWidth+1];})()")
+        self.check("heat: a deck's screen has its own map: named, no arrows, no crew, nothing keyed on that page, fits",
+                   bool(ov) and ov[0] > 240 and ov[1] and ov[2] and "Course" in ov[3] and ov[4] == "undefined" and ov[5], str(ov))
+        self.shot("98-heat-deck")
+        yield self.js("document.querySelector('#dc-heat .hm i.now').click()")
+        yield self.r.until(lambda: aqt.dialogs._dialogs["Browser"][1] is not None, 10, "Browse, from the deck's map")
+        br0 = aqt.dialogs._dialogs["Browser"][1]
+        self.check("heat: a day on a deck's map opens that day's cards of the deck", "prop:rated=0" in br0.form.searchEdit.lineEdit().text()
+                   and "deck:Course" in br0.form.searchEdit.lineEdit().text(), br0.form.searchEdit.lineEdit().text())
+        yield self.r.do(br0.close)
+        yield self.r.pause(300)
+        yield from self.to_base()
+        yield self.r.until(lambda: aqt.dialogs._dialogs["Browser"][1] is None, 10, "Browse, closed")
+        yield self.r.do(on)  # the base is as it began: on again
+        yield from self.wait_board()
+        yield self.r.pause(700)
         probe.step = "heat: a day's cards"
         yield self.js("(function(){var c=document.querySelectorAll('#dc-heat .hm i.now');c[0].click();})()")
         yield self.r.until(lambda: aqt.dialogs._dialogs["Browser"][1] is not None, 10, "Browse, on today")
@@ -2041,7 +2073,7 @@ class Run:
 
         def off():
             c = app.cfg()
-            c["heat_map"], c["heat_mode"], c["heat_crew"] = False, "365", False
+            c["heat_map"], c["heat_mode"], c["heat_crew"] = False, "now", False
             app.save_cfg(c)
             mw.deckBrowser.refresh()
         yield self.r.do(off)

@@ -5,6 +5,7 @@ from aqt import mw
 
 from .. import backdrop_flow
 from .. import examday_flow
+from .. import heat_flow
 from .. import quiet_flow
 from .. import account
 from .. import ahead_flow
@@ -30,6 +31,7 @@ from .refresh import refresh_board
 mw.addonManager.setWebExports(__name__.split(".")[0], r"(sounds/[^/]+\.ogg|user_files/backdrop/photo-\d+\.(jpg|jpeg|png|webp))")
 
 gui_hooks.deck_browser_will_render_content.append(_on_render)
+gui_hooks.overview_will_render_content.append(heat_flow.on_overview)  # 3.11.5: a deck's own heat map, on its screen
 
 
 gui_hooks.deck_browser_did_render.append(_on_did_render)

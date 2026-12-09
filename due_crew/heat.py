@@ -16,8 +16,11 @@ import datetime
 
 LEVELS = ((1, 1), (10, 2), (50, 3), (150, 4))    # a day's answers as its shade: board.windows.HEAT_LEVELS, the Worker's
 DUE_LEVELS = ((1, 1), (60, 2), (160, 3))         # the days ahead, in grey
-MODES = ("year", "365")
-AHEAD_WEEKS = 4      # the last 365 days, and this much ahead
+TIME_LEVELS = ((1, 1), (600, 2), (1800, 3), (3600, 4))  # shaded by time: seconds studied (any, ten minutes, half an hour, an hour)
+BY = ("count", "time")
+MODES = ("now", "year")   # around today (four months behind, this one, four ahead), or this calendar year
+NOW_BACK, NOW_AHEAD = 4, 4
+AHEAD_DAYS = 400         # how far ahead the glue reads what is due
 CREW_DAYS = 100
 CREW_MAX = 20
 
@@ -30,14 +33,22 @@ def level(n, steps=LEVELS):
     return out
 
 
-def span(today, mode, back=0):
-    """(first, last) day drawn, `back` years ago: that calendar year, or 364 days up to today (and four weeks
-    ahead) or up to the same day those years before."""
-    back = max(0, int(back or 0))
+def months_of(today, mode, back=0):
+    """[(year, month)] drawn, `back` steps ago (a step is the whole view; ahead when it's negative): the
+    calendar year, or the nine months round this one."""
+    back = int(back or 0)
     if mode == "year":
-        return datetime.date(today.year - back, 1, 1), datetime.date(today.year - back, 12, 31)
-    end = today - datetime.timedelta(days=364 * back)
-    return end - datetime.timedelta(days=363), end + datetime.timedelta(days=7 * AHEAD_WEEKS if not back else 0)
+        return [(today.year - back, m) for m in range(1, 13)]
+    n = NOW_BACK + NOW_AHEAD + 1
+    at = today.year * 12 + (today.month - 1) - back * n
+    return [(y, m + 1) for y, m in (divmod(at + k, 12) for k in range(-NOW_BACK, NOW_AHEAD + 1))]
+
+
+def _month_days(year, month):
+    d = datetime.date(year, month, 1)
+    while d.month == month:
+        yield d
+        d += datetime.timedelta(days=1)
 
 
 def runs(days, today):
@@ -72,11 +83,15 @@ def clean_crew(v):
     return out
 
 
-def view(today_iso, counts, due, mode, crew=None, names=None, opened=False, back=0):
+def view(today_iso, counts, due, mode, crew=None, names=None, opened=False, back=0, times=None, by="count", deck=None,
+         today_with=None):
     """The panel's view. counts: {iso day: my answers}, every day I have; due: {days ahead (1…): cards due};
-    crew: clean_crew's; names: [(uid, name)] in the board's order (mine not in it); back: years ago."""
+    crew: clean_crew's; names: [(uid, name)] in the board's order (mine not in it); back: years ago; times:
+    {iso day: seconds studied}, by: what a square's shade says; deck: a deck's own map (its name): what's
+    shown only, no way back, no crew; today_with: the crewmates who studied today (names, from the board)."""
     today = datetime.date.fromisoformat(today_iso)
-    mode = mode if mode in MODES else "365"
+    mode = mode if mode in MODES else "now"
+    times, by = times or {}, by if by in BY else "count"
     studied = set()
     for iso, n in counts.items():
         try:
@@ -85,44 +100,70 @@ def view(today_iso, counts, due, mode, crew=None, names=None, opened=False, back
         except (TypeError, ValueError):
             continue
     began = min(studied) if studied else today
-    far = (today.year - began.year) if mode == "year" else max(0, (today - began).days // 364)
-    back = max(0, min(int(back or 0), far))
-    first, last = span(today, mode, back)
-    start = first - datetime.timedelta(days=first.weekday())  # the column's Monday
-    weeks = ((last - start).days) // 7 + 1
-    cells, months = [], []
-    for i in range(weeks * 7):
-        d = start + datetime.timedelta(days=i)
-        if d < first or d > last:
-            cells.append(None)
-            continue
-        if d.day == 1 or d == first:
-            col = i // 7
-            if months and col - months[-1][0] < 3:
-                months.pop()  # a part of a month at the edge: its name gives way to the next
-            months.append((col, d.month))
-        iso, off = d.isoformat(), (d - today).days
-        if off > 0:
-            n = int(due.get(off) or 0)
-            cells.append({"day": iso, "n": n, "l": level(n, DUE_LEVELS), "k": "due"})
-        else:
-            n = int(counts.get(iso) or 0)
-            cells.append({"day": iso, "n": n, "l": level(n), "k": "today" if off == 0 else "past"})
+    step = 12 if mode == "year" else NOW_BACK + NOW_AHEAD + 1
+    if mode == "year":
+        far = today.year - began.year
+    else:  # steps back till the view holds my first month
+        gone = (today.year * 12 + today.month) - (began.year * 12 + began.month) - NOW_BACK
+        far = max(0, -(-gone // step))
+    y0, m0 = months_of(today, mode, 0)[-1]
+    ends = (datetime.date(y0 + m0 // 12, m0 % 12 + 1, 1) - today).days  # the first day past the view with nothing back
+    near = -1 if any(ends <= int(k) <= AHEAD_DAYS for k in due) else 0              # a step ahead, while something is due past it
+    back = 0 if deck is not None else max(near, min(int(back or 0), far))
+    shown_months = months_of(today, mode, back)
+    first = datetime.date(shown_months[0][0], shown_months[0][1], 1)
+    cells, blocks = [], []   # cells: column by column, seven to a column; a month is a block, a gap between two
+    for k, (y, m) in enumerate(shown_months):
+        if k:
+            cells.extend(["gap"] * 7)
+        cols = 0
+        for d in _month_days(y, m):
+            if d.day == 1:
+                cells.extend([None] * d.weekday())
+                cols = 1
+            elif d.weekday() == 0:
+                cols += 1
+            iso, off = d.isoformat(), (d - today).days
+            if off > 0:
+                n = int(due.get(off) or 0)
+                cells.append({"day": iso, "n": n, "l": level(n, DUE_LEVELS), "k": "due"})
+            else:
+                n, secs = int(counts.get(iso) or 0), int(times.get(iso) or 0)
+                cells.append({"day": iso, "n": n, "s": secs, "l": (max(level(secs, TIME_LEVELS), 1 if n else 0) if by == "time" else level(n)),
+                              "k": "today" if off == 0 else "past"})
+            last = d
+        cells.extend([None] * (6 - last.weekday()))
+        blocks.append({"cols": cols, "month": m, "year": y})
+    weeks = sum(b["cols"] for b in blocks)
     # what's shown, from my first day to today: how much a day I studied, and how many of its days I did
     lo, hi = max(first, began), min(last, today)
     shown = [d for d in studied if lo <= d <= hi]
     total = sum(int(counts.get(d.isoformat()) or 0) for d in shown)
+    secs = sum(int(times.get(d.isoformat()) or 0) for d in shown)
     span_days = (hi - lo).days + 1
     cur, best = runs(studied, today)
     crew, rows = crew or {}, []
-    sharing = [(uid, name) for uid, name in (names or []) if uid in crew][:CREW_MAX]
+    sharing = [(uid, name) for uid, name in (names or []) if uid in crew][:CREW_MAX] if deck is None else []
     days = [today - datetime.timedelta(days=CREW_DAYS - 1 - i) for i in range(CREW_DAYS)]
     rows.append({"name": "", "you": True, "cells": [level(int(counts.get(d.isoformat()) or 0)) for d in days]})
     for uid, name in sharing:
         rows.append({"name": str(name or "?"), "you": False, "cells": [int(crew[uid].get(d.isoformat()) or 0) for d in days]})
-    return {"mode": mode, "weeks": weeks, "cells": cells, "months": months, "today": today_iso,
-            "first": first.isoformat(), "last": min(last, today).isoformat() if back else last.isoformat(),
-            "year": first.year if mode == "year" else None, "back": back, "older": back < far, "newer": back > 0,
+    # my run of days in a row shared with one crewmate: the longest running now, and the best there is
+    # (of the days the server keeps of theirs); never one person set against another, each is a pair with me
+    duet = {"cur": None, "best": None}
+    for uid, name in sharing:
+        both = {d for d in studied if crew[uid].get(d.isoformat())}
+        c2, b2 = runs(both, today)
+        if c2 > 1 and (duet["cur"] is None or c2 > duet["cur"][1]):
+            duet["cur"] = (str(name or "?"), c2)
+        if b2 > 1 and (duet["best"] is None or b2 > duet["best"][1]):
+            duet["best"] = (str(name or "?"), b2)
+    return {"with": [str(n) for n in (today_with or [])] if deck is None else [], "me_today": today in studied, "duet": duet,
+            "mode": mode, "weeks": weeks, "cells": cells, "blocks": blocks, "today": today_iso,
+            "first": first.isoformat(), "last": last.isoformat(),
+            "year": first.year if mode == "year" else None, "back": back, "older": deck is None and back < far,
+            "newer": deck is None and back > near,
+            "by": by, "deck": deck, "arrows": deck is None, "avg_secs": round(secs / len(shown)) if shown else 0,
             "avg": round(total / len(shown)) if shown else 0, "pct": round(100 * len(shown) / span_days) if span_days > 0 else 0,
             "streak": cur, "best": best, "rows": rows, "crew": len(sharing), "open": bool(opened) and bool(sharing)}
 
@@ -135,5 +176,5 @@ def search(today_iso, day_iso):
     except ValueError:
         return None
     if off > 0:
-        return f"prop:due={off}" if off <= 400 else None
+        return f"prop:due={off}" if off <= AHEAD_DAYS else None
     return f"prop:rated={off}" if off >= -365 else ""  # "": further back than Anki's search goes: by its cards' ids

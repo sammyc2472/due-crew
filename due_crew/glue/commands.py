@@ -65,6 +65,13 @@ def _on_js(handled, message, context):
         from .. import backdrop_flow
         backdrop_flow.open_look()
         return (True, None)
+    if message.startswith("duecrew:hm") and type(context).__name__ == "Overview":
+        # 3.11.5: a deck's own heat map, on its Overview. A deck's description runs there too, so nothing keyed is
+        # on that page and only these are taken from it: a day's cards in Browse, the crew's fold (heat_flow.ok)
+        from .. import heat_flow
+        parts = message.split(":")
+        heat_flow.on_message(parts[1], parts)
+        return (True, None)
     card_page = False
     if message.startswith("duecrew:"):
         # the reviewer's page runs the card's own script too: from there only

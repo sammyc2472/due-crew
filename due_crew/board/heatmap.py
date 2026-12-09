@@ -6,7 +6,7 @@ import html as _html
 from .. import plans as _P
 from .. import words as _words
 from ..words import t as _t, tn as _tn
-from .base import CARD_SHADOW, button_reset, DEFAULT_ACCENT, _by_theme, _token_block, palette
+from .base import CARD_SHADOW, CARD_SHADOW_HOVER, _fmt_time, button_reset, DEFAULT_ACCENT, _by_theme, _token_block, palette
 
 HEAT_ID = "dc-heat"
 
@@ -14,8 +14,14 @@ _HEAT_CSS = """
 #dc-heat { box-sizing: border-box; width: var(--dc-bg-deckw, 640px); max-width: calc(100vw - 32px); margin: 14px auto 4px; padding: 12px 14px 10px;
   background: var(--dc-bg); color: var(--dc-ink); border: 1px solid var(--dc-line); border-radius: 12px; box-shadow: __SH__;
   font: 12px/1.35 Inter, -apple-system, "Segoe UI", sans-serif; text-align: left; font-variant-numeric: tabular-nums; }
-#dc-heat .mo { display: grid; font-size: 10px; color: var(--dc-muted); height: 13px; }
-#dc-heat .mo span { white-space: nowrap; overflow: visible; }
+#dc-heat { position: relative; transition: box-shadow .2s; }
+#dc-heat:hover { box-shadow: __SHH__; }
+#dc-heat .gr { display: grid; grid-template-columns: 10px minmax(0, 1fr); gap: 4px 6px; }
+#dc-heat .wd { display: grid; grid-template-rows: repeat(7, 1fr); gap: 2px; font-size: 9px; line-height: 1; color: var(--dc-muted); }
+#dc-heat .wd span { display: flex; align-items: center; }
+#dc-heat .co { color: var(--dc-accent); font-weight: 600; margin-top: 5px; }
+#dc-heat .mo { display: grid; column-gap: 2px; font-size: 10.5px; color: var(--dc-muted); text-align: center; }
+#dc-heat .mo span { white-space: nowrap; overflow: hidden; }
 #dc-heat .hm { display: grid; grid-auto-flow: column; grid-template-rows: repeat(7, auto); gap: 2px; }
 #dc-heat .hm i { display: block; aspect-ratio: 1; border-radius: 22%; background: var(--dc-well); cursor: pointer; }
 #dc-heat .hm i.x { visibility: hidden; cursor: default; }
@@ -26,8 +32,11 @@ _HEAT_CSS = """
 #dc-heat .g1 { background: color-mix(in srgb, var(--dc-muted) 22%, var(--dc-well)) !important; }
 #dc-heat .g2 { background: color-mix(in srgb, var(--dc-muted) 42%, var(--dc-well)) !important; }
 #dc-heat .g3 { background: color-mix(in srgb, var(--dc-muted) 66%, var(--dc-well)) !important; }
-#dc-heat .hm i.now { outline: 2px solid var(--dc-ink); outline-offset: 0; }
-#dc-heat .hm i:hover { outline: 2px solid var(--dc-accent); outline-offset: 0; }
+#dc-heat .hm i.now { box-shadow: inset 0 0 0 2px var(--dc-ink); }
+#dc-heat .hm i[data-d]:hover { box-shadow: inset 0 0 0 1.5px var(--dc-ink); }
+#dc-heat .pop { position: absolute; z-index: 3; pointer-events: none; transform: translate(-50%, -100%); white-space: nowrap;
+  background: var(--dc-ink); color: var(--dc-bg); border-radius: 7px; padding: 4px 9px; font-size: 11.5px; box-shadow: 0 2px 8px rgba(0,0,0,.25); }
+#dc-heat .pop b { font-weight: 700; }
 #dc-heat .ft { display: flex; justify-content: space-between; align-items: center; gap: 4px 12px; flex-wrap: wrap; margin-top: 7px; }
 #dc-heat .tip { color: var(--dc-muted); min-height: 16px; }
 #dc-heat .tip b { color: var(--dc-ink); font-weight: 600; }
@@ -64,12 +73,20 @@ __RESET__
 _HEAT_JS = """
 (function () {
   var el = document.getElementById('dc-heat'); if (!el) { return; }
-  var tip = el.querySelector('.tip'), rest = tip.innerHTML;
+  var pop = el.querySelector('.pop');
   function send(c) { pycmd('duecrew:' + c + '|' + (window.dcBK || '')); }
   var hm = el.querySelector('.hm');
-  hm.addEventListener('mouseover', function (e) { var t = e.target; if (t.getAttribute && t.getAttribute('data-t')) { tip.innerHTML = t.getAttribute('data-t'); } });
-  hm.addEventListener('mouseleave', function () { tip.innerHTML = rest; });
-  hm.addEventListener('click', function (e) { var d = e.target.getAttribute && e.target.getAttribute('data-d'); if (d) { send('hmday:' + d); } });
+  hm.addEventListener('mouseover', function (e) {
+    var t = e.target, say = t.getAttribute && t.getAttribute('data-t');
+    if (!say) { pop.hidden = true; return; }
+    pop.innerHTML = say; pop.hidden = false;
+    var a = t.getBoundingClientRect(), b = el.getBoundingClientRect(), half = pop.offsetWidth / 2;
+    var x = a.left + a.width / 2 - b.left;
+    pop.style.left = Math.max(half + 4, Math.min(b.width - half - 4, x)) + 'px';
+    pop.style.top = (a.top - b.top - 5) + 'px';
+  });
+  hm.addEventListener('mouseleave', function () { pop.hidden = true; });
+  hm.addEventListener('click', function (e) { var d = e.target.getAttribute && e.target.getAttribute('data-d'); if (d) { pop.hidden = true; send('hmday:' + d); } });
   [].forEach.call(el.querySelectorAll('.ar'), function (b) { b.onclick = function () { send('hmback:' + b.getAttribute('data-b')); }; });
   var cw = el.querySelector('.cw');
   if (cw) { cw.onclick = function () {
@@ -81,35 +98,63 @@ _HEAT_JS = """
 """
 
 
-def heat_panel(v, cfg):
-    """The panel, from heat.view's view; "" with none. A friend's name is theirs: escaped here."""
+def heat_panel(v, cfg, keyed=True):
+    """The panel, from heat.view's view; "" with none. A friend's name and a deck's are theirs: escaped here.
+    keyed: on the Decks page its clicks carry the board's key; on a deck's Overview (where a deck's own
+    description runs) they go bare, and only the panel's own harmless ones are taken there."""
     if not v:
         return ""
     e = _html.escape
     accent = (cfg or {}).get("accent", DEFAULT_ACCENT)
     tokens = _by_theme(cfg or {}, "#" + HEAT_ID, _token_block(palette("light", accent)), _token_block(palette("dark", accent)))
-    cols = int(v["weeks"])
-    grid = f'style="grid-template-columns: repeat({cols}, minmax(0, 1fr));"'
-    mo = "".join(f'<span style="grid-column: {c + 1}">{e(_words.month(m))}</span>' for c, m in v["months"])
+    # a month is a block of its weeks, a narrow gap between two: one grid for the squares, the same for the months' names
+    tpl = " 0.45fr ".join(f'repeat({int(b["cols"])}, minmax(0, 1fr))' for b in v["blocks"])
+    grid = f'style="grid-template-columns: {tpl};"'
+    col, mo = 1, []
+    for b in v["blocks"]:
+        yy = str(b["year"])[2:]
+        mo.append(f'<span style="grid-column: {col} / span {int(b["cols"])}">{e(_words.month(b["month"]))} &rsquo;{yy}</span>')
+        col += int(b["cols"]) + 1
+    mo = "".join(mo)
     cells = []
     for c in v["cells"]:
-        if c is None:
+        if c is None or c == "gap":
             cells.append('<i class="x"></i>')
             continue
         day = e(_P.day_said(c["day"]))
         said = (_t("{n} due", n=f'{c["n"]:,}') if c["k"] == "due" else _tn("{n} review", "{n} reviews", c["n"]))
+        if c["k"] != "due" and c.get("s"):
+            said += " &middot; " + _fmt_time(int(c["s"]) * 1000)
         cls = ("g" if c["k"] == "due" else "l") + str(c["l"]) if c["l"] else ""
         cells.append(f'<i class="{cls}{" now" if c["k"] == "today" else ""}" data-d="{c["day"]}" '
                      f'data-t="{e(f"<b>{day}</b> &middot; {said}", quote=True)}"></i>')
     key = (f'<span class="key">{_t("less")} <i></i><i class="l1"></i><i class="l2"></i><i class="l3"></i><i class="l4"></i> {_t("more")}'
            f'<span class="sp"></span><i class="g2"></i> {_t("due")}</span>')
     num = lambda label, val: f'<span>{label} <b>{val}</b></span>'  # noqa: E731
-    st = [num(_t("Daily average"), f'{int(v["avg"]):,}'), num(_t("Days learned"), f'{int(v["pct"])}%'),
+    st = [num(_t("Daily average"), _fmt_time(int(v.get("avg_secs") or 0) * 1000) if v.get("by") == "time" else f'{int(v["avg"]):,}'), num(_t("Days learned"), f'{int(v["pct"])}%'),
           num(_t("Longest streak"), _tn("{n} day", "{n} days", int(v["best"]))),
           num(_t("Current streak"), _tn("{n} day", "{n} days", int(v["streak"])))]
     arrow = lambda way, on, sign, tip: (f'<button type="button" class="ar" data-b="{way}" title="{tip}" aria-label="{tip}"'  # noqa: E731
                                         f'{"" if on else " disabled"}>{sign}</button>')
     rest = e(_P.day_said(v["first"]) + " " + v["first"][:4] + " – " + _P.day_said(v["last"]) + " " + v["last"][:4])
+    if v.get("deck"):
+        rest = f'<b>{e(str(v["deck"]).split("::")[-1])}</b> &middot; ' + rest
+    dt = f'<span class="tip">{rest}</span>'
+    if v.get("arrows", True):
+        dt = arrow("older", v.get("older"), "&lsaquo;", _t("A year back")) + dt + arrow("newer", v.get("newer"), "&rsaquo;", _t("A year on"))
+    wd = "".join(f'<span>{e(_words.weekday(i)[:1])}</span>' for i in range(7))
+    lines = []
+    tw = v.get("with") or []
+    if tw:  # 3.11.5: who else studied today (from the board)
+        who = ", ".join(e(str(n)) for n in tw[:4]) + (f" +{len(tw) - 4}" if len(tw) > 4 else "")
+        lines.append((_tn("{n} studied with you today: {names}", "{n} studied with you today: {names}", len(tw), names=who) if v.get("me_today")
+                      else _tn("{n} studied today: {names}", "{n} studied today: {names}", len(tw), names=who)))
+    du = v.get("duet") or {}
+    if du.get("cur"):  # and my run of days in a row shared with one crewmate, now and at its best
+        lines.append(_tn("{n} day in a row with {name}", "{n} days in a row with {name}", int(du["cur"][1]), name=e(str(du["cur"][0]))))
+    if du.get("best") and du.get("best") != du.get("cur"):
+        lines.append(_tn("best {n} day with {name}", "best {n} days with {name}", int(du["best"][1]), name=e(str(du["best"][0]))))
+    co = f'<div class="co">{" &middot; ".join(lines)}</div>' if lines else ""
     crew = fold = ""
     if v.get("crew"):
         crew = (f'<button type="button" class="cw" aria-expanded="{"true" if v["open"] else "false"}">{_t("Crew")}</button>')
@@ -118,12 +163,13 @@ def heat_panel(v, cfg):
             f'<span class="rib">{"".join(f"""<i class="l{n}"></i>""" if n else "<i></i>" for n in r["cells"])}</span>'
             for r in v["rows"])
         fold = f'<div class="fold{" on" if v["open"] else ""}"><div><div class="rb">{rows}</div></div></div>'
-    sheet = _HEAT_CSS.replace("__SH__", CARD_SHADOW).replace("__RESET__", button_reset(
+    sheet = _HEAT_CSS.replace("__SHH__", CARD_SHADOW_HOVER).replace("__SH__", CARD_SHADOW).replace("__RESET__", button_reset(
         "#dc-heat button", "background: transparent; color: var(--dc-muted); border: 1px solid var(--dc-line); padding: 2px 9px; "
         "font: 700 11px/1.3 inherit; font-family: inherit; cursor: pointer; border-radius: 999px;"))
-    return (f'<style>{tokens}{sheet}</style><div id="{HEAT_ID}"><div class="mo" {grid}>{mo}</div><div class="hm" {grid}>{"".join(cells)}</div>'
-            f'<div class="ft"><span class="dt">{arrow("older", v.get("older"), "&lsaquo;", _t("A year back"))}<span class="tip">{rest}</span>'
-            f'{arrow("newer", v.get("newer"), "&rsaquo;", _t("A year on"))}</span>{key}</div>'
+    js = _HEAT_JS if keyed else _HEAT_JS.replace("pycmd('duecrew:' + c + '|' + (window.dcBK || ''))", "pycmd('duecrew:' + c)")
+    return (f'<style>{tokens}{sheet}</style><div id="{HEAT_ID}"><div class="gr"><div class="wd">{wd}</div><div class="hm" {grid}>{"".join(cells)}</div>'
+            f'<span></span><div class="mo" {grid}>{mo}</div></div><div class="pop" hidden></div>'
+            f'<div class="ft"><span class="dt">{dt}</span>{key}</div>'
             f'<div class="ft"><span class="st">{"".join(st)}</span>'
-            f'<span class="ct">{crew}</span></div>{fold}</div>'
-            f'<script>{_HEAT_JS}</script>')
+            f'<span class="ct">{crew}</span></div>{co}{fold}</div>'
+            f'<script>{js}</script>')

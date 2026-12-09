@@ -130,7 +130,7 @@ def _deck_detail(content):
                       "cards": _t("Cards"), "notes": _t("Notes"), "marked": _t("Marked"), "seen": _t("{n}% seen")})
         content.stats = ((content.stats or "") + "<style>"
                          + DD.css(board.palette("light", accent)["accent"], board.palette("dark", accent)["accent"],
-                                  lambda sel, lt, dk: board._by_theme(c, sel, lt, dk))
+                                  lambda sel, lt, dk: board._by_theme(c, sel, lt, dk), board.CARD_SHADOW_HOVER)
                          + "</style><script>" + DD.js(words)
                          + "document.documentElement.classList.toggle('dc-dd-on', %s);</script>" % ("true" if on else "false"))
     except Exception:

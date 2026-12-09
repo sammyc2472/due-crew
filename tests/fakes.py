@@ -2964,7 +2964,7 @@ def install_fake_aqt():
         activateWindow=lambda: None, raise_=lambda: None,
     )
     hooks = types.ModuleType("aqt.gui_hooks")
-    for name in ("deck_browser_will_render_content", "deck_browser_did_render",
+    for name in ("deck_browser_will_render_content", "overview_will_render_content", "deck_browser_did_render",
                  "sync_did_finish", "webview_did_receive_js_message",
                  "profile_did_open", "profile_will_close", "card_will_show",
                  "reviewer_will_show_context_menu", "reviewer_did_show_question",

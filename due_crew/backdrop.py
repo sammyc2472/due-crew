@@ -482,12 +482,11 @@ JS = r"""
           'html.dc-bg-on #studiedToday{display:inline-block;background:var(--dc-bg-card,' + cardc + ');border:1px solid var(--dc-bg-line,' + edge + ');border-radius:999px;padding:5px 14px;margin:14px 0 6px;' +
           'font:500 12.5px/1.3 ' + FONT + ';color:' + mute + ';box-shadow:0 1px 2px rgba(0,0,0,.08);}';
         if (V.kind === 'over') {
-          // Overview: the deck's name, its counts and Study Now as one card of the board's
-          css += 'html.dc-bg-on body > center{display:block;background:' + cardc + ';border:1px solid ' + edge + ';border-radius:12px;width:var(--dc-bg-deckw, 640px);max-width:calc(100vw - 32px);' +
-            'box-sizing:border-box;margin:26px auto 0;padding:16px 20px 22px;font-family:' + FONT + ';' +
-            'box-shadow:0px 2px 1px -1px rgba(20,20,20,.12),0px 1px 1px 0px rgba(20,20,20,.06),0px 1px 3px 0px rgba(20,20,20,.04);}' +
+          // Overview (3.11.5): no card round it. The deck's name, its counts and Study Now sit on the picture, with a halo to read by
+          css += 'html.dc-bg-on body > center{font-family:' + FONT + ';color:' + ink + ';text-shadow:0 0 2px ' + halo + ',0 0 8px ' + halo + ',0 0 16px ' + halo + ';}' +
             'html.dc-bg-on body > center h3{font-size:17px;font-weight:650;margin:4px 0 12px;}' +
-            'html.dc-bg-on body > center button{border-radius:999px !important;}';
+            'html.dc-bg-on body > center button{border-radius:999px !important;text-shadow:none;}' +
+            'html.dc-bg-on body > center #dc-heat{text-shadow:none;}';
         }
       }
       var st = document.createElement('style'); st.id = 'dc-bg-css'; st.textContent = css; document.head.appendChild(st);
@@ -779,7 +778,7 @@ LOOK_JS = r"""
   seg(V.theme, 'theme');
   flip(V.detail, 'detail');
   flip(V.heat, 'heat');
-  if (V.heat.on) { seg(V.heatmode, 'heatmode'); }
+  if (V.heat.on) { seg(V.heatmode, 'heatmode'); seg(V.heatby, 'heatby'); }
   var dots = mk('span', 'lk-dots');
   dots.setAttribute('role', 'group'); dots.setAttribute('aria-label', V.accent.title);
   V.accent.items.forEach(function (it) {
@@ -830,9 +829,11 @@ def look_view(cfg, night, urls=None, hour=12, accents=(), theme="auto"):
                         "at": answers if answers in quiet.ANSWERS else "colour"},
             "board": {"title": t("Anki and the board")},
             "detail": {"title": t("Deck progress"), "sub": t("A Detail switch on the deck list"), "on": cfg.get("deck_pill", True) is not False},
-            "heatmode": {"title": t("It shows"), "items": [["year", t("This year")], ["365", t("Last 365 days")]],
-                         "at": cfg.get("heat_mode") if cfg.get("heat_mode") in ("year", "365") else "365"},
-            "heat": {"title": t("Heat map"), "sub": t("Your year of reviews, under the deck list"), "on": bool(cfg.get("heat_map"))},
+            "heatmode": {"title": t("It shows"), "items": [["now", t("Around today")], ["year", t("This year")]],
+                         "at": "year" if cfg.get("heat_mode") == "year" else "now"},
+            "heatby": {"title": t("Shaded by"), "items": [["count", t("Reviews")], ["time", t("Time")]],
+                       "at": "time" if cfg.get("heat_by") == "time" else "count"},
+            "heat": {"title": t("Heat map"), "sub": t("Your year of reviews on the Decks screen, and each deck's on its own"), "on": bool(cfg.get("heat_map"))},
             # Anki's own theme (the whole app; the board follows it)
             "theme": {"title": t("Theme"), "items": [["auto", t("System")], ["light", t("Light")], ["dark", t("Dark")]],
                       "at": theme if theme in ("auto", "light", "dark") else "auto"},

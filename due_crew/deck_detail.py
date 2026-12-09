@@ -101,7 +101,9 @@ def rewrite(tree, on, detail, words):
                 f'onclick="event.stopPropagation();dcDD.flip(this)">{e(words["detail"])}</button>')
         cols = (f'<th class="dc-dd-h"><span class="dc-dd-w"><span>{e(words["today"])}</span><span>{e(words["deck"])}</span></span></th>'
                 if on else "")
-        out, n = _HEAD.subn(lambda m: m.group(1) + m.group(2) + pill + m.group(3) + m.group(4) + cols + m.group(5), tree, count=1)
+        # the pill is the heading of the last column, right of Due (and of the bars, when they're in)
+        out, n = _HEAD.subn(lambda m: m.group(1) + m.group(2) + m.group(3) + m.group(4) + cols + '<th class="optscol dc-dd-o">' + pill,
+                            tree, count=1)
         if not n:
             return tree
         if not on:
@@ -121,10 +123,13 @@ def rewrite(tree, on, detail, words):
 T = 'center > table[cellpadding="3"]'
 
 
-def css(light, dark, by_theme):
+def css(light, dark, by_theme, lift=""):
     """Its styles: the accent by theme (by_theme: board._by_theme's shape, already given the config)."""
-    return by_theme(T, f"--dc-dd-a: {light};", f"--dc-dd-a: {dark};") + """
-#dc-dd-pill { -webkit-appearance: none; appearance: none; margin: 0 0 0 10px; float: right; box-shadow: none; min-width: 0; text-shadow: none;
+    return by_theme(T, f"--dc-dd-a: {light};", f"--dc-dd-a: {dark};") + _CSS.replace("__SHH__", lift or "inherit")
+
+
+_CSS = """
+#dc-dd-pill { -webkit-appearance: none; appearance: none; margin: 0; box-shadow: none; min-width: 0; text-shadow: none;
   background: transparent; color: inherit; border: 1px solid color-mix(in srgb, currentColor 22%, transparent); border-radius: 999px;
   padding: 2px 10px; font: 700 11px/1.3 inherit; font-family: inherit; cursor: pointer; opacity: .8; }
 #dc-dd-pill:hover { opacity: 1; }
@@ -132,9 +137,11 @@ def css(light, dark, by_theme):
 #dc-dd-pill[aria-pressed="true"] { background: var(--dc-dd-a); border-color: var(--dc-dd-a); color: #fff; opacity: 1; }
 .night-mode #dc-dd-pill[aria-pressed="true"], .nightMode #dc-dd-pill[aria-pressed="true"] { color: #10210f; }
 html.dc-dd-on.dc-bg-on """ + T + """ { width: min(880px, calc(100vw - 32px)); }
-html.dc-bg-on """ + T + """ { transition: width .32s cubic-bezier(.2,.7,.2,1); }
+html.dc-bg-on """ + T + """ { transition: width .32s cubic-bezier(.2,.7,.2,1), box-shadow .2s; }
 """ + T + """ td.dc-dd, """ + T + """ th.dc-dd-h { padding: 0 6px !important; text-align: left !important; width: 1px !important; min-width: 0 !important; }
 """ + T + """ th.dc-dd-h { padding: 2px 6px 8px !important; }
+""" + T + """ th.dc-dd-o { text-align: right !important; white-space: nowrap; width: 1px !important; padding-left: 12px !important; }
+html.dc-bg-on """ + T + """:hover { box-shadow: __SHH__ !important; }
 """ + T + """ td.dc-dd { cursor: pointer; }
 .dc-dd-w { display: flex; gap: 12px; align-items: center; width: 232px; overflow: hidden; border-radius: 6px; padding: 5px 4px; box-sizing: border-box;
   transition: width .32s cubic-bezier(.2,.7,.2,1), opacity .25s; }

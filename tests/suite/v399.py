@@ -2335,6 +2335,7 @@ def test_deck_detail_v3115():
     off = DD.rewrite(tree, False, {}, words)
     check("detail, off: the pill in the heading (escaped), not pressed; every row as Anki wrote it",
           'id="dc-dd-pill"' in off and 'aria-pressed="false"' in off and "Detail &lt;b&gt;" in off and "dc-dd-h" not in off
+          and off.index("Due</th>") < off.index('id="dc-dd-pill"')
           and row(1, 3, 1, 5) in off and "td class=\"dc-dd\"" not in off)
     on = DD.rewrite(tree, True, got, words)
     check("detail, on: the pill pressed, a heading for the bars, and each deck's numbers on its bars: done, left (Anki's own counts), the rest",
@@ -2417,31 +2418,57 @@ def test_heat_map_v3115():
     counts.update({iso(D(2026, 3, 1) + datetime.timedelta(days=i)): 100 for i in range(12)})  # twelve in March
     counts[iso(D(2025, 6, 1))] = 7                                                            # a day last year
     v = H.view(iso(today), counts, {1: 30, 2: 200, 500: 9}, "year")
-    days = [c for c in v["cells"] if c]
-    check("heat, the year: every day of it once, weeks from Monday, today marked, the days ahead as what's due",
-          len(days) == 365 and days[0]["day"] == "2026-01-01" and days[-1]["day"] == "2026-12-31" and len(v["cells"]) == v["weeks"] * 7
-          and v["weeks"] <= 54 and [c["k"] for c in days if c["day"] == iso(today)] == ["today"]
+    days = [c for c in v["cells"] if isinstance(c, dict)]
+    check("heat, the year: every day of it once, a block a month with a gap between, weeks from Monday, today marked, the days ahead as what's due",
+          len(days) == 365 and days[0]["day"] == "2026-01-01" and days[-1]["day"] == "2026-12-31" and len(v["cells"]) % 7 == 0
+          and [b["month"] for b in v["blocks"]] == list(range(1, 13)) and v["cells"].count("gap") == 11 * 7
+          and len(v["cells"]) == 7 * (v["weeks"] + 11) and [c["k"] for c in days if c["day"] == iso(today)] == ["today"]
           and [(c["k"], c["n"], c["l"]) for c in days if c["day"] == "2026-12-11"] == [("due", 200, 3)], str((len(days), v["weeks"])))
+    check("heat: a day is in its weekday's row", all(v["cells"].index(c) % 7 == datetime.date.fromisoformat(c["day"]).weekday() for c in days[:40]))
     check("heat: the four numbers: on the days I studied, how much; how many of the days since I began; the longest run and this one",
-          v["avg"] == round((5 * 20 + 12 * 100) / 17) and v["pct"] == round(100 * 17 / 343) and v["best"] == 12 and v["streak"] == 5, str(v))
-    check("heat: a month's name where it starts", v["months"][0] == (0, 1) and len(v["months"]) == 12 and v["year"] == 2026)
-    check("heat: a year back as far as my first day, no further; none newer than now",
+          v["avg"] == round((5 * 20 + 12 * 100) / 17) and v["pct"] == round(100 * 17 / 343) and v["best"] == 12 and v["streak"] == 5, str(v["pct"]))
+    check("heat: a year back as far as my first day, no further; none newer with nothing due past this one",
           v["older"] and not v["newer"] and H.view(iso(today), counts, {}, "year", back=1)["year"] == 2025
           and not H.view(iso(today), counts, {}, "year", back=1)["older"] and H.view(iso(today), counts, {}, "year", back=9)["year"] == 2025)
-    w = H.view(iso(today), counts, {1: 30}, "365")
-    wd = [c for c in w["cells"] if c]
-    check("heat, the last 365 days: 364 up to today and four weeks ahead; back a year, none ahead",
-          len(wd) == 364 + 28 and wd[0]["day"] == iso(today - datetime.timedelta(days=363)) and wd[-1]["k"] == "due" and w["weeks"] <= 57
-          and all(c["k"] != "due" for c in H.view(iso(today), counts, {1: 30}, "365", back=1)["cells"] if c))
+    ahead = H.view(iso(today), counts, {40: 3}, "year")
+    check("heat: something due past the view: a step ahead is there, and no further",
+          ahead["newer"] and H.view(iso(today), counts, {40: 3}, "year", back=-1)["year"] == 2027
+          and H.view(iso(today), counts, {40: 3}, "year", back=-5)["year"] == 2027 and not H.view(iso(today), counts, {40: 3}, "year", back=-1)["newer"])
+    w = H.view(iso(today), counts, {1: 30}, "now")
+    wd = [c for c in w["cells"] if isinstance(c, dict)]
+    check("heat, around today: four months behind, this one, four ahead, whole; what's ahead is what's due",
+          [(b["year"], b["month"]) for b in w["blocks"]] == [(2026, 8), (2026, 9), (2026, 10), (2026, 11), (2026, 12), (2027, 1), (2027, 2), (2027, 3), (2027, 4)]
+          and wd[0]["day"] == "2026-08-01" and wd[-1]["day"] == "2027-04-30" and wd[-1]["k"] == "due" and w["mode"] == "now"
+          and H.view(iso(today), counts, {}, "365")["mode"] == "now", str(w["blocks"]))
+    check("heat, around today: a step back is the nine months before, as far as my first month",
+          [(b["year"], b["month"]) for b in H.view(iso(today), counts, {}, "now", back=1)["blocks"]][0] == (2025, 11)
+          and [(b["year"], b["month"]) for b in H.view(iso(today), counts, {}, "now", back=99)["blocks"]][0] <= (2025, 6)
+          and (2025, 6) in [(b["year"], b["month"]) for b in H.view(iso(today), counts, {}, "now", back=99)["blocks"]])
     check("heat: today not started doesn't break the run", H.runs({today - datetime.timedelta(days=1), today - datetime.timedelta(days=2)}, today) == (2, 2)
           and H.runs(set(), today) == (0, 0))
     crew = H.clean_crew({"dre": {iso(today): 3, "junk": 2, iso(today - datetime.timedelta(days=1)): 9}, "kai": "x", 5: {}, "ana": {}})
     check("heat: the crew's days kept only as they should be", crew == {"dre": {iso(today): 3}, "ana": {}})
-    v = H.view(iso(today), counts, {}, "365", crew, [("dre", "Dre <b>"), ("zed", "Zed"), ("ana", "Ana")], opened=True)
+    v = H.view(iso(today), counts, {}, "now", crew, [("dre", "Dre <b>"), ("zed", "Zed"), ("ana", "Ana")], opened=True)
     check("heat: a strip each for me and who shares theirs, a hundred days, in the board's order; who doesn't share isn't there",
           [r["name"] for r in v["rows"]] == ["", "Dre <b>", "Ana"] and v["rows"][0]["you"] and all(len(r["cells"]) == 100 for r in v["rows"])
           and v["rows"][0]["cells"][-1] == 2 and v["rows"][1]["cells"][-1] == 3 and v["crew"] == 2 and v["open"])
-    check("heat: no crew, nothing to pull down", H.view(iso(today), counts, {}, "365", {}, [("zed", "Zed")], opened=True)["open"] is False)
+    days_dre = {iso(today - datetime.timedelta(days=i)): 2 for i in range(3)}
+    days_dre.update({iso(D(2026, 3, 1) + datetime.timedelta(days=i)): 1 for i in range(9)})
+    vd = H.view(iso(today), counts, {}, "now", {"dre": days_dre, "ana": {iso(today): 1}}, [("dre", "Dre"), ("ana", "Ana")],
+                today_with=["Dre", "Ana <i>"], times={iso(today): 1900}, by="time")
+    check("heat: company: who studied today (the board's), and my run of days shared with one crewmate, now and at its best",
+          vd["with"] == ["Dre", "Ana <i>"] and vd["me_today"] and vd["duet"] == {"cur": ("Dre", 3), "best": ("Dre", 9)}, str(vd["duet"]))
+    hd = board.heat_panel(vd, {})
+    check("heat, the panel: those two said, names escaped; shaded by time, a day says how long and the average is a time",
+          "2 studied with you today: Dre, Ana &lt;i&gt;" in hd and "3 days in a row with Dre" in hd and "best 9 days with Dre" in hd
+          and [c["l"] for c in vd["cells"] if isinstance(c, dict) and c["day"] == iso(today)] == [3] and "31m" in hd and vd["by"] == "time", hd[-900:-500])
+    dk = H.view(iso(today), counts, {}, "year", {"dre": days_dre}, [("dre", "Dre")], back=1, deck="Big::Cardio <b>", today_with=["Dre"])
+    hk = board.heat_panel(dk, {}, keyed=False)
+    check("heat, a deck's own map: its name (escaped), this year only, no way back, no crew, and its clicks go bare (a deck's description runs there)",
+          dk["year"] == 2026 and not dk["arrows"] and dk["crew"] == 0 and dk["with"] == [] and "Cardio &lt;b&gt;" in hk and 'class="ar"' not in hk
+          and "dcBK" not in hk and "pycmd('duecrew:' + c)" in hk and "dcBK" in board.heat_panel(dk, {}))
+    check("heat, the panel: the seven weekdays down the side", 'class="wd"' in hk and hk.count("<span>M</span>") == 1 and hk.count("<span>S</span>") == 2)
+    check("heat: no crew, nothing to pull down", H.view(iso(today), counts, {}, "now", {}, [("zed", "Zed")], opened=True)["open"] is False)
     check("heat: a day's cards: answered that day, or due on it; further back than Anki's search goes, by the log",
           H.search(iso(today), iso(today)) == "prop:rated=0" and H.search(iso(today), "2026-12-01") == "prop:rated=-8"
           and H.search(iso(today), "2026-12-12") == "prop:due=3" and H.search(iso(today), "2025-06-01") == "" and H.search(iso(today), "junk") is None)
@@ -2449,13 +2476,14 @@ def test_heat_map_v3115():
     # the panel
     html = board.heat_panel(v, {})
     check("heat, the panel: its squares by day, a friend's name escaped, the four numbers, the legend, no title",
-          'id="dc-heat"' in html and html.count("data-d=") == 392 and "Dre &lt;b&gt;" in html and "Dre <b>" not in html
+          'id="dc-heat"' in html and html.count("data-d=") == 273 and "Dre &lt;b&gt;" in html and "Dre <b>" not in html
           and "Daily average" in html and "Longest streak" in html and ">less " in html and "Heat map" not in html)
     check("heat, the panel: a year back and on beside the dates, the crew to pull down, no choice of view on it; its commands",
           "hmmode" not in html and "365 days" not in html and "hmback:" in html and "hmcrew:" in html and "hmday:" in html and 'class="cw"' in html
-          and 'data-b="newer"' in html and "disabled" in html and "grid-template-columns: repeat(" in html)
+          and 'data-b="newer"' in html and "disabled" in html and "grid-template-columns: repeat(" in html and " 0.45fr " in html
+          and "Dec &rsquo;26" in html and 'class="pop"' in html)
     check("heat, the panel: none without a view; no Crew button without a crew",
-          board.heat_panel(None, {}) == "" and 'class="cw"' not in board.heat_panel(H.view(iso(today), counts, {}, "365"), {}))
+          board.heat_panel(None, {}) == "" and 'class="cw"' not in board.heat_panel(H.view(iso(today), counts, {}, "now"), {}))
     # the server's part: the day's first board, only when asked, a shade a day
     store = world({"sam": "Sam", "dre": "Dre", "kai": "Kai"}, {"sam": ["dre", "kai"], "dre": ["sam"]})
     store.heat["dre"] = {"counts": {"2026-09-01": 60, "2026-08-31": 0, "2026-08-30": 3}}
