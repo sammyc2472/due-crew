@@ -66,7 +66,7 @@ password.
 - **Scrapbook.** Everything your friends sent you, kept by month.
 - **Heat map.** Your year of reviews under the deck list, and your
   crew's days beside it. The idea is the Review Heatmap add-on's, by
-  Glutanimate.
+  Glutanimate; none of its code is used here.
 - **Pick your colour.** Six of them, and every picture here is a
   different one.
 
