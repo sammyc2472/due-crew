@@ -71,3 +71,4 @@ same commit, each with its test:
   after changing the Python, the suite checks it changes nothing). A new shared constant goes there
 - the Worker ↔ `tests/fakes.FakeWorker` (the suite's server)
 - **Asks for one person (3.11.0)**: `board.ts` `weekFor` and the fake's `_week_for` (3.11.3: a squad's too, and the board's `squads[].crew`); `shapes.ASKS_MAX` and `validate.ts` `TRICKY_MAX`; `shapes.TIP_MAX`, `validate.ts` `TIP_MAX` and the fake's (3.11.3: a hook's text and a card cheer's note).
+- **The crew's heat maps (3.11.5)**: `board.ts` `heatFor`/`heatLevel`/`HEAT_LEVELS` ↔ the fake's `_heat_for` ↔ `board/windows.py` `HEAT_LEVELS` (a day's answers as its shade: the server sends a friend's level, the add-on draws my own counts by the same steps)

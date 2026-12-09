@@ -428,3 +428,8 @@ three changes:
 - **No extra indexes where a key already covers the lookup.** `users.email` has a UNIQUE constraint, and `members(squad)`, `cheers(to_uid)` and `knocks(to_uid)` lead their primary keys, so they need no index of their own. Each extra index costs a write per row.
 - **Added:** `sessions(uid)`, for sign-out-everywhere and deletion.
 - **Added:** `codes(uid)`, for deletion.
+
+3.11.5, the heat map: `GET /board?decks=1&heat=1` adds `heat: {uid: {day: level}}`, my mutual friends who share a
+heat map (`heatFor`, 200 at most): each day they studied as a shade from 1 to 4 (`HEAT_LEVELS`, the add-on's own
+steps), never the count, and no day they didn't. Only on the day's first board, only when asked; the add-on asks
+while its heat-map panel is on. `GET /heatmap/{uid}` is unchanged.

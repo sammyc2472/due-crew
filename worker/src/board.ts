@@ -123,7 +123,7 @@ export function songOf(v: unknown): Record<string, unknown> | null {
   return out;
 }
 
-/** GET /board[?decks=1][&wk=2026-W40][&keep=1][&feed=1][&got=N][&pv=STAMP][&same=1]: me, the people I added (with
+/** GET /board[?decks=1][&heat=1][&wk=2026-W40][&keep=1][&feed=1][&got=N][&pv=STAMP][&same=1]: me, the people I added (with
  *  their week and accent when they added me back, name and emoji only when they haven't
  *  yet), my cheers, my knocks. One request. keep=1 (3.2, the site's home)
  *  shows the cheers waiting and leaves them for Anki to play. got= (3.7.2)
@@ -258,6 +258,9 @@ export async function board(req: Request, s: Session, env: Env): Promise<Respons
     const card = await B.forMember(env, s.uid, params.get("wk"));
     if (card) out.bingo = card;
   }
+  // 3.11.5: the crew's heat maps, for the add-on's panel (heat=1 on the day's first): each mutual friend who
+  // shares one, a day as a level (0 to 4), never a count; mine isn't in it (my Anki has it)
+  if (withDecks && params.get("heat") === "1") out.heat = await heatFor(env, s.uid);
   // 3.7.3: the teams I'm on: counts for the Plan tab and the Team badge
   if (!keep) {
     const teams = await T.forBoard(env, s.uid);
@@ -267,6 +270,36 @@ export async function board(req: Request, s: Session, env: Env): Promise<Respons
   if (keep && params.get("feed") === "1") out.feed = await feed(env, s.uid);
   await touchSeen(env, s.uid);
   return json(out);
+}
+
+/** A day's answers as its shade: the add-on's HEAT_LEVELS (board/windows.py), restated. */
+export const HEAT_LEVELS: [number, number][] = [[1, 1], [10, 2], [50, 3], [150, 4]];
+export const HEAT_MAX = 200;  // friends' maps in one reply
+export function heatLevel(n: number): number {
+  let level = 0;
+  for (const [from, lvl] of HEAT_LEVELS) if (n >= from) level = lvl;
+  return level;
+}
+
+/** {uid: {day: level}} for my mutual friends who share a heat map: the days they studied, nothing for the rest. */
+async function heatFor(env: Env, uid: string): Promise<Record<string, Record<string, number>>> {
+  const rows = await env.DB.prepare(
+    `SELECT h.uid, h.json FROM friends f JOIN friends b ON b.owner = f.friend AND b.friend = ?1
+       JOIN heatmaps h ON h.uid = f.friend WHERE f.owner = ?1 ORDER BY f.at, f.friend LIMIT ?2`,
+  ).bind(uid, HEAT_MAX).all<{ uid: string; json: string }>();
+  const out: Record<string, Record<string, number>> = {};
+  for (const r of rows.results) {
+    let counts: unknown = null;
+    try { counts = JSON.parse(r.json)?.counts; } catch { /* none */ }
+    if (!counts || typeof counts !== "object") continue;
+    const days: Record<string, number> = {};
+    for (const [day, n] of Object.entries(counts as Record<string, unknown>)) {
+      const lvl = typeof n === "number" ? heatLevel(n) : 0;
+      if (lvl) days[day] = lvl;
+    }
+    out[r.uid] = days;
+  }
+  return out;
 }
 
 async function decksFor(env: Env, uid: string): Promise<Record<string, unknown>> {

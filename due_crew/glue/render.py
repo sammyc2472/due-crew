@@ -13,6 +13,7 @@ from .. import due_flow
 from .. import errs
 from .. import errs_flow
 from .. import gamenight_flow
+from .. import heat_flow
 from .. import keys
 from .. import magic_flow
 from .. import onigiri
@@ -102,6 +103,8 @@ def _deck_detail(content):
         if mw.col is None or not getattr(content, "tree", ""):
             return
         c = cfg()
+        if c.get("deck_pill", True) is False:
+            return  # Look › Deck progress, off: Anki's list as it is
         on = bool(c.get(DD.SWITCH))
         detail = {}
         if on:
@@ -177,6 +180,7 @@ def _on_render(deck_browser, content):
                 # 3.9.9: under the deck list, over Anki's "Studied…" line
                 #
                 content.stats = board.magic_field(c) + (content.stats or "")
+            content.stats += heat_flow.panel(c)  # 3.11.5: the heat map, under Anki's "Studied…" line, over the board
             content.stats += _board_html(c)
             _push_if_stale()
     except Exception:

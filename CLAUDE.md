@@ -183,6 +183,7 @@ version (`docs/history.md` is its index). Read a feature's entry there before ch
   `leech_out`); my exam's scope rides my settings (`exam_last`, `exam_since`).
   3.9.5: How you study; Pip Party's kept picks (`game_night.json`).
   3.11.5: the Test tab's target, what's on it and its record (plans.json's `exam`).
+  3.11.5: the heat map's days (`heat_days.json`: my answers by day, so the log isn't read whole at a launch) and the cards due ahead.
   3.9.9: `errs.json` (beside `wrap.json`) is the exception: what went wrong
   in this install by code (`errs.py`: `save:`, `py:`, `cmd:`, `req:`; never a
   message, card text, a name or an id), sent to the maintainer as counts behind

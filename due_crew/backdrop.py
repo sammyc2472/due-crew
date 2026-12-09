@@ -777,6 +777,9 @@ LOOK_JS = r"""
   box.appendChild(mk('h3', '', V.board.title));
   boxed();
   seg(V.theme, 'theme');
+  flip(V.detail, 'detail');
+  flip(V.heat, 'heat');
+  if (V.heat.on) { seg(V.heatmode, 'heatmode'); }
   var dots = mk('span', 'lk-dots');
   dots.setAttribute('role', 'group'); dots.setAttribute('aria-label', V.accent.title);
   V.accent.items.forEach(function (it) {
@@ -826,6 +829,10 @@ def look_view(cfg, night, urls=None, hour=12, accents=(), theme="auto"):
             "answers": {"title": t("Answers"), "items": [["colour", t("Colour")], ["plain", t("Plain")], ["hidden", t("Hidden")]],
                         "at": answers if answers in quiet.ANSWERS else "colour"},
             "board": {"title": t("Anki and the board")},
+            "detail": {"title": t("Deck progress"), "sub": t("A Detail switch on the deck list"), "on": cfg.get("deck_pill", True) is not False},
+            "heatmode": {"title": t("It shows"), "items": [["year", t("This year")], ["365", t("Last 365 days")]],
+                         "at": cfg.get("heat_mode") if cfg.get("heat_mode") in ("year", "365") else "365"},
+            "heat": {"title": t("Heat map"), "sub": t("Your year of reviews, under the deck list"), "on": bool(cfg.get("heat_map"))},
             # Anki's own theme (the whole app; the board follows it)
             "theme": {"title": t("Theme"), "items": [["auto", t("System")], ["light", t("Light")], ["dark", t("Dark")]],
                       "at": theme if theme in ("auto", "light", "dark") else "auto"},

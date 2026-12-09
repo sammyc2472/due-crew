@@ -565,7 +565,7 @@ class FakeWorker:
         me = self._me(auth)
         if m == ("GET", "board"):
             return 200, self._board(me, query.get("decks") == "1", query.get("wk"), query.get("got"), query.get("pv"),
-                                    keep=query.get("keep") == "1", same=query.get("same") == "1")
+                                    keep=query.get("keep") == "1", same=query.get("same") == "1", heat=query.get("heat") == "1")
         if m == ("POST", "sync"):
             return self._sync(me, body or {})
         if m == ("GET", "decks"):
@@ -806,7 +806,26 @@ class FakeWorker:
             out["at"] = v["at"]
         return out
 
-    def _board(self, me, with_decks, wk=None, got=None, pv=None, keep=False, same=False):
+    def _heat_for(self, me):
+        """board.ts heatFor: {uid: {day: level}} for my mutual friends who share a heat map; a day as its
+        shade (HEAT_LEVELS), never a count, and only the days they studied."""
+        out = {}
+        for owner, fid in sorted(self.friends):
+            counts = (self.heat.get(fid) or {}).get("counts")
+            if owner != me or not self.mutual(me, fid) or not isinstance(counts, dict):
+                continue
+            days = {}
+            for day, n in counts.items():
+                lvl = 0
+                for start, level in ((1, 1), (10, 2), (50, 3), (150, 4)):
+                    if isinstance(n, int) and n >= start:
+                        lvl = level
+                if lvl:
+                    days[day] = lvl
+            out[fid] = days
+        return out
+
+    def _board(self, me, with_decks, wk=None, got=None, pv=None, keep=False, same=False, heat=False):
         u = self.users[me]
         if got is not None and int(got or 0) > 0:  # 3.7.2: the last reply's cheers arrived
             for key in [k for k, c in self.cheers.items() if k[0] == me and c["n"] <= int(got)]:
@@ -882,6 +901,8 @@ class FakeWorker:
             out["teams"] = teams
         if keep:  # 3.8.1: the site's home lists my invites
             out["planInvites"] = self._plan_invites(me)
+        if with_decks and heat:  # 3.11.5: the crew's heat maps as levels (board.ts heatFor)
+            out["heat"] = self._heat_for(me)
         if with_decks:
             out["decks"] = self._decks_for(me)
             # 3.1; 3.8.1: same=1 and an unmoved stamp: each plan without its doc

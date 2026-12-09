@@ -2401,3 +2401,87 @@ def test_deck_detail_v3115():
         check("the pill: anything else is not taken", len(drew) == n and kept.get("deck_detail") is False)
     finally:
         C.save_cfg, C._rerender = saved[0], saved[1]
+
+
+def test_heat_map_v3115():
+    """3.11.5 (heat.py): my year of squares (this year, or the last 365 days and four weeks ahead), a year
+    back; the four numbers; the crew's strips, a hundred days, only who shares; a day's search; the panel; the
+    crew's days on the day's first board only while the panel is on, as shades; its clicks sent as the page does."""
+    import due_crew as dc
+    from aqt.deckbrowser import DeckBrowser
+    from due_crew import heat as H, heat_flow as HF
+    D = datetime.date
+    today = D(2026, 12, 9)
+    iso = lambda d: d.isoformat()  # noqa: E731
+    counts = {iso(today - datetime.timedelta(days=i)): 20 for i in range(5)}                  # five days up to today
+    counts.update({iso(D(2026, 3, 1) + datetime.timedelta(days=i)): 100 for i in range(12)})  # twelve in March
+    counts[iso(D(2025, 6, 1))] = 7                                                            # a day last year
+    v = H.view(iso(today), counts, {1: 30, 2: 200, 500: 9}, "year")
+    days = [c for c in v["cells"] if c]
+    check("heat, the year: every day of it once, weeks from Monday, today marked, the days ahead as what's due",
+          len(days) == 365 and days[0]["day"] == "2026-01-01" and days[-1]["day"] == "2026-12-31" and len(v["cells"]) == v["weeks"] * 7
+          and v["weeks"] <= 54 and [c["k"] for c in days if c["day"] == iso(today)] == ["today"]
+          and [(c["k"], c["n"], c["l"]) for c in days if c["day"] == "2026-12-11"] == [("due", 200, 3)], str((len(days), v["weeks"])))
+    check("heat: the four numbers: on the days I studied, how much; how many of the days since I began; the longest run and this one",
+          v["avg"] == round((5 * 20 + 12 * 100) / 17) and v["pct"] == round(100 * 17 / 343) and v["best"] == 12 and v["streak"] == 5, str(v))
+    check("heat: a month's name where it starts", v["months"][0] == (0, 1) and len(v["months"]) == 12 and v["year"] == 2026)
+    check("heat: a year back as far as my first day, no further; none newer than now",
+          v["older"] and not v["newer"] and H.view(iso(today), counts, {}, "year", back=1)["year"] == 2025
+          and not H.view(iso(today), counts, {}, "year", back=1)["older"] and H.view(iso(today), counts, {}, "year", back=9)["year"] == 2025)
+    w = H.view(iso(today), counts, {1: 30}, "365")
+    wd = [c for c in w["cells"] if c]
+    check("heat, the last 365 days: 364 up to today and four weeks ahead; back a year, none ahead",
+          len(wd) == 364 + 28 and wd[0]["day"] == iso(today - datetime.timedelta(days=363)) and wd[-1]["k"] == "due" and w["weeks"] <= 57
+          and all(c["k"] != "due" for c in H.view(iso(today), counts, {1: 30}, "365", back=1)["cells"] if c))
+    check("heat: today not started doesn't break the run", H.runs({today - datetime.timedelta(days=1), today - datetime.timedelta(days=2)}, today) == (2, 2)
+          and H.runs(set(), today) == (0, 0))
+    crew = H.clean_crew({"dre": {iso(today): 3, "junk": 2, iso(today - datetime.timedelta(days=1)): 9}, "kai": "x", 5: {}, "ana": {}})
+    check("heat: the crew's days kept only as they should be", crew == {"dre": {iso(today): 3}, "ana": {}})
+    v = H.view(iso(today), counts, {}, "365", crew, [("dre", "Dre <b>"), ("zed", "Zed"), ("ana", "Ana")], opened=True)
+    check("heat: a strip each for me and who shares theirs, a hundred days, in the board's order; who doesn't share isn't there",
+          [r["name"] for r in v["rows"]] == ["", "Dre <b>", "Ana"] and v["rows"][0]["you"] and all(len(r["cells"]) == 100 for r in v["rows"])
+          and v["rows"][0]["cells"][-1] == 2 and v["rows"][1]["cells"][-1] == 3 and v["crew"] == 2 and v["open"])
+    check("heat: no crew, nothing to pull down", H.view(iso(today), counts, {}, "365", {}, [("zed", "Zed")], opened=True)["open"] is False)
+    check("heat: a day's cards: answered that day, or due on it; further back than Anki's search goes, by the log",
+          H.search(iso(today), iso(today)) == "prop:rated=0" and H.search(iso(today), "2026-12-01") == "prop:rated=-8"
+          and H.search(iso(today), "2026-12-12") == "prop:due=3" and H.search(iso(today), "2025-06-01") == "" and H.search(iso(today), "junk") is None)
+    check("heat: the shades are the profile card's and the server's", H.LEVELS == board.HEAT_LEVELS and [H.level(n) for n in (0, 1, 10, 50, 150)] == [0, 1, 2, 3, 4])
+    # the panel
+    html = board.heat_panel(v, {})
+    check("heat, the panel: its squares by day, a friend's name escaped, the four numbers, the legend, no title",
+          'id="dc-heat"' in html and html.count("data-d=") == 392 and "Dre &lt;b&gt;" in html and "Dre <b>" not in html
+          and "Daily average" in html and "Longest streak" in html and ">less " in html and "Heat map" not in html)
+    check("heat, the panel: a year back and on beside the dates, the crew to pull down, no choice of view on it; its commands",
+          "hmmode" not in html and "365 days" not in html and "hmback:" in html and "hmcrew:" in html and "hmday:" in html and 'class="cw"' in html
+          and 'data-b="newer"' in html and "disabled" in html and "grid-template-columns: repeat(" in html)
+    check("heat, the panel: none without a view; no Crew button without a crew",
+          board.heat_panel(None, {}) == "" and 'class="cw"' not in board.heat_panel(H.view(iso(today), counts, {}, "365"), {}))
+    # the server's part: the day's first board, only when asked, a shade a day
+    store = world({"sam": "Sam", "dre": "Dre", "kai": "Kai"}, {"sam": ["dre", "kai"], "dre": ["sam"]})
+    store.heat["dre"] = {"counts": {"2026-09-01": 60, "2026-08-31": 0, "2026-08-30": 3}}
+    store.heat["kai"] = {"counts": {"2026-09-01": 5}}  # added, not back: not mine to see
+    cl = new_client(store, "sam")
+    labels = [TODAY.isoformat()]
+    cl.fetch_board(labels, with_decks=True)
+    check("heat: a board that doesn't ask brings no one's days", "crew_heat" not in cl.session)
+    cl.fetch_board(labels, with_decks=False, heat=True)
+    check("heat: nor any but the day's first", "crew_heat" not in cl.session)
+    n = len(store.log)
+    cl.fetch_board(labels, with_decks=True, heat=True)
+    check("heat: the day's first, asked: a mutual friend's days as shades (never a count), in the same one request",
+          cl.session.get("crew_heat") == {"dre": {"2026-09-01": 3, "2026-08-30": 1}} and len(store.log) == n + 1, str(cl.session.get("crew_heat")))
+    # the clicks, sent as the page sends them
+    got = []
+    saved = (HF.on_message,)
+    try:
+        HF.on_message = lambda cmd, parts: got.append((cmd, parts[2]))
+        for cmd in ("hmday:2026-12-01", "hmcrew:1", "hmback:older"):
+            dc._on_js(False, as_board("duecrew:" + cmd), DeckBrowser())
+    finally:
+        HF.on_message = saved[0]
+    check("heat: a day, the crew and a year back reach its handler",
+          got == [("hmday", "2026-12-01"), ("hmcrew", "1"), ("hmback", "older")], str(got))
+    check("heat: only what it knows passes", not HF.ok("hmmode", ["duecrew", "hmmode", "year"])
+          and not HF.ok("hmback", ["duecrew", "hmback", "3"]) and HF.ok("hmday", ["duecrew", "hmday", "2026-12-01"]))
+    check("heat: this computer's, never the account's; off to start",
+          not ({"heat_map", "heat_mode", "heat_crew", "deck_pill"} & set(__import__("due_crew.account", fromlist=["x"]).ACCOUNT_KEYS)) and not HF.on({}))

@@ -9,6 +9,7 @@ from .. import board
 from .. import due_flow
 from .. import errs_flow
 from .. import gamenight_flow
+from .. import heat_flow
 from .. import magic_flow
 from .. import plan_flow
 from .. import keys
@@ -109,6 +110,9 @@ BOARD_CMDS = {
     "errsee": (0, None, lambda c, p: errs_flow.see_what_went()),  # 3.9.9: Privacy's See what went
     "sharemenu": (0, None, lambda c, p: _share_menu(c)),  # 3.7.1, H3
     "decks": (0, None, lambda c, p: open_decks()),
+    "hmday": (1, None, lambda c, p: heat_flow.on_message(p[1], p)),  # 3.11.5: the heat map's panel (heat_flow.py)
+    "hmcrew": (1, None, lambda c, p: heat_flow.on_message(p[1], p)),
+    "hmback": (1, None, lambda c, p: heat_flow.on_message(p[1], p)),
     "deckdetail": (1, lambda p: p[2] in ("0", "1"), _detail_cmd),  # 3.11.5: the deck list's Detail pill (deck_detail.py)
     "setup": (0, None, lambda c, p: open_auth()),
     "cheerpick": (1, None, lambda c, p: _cheer_menu(p[2])),

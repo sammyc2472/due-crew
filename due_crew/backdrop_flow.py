@@ -329,7 +329,7 @@ def look_ok(parts):
     what, val = parts[2], parts[3] if len(parts) > 3 else ""
     from . import board
     return ((what == "bg" and (val in ("none", "day") or val in backdrop.PICKS)) or (what == "card" and val in backdrop.CARD)
-            or (what in ("photo", "quiet") and val in ("0", "1")) or (what == "varyk" and val in backdrop.VARY) or (what == "dim" and val.isdigit() and int(val) <= backdrop.DIM_MAX)
+            or (what in ("photo", "quiet", "heat", "detail") and val in ("0", "1")) or (what == "heatmode" and val in ("year", "365")) or (what == "varyk" and val in backdrop.VARY) or (what == "dim" and val.isdigit() and int(val) <= backdrop.DIM_MAX)
             or (what in ("use", "drop") and backdrop._photo_ok_name(val)) or (what == "text" and val in backdrop.TEXT)
             or (what == "font" and val in backdrop.FONTS) or (what in _SETTINGS and val in _SETTINGS[what]) or (what == "accent" and val in board.ACCENTS))
 
@@ -387,6 +387,20 @@ def on_look(parts):
         return pick_photo()
     if what == "theme":
         return set_theme(val)
+    if what == "detail":  # 3.11.5: whether the deck list offers Detail at all
+        c = app.cfg()
+        c["deck_pill"] = val == "1"
+        app.save_cfg(c)
+        if mw.state == "deckBrowser":
+            mw.deckBrowser.refresh()
+        return
+    if what == "heatmode":
+        from . import heat_flow
+        return heat_flow.set_mode(val)
+    if what == "heat":  # 3.11.5: the heat map's panel, under the deck list
+        from . import heat_flow
+        heat_flow.set_on(val == "1")
+        return open_look()  # what it holds changed: its own choice under it
     if what in ("accent", "quiet", "answers"):
         _settings({"accent": {"accent": val}, "quiet": {"quiet": val == "1"}, "answers": {"quiet_answers": val}}[what])
         if what != "answers":

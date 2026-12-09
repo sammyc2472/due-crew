@@ -324,7 +324,7 @@ class ApiClient:
 
     # ---- a refresh: one request ----
 
-    def fetch_board(self, labels, tomorrow=None, with_decks=False):
+    def fetch_board(self, labels, tomorrow=None, with_decks=False, heat=False):
         """Everything the board shows. labels: this week's day labels,
         newest first. Raises TransportError; the caller keeps its cache."""
         # 3.6: the day's first refresh asks for my week's bingo card too
@@ -337,7 +337,9 @@ class ApiClient:
         # 3.8.1: same=1, I keep the docs I have: a morning whose stamp didn't move brings none.
         # Only docs this version cleaned: an older add-on's cleaner left out what it didn't know
         same = "&same=1" if self.session.get("plans_by") == _KEPT_BY else ""
-        status, data = self._call("GET", f"/board?decks=1&wk={wk}&got={got}&pv={pv}{same}" if with_decks
+        # 3.11.5: heat=1, the crew's heat maps as a shade a day (the heat map's panel, while it's on)
+        hq = "&heat=1" if heat else ""
+        status, data = self._call("GET", f"/board?decks=1&wk={wk}&got={got}&pv={pv}{same}{hq}" if with_decks
                                   else f"/board?got={got}&pv={pv}")
         if status != 200:
             raise TransportError(f"board: {status}", status)
@@ -463,6 +465,12 @@ class ApiClient:
                      for q in data["squads"] if isinstance(q, dict) and isinstance(q.get("id"), str) and isinstance(q.get("crew"), list)}
             if reach != (self.session.get("squad_crew") or {}):
                 self.session["squad_crew"] = reach
+        if with_decks and heat and isinstance(data.get("heat"), dict):
+            from .. import heat as _heat
+            crew_heat = _heat.clean_crew(data["heat"])
+            if crew_heat != self.session.get("crew_heat"):
+                self.session["crew_heat"] = crew_heat
+                self._save_session()
         if with_decks:
             card = _bingo.clean_card(data.get("bingo"))  # 3.6: none when I'm in no squad
             if card != self.session.get("bingo"):
