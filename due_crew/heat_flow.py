@@ -115,7 +115,7 @@ def view(c=None):
     today = q.day_label(0)
     with_me = [e.get("name") or "?" for e in (_state.get("entries") or [])
                if not e.get("you") and int(((e.get("days") or {}).get(today) or {}).get("reviews") or 0) > 0]
-    return H.view(today, counts, _due(mw.col), c.get("heat_mode"), crew, names, c.get("heat_crew"), _at["back"],
+    return H.view(today, counts, _due(mw.col), None, crew, names, c.get("heat_crew"), _at["back"],
                   times=secs, by=c.get("heat_by"), today_with=with_me)
 
 
@@ -128,7 +128,7 @@ def deck_view(did, c=None):
     q = StatsQueries(mw.col)
     dids = _deck_ids(mw.col, did)
     counts, secs = _deck_counts(q, mw.col, did)
-    return H.view(q.day_label(0), counts, _due(mw.col, dids), c.get("heat_mode"), times=secs, by=c.get("heat_by"),
+    return H.view(q.day_label(0), counts, _due(mw.col, dids), None, times=secs, by=c.get("heat_by"),
                   deck=str(mw.col.decks.name(int(did)) or ""))
 
 
@@ -208,16 +208,6 @@ def set_on(yes):
             oops()
     if mw.state == "deckBrowser":
         mw.deckBrowser.refresh()
-
-
-def set_mode(mode):
-    """Look's choice: this year, or the last 365 days."""
-    if mode in H.MODES:
-        c = cfg()
-        c["heat_mode"] = mode
-        app.save_cfg(c)
-        _at["back"] = 0
-        _again()
 
 
 def ok(cmd, parts):

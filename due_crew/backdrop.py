@@ -778,7 +778,7 @@ LOOK_JS = r"""
   seg(V.theme, 'theme');
   flip(V.detail, 'detail');
   flip(V.heat, 'heat');
-  if (V.heat.on) { seg(V.heatmode, 'heatmode'); seg(V.heatby, 'heatby'); }
+  if (V.heat.on) { seg(V.heatby, 'heatby'); }
   var dots = mk('span', 'lk-dots');
   dots.setAttribute('role', 'group'); dots.setAttribute('aria-label', V.accent.title);
   V.accent.items.forEach(function (it) {
@@ -829,8 +829,6 @@ def look_view(cfg, night, urls=None, hour=12, accents=(), theme="auto"):
                         "at": answers if answers in quiet.ANSWERS else "colour"},
             "board": {"title": t("Anki and the board")},
             "detail": {"title": t("Deck progress"), "sub": t("A Detail switch on the deck list"), "on": cfg.get("deck_pill", True) is not False},
-            "heatmode": {"title": t("It shows"), "items": [["now", t("Around today")], ["year", t("This year")]],
-                         "at": "year" if cfg.get("heat_mode") == "year" else "now"},
             "heatby": {"title": t("Shaded by"), "items": [["count", t("Reviews")], ["time", t("Time")]],
                        "at": "time" if cfg.get("heat_by") == "time" else "count"},
             "heat": {"title": t("Heat map"), "sub": t("Your year of reviews on the Decks screen, and each deck's on its own"), "on": bool(cfg.get("heat_map"))},

@@ -9,7 +9,7 @@ ours.
 
 Pure: my counts (my review log, read by the glue), the cards due ahead (my collection; never
 sent), and the crew's days as the server hands them, a shade a day (never a count). A panel
-under the deck list, off till Look turns it on; this computer's (`heat_map`, `heat_mode`,
+under the deck list, off till Look turns it on; this computer's (`heat_map`, `heat_by`,
 `heat_crew`).
 """
 import datetime
@@ -18,11 +18,33 @@ LEVELS = ((1, 1), (10, 2), (50, 3), (150, 4))    # a day's answers as its shade:
 DUE_LEVELS = ((1, 1), (60, 2), (160, 3))         # the days ahead, in grey
 TIME_LEVELS = ((1, 1), (600, 2), (1800, 3), (3600, 4))  # shaded by time: seconds studied (any, ten minutes, half an hour, an hour)
 BY = ("count", "time")
-MODES = ("now", "year")   # around today (four months behind, this one, four ahead), or this calendar year
+MODES = ("now",)   # around today: four months behind, this one, four ahead (a calendar year was a choice for a day: it read worse)
 NOW_BACK, NOW_AHEAD = 4, 4
 AHEAD_DAYS = 400         # how far ahead the glue reads what is due
 CREW_DAYS = 100
 CREW_MAX = 20
+
+
+FLOORS = {"count": 20, "time": 600, "due": 20}  # a full shade is never less than this: answers, seconds studied, cards due
+
+
+def shade(n, top):
+    """A square's shade, 0 to 100, against `top`, the most of what's shown: nothing is none, any is seen (20),
+    and it deepens with the amount all the way up, so two days that differ look different (300 against 900
+    is 61 against 100; four steps called both of them the darkest)."""
+    if n <= 0 or top <= 0:
+        return 0
+    return round(20 + 80 * min(1.0, n / top) ** 0.6)
+
+
+def top_of(values, floor):
+    """The most of what's shown, for the shades: its highest day, but for one freak day (a day over twice the
+    next is held to that), and never under `floor`."""
+    vals = sorted((int(v) for v in values if int(v) > 0), reverse=True)
+    if not vals:
+        return floor
+    top = vals[0] if len(vals) < 2 or vals[0] <= 2 * vals[1] else 2 * vals[1]
+    return max(floor, top)
 
 
 def level(n, steps=LEVELS):
@@ -33,14 +55,11 @@ def level(n, steps=LEVELS):
     return out
 
 
-def months_of(today, mode, back=0):
-    """[(year, month)] drawn, `back` steps ago (a step is the whole view; ahead when it's negative): the
-    calendar year, or the nine months round this one."""
-    back = int(back or 0)
-    if mode == "year":
-        return [(today.year - back, m) for m in range(1, 13)]
+def months_of(today, mode=None, back=0):
+    """[(year, month)] drawn, `back` steps ago (a step is the whole view; ahead when it's negative): the nine
+    months round this one."""
     n = NOW_BACK + NOW_AHEAD + 1
-    at = today.year * 12 + (today.month - 1) - back * n
+    at = today.year * 12 + (today.month - 1) - int(back or 0) * n
     return [(y, m + 1) for y, m in (divmod(at + k, 12) for k in range(-NOW_BACK, NOW_AHEAD + 1))]
 
 
@@ -90,7 +109,7 @@ def view(today_iso, counts, due, mode, crew=None, names=None, opened=False, back
     {iso day: seconds studied}, by: what a square's shade says; deck: a deck's own map (its name): what's
     shown only, no way back, no crew; today_with: the crewmates who studied today (names, from the board)."""
     today = datetime.date.fromisoformat(today_iso)
-    mode = mode if mode in MODES else "now"
+    mode = "now"
     times, by = times or {}, by if by in BY else "count"
     studied = set()
     for iso, n in counts.items():
@@ -100,12 +119,9 @@ def view(today_iso, counts, due, mode, crew=None, names=None, opened=False, back
         except (TypeError, ValueError):
             continue
     began = min(studied) if studied else today
-    step = 12 if mode == "year" else NOW_BACK + NOW_AHEAD + 1
-    if mode == "year":
-        far = today.year - began.year
-    else:  # steps back till the view holds my first month
-        gone = (today.year * 12 + today.month) - (began.year * 12 + began.month) - NOW_BACK
-        far = max(0, -(-gone // step))
+    step = NOW_BACK + NOW_AHEAD + 1
+    gone = (today.year * 12 + today.month) - (began.year * 12 + began.month) - NOW_BACK  # steps back till the view holds my first month
+    far = max(0, -(-gone // step))
     y0, m0 = months_of(today, mode, 0)[-1]
     ends = (datetime.date(y0 + m0 // 12, m0 % 12 + 1, 1) - today).days  # the first day past the view with nothing back
     near = -1 if any(ends <= int(k) <= AHEAD_DAYS for k in due) else 0              # a step ahead, while something is due past it
@@ -135,6 +151,16 @@ def view(today_iso, counts, due, mode, crew=None, names=None, opened=False, back
         cells.extend([None] * (6 - last.weekday()))
         blocks.append({"cols": cols, "month": m, "year": y})
     weeks = sum(b["cols"] for b in blocks)
+    # the shades, against the most of what's shown: my days by one measure, the days ahead by their own
+    mine_cells = [c for c in cells if isinstance(c, dict) and c["k"] != "due"]
+    due_cells = [c for c in cells if isinstance(c, dict) and c["k"] == "due"]
+    key = "s" if by == "time" else "n"
+    top = top_of((c.get(key) or 0 for c in mine_cells), FLOORS["time" if by == "time" else "count"])
+    top_due = top_of((c["n"] for c in due_cells), FLOORS["due"])
+    for c in mine_cells:
+        c["p"] = max(shade(c.get(key) or 0, top), 20 if c["n"] else 0)
+    for c in due_cells:
+        c["p"] = shade(c["n"], top_due)
     # what's shown, from my first day to today: how much a day I studied, and how many of its days I did
     lo, hi = max(first, began), min(last, today)
     shown = [d for d in studied if lo <= d <= hi]
@@ -161,7 +187,7 @@ def view(today_iso, counts, due, mode, crew=None, names=None, opened=False, back
     return {"with": [str(n) for n in (today_with or [])] if deck is None else [], "me_today": today in studied, "duet": duet,
             "mode": mode, "weeks": weeks, "cells": cells, "blocks": blocks, "today": today_iso,
             "first": first.isoformat(), "last": last.isoformat(),
-            "year": first.year if mode == "year" else None, "back": back, "older": deck is None and back < far,
+            "back": back, "older": deck is None and back < far,
             "newer": deck is None and back > near,
             "by": by, "deck": deck, "arrows": deck is None, "avg_secs": round(secs / len(shown)) if shown else 0,
             "avg": round(total / len(shown)) if shown else 0, "pct": round(100 * len(shown) / span_days) if span_days > 0 else 0,

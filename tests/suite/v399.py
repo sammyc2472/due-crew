@@ -2417,23 +2417,23 @@ def test_heat_map_v3115():
     counts = {iso(today - datetime.timedelta(days=i)): 20 for i in range(5)}                  # five days up to today
     counts.update({iso(D(2026, 3, 1) + datetime.timedelta(days=i)): 100 for i in range(12)})  # twelve in March
     counts[iso(D(2025, 6, 1))] = 7                                                            # a day last year
-    v = H.view(iso(today), counts, {1: 30, 2: 200, 500: 9}, "year")
+    v = H.view(iso(today), counts, {1: 30, 2: 200, 500: 9}, None)
     days = [c for c in v["cells"] if isinstance(c, dict)]
-    check("heat, the year: every day of it once, a block a month with a gap between, weeks from Monday, today marked, the days ahead as what's due",
-          len(days) == 365 and days[0]["day"] == "2026-01-01" and days[-1]["day"] == "2026-12-31" and len(v["cells"]) % 7 == 0
-          and [b["month"] for b in v["blocks"]] == list(range(1, 13)) and v["cells"].count("gap") == 11 * 7
-          and len(v["cells"]) == 7 * (v["weeks"] + 11) and [c["k"] for c in days if c["day"] == iso(today)] == ["today"]
+    check("heat: nine months, every day of them once, a block a month with a gap between, weeks from Monday, today marked, the days ahead as what's due",
+          len(days) == 273 and days[0]["day"] == "2026-08-01" and days[-1]["day"] == "2027-04-30" and len(v["cells"]) % 7 == 0
+          and len(v["blocks"]) == 9 and v["cells"].count("gap") == 8 * 7
+          and len(v["cells"]) == 7 * (v["weeks"] + 8) and [c["k"] for c in days if c["day"] == iso(today)] == ["today"]
           and [(c["k"], c["n"], c["l"]) for c in days if c["day"] == "2026-12-11"] == [("due", 200, 3)], str((len(days), v["weeks"])))
     check("heat: a day is in its weekday's row", all(v["cells"].index(c) % 7 == datetime.date.fromisoformat(c["day"]).weekday() for c in days[:40]))
-    check("heat: the four numbers: on the days I studied, how much; how many of the days since I began; the longest run and this one",
-          v["avg"] == round((5 * 20 + 12 * 100) / 17) and v["pct"] == round(100 * 17 / 343) and v["best"] == 12 and v["streak"] == 5, str(v["pct"]))
-    check("heat: a year back as far as my first day, no further; none newer with nothing due past this one",
-          v["older"] and not v["newer"] and H.view(iso(today), counts, {}, "year", back=1)["year"] == 2025
-          and not H.view(iso(today), counts, {}, "year", back=1)["older"] and H.view(iso(today), counts, {}, "year", back=9)["year"] == 2025)
-    ahead = H.view(iso(today), counts, {40: 3}, "year")
+    check("heat: the four numbers: on the days I studied, how much; how many of the days shown so far; the longest run and this one",
+          v["avg"] == 20 and v["pct"] == round(100 * 5 / 131) and v["best"] == 12 and v["streak"] == 5, str((v["avg"], v["pct"])))
+    check("heat: back as far as my first month, no further; none newer with nothing due past this view; there's no year view (asked for, it is this one)",
+          v["older"] and not v["newer"] and v["mode"] == "now" and H.view(iso(today), counts, {}, "year")["mode"] == "now"
+          and len(H.view(iso(today), counts, {}, "year")["blocks"]) == 9)
+    ahead = H.view(iso(today), counts, {200: 3}, None)
     check("heat: something due past the view: a step ahead is there, and no further",
-          ahead["newer"] and H.view(iso(today), counts, {40: 3}, "year", back=-1)["year"] == 2027
-          and H.view(iso(today), counts, {40: 3}, "year", back=-5)["year"] == 2027 and not H.view(iso(today), counts, {40: 3}, "year", back=-1)["newer"])
+          ahead["newer"] and H.view(iso(today), counts, {200: 3}, None, back=-1)["blocks"][0]["month"] == 5
+          and H.view(iso(today), counts, {200: 3}, None, back=-5)["blocks"][0]["month"] == 5 and not H.view(iso(today), counts, {200: 3}, None, back=-1)["newer"])
     w = H.view(iso(today), counts, {1: 30}, "now")
     wd = [c for c in w["cells"] if isinstance(c, dict)]
     check("heat, around today: four months behind, this one, four ahead, whole; what's ahead is what's due",
@@ -2462,16 +2462,27 @@ def test_heat_map_v3115():
     check("heat, the panel: those two said, names escaped; shaded by time, a day says how long and the average is a time",
           "2 studied with you today: Dre, Ana &lt;i&gt;" in hd and "3 days in a row with Dre" in hd and "best 9 days with Dre" in hd
           and [c["l"] for c in vd["cells"] if isinstance(c, dict) and c["day"] == iso(today)] == [3] and "31m" in hd and vd["by"] == "time", hd[-900:-500])
-    dk = H.view(iso(today), counts, {}, "year", {"dre": days_dre}, [("dre", "Dre")], back=1, deck="Big::Cardio <b>", today_with=["Dre"])
+    dk = H.view(iso(today), counts, {}, None, {"dre": days_dre}, [("dre", "Dre")], back=1, deck="Big::Cardio <b>", today_with=["Dre"])
     hk = board.heat_panel(dk, {}, keyed=False)
-    check("heat, a deck's own map: its name (escaped), this year only, no way back, no crew, and its clicks go bare (a deck's description runs there)",
-          dk["year"] == 2026 and not dk["arrows"] and dk["crew"] == 0 and dk["with"] == [] and "Cardio &lt;b&gt;" in hk and 'class="ar"' not in hk
+    check("heat, a deck's own map: its name (escaped), now only, no way back, no crew, and its clicks go bare (a deck's description runs there)",
+          dk["back"] == 0 and not dk["arrows"] and dk["crew"] == 0 and dk["with"] == [] and "Cardio &lt;b&gt;" in hk and 'class="ar"' not in hk
           and "dcBK" not in hk and "pycmd('duecrew:' + c)" in hk and "dcBK" in board.heat_panel(dk, {}))
     check("heat, the panel: the seven weekdays down the side", 'class="wd"' in hk and hk.count("<span>M</span>") == 1 and hk.count("<span>S</span>") == 2)
     check("heat: no crew, nothing to pull down", H.view(iso(today), counts, {}, "now", {}, [("zed", "Zed")], opened=True)["open"] is False)
     check("heat: a day's cards: answered that day, or due on it; further back than Anki's search goes, by the log",
           H.search(iso(today), iso(today)) == "prop:rated=0" and H.search(iso(today), "2026-12-01") == "prop:rated=-8"
           and H.search(iso(today), "2026-12-12") == "prop:due=3" and H.search(iso(today), "2025-06-01") == "" and H.search(iso(today), "junk") is None)
+    check("heat: a square's shade deepens with the amount all the way up: none, seen from the first, full at the most shown, never past it",
+          [H.shade(n, 900) for n in (0, 1, 900, 9000)] == [0, 21, 100, 100] and H.shade(300, 900) == 61
+          and H.shade(300, 900) < H.shade(450, 900) < H.shade(600, 900) < H.shade(900, 900))
+    check("heat: the most shown is my highest day, but for one freak day; never under its floor",
+          H.top_of([100, 90, 5], 20) == 100 and H.top_of([5000, 300, 200], 20) == 600 and H.top_of([3], 20) == 20 and H.top_of([], 20) == 20)
+    big = dict(counts)
+    big.update({"2026-12-01": 400, "2026-12-02": 800, "2026-12-03": 1200})
+    bv = {c["day"]: c["p"] for c in H.view(iso(today), big, {1: 10, 2: 40}, "now")["cells"] if isinstance(c, dict)}
+    check("heat: three heavy days that four steps called the same are three shades; the days ahead are shaded against their own most",
+          bv["2026-12-01"] < bv["2026-12-02"] < bv["2026-12-03"] == 100 and bv["2026-12-11"] == 100 and 20 < bv["2026-12-10"] < 100
+          and 'style="--p: ' in hd and 'class="ramp"' in hd, str([bv[k] for k in ("2026-12-01", "2026-12-02", "2026-12-03", "2026-12-10")]))
     check("heat: the shades are the profile card's and the server's", H.LEVELS == board.HEAT_LEVELS and [H.level(n) for n in (0, 1, 10, 50, 150)] == [0, 1, 2, 3, 4])
     # the panel
     html = board.heat_panel(v, {})

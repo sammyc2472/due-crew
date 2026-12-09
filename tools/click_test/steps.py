@@ -2001,20 +2001,11 @@ class Run:
         tipped = yield self.js("(function(){var p=document.querySelector('#dc-heat .pop');return [p.hidden,p.textContent];})()")
         self.check("heat: pointing at a day says its date and how many, at the square", bool(tipped) and tipped[0] is False and len(tipped[1]) > 6, str(tipped))
         self.shot("95-heat-now")
-        probe.step = "heat: the year, and back"
-        from due_crew import heat_flow
-        yield self.r.do(lambda: heat_flow.set_mode("year"))
-        yield from self.wait_board()
-        yield self.r.pause(500)
-        got = yield self.js("(function(){var e=document.getElementById('dc-heat');return [!e.querySelector('.sg'),"
-                            "e.querySelectorAll('.hm i[data-d]').length,e.querySelector('.ar[data-b=newer]').disabled];})()")
-        self.check("heat: this year (Look's choice, not on the panel): every day of it, kept; nothing newer to go to",
-                   got and got[0] is True and got[1] in (365, 366) and got[2] is True and app.cfg().get("heat_mode") == "year", str(got))
+        probe.step = "heat: its place, and back"
         place = yield self.js("(function(){var s=document.getElementById('studiedToday'),h=document.getElementById('dc-heat'),b=document.getElementById('due-crew');"
                               "return [s?s.getBoundingClientRect().top:null,h.getBoundingClientRect().top,b?b.getBoundingClientRect().top:null];})()")
         self.check("heat: under Anki's Studied line, over the board", bool(place) and place[0] is not None and place[0] < place[1]
                    and (place[2] is None or place[1] < place[2]), str(place))
-        self.shot("96-heat-year")
         yield self.js("window.dcSamePage=1")
         older = yield self.js("(function(){var b=document.querySelector('#dc-heat .ar[data-b=older]');if(b.disabled){return false;}b.click();return true;})()")
         if older:
@@ -2073,7 +2064,7 @@ class Run:
 
         def off():
             c = app.cfg()
-            c["heat_map"], c["heat_mode"], c["heat_crew"] = False, "now", False
+            c["heat_map"], c["heat_crew"] = False, False
             app.save_cfg(c)
             mw.deckBrowser.refresh()
         yield self.r.do(off)

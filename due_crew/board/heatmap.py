@@ -32,6 +32,12 @@ _HEAT_CSS = """
 #dc-heat .g1 { background: color-mix(in srgb, var(--dc-muted) 22%, var(--dc-well)) !important; }
 #dc-heat .g2 { background: color-mix(in srgb, var(--dc-muted) 42%, var(--dc-well)) !important; }
 #dc-heat .g3 { background: color-mix(in srgb, var(--dc-muted) 66%, var(--dc-well)) !important; }
+#dc-heat .hm i.sd { background: color-mix(in srgb, var(--dc-accent) var(--p), var(--dc-well)); }
+#dc-heat .hm i.gd { background: color-mix(in srgb, var(--dc-muted) calc(var(--p) * .7), var(--dc-well)); }
+#dc-heat .key i.ramp { width: 44px; border-radius: 3px; background: linear-gradient(90deg, var(--dc-well),
+  color-mix(in srgb, var(--dc-accent) 22%, var(--dc-well)) 12%, var(--dc-accent)); }
+#dc-heat .key i.ramp.due { width: 22px; background: linear-gradient(90deg, color-mix(in srgb, var(--dc-muted) 16%, var(--dc-well)),
+  color-mix(in srgb, var(--dc-muted) 70%, var(--dc-well))); }
 #dc-heat .hm i.now { box-shadow: inset 0 0 0 2px var(--dc-ink); }
 #dc-heat .hm i[data-d]:hover { box-shadow: inset 0 0 0 1.5px var(--dc-ink); }
 #dc-heat .pop { position: absolute; z-index: 3; pointer-events: none; transform: translate(-50%, -100%); white-space: nowrap;
@@ -125,11 +131,13 @@ def heat_panel(v, cfg, keyed=True):
         said = (_t("{n} due", n=f'{c["n"]:,}') if c["k"] == "due" else _tn("{n} review", "{n} reviews", c["n"]))
         if c["k"] != "due" and c.get("s"):
             said += " &middot; " + _fmt_time(int(c["s"]) * 1000)
-        cls = ("g" if c["k"] == "due" else "l") + str(c["l"]) if c["l"] else ""
-        cells.append(f'<i class="{cls}{" now" if c["k"] == "today" else ""}" data-d="{c["day"]}" '
+        # 3.11.5: a shade that deepens with the amount (heat.shade), not four steps
+        cls = ("gd" if c["k"] == "due" else "sd") if c.get("p") else ""
+        tint = f' style="--p: {int(c["p"])}%"' if c.get("p") else ""
+        cells.append(f'<i class="{cls}{" now" if c["k"] == "today" else ""}"{tint} data-d="{c["day"]}" '
                      f'data-t="{e(f"<b>{day}</b> &middot; {said}", quote=True)}"></i>')
-    key = (f'<span class="key">{_t("less")} <i></i><i class="l1"></i><i class="l2"></i><i class="l3"></i><i class="l4"></i> {_t("more")}'
-           f'<span class="sp"></span><i class="g2"></i> {_t("due")}</span>')
+    key = (f'<span class="key">{_t("less")} <i class="ramp"></i> {_t("more")}'
+           f'<span class="sp"></span><i class="ramp due"></i> {_t("due")}</span>')
     num = lambda label, val: f'<span>{label} <b>{val}</b></span>'  # noqa: E731
     st = [num(_t("Daily average"), _fmt_time(int(v.get("avg_secs") or 0) * 1000) if v.get("by") == "time" else f'{int(v["avg"]):,}'), num(_t("Days learned"), f'{int(v["pct"])}%'),
           num(_t("Longest streak"), _tn("{n} day", "{n} days", int(v["best"]))),
