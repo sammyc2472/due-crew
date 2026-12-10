@@ -303,16 +303,24 @@ def check(path):
     closet_files = tempfile.mkdtemp()
     CF._profile_files = lambda: closet_files
     CF._RF.update(key=None, hist=None)
-    t = tm(); facts = CF.revlog_facts(col); t_day = tm() - t
+    # 3.11.5: a history never read is the newest two months at once, the rest two months a step (a turn of
+    # Anki's loop each; here, one after another): no step holds the window
+    t = tm(); CF.revlog_facts(col); t_day = tm() - t
+    t_step, steps = 0.0, 0
+    while True:
+        t = tm(); done = CF._fill_step(col); t_step = max(t_step, tm() - t); steps += 1
+        if done:
+            break
+    facts = CF.revlog_facts(col)
     t = tm(); again = CF.revlog_facts(col); t_again = tm() - t
     CF._RF.update(key=None, hist=None)
     t = tm(); relaunch = CF.revlog_facts(col); t_relaunch = tm() - t
     answers = col.db.scalar("SELECT COUNT(*) FROM revlog WHERE ease > 0 AND id < ?", cut * 1000)
     ok("Pip's closet: every answer counted, its days and runs, the first read whole and each one after, a relaunch, quick",
        facts["reviews"] == answers and again == facts == relaunch and facts["days"] > 300 and facts["run"] >= 1
-       and facts["learned"] >= 12000 and t_day < 2.5 and t_again < 0.05 and t_relaunch < 0.1,
-       f"{answers:,} answers, {facts['days']} days, {t_day*1000:.0f} ms the first, {t_again*1000:.0f} ms after, "
-       f"{t_relaunch*1000:.0f} ms a relaunch")
+       and facts["learned"] >= 12000 and t_day < 0.3 and t_step < 0.3 and t_again < 0.05 and t_relaunch < 0.1,
+       f"{answers:,} answers, {facts['days']} days, {t_day*1000:.0f} ms the first, {steps} steps of at most {t_step*1000:.0f} ms, "
+       f"{t_again*1000:.0f} ms after, {t_relaunch*1000:.0f} ms a relaunch")
 
     # 3.7.3: Insights, worked out on the main thread when the tab opens, and
     # the team's days on every sync, over the same 400,000 answers
