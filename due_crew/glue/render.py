@@ -199,38 +199,6 @@ def _dd_tree(on, fresh):
 _STUDIED = __import__("re").compile(r'<div id="studiedToday">.*?</div>', __import__("re").S)
 
 
-def _deck_card_css(c):
-    """3.11.5: Anki's deck list as a card of the board's with no background on too (a background's own styles
-    say the same on its picture, backdrop.py's): its ground, corners, shadow and type, quiet headings, snug rows,
-    a soft hover, and the Studied line its last, centred under a rule. The board's palette, by theme."""
-    T = 'html:not(.dc-bg-on) center > table[cellpadding="3"]'
-    lt, dk = board.palette("light"), board.palette("dark")
-
-    def tokens(p, night):
-        return ("--dk-card: %s; --dk-ink: %s; --dk-mute: %s; --dk-line: %s; --dk-tint: %s;"
-                % (p["bg"], p["ink"], p["muted"], "rgba(255,255,255,.14)" if night else "rgba(0,0,0,.08)",
-                   "rgba(255,255,255,.09)" if night else "rgba(0,0,0,.055)"))
-    font = '-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif'
-    return ("<style>" + board._by_theme(c, T, tokens(lt, False), tokens(dk, True))
-            + T + "{background:var(--dk-card) !important;color:var(--dk-ink);border:1px solid var(--dk-line) !important;border-radius:12px !important;"
-            "padding:12px 14px 12px !important;box-shadow:0px 2px 1px -1px rgba(20,20,20,.12),0px 1px 1px 0px rgba(20,20,20,.06),0px 1px 3px 0px rgba(20,20,20,.04) !important;"
-            "width:640px;max-width:calc(100vw - 32px);box-sizing:border-box;border-collapse:separate;border-spacing:0;"
-            "font-family:" + font + ";font-size:14px;line-height:1.35;text-align:left;font-variant-numeric:tabular-nums;}"
-            + T + " th{font-size:12px;font-weight:600;color:var(--dk-mute);border-bottom:1px solid var(--dk-line);padding:2px 10px 8px;}"
-            + T + " th.count," + T + " td:not(.decktd):not(.opts){text-align:right;width:62px;min-width:62px;}"
-            + T + " tr.top-level-drag-row td{padding:0 !important;height:6px;line-height:6px;font-size:1px;}"
-            + T + " tr.deck td{padding:7px 10px !important;border:0 !important;}"
-            + T + " td.decktd{width:100%;max-width:none;}"
-            + T + " .current td," + T + " tr.deck:hover td{background:var(--dk-tint) !important;}"
-            + T + " a.deck{font-weight:600;color:var(--dk-ink);}"
-            + T + " tr.dc-st td{padding:11px 10px 0 !important;border:0 !important;border-top:1px solid var(--dk-line) !important;"
-            "text-align:center !important;width:auto !important;background:transparent !important;}"
-            + T + " tr.dc-st{pointer-events:none;}"
-            + T + " #studiedToday{display:block;background:none;border:0;border-radius:0;padding:0;margin:0;box-shadow:none;"
-            "font:500 12px/1.3 " + font + ";color:var(--dk-mute);}"
-            "</style>")
-
-
 def _studied_in(content):
     """3.11.5: Anki's "Studied N cards in… today" as the deck list's last line, centred, in the list's own card
     (it floated between the list and the board). Anki's own words and its id, moved, not changed. A fold draws
@@ -239,6 +207,9 @@ def _studied_in(content):
         tree = getattr(content, "tree", "")
         if not tree:
             return
+        from .. import backdrop
+        if not backdrop.chosen(cfg())[0]:
+            return  # no background on: the Decks screen is Anki's own, its Studied line where Anki puts it (asked for)
         m = _STUDIED.search(content.stats or "")
         if m:
             _DD["studied"] = m.group(0)
@@ -254,11 +225,6 @@ def _studied_in(content):
 
 def _on_render(deck_browser, content):
     _studied_in(content)
-    if not _state.get("tree_only") and getattr(content, "tree", ""):
-        try:
-            content.stats = (content.stats or "") + _deck_card_css(cfg())
-        except Exception:
-            oops()
     _deck_counts(content)
     _deck_detail(content)  # 3.11.5: each deck's progress, behind the list's own Detail pill  # 3.9.12: Anki's own list without the siblings it will bury (Settings › Study; on unless turned off)
     if _state.get("tree_only"):
