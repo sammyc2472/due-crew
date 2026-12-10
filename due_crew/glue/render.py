@@ -13,6 +13,7 @@ from .. import due_flow
 from .. import errs
 from .. import errs_flow
 from .. import gamenight_flow
+from .. import heat_flow
 from .. import keys
 from .. import magic_flow
 from .. import onigiri
@@ -91,8 +92,79 @@ def _deck_counts(content):
         oops()
 
 
+_DD = {}  # 3.11.5: the deck list's numbers as last read, and what they were read for
+
+
+def _deck_detail(content):
+    """3.11.5 (deck_detail.py): the Detail pill in the deck list's heading and, while it's on, each deck's bars.
+    Three queries a draw, on the main thread, only while it's on; whatever goes wrong, Anki's list is as it was."""
+    try:
+        from .. import deck_detail as DD
+        if mw.col is None or not getattr(content, "tree", ""):
+            return
+        c = cfg()
+        if c.get("deck_pill", True) is False:
+            return  # Look › Deck progress, off: Anki's list as it is
+        on = bool(c.get(DD.SWITCH))
+        detail = {}
+        if on:
+            col = mw.col
+            names = {int(d.id): d.name for d in col.decks.all_names_and_ids()}
+            start = (int(col.sched.day_cutoff) - 86400) * 1000
+            # read again only when the collection changed (its own stamp, the newest answer, the decks' names)
+            key = (col.db.scalar("SELECT mod FROM col"), col.db.scalar("SELECT max(id) FROM revlog"), start, hash(frozenset(names.items())))
+            if _DD.get("key") != key:
+                _DD["detail"] = DD.roll_up(col.db.all(DD.CARDS), col.db.all(DD.MARKED), col.db.all(DD.TODAY, start), names)
+                _DD["key"] = key
+            detail = _DD["detail"]
+        words = {"detail": _t("Progress"), "today": _t("Today"), "deck": _t("Deck")}
+        tree = DD.rewrite(content.tree, on, detail, words)
+        if tree is content.tree or tree == content.tree:
+            return
+        content.tree = tree
+        if _state.get("tree_only"):
+            return  # the list alone, drawn again: the page has its styles and script
+        accent = c.get("accent", board.DEFAULT_ACCENT)
+        words.update({"done": _t("Done"), "left": _t("To do"), "again": _t("Again"), "buried": _t("Buried"), "mature": _t("Mature"),
+                      "young": _t("Young"), "unseen": _t("Not seen"), "suspended": _t("Suspended"), "size": _t("Size"),
+                      "cards": _t("Cards"), "notes": _t("Notes"), "marked": _t("Marked"), "seen": _t("{n}% seen")})
+        content.stats = ((content.stats or "") + "<style>"
+                         + DD.css(board.palette("light", accent)["accent"], board.palette("dark", accent)["accent"],
+                                  lambda sel, lt, dk: board._by_theme(c, sel, lt, dk), board.CARD_SHADOW_HOVER)
+                         + "</style><script>" + DD.js(words)
+                         + "document.documentElement.classList.toggle('dc-dd-on', %s);</script>" % ("true" if on else "false"))
+    except Exception:
+        oops()
+
+
+_STUDIED = __import__("re").compile(r'<div id="studiedToday">.*?</div>', __import__("re").S)
+
+
+def _studied_in(content):
+    """3.11.5: Anki's "Studied N cards in… today" as the deck list's last line, centred, in the list's own card
+    (it floated between the list and the board). Anki's own words and its id, moved, not changed. A fold draws
+    the list alone, with no line of Anki's to move: the one last seen goes back in."""
+    try:
+        tree = getattr(content, "tree", "")
+        if not tree:
+            return
+        m = _STUDIED.search(content.stats or "")
+        if m:
+            _DD["studied"] = m.group(0)
+            content.stats = content.stats.replace(m.group(0), "", 1)
+        elif not _state.get("tree_only"):
+            _DD.pop("studied", None)
+        line = _DD.get("studied")
+        if line:
+            content.tree = tree + '<tr class="dc-st"><td colspan="12">' + line + "</td></tr>"
+    except Exception:
+        oops()
+
+
 def _on_render(deck_browser, content):
-    _deck_counts(content)  # 3.9.12: Anki's own list without the siblings it will bury (Settings › Study; on unless turned off)
+    _studied_in(content)
+    _deck_counts(content)
+    _deck_detail(content)  # 3.11.5: each deck's progress, behind the list's own Detail pill  # 3.9.12: Anki's own list without the siblings it will bury (Settings › Study; on unless turned off)
     if _state.get("tree_only"):
         return  # 3.11.4: a deck opened or closed: Anki's list alone is being drawn again (commands._fold), not the page
     if onigiri.asked(mw, content):
@@ -133,6 +205,7 @@ def _on_render(deck_browser, content):
                 # 3.9.9: under the deck list, over Anki's "Studied…" line
                 #
                 content.stats = board.magic_field(c) + (content.stats or "")
+            content.stats += heat_flow.panel(c)  # 3.11.5: the heat map, under Anki's "Studied…" line, over the board
             content.stats += _board_html(c)
             _push_if_stale()
     except Exception:
@@ -322,8 +395,14 @@ def _you(c, due, plans):
            "party_on": "party" not in hidden and gamenight_flow.shown()}  # 3.9.5: You › Pip Party, unless hidden in Settings
     if you["folded"]:
         return you
+    try:
+        from .. import examday_flow
+        you["test"] = examday_flow.tab() if mw.col else None  # 3.11.5: a test within thirty days has its tab
+    except Exception:
+        oops()
+        you["test"] = None
     keys = ((["today", "upcoming", "later"] if due else []) + [k for k, _l in board.YOU_MORE if k not in hidden]
-            + ([board.PARTY_TAB[0]] if you["party_on"] else []))
+            + (["test"] if you["test"] else []) + ([board.PARTY_TAB[0]] if you["party_on"] else []))
     shown = you["tab"] if you["tab"] in keys else (keys[0] if keys else None)
     if shown:
         errs.used(shown if shown in ("plans", "insights", "party") else "due")  # 3.9.9: the tab on screen, once a day

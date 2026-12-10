@@ -174,6 +174,7 @@ def refresh_board(upload_stats=None, backfill=None, shared_decks=None,
         # profile card, and the Shared Decks dialog read them); after that
         # the Decks tab fetches its own when someone actually looks
         with_decks = full and _state["decks_day"] != labels[0]
+        heat = with_decks and bool(c.get("heat_map"))  # 3.11.5: the crew's days for the heat map, while its panel is on
         fetch = _wants_fetch(uploading, _state["entries"] is not None,
                              time.time() - _state["ts"], _run.closing, fetch)
         clock = _clock()
@@ -209,7 +210,7 @@ def refresh_board(upload_stats=None, backfill=None, shared_decks=None,
             if not fetch:
                 mw.taskman.run_on_main(lambda: _after_push(pushed, labels, gone, gen=gen))
                 return
-            data = cl.fetch_board(labels, tomorrow=tomorrow, with_decks=with_decks)
+            data = cl.fetch_board(labels, tomorrow=tomorrow, with_decks=with_decks, heat=heat)
             knocks = data["knocks"]
             failed = not pushed
             mw.taskman.run_on_main(

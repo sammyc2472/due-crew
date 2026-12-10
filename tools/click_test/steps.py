@@ -120,7 +120,7 @@ class Run:
         yield from self.part("boot", self.boot)
         for name, fn in (("plans", self.plans), ("due", self.due_items), ("windows", self.dc_windows),
                          ("views", self.sweep_views), ("bars", self.top_bar), ("study", self.study), ("quiet", self.quiet),
-                         ("backdrop", self.backdrop), ("energy", self.energy)):
+                         ("backdrop", self.backdrop), ("exam", self.exam), ("detail", self.detail), ("heat", self.heat), ("energy", self.energy)):
             if not self.only or name in self.only:
                 yield from self.part(name, fn)
 
@@ -1711,7 +1711,7 @@ class Run:
         where the page sits; the Look button opens its window from the Decks bar, a click there is drawn at
         once; a card sits on a sheet (its width a share of it when it varies) or its words on the picture, in
         the usual review and the quiet one; a moving scene rests; off again, nothing is left."""
-        from due_crew import app, backdrop_flow, quiet_flow
+        from due_crew import app, backdrop, backdrop_flow, quiet_flow
         mw, probe = self.mw, self.probe
         yield from self.to_base()
         webs = lambda: (mw.toolbar.web, mw.web, mw.bottomWeb)  # noqa: E731
@@ -1864,22 +1864,38 @@ class Run:
         self.check("backdrop: a card is on a sheet in its own colour",
                    bool(sheet) and sheet[0] is True and sheet[1] not in ("rgba(0, 0, 0, 0)", "transparent"), str(sheet))
         self.shot("74-review-sheet")
-        yield self.r.do(lambda: put(vary=True))
-        seen = set()
-        for _i in range(3):
+        # a session's look: drawn as a review begins, the same for every card of it, another the next time
+        yield self.r.do(lambda: put(vary=["width", "place", "align", "size"]))
+        import random as _random
+        geo = "(function(){var q=document.getElementById('qa'),r=q.getBoundingClientRect(),c=getComputedStyle(q);return [Math.round(r.width),Math.round(r.left),Math.round(r.top),c.textAlign,c.zoom].join('|');})()"
+        looks, steady, pairs = set(), True, []
+        for n in range(4):
+            _random.seed(n * 7 + 1)
+            yield self.r.do(lambda: mw.moveToState("overview"))
+            # Overview draws itself from a background task: left before it's done, Anki draws it over the card
+            yield self.r.until(lambda: mw.state == "overview" and self.anki_idle(), 10, "Overview")
+            yield self.r.pause(450)
+            yield self.r.do(lambda: mw.moveToState("review"))
+            yield self.r.until(lambda: mw.state == "review" and mw.reviewer.card is not None and self.anki_idle(), 15, "a card")
+            yield self.r.pause(500)
+            q = yield self.js(geo)
             yield self.r.do(lambda: mw.reviewer._showAnswer())
             yield self.r.pause(250)
-            a = yield self.js("document.getElementById('qa').getBoundingClientRect().width")
             yield self.r.do(lambda: mw.reviewer._answerCard(3))
             yield self.r.until(lambda: mw.state != "review" or (mw.reviewer.card is not None and self.anki_idle()), 10, "the next card")
-            yield self.r.pause(300)
-            if mw.state != "review":
+            yield self.r.pause(400)
+            if mw.state != "review" or q is None:
                 break
-            q = yield self.js("document.getElementById('qa').getBoundingClientRect().width")
-            seen.add(round(q))
-            seen.add(round(a))
-        self.check("backdrop: with Vary on, a new card's sheet is another width", len(seen) >= 2, str(sorted(seen)))
-        yield self.r.do(lambda: put(vary=False, card="plain"))
+            q2 = yield self.js(geo)
+            if q2 is None:
+                break
+            steady = steady and q is not None and q.split("|")[0] == q2.split("|")[0] and q.split("|")[1] == q2.split("|")[1] and q.split("|")[3:] == q2.split("|")[3:]
+            looks.add(q)
+            pairs.append((q, q2))
+        self.check("backdrop: with Vary on, a session keeps one look from card to card", steady, str(pairs))
+        self.check("backdrop: and another session draws another", len(looks) >= 2, str(sorted(looks)))
+        self.shot("74b-review-session-look")
+        yield self.r.do(lambda: (put(vary=[], card="plain"), backdrop_flow.new_session(), mw.web.eval(backdrop.session_js({}))))
         yield self.r.pause(400)
         plain = yield self.js("[document.documentElement.classList.contains('dc-bg-plain'), getComputedStyle(document.getElementById('qa')).textShadow !== 'none']")
         self.check("backdrop: or its words straight on the picture, with a halo", plain == [True, True], str(plain))
@@ -1943,6 +1959,341 @@ class Run:
         for k in ("backdrop", "backdrop_card", "backdrop_dim", "backdrop_vary", "card_text", "card_font", "quiet"):
             c.pop(k, None)
         app.save_cfg(c)
+
+    # ---- the heat map ----
+    def heat(self):
+        """3.11.5 (heat.py): off, no panel; on (Look's switch), a panel under the deck list that fits its width;
+        the year and the last 365 days, a year back and on; the crew pulled down; a day behind and a day ahead
+        open their cards in Browse; off again, gone."""
+        import aqt
+        from due_crew import app
+        mw, probe = self.mw, self.probe
+        yield from self.to_base()
+        HAS = "!!document.getElementById('dc-heat')"
+        self.check("heat: off, no panel", (yield self.js(HAS)) is False)
+        probe.step = "heat: on"
+
+        def on():
+            cl = app.client()
+            names = [e for e in (app._state.get("entries") or []) if not e.get("you")]
+            import datetime
+            from due_crew.stats import StatsQueries
+            today = datetime.date.fromisoformat(StatsQueries(mw.col).day_label(0))
+            # the crew's days, as a refresh would have brought them
+            cl.session["crew_heat"] = {str(e.get("user_id")): {(today - datetime.timedelta(days=i)).isoformat(): 1 + (i + k) % 4
+                                                               for i in range(0, 90, 1 + k)} for k, e in enumerate(names[:3])}
+            c = app.cfg()
+            c["heat_map"] = True
+            app.save_cfg(c)
+            mw.deckBrowser.refresh()
+        yield self.r.do(on)
+        yield from self.wait_board()
+        yield self.r.pause(600)
+        box = yield self.js("(function(){var e=document.getElementById('dc-heat');if(!e){return null;}var h=e.querySelector('.hm');"
+                            "return [e.scrollWidth<=e.clientWidth+1,h.querySelectorAll('i[data-d]').length,h.getBoundingClientRect().width,"
+                            "e.getBoundingClientRect().width,document.documentElement.scrollWidth<=innerWidth+1,!!e.querySelector('.cw'),"
+                            "getComputedStyle(e).boxShadow!=='none',e.getBoundingClientRect().height];})()")
+        self.check("heat: on, the panel is under the deck list, its squares fit its width (nothing scrolls sideways), a card's shadow",
+                   bool(box) and box[0] and box[1] > 240 and box[2] <= box[3] and box[4] and box[6], str(box))
+        self.check("heat: closed, it's short (the crew is pulled down, not there)", bool(box) and box[7] < 230, str(box))
+        yield self.js("(function(){var c=document.querySelector('#dc-heat .hm i.now');c.dispatchEvent(new MouseEvent('mouseover',{bubbles:true}));})()")
+        yield self.r.pause(200)
+        tipped = yield self.js("(function(){var p=document.querySelector('#dc-heat .pop');return [p.hidden,p.textContent];})()")
+        self.check("heat: pointing at a day says its date and how many, at the square", bool(tipped) and tipped[0] is False and len(tipped[1]) > 6, str(tipped))
+        self.shot("95-heat-now")
+        probe.step = "heat: from the keyboard"
+        keys = yield self.js("(function(){var hm=document.querySelector('#dc-heat .hm'),n=hm.querySelector('.now');"
+                             "var stops=hm.querySelectorAll('i[tabindex=\"0\"]').length;n.focus();"
+                             "var k=function(key){document.activeElement.dispatchEvent(new KeyboardEvent('keydown',{key:key,bubbles:true,cancelable:true}));};"
+                             "var d0=document.activeElement.getAttribute('data-d');k('ArrowUp');var d1=document.activeElement.getAttribute('data-d');"
+                             "k('ArrowLeft');var d2=document.activeElement.getAttribute('data-d');"
+                             "for(var i=0;i<8;i++){k('ArrowLeft');}var d3=document.activeElement.getAttribute('data-d');"
+                             "var p=document.querySelector('#dc-heat .pop');return [stops,d0,d1,d2,d3,p.hidden,document.activeElement.getAttribute('aria-label'),"
+                             "hm.querySelectorAll('i[tabindex=\"0\"]').length];})()")
+        import datetime as _dtm
+        dd = lambda a, b: (_dtm.date.fromisoformat(a) - _dtm.date.fromisoformat(b)).days  # noqa: E731
+        self.check("heat: the map is one Tab stop; up is the day before, left the week before, and on across a month's gap; the day in focus is said",
+                   bool(keys) and keys[0] == 1 and dd(keys[1], keys[2]) == 1 and dd(keys[2], keys[3]) == 7 and dd(keys[3], keys[4]) == 56
+                   and keys[5] is False and bool(keys[6]) and keys[7] == 1, str(keys))
+        probe.step = "heat: its place, and back"
+        place = yield self.js("(function(){var s=document.getElementById('studiedToday'),h=document.getElementById('dc-heat'),b=document.getElementById('due-crew');"
+                              "return [s?s.getBoundingClientRect().top:null,h.getBoundingClientRect().top,b?b.getBoundingClientRect().top:null];})()")
+        self.check("heat: under Anki's Studied line, over the board", bool(place) and place[0] is not None and place[0] < place[1]
+                   and (place[2] is None or place[1] < place[2]), str(place))
+        yield self.js("window.dcSamePage=1")
+        older = yield self.js("(function(){var b=document.querySelector('#dc-heat .ar[data-b=older]');if(b.disabled){return false;}b.click();return true;})()")
+        if older:
+            yield self.r.pause(700)
+            self.check("heat: a year back is drawn in place: the page isn't built again", (yield self.js("window.dcSamePage===1")) is True)
+            self.check("heat: a year back, and the way on is there", (yield self.js("document.querySelector('#dc-heat .ar[data-b=newer]').disabled")) is False)
+            yield self.js("document.querySelector('#dc-heat .ar[data-b=newer]').click()")
+            yield self.r.pause(700)
+        probe.step = "heat: the crew"
+        if box and box[5]:
+            yield self.js("document.querySelector('#dc-heat .cw').click()")
+            yield self.r.pause(600)
+            rb = yield self.js("(function(){var e=document.getElementById('dc-heat');var r=e.querySelectorAll('.rib');"
+                               "return [r.length,r[0].children.length,e.querySelector('.fold').getBoundingClientRect().height,e.scrollWidth<=e.clientWidth+1];})()")
+            self.check("heat: the crew pulled down: a strip each, a hundred days, inside the panel; kept",
+                       bool(rb) and rb[0] >= 2 and rb[1] == 100 and rb[2] > 20 and rb[3] and app.cfg().get("heat_crew") is True, str(rb))
+            lab = yield self.js("(function(){var r=document.querySelectorAll('#dc-heat .rib')[1],c=r.querySelector('i[class]');"
+                                "c.dispatchEvent(new MouseEvent('mouseover',{bubbles:true}));var p=document.querySelector('#dc-heat .pop');"
+                                "return [p.hidden,p.textContent,!!document.querySelector('#dc-heat a.who[data-u]')];})()")
+            self.check("heat: a day on a friend's strip says who and when; their name is a way to their card",
+                       bool(lab) and lab[0] is False and lab[1].count(" · ") == 2 and lab[2] is True, str(lab))
+            self.shot("97-heat-crew")
+        probe.step = "heat: a deck's own"
+        did = mw.col.decks.id_for_name("Course")
+
+        def over():
+            mw.col.decks.select(did)
+            mw.moveToState("overview")
+        yield self.r.do(over)
+        yield self.r.until(lambda: mw.state == "overview", 10, "the deck's screen")
+        yield self.r.pause(900)
+        ov = yield self.js("(function(){var e=document.getElementById('dc-heat');if(!e){return null;}return [e.querySelectorAll('.hm i[data-d]').length,"
+                           "!e.querySelector('.ar'),!e.querySelector('.cw'),e.querySelector('.tip').textContent,typeof window.dcBK,e.scrollWidth<=e.clientWidth+1];})()")
+        self.check("heat: a deck's screen has its own map: named, no arrows, no crew, nothing keyed on that page, fits",
+                   bool(ov) and ov[0] > 240 and ov[1] and ov[2] and "Course" in ov[3] and ov[4] == "undefined" and ov[5], str(ov))
+        self.shot("98-heat-deck")
+        yield self.js("document.querySelector('#dc-heat .hm i.now').click()")
+        yield self.r.until(lambda: aqt.dialogs._dialogs["Browser"][1] is not None, 10, "Browse, from the deck's map")
+        br0 = aqt.dialogs._dialogs["Browser"][1]
+        self.check("heat: a day on a deck's map opens that day's cards of the deck", "prop:rated=0" in br0.form.searchEdit.lineEdit().text()
+                   and "deck:Course" in br0.form.searchEdit.lineEdit().text(), br0.form.searchEdit.lineEdit().text())
+        yield self.r.do(br0.close)
+        yield self.r.pause(300)
+        yield from self.to_base()
+        yield self.r.until(lambda: aqt.dialogs._dialogs["Browser"][1] is None, 10, "Browse, closed")
+        yield self.r.do(on)  # the base is as it began: on again
+        yield from self.wait_board()
+        yield self.r.pause(700)
+        probe.step = "heat: a day's cards"
+        yield self.js("(function(){var c=document.querySelectorAll('#dc-heat .hm i.now');c[0].click();})()")
+        yield self.r.until(lambda: aqt.dialogs._dialogs["Browser"][1] is not None, 10, "Browse, on today")
+        br = aqt.dialogs._dialogs["Browser"][1]
+        self.check("heat: today's square opens the cards answered today in Browse", "prop:rated=0" in br.form.searchEdit.lineEdit().text(),
+                   br.form.searchEdit.lineEdit().text())
+        yield self.js("(function(){var c=document.querySelectorAll('#dc-heat .hm i.now')[0].nextElementSibling;while(c&&!c.getAttribute('data-d')){c=c.nextElementSibling;}c.click();})()")
+        yield self.r.pause(900)
+        self.check("heat: tomorrow's opens the cards due then", "prop:due=1" in br.form.searchEdit.lineEdit().text(), br.form.searchEdit.lineEdit().text())
+        yield self.r.do(br.close)
+        yield self.r.pause(400)
+        probe.step = "heat: off"
+
+        def off():
+            c = app.cfg()
+            c["heat_map"], c["heat_crew"] = False, False
+            app.save_cfg(c)
+            mw.deckBrowser.refresh()
+        yield self.r.do(off)
+        yield from self.wait_board()
+        self.check("heat: off again, gone", (yield self.js(HAS)) is False)
+
+    # ---- the deck list's Detail ----
+    def detail(self):
+        """3.11.5 (deck_detail.py): the pill is in the deck list's heading; on, every deck has its bars and its
+        numbers add up to the collection's; a deck's bars open its panel, again shuts it; a fold keeps the bars;
+        off, Anki's list is as it was. With a background on, the same in the board's card."""
+        from due_crew import app, backdrop_flow
+        mw, probe = self.mw, self.probe
+        yield from self.to_base()
+        T = "center > table[cellpadding=\"3\"]"
+        probe.step = "detail: the pill"
+        got = yield self.js("(function(){var b=document.getElementById('dc-dd-pill');return b?[b.getAttribute('aria-pressed'),document.querySelectorAll('td.dc-dd').length]:null;})()")
+        self.check("detail: the pill is in the list's heading, off, and no deck has bars", got == ["false", 0], str(got))
+        yield self.js("document.getElementById('dc-dd-pill').click()")
+        yield self.r.pause(900)
+        rows = yield self.js("(function(){return [].map.call(document.querySelectorAll('%s tr.deck'),function(r){var d=r.querySelector('td.dc-dd');"
+                             "return [r.id,d?d.getAttribute('data-d'):null,d?d.querySelector('.dc-dd-w').getBoundingClientRect().width:0];});})()" % T)
+        self.check("detail: on, kept on this computer, and every deck has its bars, slid in", bool(app.cfg().get("deck_detail")) and bool(rows)
+                   and all(r[1] and r[2] > 80 for r in rows), str(rows)[:300])
+        col = mw.col
+        tops = [int(r[0]) for r in rows if "::" not in col.decks.name(int(r[0]))]
+        by = {int(r[0]): [int(x) for x in r[1].split(",")] for r in rows}
+        self.check("detail: the top decks' cards add up to the collection's", sum(by[d][8] for d in tops) == col.card_count(),
+                   str((sum(by[d][8] for d in tops), col.card_count())))
+        self.shot("90-decks-detail")
+        sh = yield self.js("getComputedStyle(document.querySelector('%s')).boxShadow" % T)
+        self.check("detail: the deck list keeps its card's shadow with the bars in", bool(sh) and sh != "none", str(sh))
+        probe.step = "detail: a deck's panel"
+        yield self.js("document.querySelector('%s tr.deck td.dc-dd').click()" % T)
+        yield self.r.pause(600)
+        pan = yield self.js("(function(){var p=document.querySelector('tr.dc-dd-row .dc-dd-p');return p?[p.querySelectorAll('.dc-dd-k').length,p.getBoundingClientRect().height]:null;})()")
+        self.check("detail: its bars open its numbers under it, eleven of them in three groups", bool(pan) and pan[1] > 60 and pan[0] == 11, str(pan)[:200])
+        self.shot("91-decks-detail-panel")
+        yield self.js("document.querySelector('%s tr.deck td.dc-dd').click()" % T)
+        yield self.r.pause(700)
+        self.check("detail: again shuts it", (yield self.js("!document.querySelector('tr.dc-dd-row')")) is True)
+        fold = yield self.js("(function(){var a=document.querySelector('%s a.collapse');if(!a){return null;}a.click();return true;})()" % T)
+        if fold:
+            yield self.r.pause(700)
+            self.check("detail: a deck folded, the list drawn again keeps the pill and the bars",
+                       (yield self.js("!!document.getElementById('dc-dd-pill')&&document.querySelectorAll('td.dc-dd').length>0")) is True)
+            yield self.js("document.querySelector('%s a.collapse').click()" % T)
+            yield self.r.pause(700)
+        probe.step = "detail: in the board's card (a background on)"
+
+        def bg(on):
+            c = app.cfg()
+            c["backdrop"] = "paper" if on else ""
+            app.save_cfg(c)
+            backdrop_flow.apply()
+            mw.deckBrowser.refresh()
+        yield self.r.do(lambda: bg(True))
+        yield from self.wait_board()
+        yield self.r.pause(700)
+        w = yield self.js("(function(){var t=document.querySelector('%s');return [t.getBoundingClientRect().width,innerWidth,document.querySelectorAll('td.dc-dd').length];})()" % T)
+        self.check("detail: with a background, the card widens for the bars and stays in the window", bool(w) and w[2] > 0 and 640 < w[0] <= w[1], str(w))
+        yield self.js("document.querySelector('%s tr.deck td.dc-dd').click()" % T)
+        yield self.r.pause(600)
+        # a doodle pinned where the widened list now is steps out of its way (board/fridge.py's place)
+        hit = yield self.js("(function(){var old=document.getElementById('dc-fridge');if(old){old.remove();}"
+                            "var t=document.querySelector('%s').getBoundingClientRect(),b=document.getElementById('due-crew').getBoundingClientRect();"
+                            "var f=document.createElement('div');f.id='dc-fridge';f.style.cssText='position:fixed;left:0;top:0;right:0;bottom:0;pointer-events:none;z-index:5';"
+                            "var n=document.createElement('div');n.className='fz';n.style.cssText='position:fixed;width:120px;height:120px;background:#eee';"
+                            "n.dataset.s='l';n.dataset.x=String(t.left-b.left+10);n.dataset.y=String(Math.round(t.top+10));f.appendChild(n);document.body.appendChild(f);"
+                            "window.dcFridge();var r=n.getBoundingClientRect();"
+                            "var over=r.left<t.right&&r.right>t.left&&r.top<t.bottom&&r.bottom>t.top;f.remove();return [over,Math.round(r.left),Math.round(r.top),Math.round(t.left),Math.round(t.bottom)];})()" % T)
+        self.check("detail: a doodle pinned where the wide list is steps out of its way", bool(hit) and hit[0] is False, str(hit))
+        self.shot("92-decks-detail-card")
+        sh = yield self.js("getComputedStyle(document.querySelector('%s')).boxShadow" % T)
+        self.check("detail: and over a background, a deck open", bool(sh) and sh != "none", str(sh))
+        yield self.r.do(lambda: bg(False))
+        yield from self.wait_board()
+        probe.step = "detail: off"
+        yield self.js("document.getElementById('dc-dd-pill').click()")
+        yield self.r.pause(1100)
+        got = yield self.js("(function(){var b=document.getElementById('dc-dd-pill');return b?[b.getAttribute('aria-pressed'),document.querySelectorAll('td.dc-dd').length]:null;})()")
+        self.check("detail: off again, the list as Anki draws it", got == ["false", 0] and not app.cfg().get("deck_detail"), str(got))
+
+    # ---- the exam target ----
+    def exam(self):
+        """3.11.5: no exam, no line; an exam ahead and a deck on it, Today says what I'd know on the day; its
+        window opens, a target changes the plan, Study builds one filtered deck of today's cards (rescheduled
+        by my answers) and an answered card goes home; the review menu marks a card; all put back after."""
+        import datetime
+        import json as _json
+        from due_crew import app, examday_flow, plan_flow
+        mw, probe = self.mw, self.probe
+        yield from self.to_base()
+        probe.step = "exam: none ahead"
+        TAB = "!!document.querySelector('#due-crew .du-tabs a[onclick*=\"duetab:test\"]')"
+        line = yield self.js(TAB)
+        self.check("test: with no exam date there's no tab", line is False, str(line))
+        col, keep = mw.col, {}
+
+        def setup():
+            keep["fsrs"] = col.get_config("fsrs", False)
+            col.set_config("fsrs", True)
+            did = col.decks.id_for_name("Course")
+            keep["did"] = did
+            cids = col.db.list("SELECT id FROM cards WHERE did = ? AND type = 2 AND queue = 2", did)
+            keep["cids"] = cids
+            sday, cutoff = int(col.sched.today), int(col.sched.day_cutoff)
+            for i, cid in enumerate(cids):
+                # a memory each, last seen 6 days ago, due in 12 to 20 days: after the exam, some under the target by then
+                col.db.execute("UPDATE cards SET data = ?, due = ?, ivl = ? WHERE id = ?", _json.dumps({"s": 2.5 + i % 8, "d": 5.0, "dr": 0.9}), sday + 12 + i % 9, 18 + i % 9, cid)
+                if not col.db.scalar("SELECT 1 FROM revlog WHERE cid = ? AND ease > 0", cid):
+                    col.db.execute("INSERT INTO revlog (id, cid, usn, ease, ivl, lastIvl, factor, time, type) VALUES (?, ?, -1, 3, 18, 6, 2500, 6000, 1)",
+                                   (cutoff - 6 * 86400 - 3600) * 1000 + i, cid)
+                else:
+                    col.db.execute("UPDATE revlog SET id = ? WHERE id = (SELECT max(id) FROM revlog WHERE cid = ?)", (cutoff - 6 * 86400 - 3600) * 1000 + i, cid)
+            c = app.cfg()
+            c["exam_date"] = (datetime.date.fromisoformat(plan_flow._today()) + datetime.timedelta(days=10)).isoformat()
+            app.save_cfg(c)
+            data = plan_flow._pcfg()
+            data["exam"] = {"basket": {"since": False, "decks": [did]}}
+            plan_flow._psave(data)
+            examday_flow._kept["key"] = None
+            mw.deckBrowser.refresh()
+        yield self.r.do(setup)
+        yield from self.wait_board()
+        yield self.r.pause(500)
+        probe.step = "test: the tab"
+        w = examday_flow.work(True)
+        v = (w or {}).get("view") or {}
+        self.check("test: a test ten days off with a deck on it: a forecast, and cards I'd forget by then",
+                   bool(v.get("n")) and 0 < v.get("now", 0) <= 100 and v.get("forget", 0) > 0 and v.get("label"), str(v))
+        self.check("test: its tab is in the You box, named as a countdown", (yield self.js(TAB)) is True)
+        yield self.js("document.querySelector('#due-crew .du-tabs a[onclick*=\"duetab:test\"]').click()")
+        yield self.r.pause(700)
+        up = yield self.js("(function(){var e=document.querySelector('#due-crew .tx');return e?e.textContent:null;})()")
+        self.check("test: the tab shows the day, the bar, the target and what's on it", bool(up) and "%" in up and "Course" in up, str(up)[:200])
+        self.shot("81-test-tab")
+        before = v.get("forget")
+        yield self.js("(function(){var d=document.querySelector('#due-crew .tx-dial');d.value=96;d.dispatchEvent(new Event('change'));})()")
+        yield self.r.pause(900)
+        after = (examday_flow.work() or {}).get("view", {})
+        self.check("test: a higher target means more I'd forget, and the tab is drawn again",
+                   after.get("target") == 96 and (after.get("forget") or 0) >= (before or 0) and (yield self.js("!!document.querySelector('#due-crew .tx')")) is True,
+                   str((before, after.get("forget"), after.get("target"))))
+        self.shot("82-test-tab-96")
+        yield self.js("(function(){var b=[].slice.call(document.querySelectorAll('#due-crew .tx-seg a')).filter(function(x){return x.getAttribute('aria-pressed')==='false';})[0];b.click();})()")
+        yield self.r.pause(900)
+        self.check("test: Every card is a choice", examday_flow._st()["every"] is True)
+        st = examday_flow._st()
+        st["later"] = {"day": app.cfg().get("exam_date"), "until": 7}
+        yield self.r.do(lambda: examday_flow._save(st))
+        self.check("test: Later hides the tab till closer to the day", examday_flow.tab() is None)
+        st["later"] = None
+        yield self.r.do(lambda: examday_flow._save(st))
+        probe.step = "exam: Study"
+        w = examday_flow.work(True)
+        today_cids = (list(w["late"]) + list(w["plan"][0] if w["plan"] else [])) if w else []
+        if not today_cids:  # as late as fits: with ten days to go, today's part can be empty; a day off the exam, it isn't
+            def near():
+                c = app.cfg()
+                c["exam_date"] = (datetime.date.fromisoformat(plan_flow._today()) + datetime.timedelta(days=1)).isoformat()
+                app.save_cfg(c)
+                examday_flow._kept["key"] = None
+            yield self.r.do(near)
+            w = examday_flow.work(True)
+            today_cids = list(w["late"]) + list(w["plan"][0])
+        self.check("test: there are cards to study today (the day before, at the latest)", len(today_cids) > 0, str(len(today_cids)))
+        yield self.r.do(examday_flow.study)
+        yield self.r.until(lambda: mw.state == "overview", 10, "the exam's deck")
+        fid = col.decks.id_for_name("Due Crew::Test")
+        inside = col.db.list("SELECT id FROM cards WHERE did = ?", fid) if fid else []
+        self.check("exam: Study builds one filtered deck of today's cards, rescheduled by my answers",
+                   bool(fid) and col.decks.is_filtered(fid) and set(inside) == set(today_cids) and bool(col.decks.get(fid)["resched"]),
+                   str((fid, len(inside), len(today_cids))))
+        self.shot("83-exam-deck")
+        yield self.r.do(lambda: mw.moveToState("review"))
+        yield self.r.until(lambda: mw.state == "review" and mw.reviewer.card is not None and self.anki_idle(), 15, "an exam card")
+        cid = mw.reviewer.card.id
+        s0 = _json.loads(col.db.scalar("SELECT data FROM cards WHERE id = ?", cid) or "{}").get("s")
+        yield self.r.do(lambda: mw.reviewer._showAnswer())
+        yield self.r.pause(300)
+        yield self.r.do(lambda: mw.reviewer._answerCard(3))
+        yield self.r.pause(800)
+        row = col.db.first("SELECT did, odid, due, data FROM cards WHERE id = ?", cid)
+        s1 = _json.loads(row[3] or "{}").get("s")
+        self.check("exam: an answered card goes home at once, its memory grown and its next day past the exam",
+                   row[0] == keep["did"] and row[1] == 0 and (s1 or 0) > (s0 or 0) and row[2] - int(col.sched.today) > 1, str((row[:3], s0, s1)))
+        probe.step = "exam: a mark"
+        card = mw.reviewer.card
+        if card is not None:
+            yield self.r.do(lambda: examday_flow.mark(card, True))
+            self.check("exam: On my exam marks the card's note", card.note().guid in examday_flow._st()["basket"]["marks"])
+            yield self.r.do(lambda: examday_flow.mark(card, False))
+            b = examday_flow._st()["basket"]
+            self.check("exam: Not on my exam takes it off and leaves it out", card.note().guid not in b["marks"] and card.note().guid in b["out"])
+
+        def undo():
+            c = app.cfg()
+            c.pop("exam_date", None)
+            app.save_cfg(c)
+            data = plan_flow._pcfg()
+            data.pop("exam", None)
+            plan_flow._psave(data)
+            examday_flow._kept["key"] = None
+            if fid:
+                col.decks.remove([fid])
+            col.set_config("fsrs", keep["fsrs"])
+            mw.moveToState("deckBrowser")
+        yield self.r.do(undo)
+        yield from self.wait_board()
 
     # ---- energy ----
     def energy(self):

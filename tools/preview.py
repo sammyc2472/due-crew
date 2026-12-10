@@ -276,16 +276,26 @@ sections.append("<h3>round five, pick 3: two plans followed, one at a time (thei
                 "an amber dot on the one behind)</h3>" + board.render(
     DATA, {"period": "today"}, now_ts - 60, plans=_TWO, due=_DV, you=_YOU("plans", plans=_TWO))
     .replace("dc-pd-p", "dc-pd2-p").replace('id="du-', 'id="du2-'))
-# 3.8.0: at my own pace: Up next with Open, what follows, the last step's Undo, quiet lines (no Behind)
-_OWN = {"mode": "ready", "next": {"uid": "u2", "name": "SLG 13 · Heart failure", "n": 180},
+# 3.8.0: at my own pace: the next set, what follows, the last step's Undo (no Behind)
+# 3.11.5: its top line (its dates or my pace, by date or by set, the next by itself), Unsuspend and Filtered deck
+_OWN = {"mode": "ready", "by": "date", "counts": [4, 2, 27],
+        "open": [{"uid": "u0", "name": "SLG 11 · Cardiac cycle", "left": 31}, {"uid": "u1", "name": "SLG 12 · Cardiac receptors", "left": 84}],
+        "sets": [{"uid": "u2", "name": "SLG 13 · Heart failure", "n": 180}, {"uid": "u3", "name": "SLG 14 · Arrhythmias", "n": 96},
+                 {"uid": "u4", "name": "SLG 15 · Valves", "n": 122}, {"uid": "u5", "name": "SLG 16", "n": 140}]
+        + [{"uid": f"v{i}", "name": f"SLG {17 + i}", "n": 60 + i * 7} for i in range(23)],
+        "next": {"uid": "u2", "name": "SLG 13 · Heart failure", "n": 180},
         "then": ["SLG 14 · Arrhythmias · 96", "SLG 15 · Valves · 122", "SLG 16 · 140"], "more": 29,
         "at": "The plan's sets are at SLG 14 today.", "pace": "You opened 5 sets in the last two weeks.",
         "finish": "At that pace you open the last date on Tue 8 Dec, 3 days after Block exam.",
-        "last": "Opened SLG 12 · Cardiac receptors · 214 cards, first in line.", "back": None}
+        "last": "Started SLG 12 · Cardiac receptors · 214 cards unsuspended.", "back": None}
 sections.append("<h3>3.8.0: a plan at my own pace (When I'm ready), just after Open</h3>" + board.render(
     DATA, {"period": "today"}, now_ts - 60, plans=PLANS, due=_DV, you=_YOU("plans", plans={"cards": [dict(
         PLAN_CARD, sub="at your pace · 6 following", tabs={"summary": None}, ins=None, lines=[], waiting=0, own=_OWN)], "offers": []})))
-sections.append("<h3>3.8.0: at my own pace, later (Put back), every date open</h3>" + board.render(
+sections.append("<h3>3.11.5: at my own pace, by set, the next by itself</h3>" + board.render(
+    DATA, {"period": "today"}, now_ts - 60, plans=PLANS, due=_DV, you=_YOU("plans", plans={"cards": [dict(
+        PLAN_CARD, sub="at your pace · 6 following", tabs={"summary": None}, ins=None, lines=[], waiting=0,
+        own=dict(_OWN, by="set", mode="next", last=None))], "offers": []})))
+sections.append("<h3>3.8.0: at my own pace, later (Undo start of), every set started</h3>" + board.render(
     DATA, {"period": "today"}, now_ts - 60, plans=PLANS, due=_DV, you=_YOU("plans", plans={"cards": [dict(
         PLAN_CARD, sub="at your pace · 6 following", tabs={"summary": None}, ins=None, lines=[], waiting=0,
         own=dict(_OWN, last=None, back={"name": "SLG 13 · Heart failure", "n": 180})),

@@ -173,7 +173,11 @@ def on_message(cmd, parts):
     elif cmd == "planleech" and arg and len(parts) > 3:  # 3.8.1: a date's leeches, which stay shut
         browse_leeches(arg, parts[3])
     elif cmd == "planpacestudy" and arg:
-        open_next(arg, study=True)
+        open_next(arg, study=True, uid=(parts[3] if len(parts) > 3 and parts[3] else None))  # 3.11.5: a set of the week's
+    elif cmd == "planown" and arg:  # 3.11.5: on its dates, my pace, the next by itself
+        set_own(arg, parts[3] if len(parts) > 3 and parts[3] in ("ready", "next") else "")
+    elif cmd == "planby" and arg:
+        set_by(arg, parts[3] if len(parts) > 3 else "")
     elif cmd == "planpaceundo" and arg:
         own_undo(arg)
     elif cmd == "planpaceback" and arg:
@@ -327,7 +331,8 @@ _LATER = ("_planner_flow", "back", "browse_date", "browse_leeches", "browse_left
           "new_plan_menu", "open_date", "open_follow", "open_next", "open_put_off", "open_schedule",
           "open_site", "open_yours", "own_undo", "plan_menu", "push_back", "put_back_own", "reset_days",
           "seen_change", "set_catch", "set_paused", "set_shift", "set_skip", "stop_catch", "study",
-          "study_topic", "tags_seen")
+          "study_topic", "tags_seen", "set_own", "set_by")
+set_own = set_by = None
 _planner_flow = back = browse_date = browse_leeches = browse_left = browse_tags = None
 browse_topic = catch_menu = change_deck = jump_to = load_move = move_date = None
 move_menu = new_plan_menu = open_date = open_follow = open_next = open_put_off = None

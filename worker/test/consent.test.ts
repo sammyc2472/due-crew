@@ -199,6 +199,20 @@ describe("friendship consent unchanged", () => {
     expect((await bob.call("GET", "/board")).body.friends, "stats: stranger denied (not on the board)").toEqual([]);
     expect(await bob.status("GET", "/heatmap/alice"), "stats: stranger denied (the heatmap)").toBe(403);
     expect((await dave.call("GET", "/heatmap/alice")).body.counts, "stats: friend reads the heatmap").toEqual({ "2026-09-06": 10 });
+    // 3.11.5: the crew's heat maps on the day's first board: a level a day, to mutual friends only
+    const ago = (n: number) => new Date(Date.now() - n * 86400000).toISOString().slice(0, 10);
+    await alice.call("POST", "/sync", { heatmap: { counts: { [ago(170)]: 9, [ago(9)]: 0, [ago(8)]: 10, [ago(3)]: 160, [ago(1)]: 1 } } });
+    expect((await dave.call("GET", "/board?decks=1&heat=1")).body.heat,
+      "heat: a friend's days as shades, never a count; a day off isn't sent, nor one further back than is drawn")
+      .toEqual({ alice: { [ago(8)]: 2, [ago(3)]: 4, [ago(1)]: 1 } });
+    expect((await dave.call("GET", `/board?decks=1&heat=${ago(4)}`)).body.heat, "heat: from a day on, only the days since")
+      .toEqual({ alice: { [ago(3)]: 4, [ago(1)]: 1 } });
+    expect((await dave.call("GET", "/board?decks=1&heat=junk")).body.heat, "heat: anything else asks for nothing").toBeUndefined();
+    expect((await bob.call("GET", "/board?decks=1&heat=1")).body.heat, "heat: a stranger gets no one's").toEqual({});
+    expect((await dave.call("GET", "/board?decks=1")).body.heat, "heat: only when asked for").toBeUndefined();
+    expect((await dave.call("GET", "/board?heat=1")).body.heat, "heat: and only on the day's first").toBeUndefined();
+    await alice.call("POST", "/sync", { heatmap: null });
+    expect((await dave.call("GET", "/board?decks=1&heat=1")).body.heat, "heat: taken down, it's gone from theirs").toEqual({});
   });
 
   it("accent (3.8.1): it reaches a mutual friend, never a one-way connection", async () => {

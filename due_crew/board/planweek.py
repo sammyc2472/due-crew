@@ -93,12 +93,12 @@ def _week_html(card, pid):
         if has:
             details += (f'<div class="pday" id="{did}"{"" if i == sel else " hidden"}><div class="ph"><b>{_day_name(d)}'
                         f'{" &middot; " + _t("today") if d["today"] else ""}</b>{_day_line(d)}{_day_study(pid, d)}</div>'
-                        + "".join(_day_unit(pid, u, d) for u in d["units"])
+                        + "".join(_day_unit(pid, u, d, bool(card.get("own"))) for u in d["units"])
                         + "".join(_day_event(x) for x in d["events"]) + '</div>')
     return out + f'<div class="pwk">{cells}</div>{details}'
 
 
-def _day_unit(pid, u, d):
+def _day_unit(pid, u, d, own=False):
     """A date in its day's details, whole: its name (moved, for or after its
     quiz), what's left, its bar, its topics with the authors' notes, the
     authors' lines (Watch, Read, Do), and what can be done with it: Browse
@@ -126,7 +126,12 @@ def _day_unit(pid, u, d):
         acts.append(f'<a href="#" onclick="{_pycmd(f"planleft:{pid}:{uid}")}">{_t("{n} left", n=f"{total - seen:,}")}</a>')  # 3.8.0
     if state == "later" or (state in ("open", "done") and u.get("shut")):
         # 3.8.1: a date whose cards are all shut again (Edit › Undo), or at my own pace not opened yet
-        acts.append(f'<a href="#" onclick="{_pycmd(f"plannow:{pid}:{uid}")}">{_t("Open now")}</a>')
+        if own:  # 3.11.5: at my own pace, the next set's two ways in, on any set
+            acts.append(f'<a href="#" onclick="{_pycmd(f"plannow:{pid}:{uid}")}">{_t("Unsuspend")}</a>')
+            if state == "later":
+                acts.append(f'<a href="#" onclick="{_pycmd(f"planpacestudy:{pid}:{uid}")}">{_t("Filtered deck")}</a>')
+        else:
+            acts.append(f'<a href="#" onclick="{_pycmd(f"plannow:{pid}:{uid}")}">{_t("Open now")}</a>')
     if not d["past"] and state in ("later", "open"):  # 3.7.6: from today on, a date not done moves later on my copy
         acts.append(f'<a href="#" onclick="{_pycmd(f"planmove:{pid}:{uid}")}">{_t("Move&hellip;")}</a>')
     if state == "later":

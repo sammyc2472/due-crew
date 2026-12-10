@@ -46,11 +46,35 @@ def build(path, seed=7):
             reqs.append(AddNoteRequest(note, language))
         col.add_notes(reqs)
         _history(col, rnd)
+        if os.environ.get("DC_BIG"):
+            _big(col, rnd, basic, course)
         out = {"notes": col.note_count(), "cards": col.card_count(),
                "decks": {COURSE: int(course), LANGUAGE: int(language)}}
     finally:
         col.close()
     return out
+
+
+def _big(col, rnd, basic, course):
+    """DC_BIG=1: a collection the size of a heavy user's, to time the add-on on (3.11.5: a launch held the
+    window on one): 30,000 more notes, suspended, as a big shared deck's are, and 1.2 million reviews over
+    900 days."""
+    from anki.collection import AddNoteRequest
+    reqs = []
+    for n in range(30000):
+        note = col.new_note(basic)
+        note["Front"], note["Back"] = f"Big fact {n}?", f"Answer {n}"
+        note.tags = [f"#Big::{n % 40:02d}::Topic_{n % 900}"]
+        reqs.append(AddNoteRequest(note, course))
+    col.add_notes(reqs)
+    col.db.execute("UPDATE cards SET queue = -1 WHERE nid IN (SELECT id FROM notes WHERE flds LIKE 'Big fact %')")
+    cids = col.db.list("SELECT id FROM cards WHERE queue != -1")
+    now_ms, rows = int(time.time() * 1000), []
+    for day in range(1, 900):
+        base = now_ms - day * 86_400_000
+        for k in range(1350):
+            rows.append((base - k * 20000 - rnd.randint(0, 9999), rnd.choice(cids), -1, rnd.choice((1, 3, 3, 3, 4)), 10, 5, 2500, rnd.randint(3000, 20000), 1))
+    col.db.executemany("insert or ignore into revlog (id, cid, usn, ease, ivl, lastIvl, factor, time, type) values (?, ?, ?, ?, ?, ?, ?, ?, ?)", rows)
 
 
 def _history(col, rnd):

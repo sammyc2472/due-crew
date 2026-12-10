@@ -504,6 +504,13 @@ def _css(cfg):
     #due-crew .dc-pc .pnl {{ color: var(--dc-ink); }}
     #due-crew .dc-pc .pq a, #due-crew .dc-pc .pnl a {{ color: var(--dc-accent); font-weight: 700; text-decoration: none; }}
     #due-crew .dc-pc .pq a.nx3 {{ font-weight: 600; }}  /* 3.8.1: Then's dates, each opens now */
+    /* 3.11.5: at my own pace, how it runs: on its dates or my pace, by date or by set, the next by itself */
+    #due-crew .dc-pc .pmo {{ display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; margin: 8px 0 2px; font-size: 11.5px; }}
+    #due-crew .dc-pc .pmo .sg {{ display: inline-flex; border: 1px solid var(--dc-line); border-radius: 7px; overflow: hidden; }}
+    #due-crew .dc-pc .pmo .sg a {{ padding: 3px 9px; color: var(--dc-muted); font-weight: 600; text-decoration: none; white-space: nowrap; }}
+    #due-crew .dc-pc .pmo .sg a.on {{ background: var(--dc-you-bg); color: var(--dc-accent); font-weight: 700; }}
+    #due-crew .dc-pc .pls .plx {{ max-height: 264px; overflow-y: auto; }}
+    #due-crew .dc-pc .pls .plr a.ig {{ color: var(--dc-accent); }}
     /* 3.5.0: a plan's week (Anki centres the Decks screen's text; the plan reads left to right) */
     #due-crew .dc-pc, #due-crew .dc-pways {{ text-align: left; }}
     #due-crew .wbar {{ display: block; height: 5px; background: var(--dc-well); border-radius: 3px; overflow: hidden; }}

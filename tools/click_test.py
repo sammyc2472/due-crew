@@ -125,15 +125,34 @@ def main():
         import due_crew
         world.sign_in(due_crew)
         world.songs_offline(due_crew)
+        if os.environ.get("DC_ON"):  # DC_ON=heat_map,deck_detail: these switches on from the start (a launch timed with them)
+            c = due_crew.app.cfg()
+            for k in os.environ["DC_ON"].split(","):
+                c[k.strip()] = True
+            due_crew.app.save_cfg(c)
         from click_test.world import anki_days
         world.seed(anki_days(aqt.mw.col))
 
     gui_hooks.profile_did_open.append(on_profile)  # before the add-on's own (it loads later): it reads the session
     gui_hooks.main_window_did_init.append(on_init)
     sys.argv = ["anki", "-b", base, "-p", PROFILE]
+    prof = None
+    if os.environ.get("DC_PROF"):  # DC_PROF=<file>: where the main thread's time went, the add-on's own functions first
+        import cProfile
+        prof = cProfile.Profile()
+        prof.enable()
     try:
         aqt.run()
     finally:
+        if prof is not None:
+            prof.disable()
+            import io
+            import pstats
+            buf = io.StringIO()
+            st = pstats.Stats(prof, stream=buf)
+            st.sort_stats("cumulative").print_stats(r"due_crew", 45)
+            with open(os.environ["DC_PROF"], "w") as f:
+                f.write(buf.getvalue())
         if code.get("closing"):
             print(f"Anki closed {time.time() - code['closing']:.1f} s after it was told to quit", flush=True)
         sys.stdout.flush()

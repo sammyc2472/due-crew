@@ -489,11 +489,13 @@ def _span(col, cut, lo_ms, hi_ms):
             "morn": morn, "eve": eve, "turn": turn, "reviews": sum(hours.values())}
 
 
-def _before(col, ms):
-    """The revlog's rows (any ease) before ms: all of them less the newer,
-    a count off an index and a short range, never the history itself."""
-    return (int(col.db.scalar("SELECT COUNT(*) FROM revlog") or 0)
-            - int(col.db.scalar("SELECT COUNT(*) FROM revlog WHERE id >= ?", ms) or 0))
+CHUNK_MS = 60 * 86400 * 1000   # a history never read comes this much a step (3.11.5), newest first
+WINDOW_MS = 60 * 86400 * 1000  # the days before the kept edge that are counted at a launch: a sync that changes them reads it again
+
+
+def _count(col, lo_ms, hi_ms):
+    """The revlog's rows (any ease) in [lo, hi): a count over a short range of its index, never the log."""
+    return int(col.db.scalar("SELECT COUNT(*) FROM revlog WHERE id >= ? AND id < ?", lo_ms, hi_ms) or 0)
 
 
 def _zone():
@@ -502,39 +504,100 @@ def _zone():
 
 def _history(col, cut):
     """3.9.1: the days before the last week as the closet counts them, kept
-    in closet_days.json (per profile: the history used to be kept in memory
-    by the day alone, so a second profile opened that day got the first
-    one's). A day's hours go in as it settles. It's read whole again when
-    the rows before its edge aren't the ones it counted (a sync brought
-    older answers in) or its hours no longer line up with today's (another
-    rollover hour or time zone, or DST). Whole, it's the whole revlog by
-    the hour, which every launch's first refresh used to read, while
-    Anki's own sync ran. Main thread."""
+    in closet_days.json (per profile). A day's hours go in as it settles.
+    It's read again when its hours no longer line up with today's (another
+    rollover hour or time zone, or DST) or a sync changed the two months
+    before its edge (a phone's older answers). 3.11.5: read again never
+    means the whole log at once on the main thread (0.4 s on a million
+    reviews, at a launch): the newest two months now, the rest two months a
+    turn of Anki's loop (_fill_later), the facts filling in as it goes; and
+    a launch counts those two months, not the whole log twice. Main thread."""
     hi = (cut - SETTLED * 86400) * 1000
     path = os.path.join(_profile_files(), HISTORY)
     if _RF["key"] != path:
         _RF.update(key=path, hist=_load_history(path))
     h = _RF["hist"]
-    if not (h and h["zone"] == _zone() and (cut - h["cut"]) % 86400 == 0 and h["hi"] <= hi
-            and _before(col, h["hi"]) == h["n"]):
-        h = dict(_span(col, cut, 0, hi), cut=cut, zone=_zone(), hi=hi, n=_before(col, hi))
+    ok = bool(h and h["zone"] == _zone() and (cut - h["cut"]) % 86400 == 0 and h["hi"] <= hi)
+    if ok and not h["lo"] and h["hi"] == hi and h.get("wn") is not None and _count(col, hi - WINDOW_MS, hi) != h["wn"]:
+        ok = False  # a sync brought older answers in
+    changed = True
+    if not ok:
+        lo = _lower(col, hi)
+        h = dict(_span(col, cut, lo, hi), cut=cut, zone=_zone(), hi=hi, lo=lo, wn=None)
     elif h["hi"] < hi:
         more = _span(col, cut, h["hi"], hi)
-        h = dict(h, cut=cut, hi=hi, n=_before(col, hi), reviews=h["reviews"] + more["reviews"],
+        h = dict(h, cut=cut, hi=hi, wn=None, reviews=h["reviews"] + more["reviews"],
                  turn=h["turn"] or more["turn"], **{k: h[k] | more[k] for k in ("days", "morn", "eve")})
     else:
-        return h
+        changed = False
+    if not h["lo"] and h.get("wn") is None:
+        h["wn"] = _count(col, hi - WINDOW_MS, hi)
+        changed = True
     _RF["hist"] = h
-    store.write_json(path, dict(h, **{k: sorted(h[k]) for k in ("days", "morn", "eve")}))
+    if changed:
+        _save_history(path, h)
+    if h["lo"] and not _RF.get("filling"):
+        _fill_later(path)
     return h
+
+
+def _lower(col, below_ms):
+    """Where the next step back reads from: two months before, or the log's start when that's within reach."""
+    lo = below_ms - CHUNK_MS
+    first = int(col.db.scalar("SELECT min(id) FROM revlog") or 0)
+    return 0 if lo <= first else lo
+
+
+def _save_history(path, h):
+    store.write_json(path, dict(h, **{k: sorted(h[k]) for k in ("days", "morn", "eve")}))
+
+
+def _fill_step(col):
+    """Two more months back into the history; True when the log's first day is in."""
+    h = _RF["hist"]
+    if not h or not h["lo"]:
+        return True
+    lo = _lower(col, h["lo"])
+    more = _span(col, h["cut"], lo, h["lo"])
+    h = dict(h, lo=lo, reviews=h["reviews"] + more["reviews"], turn=h["turn"] or more["turn"],
+             **{k: h[k] | more[k] for k in ("days", "morn", "eve")})
+    _RF["hist"] = h
+    _save_history(_RF["key"], h)
+    return not lo
+
+
+def finish(col):
+    """The rest of a history being read, now (the suite's; Anki does it a step a turn)."""
+    for _ in range(4000):
+        if _fill_step(col):
+            break
+
+
+def _fill_later(path):
+    from aqt import mw
+    from aqt.qt import QTimer
+    _RF["filling"] = True
+
+    def turn():
+        try:
+            if mw.col is None or _RF["key"] != path or _fill_step(mw.col):
+                _RF["filling"] = False
+                return
+            QTimer.singleShot(20, turn)
+        except Exception:
+            _RF["filling"] = False
+            oops()
+    QTimer.singleShot(20, turn)
 
 
 def _load_history(path):
     try:
         with open(path) as f:
             d = json.load(f)
-        h = {k: int(d[k]) for k in ("cut", "hi", "n", "reviews", "turn")}
+        h = {k: int(d[k]) for k in ("cut", "hi", "reviews", "turn")}
         h["zone"] = d["zone"]
+        h["lo"] = int(d.get("lo") or 0)  # how far back it has read (0: all of it); a file from before 3.11.5 is whole
+        h["wn"] = int(d["wn"]) if isinstance(d.get("wn"), int) else None
         for k in ("days", "morn", "eve"):
             if not isinstance(d[k], list):
                 return None

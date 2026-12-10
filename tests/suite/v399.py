@@ -2226,23 +2226,427 @@ def test_backdrop_v3114():
     # the clock: at rest it stands; playing, it runs to its end and no further
     assert backdrop.clock(500, None, None, 99.0) == 500
     assert backdrop.clock(500, 10.0, 20.0, 12.0) == 2500 and backdrop.clock(500, 10.0, 20.0, 50.0) == 10500
-    # widths: shares of the widest, the last one never again
-    assert max(backdrop.WIDTHS) == 100 and min(backdrop.WIDTHS) >= 70
-    for last in backdrop.WIDTHS:
-        assert all(backdrop.next_width(last, lambda xs, i=i: xs[i % len(xs)]) != last for i in range(8))
-    assert backdrop.view({"backdrop": "snow"}, False, "card", wide=82)["wide"] == 0.82
-    assert backdrop.view({"backdrop": "snow"}, False, "deck", wide=82)["wide"] == 0
+    # a session's look (3.11.5): drawn once from the kinds picked; a width never past the widest; lines from the left or as they are
+    assert backdrop.vary({"backdrop_vary": True}) == ["width"] and backdrop.vary({"backdrop_vary": ["size", "nope", "place"]}) == ["place", "size"]
+    assert backdrop.vary({}) == [] and backdrop.draw_look([], lambda xs: xs[0]) == {}
+    assert max(backdrop.WIDTHS) == 100 and min(backdrop.WIDTHS) >= 70 and "right" not in backdrop.ALIGNS and max(backdrop.SIZES) <= 1.1
+    L = backdrop.draw_look(backdrop.VARY, lambda xs: xs[-1])
+    assert L == {"w": 1.0, "h": "right", "v": "middle", "a": "left", "z": 1.08}
+    assert backdrop.view({"backdrop": "snow"}, False, "card", look=L)["look"] == L and backdrop.view({"backdrop": "snow"}, False, "deck", look=L)["look"] == {}
+    assert "dcBackdrop.look(" in backdrop.session_js(L) and "--dc-bg-mt" in backdrop.JS and "--dc-bg-fs" in backdrop.JS
     # card text: nothing said when it's as the card has it
     assert backdrop.text_look({}) == (1.0, "") and backdrop.text_look({"card_text": "large", "card_font": "serif"})[0] == 1.15
-    assert "zoom" not in backdrop.text_js(1, "") and "zoom:1.15" in backdrop.text_js(1.15, "") and "font-family" in backdrop.text_js(1, backdrop.FONTS["serif"])
+    assert "zoom" not in backdrop.text_js(1, "") and "--dc-text-z:1.15" in backdrop.text_js(1.15, "") and "font-family" in backdrop.text_js(1, backdrop.FONTS["serif"])
     # the window's commands
     ok = lambda *p: backdrop_flow.look_ok(["duecrew", "look"] + list(p))  # noqa: E731
-    for good in (("bg", "snow"), ("bg", "none"), ("bg", "day"), ("card", "plain"), ("dim", "80"), ("vary", "0"), ("photo", "1"), ("use", "photo-3.png"),
+    for good in (("bg", "snow"), ("bg", "none"), ("bg", "day"), ("card", "plain"), ("dim", "80"), ("varyk", "place"), ("photo", "1"), ("use", "photo-3.png"),
                  ("drop", "photo-3.png"), ("text", "larger"), ("font", "round"), ("quiet", "1"), ("answers", "hidden"), ("theme", "dark"), ("accent", "rose")):
         assert ok(*good), good
     for bad in (("bg", "x"), ("bg", "photo"), ("card", "1"), ("dim", "81"), ("dim", "-1"), ("use", "../a.png"), ("drop", "x"), ("text", "huge"),
-                ("font", "x"), ("quiet", "yes"), ("theme", "x"), ("accent", "x"), ("else", "1")):
+                ("font", "x"), ("varyk", "shape"), ("vary", "1"), ("quiet", "yes"), ("theme", "x"), ("accent", "x"), ("else", "1")):
         assert not ok(*bad), bad
-    v = backdrop.look_view({"backdrop": "aurora", "backdrop_vary": True, "backdrop_photos": ["photo-1.png"]}, True, {"photo-1.png": "/p/photo-1.png"})
-    assert v["at"] == "aurora" and v["vary"]["on"] and len(v["tiles"]) == 3 and len(v["photos"]) == 1 and v["can_add"]
+    v = backdrop.look_view({"backdrop": "aurora", "backdrop_vary": ["width", "align"], "backdrop_photos": ["photo-1.png"]}, True, {"photo-1.png": "/p/photo-1.png"})
+    assert v["at"] == "aurora" and [x[2] for x in v["vary"]["items"]] == [True, False, True, False] and len(v["tiles"]) == 3 and len(v["photos"]) == 1 and v["can_add"]
     assert "100%" in backdrop.look_js(v) and "__VIEW__" not in backdrop.look_js(v)
+
+
+def test_exam_target_v3115():
+    """3.11.5 The exam target: the basket's settings are held to their limits; a forecast sorts the cards by what
+    happens to them, counts unseen as unknown, and brings forward only what Anki won't show before the day; the
+    plan packs backwards (the fragile nearest the day) under the ceiling; Every card brings more than On average;
+    the tab is there only near the day; the cheer window's Pip wears their colour."""
+    from due_crew import examday as E, board
+    st = E.clean({"target": 200, "ceiling": 7, "basket": {"decks": [1, "2", "x"], "tags": ["A::B", 5], "marks": ["g"] * 3000, "since": False}})
+    assert st["target"] == E.TARGET_MAX and st["ceiling"] == E.CEILING and st["basket"]["decks"] == [1, 2] and st["basket"]["tags"] == ["A::B"]
+    assert len(st["basket"]["marks"]) == E.MARKS_MAX and st["basket"]["since"] is False and E.clean(None)["target"] == E.TARGET
+    # growth: a later review grows the memory more (as Anki's own engine does: tools/real_anki.py)
+    assert E.grow(15, 3.2, 0.97) < E.grow(15, 3.2, 0.9) < E.grow(15, 3.2, 0.8)
+    k = 10
+    cards = ([{"cid": i, "state": "ok", "s": 60.0, "d": 5, "ago": 3, "due": 40} for i in range(40)]          # solid, due after: on track
+             + [{"cid": 100 + i, "state": "ok", "s": 9.0, "d": 5, "ago": 5, "due": 14} for i in range(30)]   # middling, due after: forward
+             + [{"cid": 200 + i, "state": "ok", "s": 2.0, "d": 6, "ago": 1, "due": 12} for i in range(10)]   # fragile, due after
+             + [{"cid": 300 + i, "state": "ok", "s": 8.0, "d": 5, "ago": 6, "due": 4} for i in range(10)]    # due before the day
+             + [{"cid": 400 + i, "state": "ok", "s": 5.0, "d": 5, "ago": 20, "due": -3} for i in range(5)]   # overdue
+             + [{"cid": 500 + i, "state": "new"} for i in range(12)] + [{"cid": 600, "state": "off"}, {"cid": 601, "state": "none"}])
+    st = E.clean({"target": 90})
+    f = E.forecast(cards, k, st, secs=12.0)
+    m = f["mix"]
+    assert f["n"] == 108 and m["off"] == 1 and m["new"] == 12 and m["overdue"] == 5 and m["coming"] == 10 and m["none"] == 1
+    assert m["ontrack"] + m["forward"] == 80 and m["forward"] > 0 and f["reach"] > f["now"]
+    placed = [c for day in f["plan"] for c in day]
+    assert len(placed) == f["picked"] == len(set(placed)) and all(100 <= c < 300 for c in placed)   # never one Anki shows anyway
+    where = {c: i for i, day in enumerate(f["plan"]) for c in day}
+    assert all(where[c] >= k - E.WINDOWS[0] for c in placed if c >= 200)                            # the fragile: the last two days
+    assert all(where[c] >= k - E.WINDOWS[1] for c in placed if c < 200)
+    assert f["new_per_day"] == 2 and f["new_days"] == k - E.LEAD
+    every = E.forecast(cards, k, E.clean({"target": 90, "every": True}), secs=12.0)
+    assert every["picked"] >= f["picked"] and every["mix"]["forward"] >= m["forward"]
+    eve = E.forecast(cards, k, E.clean({"target": 90, "every": True, "eve": True}), secs=12.0)
+    assert not eve["plan"][k - 1] and eve["picked"] == every["picked"]
+    many = cards + [{"cid": 1000 + i, "state": "ok", "s": 9.0, "d": 5, "ago": 5, "due": 14} for i in range(400)]
+    tight = E.forecast(many, k, E.clean({"target": 97, "every": True, "ceiling": 25}), secs=12.0)
+    assert max(len(d) for d in tight["plan"]) <= tight["cap"] == 25 and tight["unplaced"] > 0
+    free = E.forecast(many, k, E.clean({"target": 97, "every": True, "ceiling": 0}), secs=12.0)
+    assert free["unplaced"] == 0 and free["picked"] > tight["picked"] and E.clean({"ceiling": 15})["ceiling"] == E.CEILING
+    # the tab: there within thirty days, not when Later hid it; its view fits its shape; three groups
+    assert E.shown(st, "2026-12-18", 30) and not E.shown(st, "2026-12-18", 31) and not E.shown(st, "", 5) and not E.shown(st, "2026-12-18", 0)
+    hid = dict(st, later={"day": "2026-12-18", "until": 7})
+    assert not E.shown(hid, "2026-12-18", 10) and E.shown(hid, "2026-12-18", 7) and E.shown(hid, "2027-01-20", 10)
+    assert not E.shown(dict(st, later={"day": "2026-12-18", "until": 0}), "2026-12-18", 3)
+    from due_crew import views
+    v = E.tab_view(f, st, "2026-12-18", k, "Fri 18 Dec", True, [{"title": "Course", "kind": "deck", "n": 240, "cmd": "aimdrop:deck:0"}])
+    assert not views.test_wrong(v) and v["fine"] + v["forget"] + v["new"] == f["n"] and v["study"] == len(f["late"]) + len(f["plan"][0])
+    assert v["forget"] == m["forward"] + m["overdue"] and v["now"] <= v["reach"] <= 100 and v["label"]
+    html = board._test_html(v)
+    assert "aimstudy" in html and "aimset:target:" in html and "aimadd:deck" in html and "aimlater" in html and "Course" in html
+    assert "aimstudy" not in board._test_html(E.tab_view(None, st, "2026-12-18", k, "Fri 18 Dec", False)) and board._test_html(None) == ""
+    assert E.lean([{"said": 90, "got": 86, "n": 100}, {"said": 91, "got": 89, "n": 50}, {"said": 99, "got": 10, "n": 3}]) == 3.0
+    assert E.tag_match("Cardio::Murmurs leech", ["cardio"]) and not E.tag_match("Cardiology", ["cardio"])
+    # the cheer window: their Pip in their colour
+    js = board.cheer_overlay_js({"uid": "u", "name": "Lina", "emojis": ["x"], "pip": "<svg></svg>", "accent": "rose", "pen": "#2e7d32"})
+    assert '"a": ["' + board.accent_pair("rose")[0] in js and "--sv-a" in js
+
+
+
+def test_deck_detail_v3115():
+    """3.11.5 (deck_detail.py): the deck list's Detail pill and, on, each deck's bars with its numbers; a deck
+    with the decks under it; nothing read while it's off; the pill sent as the page sends it."""
+    import due_crew as dc
+    from aqt.deckbrowser import DeckBrowser
+    from due_crew import deck_detail as DD
+    names = {1: "T", 2: "T::Kid", 3: "Plain", 4: "Tx", 5: "T::Kid::Deep"}
+    # did, mature, young, unseen, suspended, buried, cards, notes
+    cards = [(1, 10, 5, 5, 0, 1, 20, 12), (2, 4, 0, 6, 30, 0, 40, 40), (5, 1, 1, 0, 0, 0, 2, 2), (3, 0, 0, 9, 0, 0, 9, 9), (99, 1, 1, 1, 1, 1, 4, 4)]
+    got = DD.roll_up(cards, [(2, 3), (3, 1)], [(1, 7, 2), (5, 4, 1)], names)
+    check("detail: a deck with the decks under it, a name that only starts the same apart, a deck it has no name for left out",
+          got[1] == [11, 3, 1, 15, 6, 11, 30, 62, 54, 3] and got[2] == [4, 1, 0, 5, 1, 6, 30, 42, 42, 3]
+          and got[5] == [4, 1, 0, 1, 1, 0, 0, 2, 2, 0] and got[3] == [0, 0, 0, 0, 0, 9, 0, 9, 9, 1] and got[4] == [0] * 10 and 99 not in got, got)
+    cellh = DD.cell(got[2], 2)
+    check("detail: the deck's bar is true to the whole deck: suspended its real share (30 of 42), nothing held back",
+          'class="s" style="width:71.43%"' in cellh and 'class="m" style="width:11.90%"' in cellh and "all = d[4] + d[5] + d[6] + d[7]" in DD.JS
+          and "<em>" in DD.JS)
+    def row(did, new, learn, due):
+        span = lambda n, k: f'<span class="{k if n else "zero-count"}">{n}</span>'  # noqa: E731
+        return (f"<tr class='deck' id='{did}' onclick='if(event.shiftKey) return pycmd(\"select:{did}\")'><td class=decktd colspan=5>x</td>"
+                f"<td align=end>{span(new, 'new-count')}</td><td align=end>{span(learn, 'learn-count')}</td>"
+                f"<td align=end>{span(due, 'review-count')}</td><td align=center class=opts>o</td></tr>")
+    head = "\n<tr><th colspan=5 align=start>Deck</th>\n<th class=count>New</th>\n<th class=count>Learn</th>\n<th class=count>Due</th>\n<th class=optscol></th></tr>"
+    tree = head + row(1, 3, 1, 5) + row(2, 0, 0, 2) + row(77, 1, 0, 0)
+    words = {"detail": "Detail <b>", "today": "Today", "deck": "Deck"}
+    off = DD.rewrite(tree, False, {}, words)
+    check("detail, off: the pill in the heading (escaped), not pressed; every row as Anki wrote it",
+          'id="dc-dd-pill"' in off and 'aria-pressed="false"' in off and 'title="Detail &lt;b&gt;"' in off and "<i></i><i></i><i></i></button>" in off
+          and ">Detail" not in off and "dc-dd-h" not in off
+          and off.index("Due</th>") < off.index('id="dc-dd-pill"')
+          and row(1, 3, 1, 5) in off and "td class=\"dc-dd\"" not in off)
+    on = DD.rewrite(tree, True, got, words)
+    check("detail: its heading says Today over the bars and no second Deck; today's lines have their percents too (done and to do of the day, again of done)",
+          "<span>Today</span><span></span>" in on and "kv(W.done, d[0], '', 0, d[0] + d[1])" in DD.JS and "kv(W.again, d[2], '', 1, d[0])" in DD.JS)
+    check("detail, on: the pill pressed, a heading for the bars, and each deck's numbers on its bars: done, left (Anki's own counts), the rest",
+          'aria-pressed="true"' in on and on.count('class="dc-dd-h"') == 1 and 'data-d="11,9,3,1,15,6,11,30,62,54,3"' in on
+          and 'data-d="4,2,1,0,5,1,6,30,42,42,3"' in on and on.count("dcDD.open(this)") == 2, on[:600])
+    check("detail, on: a deck it wasn't told about has an empty cell, so the columns line up; today's bar is done of done and left",
+          "<td class=\"dc-dd\"></td><td align=center class=opts>" in on and 'style="width:55.00%"' in on)
+    check("detail: a page that isn't shaped as expected is left alone", DD.rewrite("<table>x</table>", True, got, words) == "<table>x</table>"
+          and DD.rewrite(None, True, got, words) is None)
+    check("detail: its script carries the panel's words, escaped; its styles the accent by theme",
+          "Not &lt;seen&gt;" in DD.js({"unseen": "Not <seen>"}) and "--dc-dd-a: #123456" in DD.css("#123456", "#abcdef", lambda sel, lt, dk: f"{sel} {{ {lt} }}"))
+    check("detail: this computer's, never the account's", "deck_detail" not in __import__("due_crew.account", fromlist=["x"]).ACCOUNT_KEYS)
+    # the glue: nothing read while it's off; on, three reads, and none again till the collection changes
+    asked, stamp = [], [1]
+    col = types.SimpleNamespace(
+        decks=types.SimpleNamespace(all_names_and_ids=lambda: [types.SimpleNamespace(id=k, name=v) for k, v in names.items()]),
+        db=types.SimpleNamespace(all=lambda q, *a: asked.append(q) or (cards if q == DD.CARDS else []),
+                                 scalar=lambda q, *a: stamp[0]),
+        sched=types.SimpleNamespace(today=100, day_cutoff=1_800_000_000))
+    from due_crew.glue import render as R
+    saved = (R.cfg, R.mw.col, dict(R._DD))
+    box = {"cfg": {}}
+    try:
+        R.cfg = lambda: box["cfg"]
+        R.mw.col = col
+        R._DD.clear()
+        content = types.SimpleNamespace(tree=tree, stats="")
+        R._deck_detail(content)
+        check("glue, off: the pill, its styles and script on the page, nothing read",
+              'id="dc-dd-pill"' in content.tree and asked == [] and "dcDD" in content.stats and "<style>" in content.stats
+              and "classList.toggle('dc-dd-on', false)" in content.stats)
+        box["cfg"] = {"deck_detail": True}
+        content = types.SimpleNamespace(tree=tree, stats="")
+        R._deck_detail(content)
+        check("glue, on: three reads, the bars drawn", asked == [DD.CARDS, DD.MARKED, DD.TODAY] and "data-d=" in content.tree
+              and "classList.toggle('dc-dd-on', true)" in content.stats)
+        R._deck_detail(types.SimpleNamespace(tree=tree, stats=""))
+        check("glue, on, nothing changed: not read again", len(asked) == 3)
+        stamp[0] = 2
+        R._deck_detail(types.SimpleNamespace(tree=tree, stats=""))
+        check("glue, on, the collection changed: read again", len(asked) == 6)
+        col.db.all = lambda q, *a: 1 / 0
+        stamp[0] = 3
+        content = types.SimpleNamespace(tree=tree, stats="")
+        R._deck_detail(content)
+        check("glue, on, and a read fails: Anki's list as it was", content.tree == tree)
+    finally:
+        R.cfg, R.mw.col = saved[0], saved[1]
+        R._DD.clear()
+        R._DD.update(saved[2])
+    # the pill, sent as the page sends it
+    from due_crew.glue import commands as C
+    saved = (C.save_cfg, C._rerender, dc.cfg)
+    kept, drew = {}, []
+    try:
+        C.save_cfg = lambda c: kept.update(c)
+        C._rerender = lambda: drew.append(1)
+        dc._on_js(False, as_board("duecrew:deckdetail:1"), DeckBrowser())
+        check("the pill: on is kept; with no list to draw again in place, the page is drawn again", kept.get("deck_detail") is True and drew == [1], str((kept.get("deck_detail"), drew)))
+        dc._on_js(False, as_board("duecrew:deckdetail:0"), DeckBrowser())
+        check("the pill: off is kept", kept.get("deck_detail") is False)
+        n = len(drew)
+        dc._on_js(False, as_board("duecrew:deckdetail:junk"), DeckBrowser())
+        check("the pill: anything else is not taken", len(drew) == n and kept.get("deck_detail") is False)
+    finally:
+        C.save_cfg, C._rerender = saved[0], saved[1]
+
+
+def test_heat_map_v3115():
+    """3.11.5 (heat.py): my year of squares (this year, or the last 365 days and four weeks ahead), a year
+    back; the four numbers; the crew's strips, a hundred days, only who shares; a day's search; the panel; the
+    crew's days on the day's first board only while the panel is on, as shades; its clicks sent as the page does."""
+    import due_crew as dc
+    from aqt.deckbrowser import DeckBrowser
+    from due_crew import heat as H, heat_flow as HF
+    D = datetime.date
+    today = D(2026, 12, 9)
+    iso = lambda d: d.isoformat()  # noqa: E731
+    counts = {iso(today - datetime.timedelta(days=i)): 20 for i in range(5)}                  # five days up to today
+    counts.update({iso(D(2026, 3, 1) + datetime.timedelta(days=i)): 100 for i in range(12)})  # twelve in March
+    counts[iso(D(2025, 6, 1))] = 7                                                            # a day last year
+    v = H.view(iso(today), counts, {1: 30, 2: 200, 500: 9}, None)
+    days = [c for c in v["cells"] if isinstance(c, dict)]
+    check("heat: nine months, every day of them once, a block a month with a gap between, weeks from Monday, today marked, the days ahead as what's due",
+          len(days) == 273 and days[0]["day"] == "2026-08-01" and days[-1]["day"] == "2027-04-30" and len(v["cells"]) % 7 == 0
+          and len(v["blocks"]) == 9 and v["cells"].count("gap") == 8 * 7
+          and len(v["cells"]) == 7 * (v["weeks"] + 8) and [c["k"] for c in days if c["day"] == iso(today)] == ["today"]
+          and [(c["k"], c["n"], c["l"]) for c in days if c["day"] == "2026-12-11"] == [("due", 200, 3)], str((len(days), v["weeks"])))
+    check("heat: a day is in its weekday's row", all(v["cells"].index(c) % 7 == datetime.date.fromisoformat(c["day"]).weekday() for c in days[:40]))
+    check("heat: the four numbers: on the days I studied, how much; how many of the days shown so far; the longest run and this one",
+          v["avg"] == 20 and v["pct"] == round(100 * 5 / 131) and v["best"] == 12 and v["streak"] == 5, str((v["avg"], v["pct"])))
+    check("heat: back as far as my first month, no further; none newer with nothing due past this view; there's no year view (asked for, it is this one)",
+          v["older"] and not v["newer"] and v["mode"] == "now" and H.view(iso(today), counts, {}, "year")["mode"] == "now"
+          and len(H.view(iso(today), counts, {}, "year")["blocks"]) == 9)
+    ahead = H.view(iso(today), counts, {200: 3}, None)
+    check("heat: something due past the view: a step ahead is there, and no further",
+          ahead["newer"] and H.view(iso(today), counts, {200: 3}, None, back=-1)["blocks"][0]["month"] == 5
+          and H.view(iso(today), counts, {200: 3}, None, back=-5)["blocks"][0]["month"] == 5 and not H.view(iso(today), counts, {200: 3}, None, back=-1)["newer"])
+    w = H.view(iso(today), counts, {1: 30}, "now")
+    wd = [c for c in w["cells"] if isinstance(c, dict)]
+    check("heat, around today: four months behind, this one, four ahead, whole; what's ahead is what's due",
+          [(b["year"], b["month"]) for b in w["blocks"]] == [(2026, 8), (2026, 9), (2026, 10), (2026, 11), (2026, 12), (2027, 1), (2027, 2), (2027, 3), (2027, 4)]
+          and wd[0]["day"] == "2026-08-01" and wd[-1]["day"] == "2027-04-30" and wd[-1]["k"] == "due" and w["mode"] == "now"
+          and H.view(iso(today), counts, {}, "365")["mode"] == "now", str(w["blocks"]))
+    check("heat, around today: a step back is the nine months before, as far as my first month",
+          [(b["year"], b["month"]) for b in H.view(iso(today), counts, {}, "now", back=1)["blocks"]][0] == (2025, 11)
+          and [(b["year"], b["month"]) for b in H.view(iso(today), counts, {}, "now", back=99)["blocks"]][0] <= (2025, 6)
+          and (2025, 6) in [(b["year"], b["month"]) for b in H.view(iso(today), counts, {}, "now", back=99)["blocks"]])
+    check("heat: today not started doesn't break the run", H.runs({today - datetime.timedelta(days=1), today - datetime.timedelta(days=2)}, today) == (2, 2)
+          and H.runs(set(), today) == (0, 0))
+    crew = H.clean_crew({"dre": {iso(today): 3, "junk": 2, iso(today - datetime.timedelta(days=1)): 9}, "kai": "x", 5: {}, "ana": {}})
+    check("heat: the crew's days kept only as they should be", crew == {"dre": {iso(today): 3}, "ana": {}})
+    v = H.view(iso(today), counts, {}, "now", crew, [("dre", "Dre <b>"), ("zed", "Zed"), ("ana", "Ana")], opened=True)
+    check("heat: a strip each for me and who shares theirs, a hundred days, in the board's order; who doesn't share isn't there",
+          [r["name"] for r in v["rows"]] == ["", "Dre <b>", "Ana"] and v["rows"][0]["you"] and all(len(r["cells"]) == 100 for r in v["rows"])
+          and v["rows"][0]["cells"][-1] == 2 and v["rows"][1]["cells"][-1] == 3 and v["crew"] == 2 and v["open"])
+    days_dre = {iso(today - datetime.timedelta(days=i)): 2 for i in range(3)}
+    days_dre.update({iso(D(2026, 3, 1) + datetime.timedelta(days=i)): 1 for i in range(9)})
+    vd = H.view(iso(today), counts, {}, "now", {"dre": days_dre, "ana": {iso(today): 1}}, [("dre", "Dre"), ("ana", "Ana")],
+                today_with=["Dre", "Ana <i>"], times={iso(today): 1900}, by="time")
+    check("heat: company: who studied today (the board's), and my run of days shared with one crewmate, now and at its best",
+          vd["with"] == ["Dre", "Ana <i>"] and vd["me_today"] and vd["duet"] == {"cur": ("Dre", 3), "best": ("Dre", 9)}, str(vd["duet"]))
+    hd = board.heat_panel(vd, {})
+    check("heat, the strips: a crewmate's name opens their card (their uid, cleaned), mine doesn't; the days and words for a day's label ride once",
+          'data-u="dre"' in hd and hd.count("data-u=") == 2 and 'class="who me"' in hd and 'class="rbd"' in hd and '"both": "you both studied"' in hd
+          and "send('profile:' + u)" in hd and len(vd["row_days"]) == 100 and vd["row_days"][-1] == iso(today)
+          and 'data-u="abc"' in board.heat_panel(dict(vd, rows=[vd["rows"][0], dict(vd["rows"][1], uid='a"b<c')]), {}))
+    check("heat, the keys: the map is one stop; arrows, Enter and Page Up and Down are its own; the day in focus is said",
+          "ArrowLeft: -7" in hd and "'PageUp'" in hd and "hm.addEventListener('focusin'" in hd and "aria-label" in hd and "home.tabIndex = 0" in hd)
+    check("heat, the panel: those two said, names escaped; shaded by time, a day says how long and the average is a time",
+          "2 studied with you today: Dre, Ana &lt;i&gt;" in hd and "3 days in a row with Dre" in hd and "best 9 days with Dre" in hd
+          and [c["l"] for c in vd["cells"] if isinstance(c, dict) and c["day"] == iso(today)] == [3] and "31m" in hd and vd["by"] == "time", hd[-900:-500])
+    dk = H.view(iso(today), counts, {}, None, {"dre": days_dre}, [("dre", "Dre")], back=1, deck="Big::Cardio <b>", today_with=["Dre"])
+    hk = board.heat_panel(dk, {}, keyed=False)
+    check("heat, a deck's own map: its name (escaped), now only, no way back, no crew, and its clicks go bare (a deck's description runs there)",
+          dk["back"] == 0 and not dk["arrows"] and dk["crew"] == 0 and dk["with"] == [] and "Cardio &lt;b&gt;" in hk and 'class="ar"' not in hk
+          and "dcBK" not in hk and "pycmd('duecrew:' + c)" in hk and "dcBK" in board.heat_panel(dk, {}))
+    check("heat, the panel: the seven weekdays down the side", 'class="wd"' in hk and hk.count("<span>M</span>") == 1 and hk.count("<span>S</span>") == 2)
+    check("heat: no crew, nothing to pull down", H.view(iso(today), counts, {}, "now", {}, [("zed", "Zed")], opened=True)["open"] is False)
+    check("heat: a day's cards: answered that day, or due on it; further back than Anki's search goes, by the log",
+          H.search(iso(today), iso(today)) == "prop:rated=0" and H.search(iso(today), "2026-12-01") == "prop:rated=-8"
+          and H.search(iso(today), "2026-12-12") == "prop:due=3" and H.search(iso(today), "2025-06-01") == "" and H.search(iso(today), "junk") is None)
+    check("heat: a square's shade deepens with the amount all the way up: none, seen from the first, full at the most shown, never past it",
+          [H.shade(n, 900) for n in (0, 1, 900, 9000)] == [0, 21, 100, 100] and H.shade(300, 900) == 61
+          and H.shade(300, 900) < H.shade(450, 900) < H.shade(600, 900) < H.shade(900, 900))
+    check("heat: the most shown is my highest day, but for one freak day; never under its floor",
+          H.top_of([100, 90, 5], 20) == 100 and H.top_of([5000, 300, 200], 20) == 600 and H.top_of([3], 20) == 20 and H.top_of([], 20) == 20)
+    big = dict(counts)
+    big.update({"2026-12-01": 400, "2026-12-02": 800, "2026-12-03": 1200})
+    bv = {c["day"]: c["p"] for c in H.view(iso(today), big, {1: 10, 2: 40}, "now")["cells"] if isinstance(c, dict)}
+    check("heat: three heavy days that four steps called the same are three shades; the days ahead are shaded against their own most",
+          bv["2026-12-01"] < bv["2026-12-02"] < bv["2026-12-03"] == 100 and bv["2026-12-11"] == 100 and 20 < bv["2026-12-10"] < 100
+          and 'style="--p: ' in hd and 'class="ramp"' in hd, str([bv[k] for k in ("2026-12-01", "2026-12-02", "2026-12-03", "2026-12-10")]))
+    check("heat: the shades are the profile card's and the server's", H.LEVELS == board.HEAT_LEVELS and [H.level(n) for n in (0, 1, 10, 50, 150)] == [0, 1, 2, 3, 4])
+    # the panel
+    html = board.heat_panel(v, {})
+    check("heat, the panel: its squares by day, a friend's name escaped, the four numbers, the legend, no title",
+          'id="dc-heat"' in html and html.count("data-d=") == 273 and "Dre &lt;b&gt;" in html and "Dre <b>" not in html
+          and "Daily average" in html and "Longest streak" in html and ">less " in html and "Heat map" not in html)
+    check("heat, the panel: a year back and on beside the dates, the crew to pull down, no choice of view on it; its commands",
+          "hmmode" not in html and "365 days" not in html and "hmback:" in html and "hmcrew:" in html and "hmday:" in html and 'class="cw"' in html
+          and 'data-b="newer"' in html and "disabled" in html and "grid-template-columns: repeat(" in html and " 0.45fr " in html
+          and "Dec &rsquo;26" in html and 'class="pop"' in html)
+    check("heat, the panel: none without a view; no Crew button without a crew",
+          board.heat_panel(None, {}) == "" and 'class="cw"' not in board.heat_panel(H.view(iso(today), counts, {}, "now"), {}))
+    # the server's part: the day's first board, only when asked, a shade a day
+    store = world({"sam": "Sam", "dre": "Dre", "kai": "Kai"}, {"sam": ["dre", "kai"], "dre": ["sam"]})
+    store.heat["dre"] = {"counts": {"2026-09-01": 60, "2026-08-31": 0, "2026-08-30": 3}}
+    store.heat["kai"] = {"counts": {"2026-09-01": 5}}  # added, not back: not mine to see
+    cl = new_client(store, "sam")
+    labels = [TODAY.isoformat()]
+    cl.fetch_board(labels, with_decks=True)
+    check("heat: a board that doesn't ask brings no one's days", "crew_heat" not in cl.session)
+    cl.fetch_board(labels, with_decks=False, heat=True)
+    check("heat: nor any but the day's first", "crew_heat" not in cl.session)
+    n = len(store.log)
+    cl.fetch_board(labels, with_decks=True, heat=True)
+    check("heat: the day's first, asked: a mutual friend's days as shades (never a count), in the same one request",
+          cl.session.get("crew_heat") == {"dre": {"2026-09-01": 3, "2026-08-30": 1}} and len(store.log) == n + 1
+          and store.last_query.get("heat") == "1" and cl.session.get("crew_heat_day") == "2026-09-01", str(cl.session.get("crew_heat")))
+    # the next days: what's kept is added to, only the days since asked for
+    store.heat["dre"] = {"counts": {"2026-09-03": 200, "2026-09-01": 60, "2026-08-31": 0, "2026-08-30": 0, "2026-03-01": 5}}
+    store.befriend("ana", "sam") if "ana" in store.users else (store.add_user("ana", "Ana"), store.befriend("ana", "sam"))
+    store.befriend("sam", "ana")
+    store.heat["ana"] = {"counts": {"2026-09-03": 12, "2026-07-01": 12}}
+    cl.fetch_board(["2026-09-03"], with_decks=True, heat=True)
+    check("heat, a later day: asked from three days before the last pull; a friend's new days join what's kept, a day of theirs that "
+          "moved within those days is as it is now, and what's older than is kept goes",
+          store.last_query.get("heat") == "2026-08-29" and cl.session["crew_heat"]["dre"] == {"2026-09-03": 4, "2026-09-01": 3}, str(cl.session["crew_heat"]))
+    check("heat: someone new to me comes with their last days, and the whole of theirs is asked for next time",
+          cl.session["crew_heat"]["ana"] == {"2026-09-03": 2} and cl.session["crew_heat_whole"] is True)
+    cl.fetch_board(["2026-09-04"], with_decks=True, heat=True)
+    check("heat: the whole again, once: theirs too now; then the days since again",
+          store.last_query.get("heat") == "1" and cl.session["crew_heat"]["ana"] == {"2026-09-03": 2, "2026-07-01": 2}
+          and "2026-03-01" not in cl.session["crew_heat"]["dre"] and cl.session["crew_heat_whole"] is False)
+    del store.heat["dre"]
+    cl.fetch_board(["2026-09-05"], with_decks=True, heat=True)
+    check("heat: someone who stopped sharing is gone from what's kept", store.last_query.get("heat") == "2026-09-01" and set(cl.session["crew_heat"]) == {"ana"})
+    # the clicks, sent as the page sends them
+    got = []
+    saved = (HF.on_message,)
+    try:
+        HF.on_message = lambda cmd, parts: got.append((cmd, parts[2]))
+        for cmd in ("hmday:2026-12-01", "hmcrew:1", "hmback:older"):
+            dc._on_js(False, as_board("duecrew:" + cmd), DeckBrowser())
+    finally:
+        HF.on_message = saved[0]
+    check("heat: a day, the crew and a year back reach its handler",
+          got == [("hmday", "2026-12-01"), ("hmcrew", "1"), ("hmback", "older")], str(got))
+    check("heat: only what it knows passes", not HF.ok("hmmode", ["duecrew", "hmmode", "year"])
+          and not HF.ok("hmback", ["duecrew", "hmback", "3"]) and HF.ok("hmday", ["duecrew", "hmday", "2026-12-01"]))
+    check("heat: this computer's, never the account's; off to start",
+          not ({"heat_map", "heat_mode", "heat_crew", "deck_pill"} & set(__import__("due_crew.account", fromlist=["x"]).ACCOUNT_KEYS)) and not HF.on({}))
+
+
+def test_heat_map_reads_little_v3115():
+    """3.11.5, after a launch held the window: the heat map's days are kept and found again (they were written
+    and never read back, so every launch read the whole log), a draw reads two days and counts a month, a log
+    never read comes a month at a time, and a sync's older reviews are read as that month, not the log."""
+    from due_crew import heat_flow as HF, app
+    from due_crew.stats import StatsQueries
+    days = [TODAY - datetime.timedelta(days=i) for i in (0, 1, 3, 9, 40, 41, 95, 200, 400)]
+    col = make_user_col(days)
+    q = StatsQueries(col)
+    asked = []
+    real_all = col.db.all
+    col.db.all = lambda sql, *a: asked.append((sql, a)) or real_all(sql, *a)
+    tmp = tempfile.mkdtemp()
+    saved = (app._profile_files, dict(HF._kept))
+    whole = lambda: HF._read(col, q, 0, q._cutoff_s() * 1000)[0]  # noqa: E731
+    try:
+        app._profile_files = lambda: tmp
+        HF._kept.clear()
+        first, _s = HF._counts(q, col)
+        check("heat, a log never read: the first draw reads a month and what's newest, not the log",
+              sorted(first) == sorted(d.isoformat() for d in days[:4]) and HF._kept["back"] > 0
+              and all(a[1][1] > 0 for a in asked), str(sorted(first)))
+        n = 0
+        while HF._kept["back"] > 0 and n < 60:
+            HF._fill_step(q, col)
+            n += 1
+        got, _s = HF._counts(q, col)
+        check("heat: a month a step, it ends with every day in, the same as one whole read", 13 <= n <= 16 and got == whole() and len(got) == 9, str((n, sorted(got))))
+        HF._kept.clear()  # the next launch
+        del asked[:]
+        again, _s = HF._counts(q, col)
+        spans = [(a[1][2] - a[1][1]) / 86400000.0 for a in asked]
+        check("heat, the next launch: the days kept are found again, and only yesterday and today are read",
+              again == got and HF._kept["back"] == 0 and len(asked) == 1 and spans[0] <= 2.1, str(spans))
+        # a phone's reviews from five days back arrive with a sync
+        late = TODAY - datetime.timedelta(days=5)
+        __import__("fakes").add_review(col.db.conn, int(datetime.datetime.combine(late, datetime.time(12)).timestamp() * 1000) + 5, ease=3)
+        del asked[:]
+        after, _s = HF._counts(q, col)
+        spans = sorted((a[1][2] - a[1][1]) / 86400000.0 for a in asked)
+        check("heat, a sync's older reviews: that month is read again, never the log, and the day is there",
+              after.get(late.isoformat()) == 1 and max(spans) <= HF.WINDOW and len(spans) == 2 and after == whole(), str(spans))
+        f, _t = __import__("due_crew.store", fromlist=["x"]).read_json(os.path.join(tmp, HF.FILE), {})
+        check("heat: what's kept is days and counts and where it has read to, nothing of a card",
+              set(f) == {"counts", "secs", "through", "back", "win"} and f["back"] == 0)
+    finally:
+        app._profile_files = saved[0]
+        HF._kept.clear()
+        HF._kept.update(saved[1])
+        col.db.all = real_all
+
+
+def test_closet_history_in_steps_v3115():
+    """3.11.5: a closet history never read doesn't read the whole log at a launch: the newest two months, then
+    two more a step; a launch after counts two months and reads the last week; a file from before is whole."""
+    from due_crew import closet_flow as cf
+    days = [TODAY - datetime.timedelta(days=i) for i in (0, 2, 10, 50, 130, 400, 700)]
+    col = make_user_col(days)
+    tmp = tempfile.mkdtemp()
+    saved = (cf._profile_files, cf._span)
+    reads, real = [], cf._span
+    try:
+        cf._profile_files = lambda: tmp
+        cf._span = lambda c, cut, lo, hi: reads.append((hi - lo) / 86400000.0) or real(c, cut, lo, hi)
+        cf._RF.update(key=None, hist=None, filling=False)
+        first = cf.revlog_facts(col)
+        check("closet, a history never read: the first read is two months and the last week, not the log",
+              max(reads) <= 60.01 and first["days"] == 4 and cf._RF["hist"]["lo"] > 0, str((reads, first["days"])))
+        n = 0
+        while not cf._fill_step(col):
+            n += 1
+        check("closet: two months a step till the log's first day; every step the same size or the last",
+              n >= 8 and cf._RF["hist"]["lo"] == 0 and cf.revlog_facts(col)["days"] == 7
+              and sum(1 for r in reads if r > 60.01) == 1, str((n, reads[-3:])))  # the last step is from the log's start
+        cf._RF.update(key=None, hist=None)
+        del reads[:]
+        asked = []
+        real_scalar = col.db.scalar
+        col.db.scalar = lambda sql, *a: asked.append(sql) or real_scalar(sql, *a)
+        again = cf.revlog_facts(col)
+        col.db.scalar = real_scalar
+        check("closet, the next launch: from the file; only the last week is read, and no count is of the whole log",
+              again["days"] == 7 and len(reads) == 1 and reads[0] <= 7.01
+              and not any("COUNT(*) FROM revlog" in q and "id >=" not in q for q in asked), str((reads, asked)))
+        f = json.load(open(os.path.join(tmp, cf.HISTORY)))
+        f.pop("lo"), f.pop("wn")
+        f["n"] = 123
+        json.dump(f, open(os.path.join(tmp, cf.HISTORY), "w"))
+        cf._RF.update(key=None, hist=None)
+        del reads[:]
+        check("closet: a file from before 3.11.5 is whole as it is (nothing read again)", cf.revlog_facts(col)["days"] == 7 and reads == [7.0], str(reads))
+    finally:
+        cf._profile_files, cf._span = saved
+        cf._RF.update(key=None, hist=None, filling=False)
+

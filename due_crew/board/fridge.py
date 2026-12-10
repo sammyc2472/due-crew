@@ -162,6 +162,10 @@ window.dcFridge = window.dcFridge || function () {
     function place() {
         notes = notes.filter(function (el) { return el.isConnected; });  // an Undo whose time ran out has gone
         var box = f.getBoundingClientRect(), W = box.width, H = box.height, b = edges(box);
+        var wide = [].map.call(document.querySelectorAll('center > table[cellpadding="3"], #dc-heat'), function (e) {
+            var r = e.getBoundingClientRect();
+            return { left: r.left - box.left, right: r.right - box.left, top: r.top - box.top, bottom: r.bottom - box.top };
+        }).filter(function (r) { return r.right - r.left > (b.r - b.l) + 8; });
         var room = { l: b.l >= nw + 2 * gap, r: W - b.r >= nw + 2 * gap }, y = { l: 64, r: 64 }, n = 0, pile = 0, mine = [], at = [];
         // every tilt, then every height in one read (a write between two reads laid the page out again)
         notes.forEach(function (el, i) { el.style.setProperty('--fr', tilt[i % tilt.length] + 'deg'); });
@@ -193,8 +197,15 @@ window.dcFridge = window.dcFridge || function () {
             if (x === null) {  // no room: a little pile in the bottom right corner
                 x = W - nw - 16 - (pile % 4) * 12; top = H - h - 16 - (pile % 4) * 10; pile++;
             }
-            el.style.left = Math.max(4, Math.min(W - nw - 4, x)) + 'px';
-            el.style.top = Math.max(4, Math.min(H - h - 4, top)) + 'px';
+            var px = Math.max(4, Math.min(W - nw - 4, x)), py = Math.max(4, Math.min(H - h - 4, top));
+            wide.forEach(function (r) {  // 3.11.5: out of the way of what's wider than the board (the deck list with Detail on): beside it, else under it
+                if (px < r.right + 8 && px + nw > r.left - 8 && py < r.bottom + 8 && py + h > r.top - 8) {
+                    var out = px + nw / 2 < (r.left + r.right) / 2 ? r.left - nw - 10 : r.right + 10;
+                    if (out >= 4 && out + nw <= W - 4) { px = out; } else { py = Math.max(4, Math.min(H - h - 4, r.bottom + 10)); }
+                }
+            });
+            el.style.left = px + 'px';
+            el.style.top = py + 'px';
         });
     }
     notes.forEach(function (el) {  // 3.9.1: an Undo goes when its fade ends (the board's next draw leaves it out too)

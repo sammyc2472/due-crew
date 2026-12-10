@@ -65,6 +65,13 @@ def _on_js(handled, message, context):
         from .. import backdrop_flow
         backdrop_flow.open_look()
         return (True, None)
+    if message.startswith("duecrew:hm") and type(context).__name__ == "Overview":
+        # 3.11.5: a deck's own heat map, on its Overview. A deck's description runs there too, so nothing keyed is
+        # on that page and only these are taken from it: a day's cards in Browse, the crew's fold (heat_flow.ok)
+        from .. import heat_flow
+        parts = message.split(":")
+        heat_flow.on_message(parts[1], parts)
+        return (True, None)
     card_page = False
     if message.startswith("duecrew:"):
         # the reviewer's page runs the card's own script too: from there only
@@ -161,6 +168,29 @@ def _fold(message):
         if node is not None:
             node.collapsed = not node.collapsed  # as it was: Anki's own way flips it
         return False
+
+
+def _detail_cmd(c, parts):
+    """3.11.5 (deck_detail.py), the deck list's Detail pill: kept here (this computer's), and the list alone
+    drawn again in place, as a fold's is, its bars sliding in or out. Anything not as expected: the page again."""
+    on = parts[2] == "1"
+    c["deck_detail"] = on
+    save_cfg(c)
+    try:
+        import json
+        from aqt import gui_hooks, mw
+        from aqt.deckbrowser import DeckBrowserContent
+        db = mw.deckBrowser
+        content = DeckBrowserContent(tree=db._renderDeckTree(db._render_data.tree), stats="")
+        _state["tree_only"] = True
+        try:
+            gui_hooks.deck_browser_will_render_content(db, content)
+        finally:
+            _state["tree_only"] = False
+        app.board_eval("if(window.dcDD){dcDD.swap(%s,%s,true);}" % (json.dumps(content.tree), "true" if on else "false"))
+    except Exception:
+        oops()
+        _rerender()
 
 
 def _board_cmd(cmd, parts):

@@ -4,6 +4,8 @@ from aqt import gui_hooks
 from aqt import mw
 
 from .. import backdrop_flow
+from .. import examday_flow
+from .. import heat_flow
 from .. import quiet_flow
 from .. import account
 from .. import ahead_flow
@@ -29,6 +31,7 @@ from .refresh import refresh_board
 mw.addonManager.setWebExports(__name__.split(".")[0], r"(sounds/[^/]+\.ogg|user_files/backdrop/photo-\d+\.(jpg|jpeg|png|webp))")
 
 gui_hooks.deck_browser_will_render_content.append(_on_render)
+gui_hooks.overview_will_render_content.append(heat_flow.on_overview)  # 3.11.5: a deck's own heat map, on its screen
 
 
 gui_hooks.deck_browser_did_render.append(_on_did_render)
@@ -54,6 +57,7 @@ gui_hooks.profile_will_close.append(_on_profile_close)
 # under the answer; the chip beside Edit shows it, and who knows the card
 # (nothing is drawn inside a card).
 gui_hooks.reviewer_will_show_context_menu.append(together.reviewer_menu)
+gui_hooks.reviewer_will_show_context_menu.append(examday_flow.reviewer_menu)  # 3.11.5: On my exam
 gui_hooks.reviewer_did_show_answer.append(crew_cards.on_answer)
 gui_hooks.reviewer_did_show_question.append(crew_cards.on_question)
 # 3.11.3: Quiet review (quiet_flow.py), behind its switch
@@ -66,6 +70,7 @@ gui_hooks.profile_will_close.append(quiet_flow.reset)
 # 3.11.4: Backgrounds (backdrop_flow.py): the picture into each page as it's built; a moving scene moves after a card or a screen
 gui_hooks.webview_will_set_content.append(backdrop_flow.on_set_content)
 gui_hooks.state_did_change.append(backdrop_flow.on_state)
+gui_hooks.state_will_change.append(backdrop_flow.on_state_will)  # 3.11.5: a session's look, drawn before its first card
 gui_hooks.reviewer_did_show_question.append(backdrop_flow.on_question)
 gui_hooks.reviewer_did_show_answer.append(backdrop_flow.on_answer)
 gui_hooks.state_did_change.append(crew_cards.panes_off)  # 3.11.1: the ask's pane is the review screen's

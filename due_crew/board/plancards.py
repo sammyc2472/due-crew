@@ -238,7 +238,7 @@ def _plan_card_html(card, people=None, cfg=None, head=None):
         out += (f'<div class="dc-line">{_t("No deck here has this plan&rsquo;s cards yet.")} '
                 f'<a href="#" onclick="{_pycmd("plandeck:" + pid)}">{_t("Pick a deck")}</a></div>')
     out += (_plan_path(card) + _exam_ask(card, pid) + _joy_line(card, pid) + _plan_status(card, pid) + _plan_slid(card, pid)
-            + (_plan_line(card, pid) or _plan_behind(card, pid) or _joy_caught(card)) + _week_html(card, pid) + _plan_now(card, pid))
+            + (_plan_line(card, pid) or _plan_behind(card, pid) or _joy_caught(card)) + ("" if (card.get("own") or {}).get("by") == "set" else _week_html(card, pid)) + _plan_now(card, pid))
     notes = _plan_notes(card, pid)
     if notes:
         out += notes[0]
@@ -585,55 +585,64 @@ def _quiz_line(card, pid):
 
 
 def _own_html(ow, pid):
-    """3.8.0, at my own pace: Up next with Open and Open and study, what
-    follows, the last step's Undo (or Put back). No Behind; 3.9.10: what's
-    open and not finished as rows (Study, Ignore), and no line measuring me
-    against the plan's dates. Names are the author's:
-    escaped here."""
+    """3.8.0, at my own pace: the last step's Undo (3.11.5: no Next box:
+    any set starts, in any order, from the week by date or the list by set). No Behind; 3.9.10: what's started and not
+    finished as rows (Study, Skip). 3.11.5, said plainly: its top line is
+    how it runs (on its dates or my pace, the next by itself, by date or by
+    set) and where I am; a set is started, and its cards unsuspended, never
+    opened. By date is the week above it, by set the list here. Names are the
+    author's: escaped here."""
     e = _html.escape
-    out = ""
+    by = "set" if ow.get("by") == "set" else "date"
+
+    def seg(cmd, label, on, tip=""):
+        return (f'<a href="#" class="{"on" if on else ""}"' + (f' title="{tip}"' if tip else "")
+                + f' onclick="{_pycmd(cmd)}">{label}</a>')
+    auto = ow.get("mode") == "next"
+    out = ('<div class="pmo">'
+           f'<span class="sg">{seg(f"planown:{pid}:", _t("On its dates"), False, _t("Each set unsuspends on its date"))}'
+           f'{seg(f"planown:{pid}:" + ("next" if auto else "ready"), _t("My pace"), True)}</span>'
+           f'<span class="sg">{seg(f"planby:{pid}:date", _t("By date"), by == "date")}'
+           f'{seg(f"planby:{pid}:set", _t("By set"), by == "set")}</span>'
+           '</div>')
+    cn = ow.get("counts")
+    if cn:
+        out += ('<div class="pq">' + _t("{done} done · {started} started · {togo} to go",
+                                       done=f'{int(cn[0]):,}', started=f'{int(cn[1]):,}', togo=f'{int(cn[2]):,}') + '</div>')
     rows = ow.get("open") or []
-    if rows:  # 3.9.10: what I opened and haven't finished, as the line on a dated plan: Study or Ignore
+    if rows:  # 3.9.10: what I started and haven't finished, as the line on a dated plan: Study or Skip
         left = sum(int(r.get("left") or 0) for r in rows)
-        out += (f'<div class="pln"><div class="plh"><span><b>{_t("Open")}</b> &middot; '
+        out += (f'<div class="pln"><div class="plh"><span><b>{_t("Started")}</b> &middot; '
                 f'{_tn("{n} set, {new} new", "{n} sets, {new} new", len(rows), new=f"{left:,}")}</span></div>')
         for i, r in enumerate(rows):
             uid = str(r.get("uid") or "")
             new = _t("{n} new", n=f'{int(r.get("left") or 0):,}')
             out += (f'<div class="plr"><b>{e(str(r.get("name") or "?"))}</b><span class="n">{new}</span>'
                     f'<a class="go{" on" if i == 0 else ""}" href="#" title="{_t("A deck of its new cards")}" onclick="{_pycmd(f"planstudydate:{pid}:{uid}")}">{_t("Study")}</a>'
-                    f'<a class="ig" href="#" title="{_t("Leave it out. The week has Undo skip.")}" onclick="{_pycmd(f"planskip:{pid}:{uid}")}">{_t("Ignore")}</a></div>')
+                    f'<a class="ig" href="#" title="{_t("Leave it out. The week has Undo skip.")}" onclick="{_pycmd(f"planskip:{pid}:{uid}")}">{_t("Skip")}</a></div>')
         out += "</div>"
+    sets = ow.get("sets") or []
+    if by == "set" and sets:
+        # 3.11.5: no Next: at my own pace any set starts, in any order. By set, each not started, with its two ways in
+        out += (f'<div class="pln pls"><div class="plh"><span><b>{_t("Not started")}</b> &middot; '
+                f'{_tn("{n} set", "{n} sets", len(sets))}</span></div><div class="plx">')
+        for x in sets:
+            uid = str(x.get("uid") or "")
+            n = int(x.get("n") or 0)
+            out += (f'<div class="plr"><b>{e(str(x.get("name") or "?"))}</b>'
+                    + (f'<span class="n">{_t("{n} new", n=f"{n:,}")}</span>' if n else "")
+                    + f'<a class="go" href="#" title="{_t("Its cards join your deck")}" onclick="{_pycmd(f"planpaceopen:{pid}:{uid}")}">{_t("Unsuspend")}</a>'
+                    f'<a class="ig" href="#" title="{_t("Unsuspend, and a deck of just these")}" onclick="{_pycmd(f"planpacestudy:{pid}:{uid}")}">{_t("Filtered deck")}</a></div>')
+        out += "</div></div>"
     out += '<div class="pnx">'
-    nx = ow.get("next")
-    if nx:
-        n = int(nx.get("n") or 0)
-        out += (f'<div class="nx"><span class="nx1"><span class="lbl">{_t("Up next")}</span> <b>{e(str(nx.get("name") or "?"))}</b>'
-                + (f' <small>{_t("{n} new", n=f"{n:,}")}</small>' if n else "") + '</span>'
-                f'<span class="nx2"><a class="bt" href="#" onclick="{_pycmd("planpaceopen:" + pid)}">{_t("Open")}</a>'
-                f'<a class="bt2" href="#" onclick="{_pycmd("planpacestudy:" + pid)}">{_t("Open and study")}</a></span></div>')
-        then, more = ow.get("then") or [], int(ow.get("more") or 0)
-        items = ow.get("then_items") or []
-        if items:
-            # 3.8.1: any date after Then opens now, ahead of the rest (and says so, with its Undo)
-            then = []
-            for x in items:
-                go = _pycmd(f"planpaceopen:{pid}:{x.get('uid') or ''}")
-                then.append(f'<a class="nx3" href="#" title="{_t("Open it now, ahead of the rest")}" onclick="{go}">'
-                            f'{e(str(x.get("name") or "?"))}</a> {int(x.get("n") or 0):,}')
-        else:
-            then = [e(str(x)) for x in then]
-        if then:
-            sets = " &middot; ".join(then + ([_t("{n} more", n=f"{more:,}")] if more else []))
-            out += f'<div class="pq">{_t("Then {sets}", sets=sets)}</div>'
-    else:
-        out += f'<div class="pq">{_t("Every set of it is open.")}</div>'
+    if not sets and not ow.get("next"):
+        out += f'<div class="pq">{_t("Every set is started.")}</div>'
     if ow.get("last"):
         out += (f'<div class="pnl">{e(str(ow["last"]))} '
                 f'<a href="#" onclick="{_pycmd("planpaceundo:" + pid)}">{_t("Undo")}</a></div>')
     elif ow.get("back"):
         b = ow["back"]
-        put, unseen = _t("Put back {name}", name=e(str(b.get("name") or "?"))), _t("{n} not seen yet", n=f'{int(b.get("n") or 0):,}')
+        put, unseen = _t("Undo start of {name}", name=e(str(b.get("name") or "?"))), _t("{n} not seen yet", n=f'{int(b.get("n") or 0):,}')
         out += (f'<div class="pq"><a href="#" onclick="{_pycmd("planpaceback:" + pid)}">{put}</a>'
                 f' &middot; {unseen}</div>')
     return out + "</div>"

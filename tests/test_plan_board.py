@@ -828,10 +828,28 @@ def test_own_pace_matches_v3910():
           "next": {"uid": "l4", "name": "4 · Heme", "n": 20}, "then": [], "more": 0, "then_items": [], "last": None, "back": None,
           "at": "The plan's dates are at Heme today.", "pace": "You opened 2 sets in the last two weeks.", "finish": "At this pace…"}
     h = board._own_html(ow, "p1")
-    check("own pace: Open · 2 sets, 115 new; a row each with Study and Ignore; Up next under it; names escaped",
-          "<b>Open</b> &middot; 2 sets, 115 new" in h and h.count(">Study</a>") == 2 == h.count(">Ignore</a>")
-          and "duecrew:planstudydate:p1:l2" in h and "duecrew:planskip:p1:l3" in h and "Up next" in h
-          and h.index('class="pln"') < h.index("Up next") and "Inflammation &lt;b&gt;" in h, h[:300])
+    check("own pace: Started · 2 sets, 115 new; a row each with Study and Skip; names escaped",
+          "<b>Started</b> &middot; 2 sets, 115 new" in h and h.count(">Study</a>") == 2 == h.count(">Skip</a>")
+          and "duecrew:planstudydate:p1:l2" in h and "duecrew:planskip:p1:l3" in h and "Inflammation &lt;b&gt;" in h, h[:300])
+    # 3.11.5: said plainly, and its top line: on its dates or my pace, by date or by set, the next by itself
+    check("3.11.5: no Next box (any set, any order); nothing says Open, Up next or Ignore",
+          'class="nx"' not in h and ">Next<" not in h and "Up next" not in h
+          and ">Open</a>" not in h and "Open and study" not in h and "Ignore" not in h)
+    check("3.11.5: its top line: back on its dates",
+          "duecrew:planown:p1:|" in h or "duecrew:planown:p1:&" in h or "duecrew:planown:p1:'" in h, h[:400])
+    check("3.11.5: by date is the default, with the switch to by set; no switch for the next by itself (it assumed the plan's order)",
+          "duecrew:planby:p1:set" in h and "duecrew:planby:p1:date" in h and 'role="switch"' not in h and "when I finish" not in h
+          and "duecrew:planown:p1:next" in board._own_html(dict(ow, mode="next"), "p1"))
+    sets = [{"uid": "l4", "name": "4 · Heme", "n": 20}, {"uid": "l5", "name": "5 · Renal <i>", "n": 9}]
+    hs = board._own_html(dict(ow, by="set", counts=[4, 2, 18], sets=sets), "p1")
+    check("3.11.5: by set lists every set not started, each with Unsuspend and Filtered deck, escaped; by date leaves that to the week",
+          "<b>Not started</b> &middot; 2 sets" in hs and hs.count(">Unsuspend</a>") == 2 == hs.count(">Filtered deck</a>")
+          and "duecrew:planpaceopen:p1:l5" in hs and "duecrew:planpacestudy:p1:l4" in hs and "Renal &lt;i&gt;" in hs
+          and "planpaceopen" not in board._own_html(dict(ow, sets=sets), "p1"))
+    check("3.11.5: where I am, in sets", "4 done · 2 started · 18 to go" in hs and "to go" not in h)
+    card = {"id": "p1", "title": "T", "sub": "", "rows": [], "own": dict(ow, by="set")}
+    check("3.11.5: by set, the card has no week",
+          'class="pmo"' in board._plan_card_html(card) and 'class="pwh"' not in board._plan_card_html(card))
     check("own pace: no line about the plan's dates, my pace or the finish, even handed them",
           "plan's dates" not in h and "plan&#x27;s dates" not in h and "last two weeks" not in h and "At this pace" not in h)
     check("own pace: nothing open, no list", 'class="pln"' not in board._own_html(dict(ow, open=[]), "p1"))
