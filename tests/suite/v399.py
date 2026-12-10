@@ -2367,6 +2367,10 @@ def test_deck_detail_v3115():
     check("plans: how it runs, one control: on its dates the way to my pace; at my pace By date | By set left of it",
           'class="pmo"' in dated and "planown:p1:ready" in dated and "planby" not in dated
           and mine.index("planby:p1:date") < mine.index("planown:p1:|") < mine.index("planown:p1:next"))
+    cardcss = R._deck_card_css({})
+    check("decks: no background on, Anki's list is a card of the board's all the same, the Studied line its last",
+          'html:not(.dc-bg-on) center > table[cellpadding="3"]' in cardcss and "border-radius:12px" in cardcss
+          and "tr.dc-st td" in cardcss and "#studiedToday" in cardcss and "prefers-color-scheme: dark" in cardcss)
     # the pill, sent as the page sends it
     from due_crew.glue import commands as C
     saved = (C.save_cfg, C._rerender, dc.cfg)
