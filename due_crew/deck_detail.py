@@ -95,7 +95,7 @@ def rewrite(tree, on, detail, words):
         word = e(words["detail"], quote=True)
         pill = (f'<button id="dc-dd-pill" type="button" title="{word}" aria-label="{word}" aria-pressed="{"true" if on else "false"}" '
                 f'onclick="event.stopPropagation();dcDD.flip(this)"><i></i><i></i><i></i></button>')
-        cols = (f'<th class="dc-dd-h"><span class="dc-dd-w"><span>{e(words["today"])}</span><span>{e(words["deck"])}</span></span></th>'
+        cols = (f'<th class="dc-dd-h"><span class="dc-dd-w"><span>{e(words["today"])}</span><span></span></span></th>'
                 if on else "")
         # the pill is the heading of the last column, right of Due (and of the bars, when they're in)
         out, n = _HEAD.subn(lambda m: m.group(1) + m.group(2) + m.group(3) + m.group(4) + cols + '<th class="optscol dc-dd-o">' + pill,
@@ -188,7 +188,7 @@ JS = r"""
   var W = %s, SEL = 'center > table[cellpadding="3"]';
   function f(n) { return Number(n).toLocaleString(); }
   function kv(k, v, c, q, of) {
-    var pc = of ? '<em>' + Math.round(100 * v / of) + '%%</em>' : '';
+    var pc = '<em>' + (of ? Math.round(100 * v / of) + '%%' : '') + '</em>';
     return '<div class="dc-dd-k' + (q ? ' q' : '') + '"><span>' + (c ? '<i class="' + c + '"></i>' : '') + k + '</span><b>' + f(v) + '</b>' + pc + '</div>';
   }
   function shut() {
@@ -229,7 +229,7 @@ JS = r"""
       var all = d[4] + d[5] + d[6] + d[7], bars = td.querySelectorAll('.dc-dd-b');  // of the whole deck, suspended too
       var p = '<div class="dc-dd-p">' +
         '<div class="g"><h4>' + W.today + ' <b>' + (d[0] + d[1] ? Math.round(100 * d[0] / (d[0] + d[1])) + '%%' : '') + '</b></h4>' + bars[0].outerHTML +
-        kv(W.done, d[0]) + kv(W.left, d[1]) + kv(W.again, d[2], '', 1) + kv(W.buried, d[3], '', 1) + '</div>' +
+        kv(W.done, d[0], '', 0, d[0] + d[1]) + kv(W.left, d[1], '', 0, d[0] + d[1]) + kv(W.again, d[2], '', 1, d[0]) + kv(W.buried, d[3], '', 1) + '</div>' +
         '<div class="g"><h4>' + W.deck + ' <b>' + (all ? W.seen.replace('{n}', Math.round(100 * (d[4] + d[5]) / all)) : '') + '</b></h4>' + bars[1].outerHTML +
         kv(W.mature, d[4], 'm', 0, all) + kv(W.young, d[5], 'y', 0, all) + kv(W.unseen, d[6], 'u', 0, all) + kv(W.suspended, d[7], 's', 0, all) + '</div>' +
         '<div class="g"><h4>' + W.size + '</h4>' + kv(W.cards, d[8]) + kv(W.notes, d[9]) + kv(W.marked, d[10], '', 1) + '</div></div>';

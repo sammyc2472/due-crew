@@ -2340,6 +2340,8 @@ def test_deck_detail_v3115():
           and off.index("Due</th>") < off.index('id="dc-dd-pill"')
           and row(1, 3, 1, 5) in off and "td class=\"dc-dd\"" not in off)
     on = DD.rewrite(tree, True, got, words)
+    check("detail: its heading says Today over the bars and no second Deck; today's lines have their percents too (done and to do of the day, again of done)",
+          "<span>Today</span><span></span>" in on and "kv(W.done, d[0], '', 0, d[0] + d[1])" in DD.JS and "kv(W.again, d[2], '', 1, d[0])" in DD.JS)
     check("detail, on: the pill pressed, a heading for the bars, and each deck's numbers on its bars: done, left (Anki's own counts), the rest",
           'aria-pressed="true"' in on and on.count('class="dc-dd-h"') == 1 and 'data-d="11,9,3,1,15,6,11,30,62,54,3"' in on
           and 'data-d="4,2,1,0,5,1,6,30,42,42,3"' in on and on.count("dcDD.open(this)") == 2, on[:600])
