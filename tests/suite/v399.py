@@ -2534,3 +2534,55 @@ def test_heat_map_v3115():
           and not HF.ok("hmback", ["duecrew", "hmback", "3"]) and HF.ok("hmday", ["duecrew", "hmday", "2026-12-01"]))
     check("heat: this computer's, never the account's; off to start",
           not ({"heat_map", "heat_mode", "heat_crew", "deck_pill"} & set(__import__("due_crew.account", fromlist=["x"]).ACCOUNT_KEYS)) and not HF.on({}))
+
+
+def test_heat_map_reads_little_v3115():
+    """3.11.5, after a launch held the window: the heat map's days are kept and found again (they were written
+    and never read back, so every launch read the whole log), a draw reads two days and counts a month, a log
+    never read comes a month at a time, and a sync's older reviews are read as that month, not the log."""
+    from due_crew import heat_flow as HF, app
+    from due_crew.stats import StatsQueries
+    days = [TODAY - datetime.timedelta(days=i) for i in (0, 1, 3, 9, 40, 41, 95, 200, 400)]
+    col = make_user_col(days)
+    q = StatsQueries(col)
+    asked = []
+    real_all = col.db.all
+    col.db.all = lambda sql, *a: asked.append((sql, a)) or real_all(sql, *a)
+    tmp = tempfile.mkdtemp()
+    saved = (app._profile_files, dict(HF._kept))
+    whole = lambda: HF._read(col, q, 0, q._cutoff_s() * 1000)[0]  # noqa: E731
+    try:
+        app._profile_files = lambda: tmp
+        HF._kept.clear()
+        first, _s = HF._counts(q, col)
+        check("heat, a log never read: the first draw reads a month and what's newest, not the log",
+              sorted(first) == sorted(d.isoformat() for d in days[:4]) and HF._kept["back"] > 0
+              and all(a[1][1] > 0 for a in asked), str(sorted(first)))
+        n = 0
+        while HF._kept["back"] > 0 and n < 60:
+            HF._fill_step(q, col)
+            n += 1
+        got, _s = HF._counts(q, col)
+        check("heat: a month a step, it ends with every day in, the same as one whole read", 13 <= n <= 16 and got == whole() and len(got) == 9, str((n, sorted(got))))
+        HF._kept.clear()  # the next launch
+        del asked[:]
+        again, _s = HF._counts(q, col)
+        spans = [(a[1][2] - a[1][1]) / 86400000.0 for a in asked]
+        check("heat, the next launch: the days kept are found again, and only yesterday and today are read",
+              again == got and HF._kept["back"] == 0 and len(asked) == 1 and spans[0] <= 2.1, str(spans))
+        # a phone's reviews from five days back arrive with a sync
+        late = TODAY - datetime.timedelta(days=5)
+        __import__("fakes").add_review(col.db.conn, int(datetime.datetime.combine(late, datetime.time(12)).timestamp() * 1000) + 5, ease=3)
+        del asked[:]
+        after, _s = HF._counts(q, col)
+        spans = sorted((a[1][2] - a[1][1]) / 86400000.0 for a in asked)
+        check("heat, a sync's older reviews: that month is read again, never the log, and the day is there",
+              after.get(late.isoformat()) == 1 and max(spans) <= HF.WINDOW and len(spans) == 2 and after == whole(), str(spans))
+        f, _t = __import__("due_crew.store", fromlist=["x"]).read_json(os.path.join(tmp, HF.FILE), {})
+        check("heat: what's kept is days and counts and where it has read to, nothing of a card",
+              set(f) == {"counts", "secs", "through", "back", "win"} and f["back"] == 0)
+    finally:
+        app._profile_files = saved[0]
+        HF._kept.clear()
+        HF._kept.update(saved[1])
+        col.db.all = real_all
