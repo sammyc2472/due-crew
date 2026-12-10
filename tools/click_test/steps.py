@@ -33,6 +33,14 @@ BOARD_MAX_S = 4.0  # the Decks screen to the board with its crew, on the fake se
 # 0.1-0.2% from 20 s on (about 30% awake, about 10% from 15 to 20 s); a page that never rests stays near 30%.
 # Five leaves room for a slower machine, not for a loop.
 CPU_REST_MAX = 5.0
+# 3.11.5, beside plain Anki (tools/plain_anki.py: the same collection, no add-on, timed the same way; --plain its
+# file): how much longer than Anki's own each of these may take with Due Crew in, as (times, plus ms), so a slow
+# machine's slower Anki moves the line with it. The board is a page of its own drawn after Anki's list, so the
+# Decks screen has the most room (130 ms beside Anki's 70 when this was written; the list itself is there as soon);
+# an answer has next to none (5 ms beside 4).
+PLAIN_ROOM = {"decks_redraw_ms": (2.5, 20), "decks_redraw_all_ms": (3.0, 20), "deck_to_overview_ms": (1.6, 20),
+              "first_card_ms": (1.4, 40), "answer_ms": (2.0, 4)}
+PAGE_MAX_KB = 420  # what one draw of the Decks screen sends its page (the page and what's run in it after): 333 at 3.11.5
 REST_FROM_S = 20.0
 REST_STATE = ("JSON.stringify({hidden: document.hidden, focus: document.hasFocus(), "
               "rest: !!(window.dcRest && dcRest.resting())})")
@@ -119,7 +127,7 @@ class Run:
     def scenario(self):
         yield from self.part("boot", self.boot)
         for name, fn in (("plans", self.plans), ("due", self.due_items), ("windows", self.dc_windows),
-                         ("views", self.sweep_views), ("bars", self.top_bar), ("study", self.study), ("quiet", self.quiet),
+                         ("views", self.sweep_views), ("bars", self.top_bar), ("study", self.study), ("pace", self.pace), ("quiet", self.quiet),
                          ("backdrop", self.backdrop), ("exam", self.exam), ("detail", self.detail), ("heat", self.heat), ("energy", self.energy)):
             if not self.only or name in self.only:
                 yield from self.part(name, fn)
@@ -1057,7 +1065,10 @@ class Run:
         self.check(f"study: the first card shows within {FIRST_CARD_MAX_S:g} s of Study Now", first <= FIRST_CARD_MAX_S,
                    f"{first * 1000:.0f} ms")
         yield from self.snap("51-first-card")
-        answers = []
+        answers, shown, quick = [], [], []
+        from aqt import gui_hooks as _gh
+        stamp = lambda card: shown.append(time.perf_counter())  # noqa: E731
+        _gh.reviewer_did_show_question.append(stamp)  # after the add-on's own: its work at a new card is in the time
         for i in range(5):
             probe.step = f"study: card {i + 1}"
             cid = mw.reviewer.card.id if mw.reviewer.card else None
@@ -1078,15 +1089,20 @@ class Run:
             if i == 0:
                 yield from self.snap("52-answer")
                 yield from self.panes()
+            good = time.perf_counter()
             yield self.js("(function(){var b=document.querySelector('button[data-ease=\"3\"]');"
                           "if(b){b.click();return 1}return 0})()", mw.reviewer.bottom.web)
             yield self.r.until(lambda: mw.state != "review" or (mw.reviewer.card and mw.reviewer.card.id != cid
                                                                  and mw.reviewer.state == "question"),
                                10, "the next card")
             answers.append(round((time.perf_counter() - t) * 1000))
+            if shown and shown[-1] > good:  # Good to the next question as Anki says it, not as the robot's poll finds it
+                quick.append(round((shown[-1] - good) * 1000, 1))
             if mw.state != "review":
                 break
+        _gh.reviewer_did_show_question.remove(stamp)
         self.timings["answers_ms"] = answers
+        self.timings["answers_shown_ms"] = quick
         self.check("study: five cards answered (Show Answer, Good)", len(answers) == 5, answers)
         probe.step = "study: back to Decks"
         if mw.state == "review":  # 3.11.3: a pane open as the review ends goes with it
@@ -2294,6 +2310,66 @@ class Run:
             mw.moveToState("deckBrowser")
         yield self.r.do(undo)
         yield from self.wait_board()
+
+    # ---- pace ----
+    def _redraws(self, n=5):
+        """The Decks screen drawn again n times, each from the call to its list there and nothing waiting: the median."""
+        import statistics
+        mw, out = self.mw, []
+        for _ in range(n):
+            t = time.perf_counter()
+            yield self.r.do(lambda: mw.deckBrowser.refresh())
+            for _i in range(400):
+                ok = yield self.js("!!document.querySelector('a.deck')")
+                if ok and self.anki_idle():
+                    break
+                yield self.r.pause(5)
+            out.append(round((time.perf_counter() - t) * 1000))
+            yield self.r.pause(150)
+        return statistics.median(out)
+
+    def pace(self):
+        """3.11.5: the Decks screen drawn again, as it comes and with the heat map and deck progress on; with
+        --plain (tools/plain_anki.py's file), each time this run took held to plain Anki's by PLAIN_ROOM."""
+        import statistics
+        from due_crew import app
+        yield from self.to_base()
+        self.probe.step = "pace: the Decks screen again"
+        mw, sent = self.mw, [0]
+        std, ev = mw.web.stdHtml, mw.web.eval
+        mw.web.stdHtml = lambda body, *a, **k: (sent.__setitem__(0, sent[0] + len(body)), std(body, *a, **k))[1]
+        mw.web.eval = lambda js: (sent.__setitem__(0, sent[0] + len(js)), ev(js))[1]
+        try:
+            self.timings["decks_redraw_ms"] = yield from self._redraws()
+        finally:
+            del mw.web.stdHtml, mw.web.eval
+        kb = round(sent[0] / 5 / 1024)
+        self.timings["decks_page_kb"] = kb
+        self.check(f"pace: a draw of the Decks screen sends its page at most {PAGE_MAX_KB} KB", kb <= PAGE_MAX_KB, f"{kb} KB")
+        c = app.cfg()
+        c["heat_map"] = c["deck_detail"] = True
+        app.save_cfg(c)
+        yield self.r.do(lambda: self.mw.deckBrowser.refresh())
+        yield self.r.pause(1500)  # the first draw with them on reads what it keeps; the ones after are the everyday ones
+        self.probe.step = "pace: again, heat map and deck progress on"
+        self.timings["decks_redraw_all_ms"] = yield from self._redraws()
+        yield from self.to_base()
+        plain = getattr(self.args, "plain", None)
+        if not plain:
+            return
+        with open(plain) as f:
+            base = json.load(f)
+        mine = dict(self.timings)
+        if mine.get("answers_shown_ms"):
+            mine["answer_ms"] = statistics.median(mine["answers_shown_ms"])
+        base["answer_ms"] = statistics.median(base["answers_shown_ms"])
+        base["decks_redraw_all_ms"] = base["decks_redraw_ms"]
+        self.timings["plain"] = base
+        for k, (times, more) in PLAIN_ROOM.items():
+            if k in mine and k in base:
+                top = base[k] * times + more
+                self.check(f"pace: {k} at most {times:g} times plain Anki's and {more} ms", mine[k] <= top,
+                           f"{mine[k]:g} ms, plain Anki {base[k]:g} ms, the line {top:.0f} ms")
 
     # ---- energy ----
     def energy(self):

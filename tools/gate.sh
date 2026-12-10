@@ -34,7 +34,7 @@ if [ "$QUICK" = 0 ]; then
   PY="${ANKI_PY:-}"
   if [ -n "$PY" ] && "$PY" -c 'import aqt' 2>/dev/null; then
     run "dialogs (offscreen Qt)" "tail -1 $OUT/log" env QT_QPA_PLATFORM=offscreen "$PY" tools/dialogs.py "$OUT/dialogs"
-    run "click test (real Anki, alone)" "grep 'No failures' $OUT/click.log" bash -c "QT_QPA_PLATFORM=offscreen QTWEBENGINE_CHROMIUM_FLAGS=--no-sandbox '$PY' tools/click_test.py --out '$OUT/click' 2>&1 | tee '$OUT/click.log' | grep -q 'No failures'"
+    run "click test (real Anki, alone)" "grep 'No failures' $OUT/click.log" bash -c "QT_QPA_PLATFORM=offscreen QTWEBENGINE_CHROMIUM_FLAGS=--no-sandbox '$PY' tools/plain_anki.py --out '$OUT/plain.json' >/dev/null 2>&1; QT_QPA_PLATFORM=offscreen QTWEBENGINE_CHROMIUM_FLAGS=--no-sandbox '$PY' tools/click_test.py --out '$OUT/click' --plain '$OUT/plain.json' 2>&1 | tee '$OUT/click.log' | grep -q 'No failures'"
   else line "dialogs, click test" "skipped (set ANKI_PY to a Python with aqt)"; fi
 fi
 echo

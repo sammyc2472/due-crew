@@ -57,8 +57,9 @@ def parse():
     ap.add_argument("--quick", action="store_true", help="a few presses a view and 30 s at rest (a dry run)")
     ap.add_argument("--rest", type=float, default=None, help="seconds to measure CPU at rest (default 60)")
     ap.add_argument("--only", default="", help="comma-separated parts to run after boot "
-                                               "(plans,due,windows,views,bars,study,energy)")
+                                               "(plans,due,windows,views,bars,study,pace,energy)")
     ap.add_argument("--views", default="", help="comma-separated words: only the views whose names hold one")
+    ap.add_argument("--plain", help="plain Anki's times (tools/plain_anki.py's file): this run's are held to them")
     ap.add_argument("--limit", type=float, default=540, help="give up after this many seconds")
     return ap.parse_args()
 

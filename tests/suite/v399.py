@@ -2378,11 +2378,28 @@ def test_deck_detail_v3115():
               and "classList.toggle('dc-dd-on', true)" in content.stats)
         R._deck_detail(types.SimpleNamespace(tree=tree, stats=""))
         check("glue, on, nothing changed: not read again", len(asked) == 3)
-        stamp[0] = 2
-        R._deck_detail(types.SimpleNamespace(tree=tree, stats=""))
-        check("glue, on, the collection changed: read again", len(asked) == 6)
+        # the collection changed: the page never waits for the read (the numbers as last read, the read a turn after)
+        import aqt.qt as Q
+        timers, was_shot, was_tree, drew = [], Q.QTimer.singleShot, R._dd_tree, []
+        Q.QTimer.singleShot = staticmethod(lambda ms, fn: timers.append(fn))
+        R._dd_tree = lambda on, fresh: drew.append((on, fresh))
+        try:
+            stamp[0] = 2
+            content = types.SimpleNamespace(tree=tree, stats="")
+            R._deck_detail(content)
+            R._deck_detail(types.SimpleNamespace(tree=tree, stats=""))
+            check("glue, on, the collection changed: drawn from the last numbers, nothing read, one read waiting",
+                  len(asked) == 3 and "data-d=" in content.tree and len(timers) == 1)
+            timers.pop()()
+            check("glue, on, a turn later: read, and the same numbers draw nothing again", len(asked) == 6 and drew == []
+                  and R._DD.get("key", (0,))[0] == 2)
+            R._deck_detail(types.SimpleNamespace(tree=tree, stats=""))
+            check("glue, on, read for this collection: no more reads, none waiting", len(asked) == 6 and timers == [])
+        finally:
+            Q.QTimer.singleShot, R._dd_tree = was_shot, was_tree
         col.db.all = lambda q, *a: 1 / 0
         stamp[0] = 3
+        R._DD.clear()  # nothing kept (a session's first draw): the read is the draw's own
         content = types.SimpleNamespace(tree=tree, stats="")
         R._deck_detail(content)
         check("glue, on, and a read fails: Anki's list as it was", content.tree == tree)

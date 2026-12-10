@@ -114,8 +114,12 @@ def _deck_detail(content):
             # read again only when the collection changed (its own stamp, the newest answer, the decks' names)
             key = (col.db.scalar("SELECT mod FROM col"), col.db.scalar("SELECT max(id) FROM revlog"), start, hash(frozenset(names.items())))
             if _DD.get("key") != key:
-                _DD["detail"] = DD.roll_up(col.db.all(DD.CARDS), col.db.all(DD.MARKED), col.db.all(DD.TODAY, start), names)
-                _DD["key"] = key
+                if _DD.get("detail") is not None and _DD.get("names") == key[3] and not _state.get("tree_only"):
+                    # the page never waits for the read: the numbers as last read now, the read once it's up
+                    # (_dd_later), and the list again in place only if they changed
+                    _dd_later(key)
+                else:
+                    _dd_read(key, names)
             detail = _DD["detail"]
         words = {"detail": _t("Progress"), "today": _t("Today"), "deck": _t("Deck")}
         tree = DD.rewrite(content.tree, on, detail, words)
@@ -135,6 +139,61 @@ def _deck_detail(content):
                          + "document.documentElement.classList.toggle('dc-dd-on', %s);</script>" % ("true" if on else "false"))
     except Exception:
         oops()
+
+
+def _dd_read(key, names=None):
+    """The deck list's numbers, read (three queries, the whole collection: tens of ms on a big one) and kept
+    with what they were read for. True when they changed."""
+    from .. import deck_detail as DD
+    col = mw.col
+    if names is None:
+        names = {int(d.id): d.name for d in col.decks.all_names_and_ids()}
+    was = _DD.get("detail")
+    _DD["detail"] = DD.roll_up(col.db.all(DD.CARDS), col.db.all(DD.MARKED), col.db.all(DD.TODAY, key[2]), names)
+    _DD["key"], _DD["names"] = key, key[3]
+    return _DD["detail"] != was
+
+
+def _dd_later(key):
+    """A turn after the page is up: the numbers read for this collection as it is now, and the list drawn again
+    in place when they changed (as a fold draws it). One wait at a time; a profile closed meanwhile, nothing."""
+    if _DD.get("waiting") == key:
+        return
+    _DD["waiting"] = key
+    gen = app.generation
+
+    def go():
+        try:
+            if _DD.get("waiting") != key:
+                return
+            _DD.pop("waiting", None)
+            if gen != app.generation or mw.col is None or _DD.get("key") == key or not cfg().get("deck_detail"):
+                return
+            if _dd_read(key) and mw.state == "deckBrowser" and app.board_up():
+                _dd_tree(True, False)
+        except Exception:
+            oops()
+    from aqt.qt import QTimer
+    QTimer.singleShot(DD_LATER_MS, go)
+
+
+DD_LATER_MS = 60
+
+
+def _dd_tree(on, fresh):
+    """Anki's list alone, drawn again in place through the same hook a page's draw goes through."""
+    import json
+    from aqt import gui_hooks
+    from aqt.deckbrowser import DeckBrowserContent
+    db = mw.deckBrowser
+    content = DeckBrowserContent(tree=db._renderDeckTree(db._render_data.tree), stats="")
+    _state["tree_only"] = True
+    try:
+        gui_hooks.deck_browser_will_render_content(db, content)
+    finally:
+        _state["tree_only"] = False
+    app.board_eval("if(window.dcDD){dcDD.swap(%s,%s,%s);}" % (json.dumps(content.tree), "true" if on else "false",
+                                                             "true" if fresh else "false"))
 
 
 _STUDIED = __import__("re").compile(r'<div id="studiedToday">.*?</div>', __import__("re").S)

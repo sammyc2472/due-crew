@@ -108,14 +108,18 @@ def _counts(q, col):
     return counts, secs
 
 
-def _fill_step(q, col):
+SAVE_EVERY = 6  # a fill writes its file every so many steps and at the end, not at each
+
+
+def _fill_step(q, col, save=True):
     """One more month back into what's kept; True when the log's first day is in."""
     k = _ms_day(q, _kept["back"])
     lo = q._day_end_s(k + CHUNK) * 1000
     _put(_read(col, q, lo, _kept["back"]))
     first = col.db.scalar("SELECT min(id) FROM revlog") or 0
     _kept["back"] = 0 if lo <= int(first) else lo
-    _save()
+    if save or not _kept["back"]:
+        _save()
     return _kept["back"] == 0
 
 
@@ -132,8 +136,8 @@ def _fill_later():
                 _kept["filling"] = False
                 return
             from .stats import StatsQueries
-            done = _fill_step(StatsQueries(mw.col), mw.col)
             steps[0] += 1
+            done = _fill_step(StatsQueries(mw.col), mw.col, save=steps[0] % SAVE_EVERY == 0)
             if done or steps[0] % 6 == 0:
                 _again()
             if done:

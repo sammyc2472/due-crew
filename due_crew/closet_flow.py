@@ -552,7 +552,10 @@ def _save_history(path, h):
     store.write_json(path, dict(h, **{k: sorted(h[k]) for k in ("days", "morn", "eve")}))
 
 
-def _fill_step(col):
+SAVE_EVERY = 6  # a fill writes its file every so many steps and at the end, not at each (3.11.5)
+
+
+def _fill_step(col, save=True):
     """Two more months back into the history; True when the log's first day is in."""
     h = _RF["hist"]
     if not h or not h["lo"]:
@@ -562,7 +565,8 @@ def _fill_step(col):
     h = dict(h, lo=lo, reviews=h["reviews"] + more["reviews"], turn=h["turn"] or more["turn"],
              **{k: h[k] | more[k] for k in ("days", "morn", "eve")})
     _RF["hist"] = h
-    _save_history(_RF["key"], h)
+    if save or not lo:
+        _save_history(_RF["key"], h)
     return not lo
 
 
@@ -577,10 +581,12 @@ def _fill_later(path):
     from aqt import mw
     from aqt.qt import QTimer
     _RF["filling"] = True
+    steps = [0]
 
     def turn():
         try:
-            if mw.col is None or _RF["key"] != path or _fill_step(mw.col):
+            steps[0] += 1
+            if mw.col is None or _RF["key"] != path or _fill_step(mw.col, save=steps[0] % SAVE_EVERY == 0):
                 _RF["filling"] = False
                 return
             QTimer.singleShot(20, turn)
