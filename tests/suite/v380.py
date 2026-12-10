@@ -128,18 +128,17 @@ def test_plans_tab_v341():
                                         lines=[("behind", [("Path Book 1", True), (" was due Mon. 2 cards not seen yet.", False)])]))
     check("behind: round five's line says what's left today; plans, end to end: what's behind is its own line, "
           "with Behind… where Catch up… was; not a note as well",
-          '<div class="pst"><span><b>24</b> to go today</span></div>' in behind
-          and '<div class="pst pbh"><span class="late">Behind &middot; V&amp;B &lt;i&gt;, 2 left</span>' in behind
-          and behind.count("planbehind:p1") == 1 and "plancatch:p1" not in behind
+          "to go today" not in behind and 'class="pst pbh"' not in behind  # 3.11.5: both lines went; the week's days say them
+          and "plancatch:p1" not in behind
           and "was due Mon." not in behind and 'class="pn warn"' not in behind, behind)
     five = board._plan_card_html(dict(base, status={"togo": 0, "behind": 5}, behind=dict(late, left=5, more=1)))
     check("behind: nothing left today and nothing behind, no line; only behind, no 0 to go, and how many more",
           'class="pst"' not in board._plan_card_html(dict(base, status={"togo": 0, "behind": 0}))
-          and "to go today" not in five and "Behind &middot; V&amp;B &lt;i&gt; and 1 more, 5 left" in five, five)
+          and "to go today" not in five and "Behind &middot;" not in five, five)
     catching = board._plan_card_html(dict(base, status={"togo": 24, "behind": 2, "since": "Monday"}, behind=late,
                                           catch={"extra": 2, "until": "Mon"}))
     check("behind: a catch-up running says so in its note, and the line isn't called behind",
-          "<b>24</b> to go today</span>" in catching and "behind" not in catching.split('class="pst"')[1].split("</div>")[0]
+          "to go today" not in catching
           and "plancatch:p1" not in catching and "planbehind:p1" not in catching and "plancatchstop:p1" in catching)
     from due_crew import due as D
     lists = board.you_html({}, due=D.view("2026-10-07", [], [], {}), you={"tab": "plans", "plans": {"cards": [base]}})

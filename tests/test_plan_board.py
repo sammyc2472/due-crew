@@ -204,11 +204,14 @@ def test_card():
     jumps = re.findall(r"duecrew:planjump:p1:(\d{4}-\d{2}-\d{2})\|", path)
     check("card: each segment's click opens the day it opens in the week below (3.9.6, after the last check)",
           len(jumps) == path.count("<i ") and jumps == sorted(jumps) and jumps, jumps)
-    order = [h.index(x) for x in ('class="pk"', 'class="ppath', 'class="ppl"', '<b>84</b> to go today', 'class="pst pbh"', 'class="pwk"')]
-    check("card: the path above the day's line, then Behind, then the week (round five's, kept)", order == sorted(order), order)
-    check("card: behind is one line, with Behind… (not Catch up…); the waiting note goes",
-          '<span class="late">Behind &middot; 2 · Inflammation &lt;b&gt;, 31 left</span>' in h and h.count("duecrew:planbehind:p1|") == 1
-          and "plancatch" not in h and "new from earlier days waiting" not in h, h[:1500])
+    order = [h.index(x) for x in ('class="pk"', 'class="ppath', 'class="ppl"', 'class="pwh"', 'class="pwk"')]
+    check("card: the path, then the week (3.11.5: no line for today's count or for Behind over it: the week's days say both)",
+          order == sorted(order) and "to go today" not in h and 'class="pst pbh"' not in h, order)
+    check("card: Behind… is on the day it's about, in its details (not Catch up…); the waiting note goes; "
+          "how it runs is at the right of the week's line",
+          "duecrew:planbehind:p1|" in h and h.index("duecrew:planbehind:p1|") > h.index('class="pwk"')
+          and "plancatch" not in h and "new from earlier days waiting" not in h
+          and h.index('class="pwh"') < h.index('class="pmo"') < h.index('class="pwk"') and "planown:p1:ready" in h, h[:1500])
     check("card: no raw markup from the author's names",
           "Inflammation <b>" not in h and "Path Book <i>" not in h and "Inflammation &lt;b&gt;" in h)
     caught = board._plan_card_html(_card(catch={"extra": 11, "until": "Sun"}))
@@ -836,10 +839,11 @@ def test_own_pace_matches_v3910():
           'class="nx"' not in h and ">Next<" not in h and "Up next" not in h
           and ">Open</a>" not in h and "Open and study" not in h and "Ignore" not in h)
     check("3.11.5: its top line: back on its dates",
-          "duecrew:planown:p1:|" in h or "duecrew:planown:p1:&" in h or "duecrew:planown:p1:'" in h, h[:400])
+          "duecrew:planown:p1:|" in board._pace_ctl({"own": ow}, "p1") and "planown" not in h, h[:400])
     check("3.11.5: by date is the default, with the switch to by set; no switch for the next by itself (it assumed the plan's order)",
-          "duecrew:planby:p1:set" in h and "duecrew:planby:p1:date" in h and 'role="switch"' not in h and "when I finish" not in h
-          and "duecrew:planown:p1:next" in board._own_html(dict(ow, mode="next"), "p1"))
+          "duecrew:planby:p1:set" in board._pace_ctl({"own": ow}, "p1") and "duecrew:planby:p1:date" in board._pace_ctl({"own": ow}, "p1")
+          and 'role="switch"' not in h and "when I finish" not in h
+          and "duecrew:planown:p1:next" in board._pace_ctl({"own": dict(ow, mode="next")}, "p1"))
     sets = [{"uid": "l4", "name": "4 · Heme", "n": 20}, {"uid": "l5", "name": "5 · Renal <i>", "n": 9}]
     hs = board._own_html(dict(ow, by="set", counts=[4, 2, 18], sets=sets), "p1")
     check("3.11.5: by set lists every set not started, each with Unsuspend and Filtered deck, escaped; by date leaves that to the week",
@@ -849,7 +853,7 @@ def test_own_pace_matches_v3910():
     check("3.11.5: where I am, in sets", "4 done · 2 started · 18 to go" in hs and "to go" not in h)
     card = {"id": "p1", "title": "T", "sub": "", "rows": [], "own": dict(ow, by="set")}
     check("3.11.5: by set, the card has no week",
-          'class="pmo"' in board._plan_card_html(card) and 'class="pwh"' not in board._plan_card_html(card))
+          'class="pmo"' in board._plan_card_html(card) and 'class="pwk"' not in board._plan_card_html(card))
     check("own pace: no line about the plan's dates, my pace or the finish, even handed them",
           "plan's dates" not in h and "plan&#x27;s dates" not in h and "last two weeks" not in h and "At this pace" not in h)
     check("own pace: nothing open, no list", 'class="pln"' not in board._own_html(dict(ow, open=[]), "p1"))
@@ -899,13 +903,12 @@ def test_plans_say_their_phrases_in_another_language_v3100():
     finally:
         words._state.update(was)
     check("languages: the plan's card says its phrases in the language in use, the count where that language puts it",
-          "ZURÜCK &middot; noch 1,031: Inflammation plus 2" in html and "heute <b>12</b>" in html and "PLÄNE&hellip;" in html
-          and 'class="late">Behind' not in html, html)
+          "PLÄNE&hellip;" in html and "Your plans&hellip;" not in html, html)
     check("languages: a change note is one phrase, its names still bold in their places",
           note == "Dre hat Renal auf Sa, 17. Okt gelegt und Heme dazu." and sheet["ways"][0]["label"] == "2 Tage schieben", (note, sheet))
     check("languages: and English after, as before",
           (board._plan_card_html(card), said()) == en and en[1] == "Dre moved Renal to Sat 17 Oct and added Heme."
-          and "Behind &middot; Inflammation and 2 more, 1,031 left" in en[0], en)
+          and "Your plans&hellip;" in en[0], en)
 
 
 def main():

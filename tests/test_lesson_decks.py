@@ -636,7 +636,7 @@ def test_study_a_day_v396():
         i = week.index(days[d])
         return h.split(f'id="dc-pd-p1-{i}"')[1].split('<div class="pday"')[0] if f'id="dc-pd-p1-{i}"' in h else ""
     now = details(day(0))
-    check("the card's line as it was: no Study today, no due count", "<b>3</b> to go today</span>" in h
+    check("the card's line as it was: no Study today, no due count", "to go today" not in h  # 3.11.5: today's count is the week's own
           and "planstudytoday" not in h and "</b> due today" not in h, h[:600])
     check("today's details: one Study in their head, the board's key on it", now.count(">Study</a>") == 1
           and f"duecrew:planstudyday:p1:{day(0)}|" in now and now.index("planstudyday") < now.index('class="pu'), now)
@@ -717,13 +717,18 @@ def test_board():
     card = {"id": pid, "title": "Path Book", "status": {"togo": 84, "behind": 0}}
     a = board._plan_card_html(card)
     b = board._plan_card_html(dict(card, lesson_deck={"today": "l2", "held": 0}))
-    check("card, A: as before", "<b>84</b> to go today</span>" in a and "planstudydate" not in a, a)
+    check("card, A: as before", "to go today" not in a and "planstudydate" not in a, a)
     check("card, B: today's lesson is in your decks, and Study goes to its deck",
-          "<b>84</b> to go today, in your decks" in b and "planstudydate:p1:l2" in b, b)
+          "to go today" not in b  # 3.11.5: its line went; the Study is today's own, in the week
+          and "planstudydate:p1:l2" in board._day_study("p1", {"today": True, "units": []}, {"lesson_deck": {"today": "l2"}})
+          and "planstudydate" not in board._day_study("p1", {"today": False, "units": []}, {"lesson_deck": {"today": "l2"}}), b)
     late = board._plan_card_html(dict(card, status={"togo": 84, "behind": 31, "since": "Wed"}, lesson_deck={"today": "l2", "held": 0},
                                       behind={"left": 31, "name": "Inflammation", "more": 0}))
     check("card, B, behind too: today's Study on its line, then what's behind on its own with Behind… (plans, end to end)",
-          "planstudydate" in late and "planbehind:p1" in late and late.index("planstudydate") < late.index("planbehind"), late)
+          "Behind &middot;" not in late
+          and "planbehind:p1" in board._day_behind({"behind": {"left": 31}}, "p1", {"past": True, "new": 40, "seen": 9, "units": [{"state": "open"}]})
+          and board._day_behind({"behind": {"left": 31}}, "p1", {"past": True, "new": 40, "seen": 40, "units": [{"state": "open"}]}) == ""
+          and board._day_behind({"behind": {"left": 31}, "catch": {"extra": 2}}, "p1", {"past": True, "new": 40, "seen": 9, "units": [{"state": "open"}]}) == "", late)
     line = board._opened_line({"n": 78, "dates": [["p1", "l1", "Cell injury", 78]], "decks": True})
     check("the morning's line, B", "Cell injury</a> 78, in your decks</span>" in line, line)
     check("the morning's line, B, without its dates", "opened 78 new cards, in your decks.</span>"

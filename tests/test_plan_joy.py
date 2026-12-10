@@ -279,13 +279,13 @@ def test_board():
     hc = board._plan_card_html(caught)
     check("board: caught up: the line where Behind was, the set's name escaped, a 🎉 that pops (motion.js), the late set turning",
           '<b>Caught up</b> &middot; 2 · Inflammation &lt;i&gt;, all 101 seen' in hc and 'data-joy="tada"' in hc and "&#127881;" in hc
-          and 'data-joy="caught"' in hc and "planbehind" not in hc and hc.index("<b>66</b> to go today") < hc.index("Caught up"), hc[:2500])
+          and 'data-joy="caught"' in hc and "planbehind" not in hc and "to go today" not in hc, hc[:2500])
     still = board._plan_card_html(dict(caught, joy={"caught": dict(caught["joy"]["caught"], ago=None)}))
     check("board: …after its moment, the line and its 🎉 stay the day, still", "Caught up" in still and "&#127881;" in still
           and "data-joy" not in still)
     one = board._plan_card_html(_card("2026-11-02", {"e0": [84, 0, 84]}, joy={"day1": {"ago": 0.5, "pip": pip}}))
-    check("board: day one: Day one · 84 to go today, Pip just after the words for its let's-go",
-          '<span><b class="jd1">Day one</b> &middot; <b>84</b> to go today</span><span class="jgo" data-joy="go" style="--ago:0.50s">' in one
+    check("board: day one: Day one (3.11.5: today's count is the week's), Pip just after the words for its let's-go",
+          '<span><b class="jd1">Day one</b></span><span class="jgo" data-joy="go" style="--ago:0.50s">' in one
           and f'<span class="jgp" aria-hidden="true">{pip}</span>' in one, one[:2500])
     one_later = board._plan_card_html(_card("2026-11-02", {"e0": [84, 0, 84]}, joy={"day1": {"ago": None}}))
     check("board: …all day the words, Pip once", "Day one" in one_later and "jgo" not in one_later)

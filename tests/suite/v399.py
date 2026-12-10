@@ -2362,8 +2362,11 @@ def test_deck_detail_v3115():
           and "dc-look-new" not in BD.button_html() and BD.LOOK_NEW >= 1)
     check("look: Deck counts' switch is taken, and nothing else by its name", BF.look_ok(["duecrew", "look", "counts", "0"])
           and not BF.look_ok(["duecrew", "look", "counts", "x"]))
-    dated = board._plan_now({"session": {}}, "p1")
-    check("plans: on its dates, the card has the line to my pace", 'class="pmo"' in dated and "planown:p1:ready" in dated)
+    dated = board._pace_ctl({}, "p1")
+    mine = board._pace_ctl({"own": {"mode": "next", "by": "set"}}, "p1")
+    check("plans: how it runs, one control: on its dates the way to my pace; at my pace By date | By set left of it",
+          'class="pmo"' in dated and "planown:p1:ready" in dated and "planby" not in dated
+          and mine.index("planby:p1:date") < mine.index("planown:p1:|") < mine.index("planown:p1:next"))
     # the pill, sent as the page sends it
     from due_crew.glue import commands as C
     saved = (C.save_cfg, C._rerender, dc.cfg)

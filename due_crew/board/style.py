@@ -505,7 +505,10 @@ def _css(cfg):
     #due-crew .dc-pc .pq a, #due-crew .dc-pc .pnl a {{ color: var(--dc-accent); font-weight: 700; text-decoration: none; }}
     #due-crew .dc-pc .pq a.nx3 {{ font-weight: 600; }}  /* 3.8.1: Then's dates, each opens now */
     /* 3.11.5: at my own pace, how it runs: on its dates or my pace, by date or by set, the next by itself */
-    #due-crew .dc-pc .pmo {{ display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; margin: 8px 0 2px; font-size: 11.5px; }}
+    #due-crew .dc-pc .pmo {{ display: flex; flex-wrap: wrap; gap: 6px 8px; align-items: center; justify-content: flex-end; margin-left: auto; font-size: 11.5px; }}
+    #due-crew .dc-pc .pwh .pmo a {{ font-size: 11.5px; line-height: inherit; }}
+    #due-crew .dc-pc .pwh .pbl {{ margin-left: auto; }} #due-crew .dc-pc .pwh .pbl a {{ color: #b26a00; }}
+    #due-crew .dc-pc .pwh .pbl + .pmo {{ margin-left: 0; }}
     #due-crew .dc-pc .pmo .sg {{ display: inline-flex; border: 1px solid var(--dc-line); border-radius: 7px; overflow: hidden; }}
     #due-crew .dc-pc .pmo .sg a {{ padding: 3px 9px; color: var(--dc-muted); font-weight: 600; text-decoration: none; white-space: nowrap; }}
     #due-crew .dc-pc .pmo .sg a.on {{ background: var(--dc-you-bg); color: var(--dc-accent); font-weight: 700; }}
