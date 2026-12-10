@@ -1875,6 +1875,10 @@ class Run:
         yield self.r.do(lambda: mw.moveToState("review"))
         yield self.r.until(lambda: mw.state == "review" and mw.reviewer.card is not None and self.anki_idle(), 15, "a card")
         yield self.r.pause(700)
+        plain = yield self.js("document.documentElement.classList.contains('dc-bg-plain')")
+        self.check("backdrop: nothing picked, a card's words are on the picture (3.11.5)", plain is True, str(plain))
+        yield self.r.do(lambda: put(card="sheet"))
+        yield self.r.pause(500)
         sheet = yield self.js("(function(){var q=document.getElementById('qa'),c=getComputedStyle(q);return [document.documentElement.classList.contains('dc-bg-sheet'),"
                               "c.backgroundColor,q.getBoundingClientRect().width];})()")
         self.check("backdrop: a card is on a sheet in its own colour",

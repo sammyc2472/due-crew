@@ -235,7 +235,7 @@ def chosen(cfg, hour=12):
     if what == "day":
         what = scene_now(hour)
     card = cfg.get("backdrop_card")
-    return what, (card if card in CARD else "sheet"), dim(cfg)
+    return what, (card if card in CARD else "plain"), dim(cfg)  # 3.11.5: words on the picture unless a sheet was picked
 
 
 def _photo_ok_name(name):
@@ -593,11 +593,15 @@ def _chip_css(accent, night, side):
             "box-shadow:0 1px 2px rgba(0,0,0,.10),0 2px 8px rgba(0,0,0,.08);cursor:pointer;min-width:0;" % (side, edge, ground, accent, accent))
 
 
-def button_html(accent="#2e7d32", night=False):
+LOOK_NEW = 1  # raised when Look gains a switch: a dot on its button until it's next opened (cfg look_seen)
+
+
+def button_html(accent="#2e7d32", night=False, fresh=False):
     swatch = ("<span aria-hidden='true' style='width:14px;height:14px;border-radius:4px;flex:none;"
               "background:linear-gradient(160deg,%s 0 46%%,rgba(255,255,255,.75) 46%% 54%%,%s 54%%);opacity:.9;'></span>" % (accent, accent))
-    return ('<button id="dc-look" class="dc-chip" title="%s" onclick="pycmd(\'duecrew:lookopen\');return false;" style="%spadding:0 13px 0 9px;">%s%s</button>'
-            % (t("Background and more"), _chip_css(accent, night, "left"), swatch, t("Look")))
+    return ('<button id="dc-look" class="dc-chip" title="%s" onclick="pycmd(\'duecrew:lookopen\');return false;" style="%spadding:0 13px 0 9px;">%s%s%s</button>'
+            % (t("Background and more"), _chip_css(accent, night, "left"), swatch, t("Look"),
+               "<span id='dc-look-new' aria-label='%s' style='width:7px;height:7px;border-radius:50%%;background:%s;flex:none;'></span>" % (t("New"), accent) if fresh else ""))
 
 
 def song_html(record, n, fresh, accent="#2e7d32", night=False):
@@ -638,6 +642,19 @@ LOOK_JS = r"""
     '#dc-look-pop h2{font-size:15px;font-weight:700;margin:0;}' +
     '#dc-look-pop h3{font-size:11px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:' + mute + ';margin:14px 0 6px;}' +
     '#dc-look-pop h3:first-child{margin-top:0;}' +
+    // 3.11.5: its three parts fold, each saying what's on in a few words while shut
+    '#dc-look-pop .lk-h{-webkit-appearance:none;appearance:none;display:flex;align-items:baseline;gap:8px;width:100%;margin:0;padding:10px 0 7px;border:0;border-top:1px solid ' + line + ';border-radius:0;' +
+      'box-shadow:none;background:none;color:' + ink + ';font:inherit;cursor:pointer;text-align:left;min-width:0;}' +
+    '#dc-look-pop .lk-h:first-child{border-top:0;padding-top:0;}' +
+    '#dc-look-pop .lk-ht{font-size:11px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:' + mute + ';white-space:nowrap;}' +
+    '#dc-look-pop .lk-hs{flex:1;min-width:0;font-size:11.5px;color:' + mute + ';text-align:right;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}' +
+    '#dc-look-pop .lk-h[aria-expanded="true"] .lk-hs{visibility:hidden;}' +
+    '#dc-look-pop .lk-hc{color:' + mute + ';font-size:13px;line-height:1;transition:transform .15s;}' +
+    '#dc-look-pop .lk-h[aria-expanded="true"] .lk-hc{transform:rotate(90deg);}' +
+    '#dc-look-pop .lk-b{padding-bottom:10px;}' +
+    '#dc-look-pop .lk-b[hidden]{display:none;}' +
+    '#dc-look-pop .lk-b > .lk-box:first-child{margin-top:0;}' +
+    '@media (prefers-reduced-motion:reduce){#dc-look-pop .lk-hc{transition:none;}}' +
     '#dc-look-pop .lk-grid{display:grid;grid-template-columns:repeat(6,1fr);gap:8px;}' +
     '#dc-look-pop .lk-t{display:block;width:100%;padding:0;border:0;background:none;color:' + mute + ';font:inherit;font-size:11.5px;font-weight:600;cursor:pointer;text-align:center;position:relative;}' +
     '#dc-look-pop .lk-t.on{color:' + ink + ';}' +
@@ -709,8 +726,19 @@ LOOK_JS = r"""
   }
   function mk(tag, cls, text) { var e = document.createElement(tag); if (cls) { e.className = cls; } if (text != null) { e.textContent = text; } return e; }
   var box = mk('div', 'lk'), grid = mk('div', 'lk-grid'), tiles = [], wayp = [], cur = null;
-  function boxed() { cur = mk('div', 'lk-box'); box.appendChild(cur); }
-  box.appendChild(mk('h3', '', V.bg.title));
+  var into = box;
+  function boxed() { cur = mk('div', 'lk-box'); into.appendChild(cur); }
+  window.dcLookOpen = window.dcLookOpen || { bg: true };  // kept while the page is, so a pick that draws it again leaves it as it was
+  function sect(key, title, sum) {
+    var h = mk('button', 'lk-h'), b = mk('div', 'lk-b');
+    h.type = 'button';
+    h.appendChild(mk('span', 'lk-ht', title)); h.appendChild(mk('span', 'lk-hs', sum || '')); h.appendChild(mk('span', 'lk-hc', '\u203a'));
+    function set(o) { h.setAttribute('aria-expanded', o ? 'true' : 'false'); b.hidden = !o; window.dcLookOpen[key] = o; }
+    h.onclick = function () { set(b.hidden); };
+    set(!!window.dcLookOpen[key]);
+    box.appendChild(h); box.appendChild(b); into = b;
+  }
+  sect('bg', V.bg.title, V.bg.sum);
   function now_css() {
     if (V.at === 'photo') { return (V.photos.filter(function (p) { return p.name === V.photo_at; })[0] || {}).css; }
     if (V.at === 'day') { return V.day_css; }
@@ -753,7 +781,7 @@ LOOK_JS = r"""
     add.onclick = function () { send('photo', '1'); };
     grid.appendChild(add);
   }
-  box.appendChild(grid);
+  into.appendChild(grid);
   function row(S) {
     var r = mk('div', 'lk-row'), lab = mk('span', 'lk-lab', S.title);
     if (S.sub) { lab.appendChild(mk('small', '', S.sub)); }
@@ -786,7 +814,7 @@ LOOK_JS = r"""
   dim.onchange = function () { send('dim', dim.value); };
   row(V.dim).appendChild(dim);
   // the review screen: the two ways a card sits on it, each as a small picture of itself on the scene picked
-  box.appendChild(mk('h3', '', V.card.title));
+  sect('card', V.card.title, V.card.sum);
   var ways = mk('div', 'lk-ways');
   ways.setAttribute('role', 'group'); ways.setAttribute('aria-label', V.card.title);
   V.card.items.forEach(function (it) {
@@ -800,7 +828,7 @@ LOOK_JS = r"""
     };
     wayp.push(p); ways.appendChild(b);
   });
-  box.appendChild(ways);
+  into.appendChild(ways);
   boxed();
   var vr = row(V.vary), vg = mk('span', 'lk-pills');
   vg.setAttribute('role', 'group'); vg.setAttribute('aria-label', V.vary.title);
@@ -815,9 +843,10 @@ LOOK_JS = r"""
   seg(V.font, 'font');
   flip(V.quiet, 'quiet');
   if (V.quiet.on) { seg(V.answers, 'answers'); }
-  box.appendChild(mk('h3', '', V.board.title));
+  sect('board', V.board.title, V.board.sum);
   boxed();
   seg(V.theme, 'theme');
+  flip(V.counts, 'counts');
   flip(V.detail, 'detail');
   flip(V.heat, 'heat');
   if (V.heat.on) { seg(V.heatby, 'heatby'); }
@@ -838,7 +867,7 @@ LOOK_JS = r"""
   back.appendChild(box);
   pop.show(box);
   var first = tiles.filter(function (x) { return x.is(); })[0];
-  (first ? first.b : done).focus();
+  (first && window.dcLookOpen.bg ? first.b : box.querySelector('.lk-h') || done).focus();
 })(__VIEW__);
 """
 
@@ -850,8 +879,15 @@ def look_view(cfg, night, urls=None, hour=12, accents=(), theme="auto"):
     what, card, veil = chosen(cfg, hour)
     nm = names()
     answers = cfg.get("quiet_answers")
+    at = picked(cfg)
+    ways = {"sheet": t("Card on a sheet"), "plain": t("Words on the picture")}
+    themes = {"auto": t("System"), "light": t("Light"), "dark": t("Dark")}
+    on_decks = [w for w, on in ((t("Heat map"), cfg.get("heat_map")), (t("Deck progress"), cfg.get("deck_pill", True) is not False)) if on]
+    sums = {"bg": {"": t("None"), "day": t("Follow the day"), "photo": t("Photo")}.get(at) or nm.get(at, ""),
+            "card": " · ".join([ways[card]] + ([t("Quiet review")] if cfg.get("quiet") else [])),
+            "board": " · ".join([themes.get(theme, themes["auto"])] + on_decks)}
     return {"title": t("Look"), "done": t("Done"), "night": bool(night), "at": picked(cfg), "photo_at": photo_name(cfg),
-            "bg": {"title": t("Background"), "none": t("None"), "day": t("Follow the day"), "photo": t("Photo"), "add": t("Add a photo…"), "moves": t("Moves"),
+            "bg": {"title": t("Background"), "sum": sums["bg"], "none": t("None"), "day": t("Follow the day"), "photo": t("Photo"), "add": t("Add a photo…"), "moves": t("Moves"),
                    "drop": t("Remove this photo"), "note": t("Photos stay on this computer.")},
             "tiles": [{"id": k, "name": nm[k], "css": ground(k, night), "moving": SCENES[k][0]} for k in PICKS],
             "day_css": ground(scene_now(hour), night),
@@ -859,7 +895,7 @@ def look_view(cfg, night, urls=None, hour=12, accents=(), theme="auto"):
             "photos": [{"name": n, "css": ground("photo", night, urls[n])} for n in photos(cfg) if n in urls],
             "can_add": len(photos(cfg)) < PHOTOS_MAX,
             "dim": {"title": t("Dim the picture"), "at": veil, "max": DIM_MAX},
-            "card": {"title": t("On the review screen"), "items": [["sheet", t("Card on a sheet")], ["plain", t("Words on the picture")]], "at": card},
+            "card": {"title": t("On the review screen"), "sum": sums["card"], "items": [["sheet", t("Card on a sheet")], ["plain", t("Words on the picture")]], "at": card},
             "vary": {"title": t("A new look each session"), "sub": t("So you learn the card, not where its words sit. Kept from the first card to the last."),
                      "items": [[k, {"width": t("Width"), "place": t("Placement"), "align": t("Alignment"), "size": t("Text size")}[k], k in vary(cfg)] for k in VARY]},
             "text": {"title": t("Card text"), "items": [["small", t("Small")], ["normal", t("Normal")], ["large", t("Large")], ["larger", t("Larger")]],
@@ -869,7 +905,9 @@ def look_view(cfg, night, urls=None, hour=12, accents=(), theme="auto"):
             "quiet": {"title": t("Quiet review"), "on": bool(cfg.get("quiet"))},
             "answers": {"title": t("Answers"), "items": [["colour", t("Colour")], ["plain", t("Plain")], ["hidden", t("Hidden")]],
                         "at": answers if answers in quiet.ANSWERS else "colour"},
-            "board": {"title": t("Anki and the board")},
+            "board": {"title": t("Anki and the board"), "sum": sums["board"]},
+            "counts": {"title": t("Deck counts leave out buried siblings"), "sub": t("Anki counts every card of a note, then buries the siblings as you study. On, the list shows what you'll do."),
+                       "on": cfg.get("deck_counts", True) is not False},
             "detail": {"title": t("Deck progress"), "sub": t("An icon on the deck list: bars beside each deck"), "on": cfg.get("deck_pill", True) is not False},
             "heatby": {"title": t("Shaded by"), "items": [["count", t("Reviews")], ["time", t("Time")]],
                        "at": "time" if cfg.get("heat_by") == "time" else "count"},

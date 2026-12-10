@@ -757,7 +757,7 @@ def test_plan_words_v381():
     src = {n: srcs.due_src(n) for n in ("plan_flow.py", "ui/follow_dialog.py", "ui/days_dialog.py")}
     check("words: the next opens once I've seen most of the last, at Follow and in the plan's menu",
           "Open the next one by itself once I've seen most of the last" in src["ui/follow_dialog.py"]
-          and "When I'm ready, the next once I've seen most of the last" in src["plan_flow.py"]
+          and "My pace, the next by itself" in src["plan_flow.py"]  # 3.11.5: the menu in the card's words
           and "seen the last\"" not in src["ui/follow_dialog.py"] + src["plan_flow.py"])
     check("words: Welcome back's choice is Push my dates back",
           '"Push my dates back {n} day"' in src["ui/days_dialog.py"] and "Pick up where" not in src["ui/days_dialog.py"])

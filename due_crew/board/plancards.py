@@ -539,7 +539,13 @@ def _plan_now(card, pid):
     if card.get("paused"):
         return (f'<div class="pn"><span>{_t("No new cards while it&rsquo;s paused.")}</span>'
                 f'<span class="acts"><a href="#" onclick="{_pycmd("planresume:" + pid)}">{_t("Resume now")}</a></span></div>')
-    out = _own_html(card.get("own"), pid) if card.get("own") else ""
+    if card.get("own"):
+        out = _own_html(card.get("own"), pid)
+    else:  # 3.11.5: the same line on a plan on its dates, so the way to my pace (and back) is on the card
+        out = ('<div class="pmo"><span class="sg">'
+               f'<a href="#" class="on" onclick="{_pycmd(f"planown:{pid}:")}">{_t("On its dates")}</a>'
+               f'<a href="#" title="{_t("Nothing unsuspends by itself: start each set when you are ready")}" '
+               f'onclick="{_pycmd(f"planown:{pid}:ready")}">{_t("My pace")}</a></span></div>')
     out += _quiz_line(card, pid)
     kind = (card.get("session") or {}).get("kind")
     if kind in ("rest", "catchup", "taper"):

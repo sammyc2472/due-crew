@@ -1093,8 +1093,10 @@ def test_deck_counts_without_buried_siblings_v3912():
           and '<span class="zero-count" title="Anki counts 2. 2 are siblings' in DC.rewrite(row(2, 0, 0, 2), {2: (0, 0)}))
     check("the list: a page that isn't shaped as expected is left alone", DC.rewrite("<table>no rows</table>", got) == "<table>no rows</table>"
           and DC.rewrite(None, got) is None)
-    check("the switch: Settings › Study, on unless turned off, this computer's", SM.change(["set", "deck_counts", "1"], {}) == {"deck_counts": True}
-          and SM.BOARD_DEFAULTS["deck_counts"] is True and "Deck counts leave out buried siblings" in board._settings_study({})
+    check("the switch: Look's (3.11.5; Settings › Study's till then), on unless turned off, this computer's",
+          SM.BOARD_DEFAULTS["deck_counts"] is True and "Deck counts leave out buried siblings" not in board._settings_study({})
+          and __import__("due_crew.backdrop", fromlist=["x"]).look_view({}, False)["counts"]["on"] is True
+          and __import__("due_crew.backdrop", fromlist=["x"]).look_view({"deck_counts": False}, False)["counts"]["on"] is False
           and "deck_counts" not in __import__("due_crew.account", fromlist=["x"]).ACCOUNT_KEYS)
     # the glue: nothing read with the switch off; on, one query and the page's rows rewritten
     asked = []
@@ -2189,7 +2191,7 @@ def test_backdrop_v3114():
     played; a varied width is never the last one, never past the widest; the Look window's clicks are checked
     before they're taken."""
     from due_crew import backdrop, backdrop_flow
-    assert backdrop.chosen({}) == ("", "sheet", 0)
+    assert backdrop.chosen({}) == ("", "plain", 0)
     assert backdrop.view({}, False, "card") is None
     assert backdrop.picked({"backdrop": "nowhere"}) == "" and backdrop.picked({"backdrop": "photo"}) == ""
     assert set(backdrop.ORDER) == set(backdrop.SCENES) and set(backdrop.PICKS) == set(backdrop.names()) and len(backdrop.ORDER) == 7
@@ -2407,6 +2409,19 @@ def test_deck_detail_v3115():
         R.cfg, R.mw.col = saved[0], saved[1]
         R._DD.clear()
         R._DD.update(saved[2])
+    # 3.11.5, the easier things: Look's three parts fold and say what's on, its button's dot till it's opened,
+    # Deck counts' switch there, and a plan on its dates has the way to my pace on its card
+    from due_crew import backdrop as BD, backdrop_flow as BF
+    lv = BD.look_view({"heat_map": True, "quiet": True}, False)
+    check("look: each part says what's on while shut; words on the picture unless a sheet was picked",
+          lv["card"]["sum"] == "Words on the picture · Quiet review" and "Heat map" in lv["board"]["sum"] and lv["bg"]["sum"] == "None"
+          and BD.look_view({"backdrop_card": "sheet"}, False)["card"]["at"] == "sheet" and "sect('board'" in BD.LOOK_JS and "dcLookOpen" in BD.LOOK_JS)
+    check("look: a dot on its button while there's something new, none after", "dc-look-new" in BD.button_html(fresh=True)
+          and "dc-look-new" not in BD.button_html() and BD.LOOK_NEW >= 1)
+    check("look: Deck counts' switch is taken, and nothing else by its name", BF.look_ok(["duecrew", "look", "counts", "0"])
+          and not BF.look_ok(["duecrew", "look", "counts", "x"]))
+    dated = board._plan_now({"session": {}}, "p1")
+    check("plans: on its dates, the card has the line to my pace", 'class="pmo"' in dated and "planown:p1:ready" in dated)
     # the pill, sent as the page sends it
     from due_crew.glue import commands as C
     saved = (C.save_cfg, C._rerender, dc.cfg)

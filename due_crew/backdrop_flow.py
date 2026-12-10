@@ -175,7 +175,7 @@ def on_set_content(web_content, context):
     try:
         name = type(context).__name__
         if name in ("DeckBrowserBottomBar", "OverviewBottomBar"):
-            web_content.body += backdrop.button_html(_ink(), _night())
+            web_content.body += backdrop.button_html(_ink(), _night(), int(app.cfg().get("look_seen") or 0) < backdrop.LOOK_NEW)
             web_content.body += "<script>%s</script>" % backdrop.LINE_JS
         kind = _kind(context)
         if kind == "card":
@@ -321,6 +321,12 @@ def open_look(tries=8):
         return
     from . import board
     cfg = app.cfg()
+    if int(cfg.get("look_seen") or 0) < backdrop.LOOK_NEW:  # opened: its button's dot has done its work
+        cfg["look_seen"] = backdrop.LOOK_NEW
+        app.save_cfg(cfg)
+        for bar in (getattr(mw, "bottomWeb", None),):
+            if bar is not None:
+                bar.eval("(function(){var e=document.getElementById('dc-look-new');if(e){e.remove();}})();")
     shade = "light"  # as Settings shows them
     names = {"green": t("Green"), "blue": t("Blue"), "purple": t("Purple"), "teal": t("Teal"), "amber": t("Amber"), "rose": t("Rose")}
     accents = [(k, board.ACCENTS[k][shade][0], names.get(k, k)) for k in board.ACCENTS]
@@ -335,7 +341,7 @@ def look_ok(parts):
     what, val = parts[2], parts[3] if len(parts) > 3 else ""
     from . import board
     return ((what == "bg" and (val in ("none", "day") or val in backdrop.PICKS)) or (what == "card" and val in backdrop.CARD)
-            or (what in ("photo", "quiet", "heat", "detail") and val in ("0", "1")) or (what == "heatby" and val in ("count", "time")) or (what == "varyk" and val in backdrop.VARY) or (what == "dim" and val.isdigit() and int(val) <= backdrop.DIM_MAX)
+            or (what in ("photo", "quiet", "heat", "detail", "counts") and val in ("0", "1")) or (what == "heatby" and val in ("count", "time")) or (what == "varyk" and val in backdrop.VARY) or (what == "dim" and val.isdigit() and int(val) <= backdrop.DIM_MAX)
             or (what in ("use", "drop") and backdrop._photo_ok_name(val)) or (what == "text" and val in backdrop.TEXT)
             or (what == "font" and val in backdrop.FONTS) or (what in _SETTINGS and val in _SETTINGS[what]) or (what == "accent" and val in board.ACCENTS))
 
@@ -396,6 +402,13 @@ def on_look(parts):
     if what == "detail":  # 3.11.5: whether the deck list offers Detail at all
         c = app.cfg()
         c["deck_pill"] = val == "1"
+        app.save_cfg(c)
+        if mw.state == "deckBrowser":
+            mw.deckBrowser.refresh()
+        return
+    if what == "counts":  # 3.11.5: here from Settings › Study, with the Decks screen's other two
+        c = app.cfg()
+        c["deck_counts"] = val == "1"
         app.save_cfg(c)
         if mw.state == "deckBrowser":
             mw.deckBrowser.refresh()
