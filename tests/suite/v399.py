@@ -2518,7 +2518,26 @@ def test_heat_map_v3115():
     n = len(store.log)
     cl.fetch_board(labels, with_decks=True, heat=True)
     check("heat: the day's first, asked: a mutual friend's days as shades (never a count), in the same one request",
-          cl.session.get("crew_heat") == {"dre": {"2026-09-01": 3, "2026-08-30": 1}} and len(store.log) == n + 1, str(cl.session.get("crew_heat")))
+          cl.session.get("crew_heat") == {"dre": {"2026-09-01": 3, "2026-08-30": 1}} and len(store.log) == n + 1
+          and store.last_query.get("heat") == "1" and cl.session.get("crew_heat_day") == "2026-09-01", str(cl.session.get("crew_heat")))
+    # the next days: what's kept is added to, only the days since asked for
+    store.heat["dre"] = {"counts": {"2026-09-03": 200, "2026-09-01": 60, "2026-08-31": 0, "2026-08-30": 0, "2026-03-01": 5}}
+    store.befriend("ana", "sam") if "ana" in store.users else (store.add_user("ana", "Ana"), store.befriend("ana", "sam"))
+    store.befriend("sam", "ana")
+    store.heat["ana"] = {"counts": {"2026-09-03": 12, "2026-07-01": 12}}
+    cl.fetch_board(["2026-09-03"], with_decks=True, heat=True)
+    check("heat, a later day: asked from three days before the last pull; a friend's new days join what's kept, a day of theirs that "
+          "moved within those days is as it is now, and what's older than is kept goes",
+          store.last_query.get("heat") == "2026-08-29" and cl.session["crew_heat"]["dre"] == {"2026-09-03": 4, "2026-09-01": 3}, str(cl.session["crew_heat"]))
+    check("heat: someone new to me comes with their last days, and the whole of theirs is asked for next time",
+          cl.session["crew_heat"]["ana"] == {"2026-09-03": 2} and cl.session["crew_heat_whole"] is True)
+    cl.fetch_board(["2026-09-04"], with_decks=True, heat=True)
+    check("heat: the whole again, once: theirs too now; then the days since again",
+          store.last_query.get("heat") == "1" and cl.session["crew_heat"]["ana"] == {"2026-09-03": 2, "2026-07-01": 2}
+          and "2026-03-01" not in cl.session["crew_heat"]["dre"] and cl.session["crew_heat_whole"] is False)
+    del store.heat["dre"]
+    cl.fetch_board(["2026-09-05"], with_decks=True, heat=True)
+    check("heat: someone who stopped sharing is gone from what's kept", store.last_query.get("heat") == "2026-09-01" and set(cl.session["crew_heat"]) == {"ana"})
     # the clicks, sent as the page sends them
     got = []
     saved = (HF.on_message,)
@@ -2586,3 +2605,48 @@ def test_heat_map_reads_little_v3115():
         HF._kept.clear()
         HF._kept.update(saved[1])
         col.db.all = real_all
+
+
+def test_closet_history_in_steps_v3115():
+    """3.11.5: a closet history never read doesn't read the whole log at a launch: the newest two months, then
+    two more a step; a launch after counts two months and reads the last week; a file from before is whole."""
+    from due_crew import closet_flow as cf
+    days = [TODAY - datetime.timedelta(days=i) for i in (0, 2, 10, 50, 130, 400, 700)]
+    col = make_user_col(days)
+    tmp = tempfile.mkdtemp()
+    saved = (cf._profile_files, cf._span)
+    reads, real = [], cf._span
+    try:
+        cf._profile_files = lambda: tmp
+        cf._span = lambda c, cut, lo, hi: reads.append((hi - lo) / 86400000.0) or real(c, cut, lo, hi)
+        cf._RF.update(key=None, hist=None, filling=False)
+        first = cf.revlog_facts(col)
+        check("closet, a history never read: the first read is two months and the last week, not the log",
+              max(reads) <= 60.01 and first["days"] == 4 and cf._RF["hist"]["lo"] > 0, str((reads, first["days"])))
+        n = 0
+        while not cf._fill_step(col):
+            n += 1
+        check("closet: two months a step till the log's first day; every step the same size or the last",
+              n >= 8 and cf._RF["hist"]["lo"] == 0 and cf.revlog_facts(col)["days"] == 7
+              and sum(1 for r in reads if r > 60.01) == 1, str((n, reads[-3:])))  # the last step is from the log's start
+        cf._RF.update(key=None, hist=None)
+        del reads[:]
+        asked = []
+        real_scalar = col.db.scalar
+        col.db.scalar = lambda sql, *a: asked.append(sql) or real_scalar(sql, *a)
+        again = cf.revlog_facts(col)
+        col.db.scalar = real_scalar
+        check("closet, the next launch: from the file; only the last week is read, and no count is of the whole log",
+              again["days"] == 7 and len(reads) == 1 and reads[0] <= 7.01
+              and not any("COUNT(*) FROM revlog" in q and "id >=" not in q for q in asked), str((reads, asked)))
+        f = json.load(open(os.path.join(tmp, cf.HISTORY)))
+        f.pop("lo"), f.pop("wn")
+        f["n"] = 123
+        json.dump(f, open(os.path.join(tmp, cf.HISTORY), "w"))
+        cf._RF.update(key=None, hist=None)
+        del reads[:]
+        check("closet: a file from before 3.11.5 is whole as it is (nothing read again)", cf.revlog_facts(col)["days"] == 7 and reads == [7.0], str(reads))
+    finally:
+        cf._profile_files, cf._span = saved
+        cf._RF.update(key=None, hist=None, filling=False)
+

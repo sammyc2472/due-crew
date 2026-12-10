@@ -21,6 +21,8 @@ import os
 import re
 import threading
 
+import datetime
+
 import requests
 
 from .. import bingo as _bingo
@@ -338,7 +340,15 @@ class ApiClient:
         # Only docs this version cleaned: an older add-on's cleaner left out what it didn't know
         same = "&same=1" if self.session.get("plans_by") == _KEPT_BY else ""
         # 3.11.5: heat=1, the crew's heat maps as a shade a day (the heat map's panel, while it's on)
-        hq = "&heat=1" if heat else ""
+        # What's kept is added to: from the day's first after, heat=<three days before the last pull> brings only
+        # the days since (a friend's last few can still move), and someone new to me brings the whole again next time
+        since = ""
+        if heat and isinstance(self.session.get("crew_heat"), dict) and not self.session.get("crew_heat_whole"):
+            try:
+                since = (datetime.date.fromisoformat(str(self.session.get("crew_heat_day"))) - datetime.timedelta(days=3)).isoformat()
+            except (TypeError, ValueError):
+                since = ""
+        hq = ("&heat=" + (since or "1")) if heat else ""
         status, data = self._call("GET", f"/board?decks=1&wk={wk}&got={got}&pv={pv}{same}{hq}" if with_decks
                                   else f"/board?got={got}&pv={pv}")
         if status != 200:
@@ -467,9 +477,21 @@ class ApiClient:
                 self.session["squad_crew"] = reach
         if with_decks and heat and isinstance(data.get("heat"), dict):
             from .. import heat as _heat
-            crew_heat = _heat.clean_crew(data["heat"])
-            if crew_heat != self.session.get("crew_heat"):
-                self.session["crew_heat"] = crew_heat
+            got, had, whole = _heat.clean_crew(data["heat"]), self.session.get("crew_heat") or {}, False
+            if since:
+                merged = {}
+                for uid, days in got.items():  # who shares now; someone gone from the reply is gone from what's kept
+                    if uid not in had:
+                        whole = True           # new to me: only their last days came; the whole of theirs next time
+                        merged[uid] = days
+                    else:
+                        merged[uid] = dict({d: v for d, v in had[uid].items() if d < since}, **days)
+                got = merged
+            floor = (datetime.date.fromisoformat(labels[0]) - datetime.timedelta(days=_heat.CREW_KEEP)).isoformat() if labels else ""
+            got = {uid: {d: v for d, v in days.items() if d >= floor} for uid, days in got.items()}
+            if (got, labels[0] if labels else "", whole) != (self.session.get("crew_heat"), self.session.get("crew_heat_day"),
+                                                              bool(self.session.get("crew_heat_whole"))):
+                self.session["crew_heat"], self.session["crew_heat_day"], self.session["crew_heat_whole"] = got, labels[0] if labels else "", whole
                 self._save_session()
         if with_decks:
             card = _bingo.clean_card(data.get("bingo"))  # 3.6: none when I'm in no squad

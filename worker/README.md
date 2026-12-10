@@ -433,3 +433,5 @@ three changes:
 heat map (`heatFor`, 200 at most): each day they studied as a shade from 1 to 4 (`HEAT_LEVELS`, the add-on's own
 steps), never the count, and no day they didn't. Only on the day's first board, only when asked; the add-on asks
 while its heat-map panel is on. `GET /heatmap/{uid}` is unchanged.
+`heat=<YYYY-MM-DD>` in place of `heat=1` brings only the days from that day on (the add-on keeps the rest and
+merges); a whole reply (`heat=1`) goes back `HEAT_DAYS` (130).

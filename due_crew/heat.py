@@ -23,6 +23,7 @@ NOW_BACK, NOW_AHEAD = 4, 4
 AHEAD_DAYS = 400         # how far ahead the glue reads what is due
 CREW_DAYS = 100
 CREW_MAX = 20
+CREW_KEEP = 130      # days of the crew's that are kept (the Worker's HEAT_DAYS): the strips' hundred and a little
 
 
 FLOORS = {"count": 20, "time": 600, "due": 20}  # a full shade is never less than this: answers, seconds studied, cards due

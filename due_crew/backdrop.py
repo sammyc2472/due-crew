@@ -147,7 +147,43 @@ def _scenes():
     }
 
 
-SCENES = _scenes()
+class _Scenes(dict):
+    """The scenes, drawn when one is first asked for, not as the add-on loads (3.11.5: drawing all seven, their
+    night versions too, was the largest single part of loading it, and most launches use none or one)."""
+    built = False
+
+    def _build(self):
+        if not self.built:
+            self.built = True
+            dict.update(self, _scenes())
+        return self
+
+    def __getitem__(self, k):
+        return dict.__getitem__(self._build(), k)
+
+    def __contains__(self, k):
+        return dict.__contains__(self._build(), k)
+
+    def __iter__(self):
+        return dict.__iter__(self._build())
+
+    def __len__(self):
+        return dict.__len__(self._build())
+
+    def __eq__(self, other):
+        return dict.__eq__(self._build(), other)
+
+    def keys(self):
+        return dict.keys(self._build())
+
+    def items(self):
+        return dict.items(self._build())
+
+    def get(self, k, default=None):
+        return dict.get(self._build(), k, default)
+
+
+SCENES = _Scenes()
 ORDER = ("dawn", "sky", "dusk", "night", "aurora", "snow", "paper")
 DAY = ("dawn", "sky", "dusk", "night")  # Follow the day's four: never picked one by one (the picture says what time it is)
 PICKS = ("aurora", "snow", "paper")  # with None, Follow the day and a photo's +: one line of the window
@@ -250,7 +286,7 @@ def text_js(scale, font=""):
 
 
 def moving(what):
-    return what in SCENES and SCENES[what][0]
+    return bool(what) and what in SCENES and SCENES[what][0]
 
 
 def ground(what, night, photo_url=""):

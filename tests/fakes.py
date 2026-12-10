@@ -440,6 +440,7 @@ class FakeWorker:
         self.weeks = {}      # uid -> (json text, updatedAt)
         self.decks = {}      # uid -> list
         self.heat = {}       # uid -> {"counts": {...}}
+        self.heat_from = ""  # a whole reply's first day (board.ts HEAT_DAYS back from now; a test sets it)
         self.cheers = {}     # (to, from) -> {emoji, note, luck, guid, at}
         self.knocks = {}     # (to, from) -> {squad, at}
         self.squads = {}     # id -> {name, founder, open}
@@ -535,8 +536,8 @@ class FakeWorker:
             if size > self.BODY_MAX:  # index.ts: before anything else; a plan's save as its size (plans.ts sizeOver)
                 raise Bad(413, "too_big", {"limit": "size", "have": size, "max": self.PLAN_CEILINGS["size"]}
                           if method == "PUT" and re.fullmatch(r"/plans/(?!trees$)[A-Za-z0-9_-]{1,128}", route) else {})
-            status, body = self._route(method, route, dict(p.split("=", 1) for p in query.split("&") if "=" in p),
-                                       auth, json_body)
+            self.last_query = dict(p.split("=", 1) for p in query.split("&") if "=" in p)  # what the last request asked, for a test
+            status, body = self._route(method, route, self.last_query, auth, json_body)
         except Bad as e:
             status, body = e.status, {"error": e.code, **e.extra}
         self.log.append((method, route, status))
@@ -565,7 +566,7 @@ class FakeWorker:
         me = self._me(auth)
         if m == ("GET", "board"):
             return 200, self._board(me, query.get("decks") == "1", query.get("wk"), query.get("got"), query.get("pv"),
-                                    keep=query.get("keep") == "1", same=query.get("same") == "1", heat=query.get("heat") == "1")
+                                    keep=query.get("keep") == "1", same=query.get("same") == "1", heat=query.get("heat") or "")
         if m == ("POST", "sync"):
             return self._sync(me, body or {})
         if m == ("GET", "decks"):
@@ -806,7 +807,7 @@ class FakeWorker:
             out["at"] = v["at"]
         return out
 
-    def _heat_for(self, me):
+    def _heat_for(self, me, since=""):
         """board.ts heatFor: {uid: {day: level}} for my mutual friends who share a heat map; a day as its
         shade (HEAT_LEVELS), never a count, and only the days they studied."""
         out = {}
@@ -820,7 +821,7 @@ class FakeWorker:
                 for start, level in ((1, 1), (10, 2), (50, 3), (150, 4)):
                     if isinstance(n, int) and n >= start:
                         lvl = level
-                if lvl:
+                if lvl and day >= (since or self.heat_from):
                     days[day] = lvl
             out[fid] = days
         return out
@@ -901,8 +902,8 @@ class FakeWorker:
             out["teams"] = teams
         if keep:  # 3.8.1: the site's home lists my invites
             out["planInvites"] = self._plan_invites(me)
-        if with_decks and heat:  # 3.11.5: the crew's heat maps as levels (board.ts heatFor)
-            out["heat"] = self._heat_for(me)
+        if with_decks and (heat == "1" or re.fullmatch(r"\d{4}-\d{2}-\d{2}", str(heat or ""))):
+            out["heat"] = self._heat_for(me, "" if heat == "1" else heat)  # 3.11.5: the crew's heat maps as levels (board.ts heatFor)
         if with_decks:
             out["decks"] = self._decks_for(me)
             # 3.1; 3.8.1: same=1 and an unmoved stamp: each plan without its doc

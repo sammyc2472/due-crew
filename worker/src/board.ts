@@ -123,7 +123,7 @@ export function songOf(v: unknown): Record<string, unknown> | null {
   return out;
 }
 
-/** GET /board[?decks=1][&heat=1][&wk=2026-W40][&keep=1][&feed=1][&got=N][&pv=STAMP][&same=1]: me, the people I added (with
+/** GET /board[?decks=1][&heat=1|DAY][&wk=2026-W40][&keep=1][&feed=1][&got=N][&pv=STAMP][&same=1]: me, the people I added (with
  *  their week and accent when they added me back, name and emoji only when they haven't
  *  yet), my cheers, my knocks. One request. keep=1 (3.2, the site's home)
  *  shows the cheers waiting and leaves them for Anki to play. got= (3.7.2)
@@ -260,7 +260,9 @@ export async function board(req: Request, s: Session, env: Env): Promise<Respons
   }
   // 3.11.5: the crew's heat maps, for the add-on's panel (heat=1 on the day's first): each mutual friend who
   // shares one, a day as a level (0 to 4), never a count; mine isn't in it (my Anki has it)
-  if (withDecks && params.get("heat") === "1") out.heat = await heatFor(env, s.uid);
+  // heat=<day>: only their days from that day on (the add-on keeps the rest: a day's reply is a few days a friend)
+  const heat = params.get("heat") || "";
+  if (withDecks && (heat === "1" || /^\d{4}-\d{2}-\d{2}$/.test(heat))) out.heat = await heatFor(env, s.uid, heat === "1" ? "" : heat);
   // 3.7.3: the teams I'm on: counts for the Plan tab and the Team badge
   if (!keep) {
     const teams = await T.forBoard(env, s.uid);
@@ -282,7 +284,10 @@ export function heatLevel(n: number): number {
 }
 
 /** {uid: {day: level}} for my mutual friends who share a heat map: the days they studied, nothing for the rest. */
-async function heatFor(env: Env, uid: string): Promise<Record<string, Record<string, number>>> {
+export const HEAT_DAYS = 130;  // how far back a whole reply goes: what the add-on draws and a little
+
+async function heatFor(env: Env, uid: string, since: string): Promise<Record<string, Record<string, number>>> {
+  const from = since || new Date(Date.now() - HEAT_DAYS * 86400000).toISOString().slice(0, 10);
   const rows = await env.DB.prepare(
     `SELECT h.uid, h.json FROM friends f JOIN friends b ON b.owner = f.friend AND b.friend = ?1
        JOIN heatmaps h ON h.uid = f.friend WHERE f.owner = ?1 ORDER BY f.at, f.friend LIMIT ?2`,
@@ -295,7 +300,7 @@ async function heatFor(env: Env, uid: string): Promise<Record<string, Record<str
     const days: Record<string, number> = {};
     for (const [day, n] of Object.entries(counts as Record<string, unknown>)) {
       const lvl = typeof n === "number" ? heatLevel(n) : 0;
-      if (lvl) days[day] = lvl;
+      if (lvl && day >= from) days[day] = lvl;
     }
     out[r.uid] = days;
   }

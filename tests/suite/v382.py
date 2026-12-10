@@ -294,6 +294,8 @@ def test_closet_flow_v382():
     cf._profile_files = lambda: files
     cf._RF["key"] = None
     try:
+        cf.revlog_facts(col)
+        cf.finish(col)  # 3.11.5: the older months come a step at a time; here, now
         f = cf.revlog_facts(col)
         check("the revlog's facts: days, the longest run, mornings and evenings, Halloween, reviews, learned, leeches",
               f["days"] == 22 and f["run"] == 20 and f["mornings"] == 22 and f["evenings"] == 22 and f["halloween"] == 2
@@ -413,6 +415,8 @@ def test_closet_history_v391():
     cf._RF.update(key=None, hist=None)
 
     def same(c, name, whole):
+        cf.revlog_facts(c)
+        cf.finish(c)  # 3.11.5: a history read again comes two months a step; here, all of them now
         f, want = cf.revlog_facts(c), _closet_whole(c)
         check(f"closet's history: {name}: the facts are the whole revlog's"
               + (", read whole" if whole else ", without reading it whole"),
