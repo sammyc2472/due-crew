@@ -197,17 +197,7 @@ def dance_wrong(view):
     return out
 
 
-# 3.11.5: the Test tab (examday.tab_view; board._test_html reads exactly these)
-TEST = {"day": str, "in": int, "label": str, "when": str, "fsrs": bool, "empty": bool, "target": int, "every": bool, "eve": bool, "ceiling": int,
-        "rows": list, "n": int, "now": int, "reach": int, "fine": int, "forget": int, "new": int, "new_per_day": int, "study": int,
-        "fit": int, "unfit": int, "first": int, "there": bool}
-
-
-def test_wrong(view):
-    return wrong(view, TEST)
-
-
-CHECKS = {"test": test_wrong, "chip": chip_wrong, "plan": plan_wrong, "insights": insights_wrong, "dance": dance_wrong}
+CHECKS = {"chip": chip_wrong, "plan": plan_wrong, "insights": insights_wrong, "dance": dance_wrong}
 
 SLIPS = []
 

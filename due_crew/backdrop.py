@@ -516,7 +516,7 @@ JS = r"""
           T + ' .current td,' + T + ' tr.deck:hover td{background:' + tint + ' !important;}' +
           T + ' a.deck{font-weight:600;color:var(--dc-bg-ink,' + ink + ');}' +
           // 3.11.5: Anki's Studied line is the card's last line (glue.render._studied_in): a rule over it, centred, no pill
-          T + ' tr.dc-st td{padding:9px 10px 4px !important;border:0 !important;border-top:1px solid var(--dc-bg-line,' + edge + ') !important;text-align:center !important;width:auto !important;background:transparent !important;}' +
+          T + ' tr.dc-st td{padding:11px 10px 0 !important;border:0 !important;border-top:1px solid var(--dc-bg-line,' + edge + ') !important;text-align:center !important;width:auto !important;background:transparent !important;}' +
           // nothing in it answers a pointer: it takes no hover, so the row above keeps its own and the rule over it stays still
           T + ' tr.dc-st{pointer-events:none;}' +
           T + ' tr.dc-st:hover td{background:transparent !important;}' +

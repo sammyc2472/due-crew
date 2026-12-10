@@ -4,7 +4,6 @@ from aqt import gui_hooks
 from aqt import mw
 
 from .. import backdrop_flow
-from .. import examday_flow
 from .. import heat_flow
 from .. import quiet_flow
 from .. import account
@@ -57,7 +56,6 @@ gui_hooks.profile_will_close.append(_on_profile_close)
 # under the answer; the chip beside Edit shows it, and who knows the card
 # (nothing is drawn inside a card).
 gui_hooks.reviewer_will_show_context_menu.append(together.reviewer_menu)
-gui_hooks.reviewer_will_show_context_menu.append(examday_flow.reviewer_menu)  # 3.11.5: On my exam
 gui_hooks.reviewer_did_show_answer.append(crew_cards.on_answer)
 gui_hooks.reviewer_did_show_question.append(crew_cards.on_question)
 # 3.11.3: Quiet review (quiet_flow.py), behind its switch

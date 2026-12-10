@@ -1092,13 +1092,10 @@ Two Ankis, two accounts in each other's crew, sharing a deck. The Worker deploye
 - [ ] Review, usual and Quiet: card on a sheet, and words on the picture; Vary the card's width changes where the lines break card to card, never between a question and its answer.
 - [ ] A moving scene moves after a card and rests a few seconds later; with Reduce motion it never moves. Night mode has the night picture.
 
-## 3.11.5: The Test tab, a look each session
-- [ ] Settings › You: an exam date two weeks out, FSRS on. The You box gains a tab, "Test · 14d": the day, the bar, "N you'd forget by then", the target, On it.
-- [ ] An exam date two months out: no tab. Later › Hide until 7 days before: the tab goes, and is back at 7 days. Not this test: gone till the date changes.
-- [ ] + Deck, + Topic, Leave out: each is a row with its count, and × takes it off.
-- [ ] The dial to 96%: more to forget. Every card: more again. Early cards a day: Any. Day before off.
-- [ ] Study N: one deck, Due Crew › Test, the overdue and today's early ones. Answer a card: it's back in its own deck, due after the test.
-- [ ] While reviewing, right-click: Due Crew: on my exam; again: not on my exam. The tab counts the mark.
+## 3.11.5: A look each session, and after
+- [ ] Look: three parts, Background open with its scenes and Add a photo; the other two shut, each saying what's on. Open one, flip a switch that draws Look again: it stays open. Deck counts' switch is under Anki and the board. After an update with a new switch the Look button has a dot till Look is opened.
+- [ ] A plan on its dates: its card has On its dates | My pace. My pace asks about holding back; On its dates comes back the same way. The plan's menu says Pace, Unsuspend everything now, Unsuspend early.
+- [ ] A background on, nothing else picked: a card's words sit on the picture. The Studied line under the deck list has as much room under it as over it.
 - [ ] Look › A new look each session: Width, Placement, Alignment, Text size. Start a review three times: three looks, each steady from card to card.
 - [ ] Cheer a crewmate whose accent isn't yours: their Pip is in their colour.
 - [ ] 3.11.5, Detail: the deck list's heading has a Detail pill. On: two bars slide in beside every deck (today; the deck: mature, young, not seen, suspended), on your real collection without a wait. Click a deck's bars: its numbers open under it (Today, Deck, Size); another deck's close the first; again shuts it. The deck's name still studies it, its arrow still folds it (the bars stay), and dragging a deck still works. Study a few cards and come back: today's bar moved. Off: Anki's list as it was. With a background on and off, light and dark.

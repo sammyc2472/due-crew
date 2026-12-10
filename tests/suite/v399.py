@@ -2252,64 +2252,6 @@ def test_backdrop_v3114():
     assert "100%" in backdrop.look_js(v) and "__VIEW__" not in backdrop.look_js(v)
 
 
-def test_exam_target_v3115():
-    """3.11.5 The exam target: the basket's settings are held to their limits; a forecast sorts the cards by what
-    happens to them, counts unseen as unknown, and brings forward only what Anki won't show before the day; the
-    plan packs backwards (the fragile nearest the day) under the ceiling; Every card brings more than On average;
-    the tab is there only near the day; the cheer window's Pip wears their colour."""
-    from due_crew import examday as E, board
-    st = E.clean({"target": 200, "ceiling": 7, "basket": {"decks": [1, "2", "x"], "tags": ["A::B", 5], "marks": ["g"] * 3000, "since": False}})
-    assert st["target"] == E.TARGET_MAX and st["ceiling"] == E.CEILING and st["basket"]["decks"] == [1, 2] and st["basket"]["tags"] == ["A::B"]
-    assert len(st["basket"]["marks"]) == E.MARKS_MAX and st["basket"]["since"] is False and E.clean(None)["target"] == E.TARGET
-    # growth: a later review grows the memory more (as Anki's own engine does: tools/real_anki.py)
-    assert E.grow(15, 3.2, 0.97) < E.grow(15, 3.2, 0.9) < E.grow(15, 3.2, 0.8)
-    k = 10
-    cards = ([{"cid": i, "state": "ok", "s": 60.0, "d": 5, "ago": 3, "due": 40} for i in range(40)]          # solid, due after: on track
-             + [{"cid": 100 + i, "state": "ok", "s": 9.0, "d": 5, "ago": 5, "due": 14} for i in range(30)]   # middling, due after: forward
-             + [{"cid": 200 + i, "state": "ok", "s": 2.0, "d": 6, "ago": 1, "due": 12} for i in range(10)]   # fragile, due after
-             + [{"cid": 300 + i, "state": "ok", "s": 8.0, "d": 5, "ago": 6, "due": 4} for i in range(10)]    # due before the day
-             + [{"cid": 400 + i, "state": "ok", "s": 5.0, "d": 5, "ago": 20, "due": -3} for i in range(5)]   # overdue
-             + [{"cid": 500 + i, "state": "new"} for i in range(12)] + [{"cid": 600, "state": "off"}, {"cid": 601, "state": "none"}])
-    st = E.clean({"target": 90})
-    f = E.forecast(cards, k, st, secs=12.0)
-    m = f["mix"]
-    assert f["n"] == 108 and m["off"] == 1 and m["new"] == 12 and m["overdue"] == 5 and m["coming"] == 10 and m["none"] == 1
-    assert m["ontrack"] + m["forward"] == 80 and m["forward"] > 0 and f["reach"] > f["now"]
-    placed = [c for day in f["plan"] for c in day]
-    assert len(placed) == f["picked"] == len(set(placed)) and all(100 <= c < 300 for c in placed)   # never one Anki shows anyway
-    where = {c: i for i, day in enumerate(f["plan"]) for c in day}
-    assert all(where[c] >= k - E.WINDOWS[0] for c in placed if c >= 200)                            # the fragile: the last two days
-    assert all(where[c] >= k - E.WINDOWS[1] for c in placed if c < 200)
-    assert f["new_per_day"] == 2 and f["new_days"] == k - E.LEAD
-    every = E.forecast(cards, k, E.clean({"target": 90, "every": True}), secs=12.0)
-    assert every["picked"] >= f["picked"] and every["mix"]["forward"] >= m["forward"]
-    eve = E.forecast(cards, k, E.clean({"target": 90, "every": True, "eve": True}), secs=12.0)
-    assert not eve["plan"][k - 1] and eve["picked"] == every["picked"]
-    many = cards + [{"cid": 1000 + i, "state": "ok", "s": 9.0, "d": 5, "ago": 5, "due": 14} for i in range(400)]
-    tight = E.forecast(many, k, E.clean({"target": 97, "every": True, "ceiling": 25}), secs=12.0)
-    assert max(len(d) for d in tight["plan"]) <= tight["cap"] == 25 and tight["unplaced"] > 0
-    free = E.forecast(many, k, E.clean({"target": 97, "every": True, "ceiling": 0}), secs=12.0)
-    assert free["unplaced"] == 0 and free["picked"] > tight["picked"] and E.clean({"ceiling": 15})["ceiling"] == E.CEILING
-    # the tab: there within thirty days, not when Later hid it; its view fits its shape; three groups
-    assert E.shown(st, "2026-12-18", 30) and not E.shown(st, "2026-12-18", 31) and not E.shown(st, "", 5) and not E.shown(st, "2026-12-18", 0)
-    hid = dict(st, later={"day": "2026-12-18", "until": 7})
-    assert not E.shown(hid, "2026-12-18", 10) and E.shown(hid, "2026-12-18", 7) and E.shown(hid, "2027-01-20", 10)
-    assert not E.shown(dict(st, later={"day": "2026-12-18", "until": 0}), "2026-12-18", 3)
-    from due_crew import views
-    v = E.tab_view(f, st, "2026-12-18", k, "Fri 18 Dec", True, [{"title": "Course", "kind": "deck", "n": 240, "cmd": "aimdrop:deck:0"}])
-    assert not views.test_wrong(v) and v["fine"] + v["forget"] + v["new"] == f["n"] and v["study"] == len(f["late"]) + len(f["plan"][0])
-    assert v["forget"] == m["forward"] + m["overdue"] and v["now"] <= v["reach"] <= 100 and v["label"]
-    html = board._test_html(v)
-    assert "aimstudy" in html and "aimset:target:" in html and "aimadd:deck" in html and "aimlater" in html and "Course" in html
-    assert "aimstudy" not in board._test_html(E.tab_view(None, st, "2026-12-18", k, "Fri 18 Dec", False)) and board._test_html(None) == ""
-    assert E.lean([{"said": 90, "got": 86, "n": 100}, {"said": 91, "got": 89, "n": 50}, {"said": 99, "got": 10, "n": 3}]) == 3.0
-    assert E.tag_match("Cardio::Murmurs leech", ["cardio"]) and not E.tag_match("Cardiology", ["cardio"])
-    # the cheer window: their Pip in their colour
-    js = board.cheer_overlay_js({"uid": "u", "name": "Lina", "emojis": ["x"], "pip": "<svg></svg>", "accent": "rose", "pen": "#2e7d32"})
-    assert '"a": ["' + board.accent_pair("rose")[0] in js and "--sv-a" in js
-
-
-
 def test_deck_detail_v3115():
     """3.11.5 (deck_detail.py): the deck list's Detail pill and, on, each deck's bars with its numbers; a deck
     with the decks under it; nothing read while it's off; the pill sent as the page sends it."""
