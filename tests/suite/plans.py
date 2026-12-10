@@ -960,7 +960,7 @@ def test_plans_glue_v31():
         html = board.render({"entries": [], "labels": labels, "tomorrow": "", "pending": []},
                             {"period": "today"}, 0, plans=view, you={"tab": "plans", "plans": view})
         check("card: behind, only for me (plans, end to end: its own line, with Behind…)",
-              '<span class="late">Behind &middot; Heart failure, 2 left</span>' in html and f"planbehind:{pid}" in html
+              "Behind &middot;" not in html and f"planbehind:{pid}" in html  # 3.11.5: on its day, in the week
               and f"plancatch:{pid}" not in html, "")
         store.edit_plan(pid, [dict(u, name="Arrhythmia & co") if u["id"] == "ar" else
                               dict(u, opens=_day(21)) if u["id"] == "rn" else u for u in _plan_units()])

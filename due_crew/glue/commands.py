@@ -25,7 +25,7 @@ from ..wrap import _wrap_data
 from ..wrap import _wrap_info
 from ..words import t as _t
 
-from .render import _SCRIPTS, _arrive_js, _board_html, _board_js, _dance_seen, _rerender
+from .render import _SCRIPTS, _arrive_js, _board_html, _board_js, _dance_seen, _dd_tree, _rerender
 from .refresh import _fetch_decks
 from .sync import _on_sync_done
 
@@ -177,17 +177,7 @@ def _detail_cmd(c, parts):
     c["deck_detail"] = on
     save_cfg(c)
     try:
-        import json
-        from aqt import gui_hooks, mw
-        from aqt.deckbrowser import DeckBrowserContent
-        db = mw.deckBrowser
-        content = DeckBrowserContent(tree=db._renderDeckTree(db._render_data.tree), stats="")
-        _state["tree_only"] = True
-        try:
-            gui_hooks.deck_browser_will_render_content(db, content)
-        finally:
-            _state["tree_only"] = False
-        app.board_eval("if(window.dcDD){dcDD.swap(%s,%s,true);}" % (json.dumps(content.tree), "true" if on else "false"))
+        _dd_tree(on, True)
     except Exception:
         oops()
         _rerender()

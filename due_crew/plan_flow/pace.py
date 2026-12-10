@@ -660,18 +660,18 @@ def plan_menu(pid):
     menu.addSeparator()
     if p.get("sched"):  # 3.3: new follows do the plan's days; a 3.2 schedule can still change or go
         menu.addAction(_t("My schedule…")).triggered.connect(lambda: open_schedule(pid))
-    how = menu.addMenu(_t("How its cards open"))  # 3.8.0: at my own pace
-    for val, label in (("", _t("On the plan's dates")), ("ready", _t("When I'm ready")),
-                       ("next", _t("When I'm ready, the next once I've seen most of the last"))):
+    how = menu.addMenu(_t("Pace"))  # 3.8.0: at my own pace
+    for val, label in (("", _t("On its dates")), ("ready", _t("My pace")),
+                       ("next", _t("My pace, the next by itself"))):
         a = how.addAction(label)
         a.setCheckable(True)
         a.setChecked((p.get("own") or "") == val)
         a.triggered.connect(lambda _=False, val=val: set_own(pid, val))
-    menu.addAction(_t("Open everything now")).triggered.connect(lambda: open_everything(pid))
+    menu.addAction(_t("Unsuspend everything now")).triggered.connect(lambda: open_everything(pid))
     n_held = held_count(pid)  # 3.8.1: what Hold back (or Put back) keeps shut, and why
     if n_held:
         menu.addAction(P.tn("Held back: {n} card…", "Held back: {n} cards…", n_held)).triggered.connect(lambda: show_held(pid))
-    early = menu.addMenu(_t("Open early"))  # 3.3, C2: for studying on a phone
+    early = menu.addMenu(_t("Unsuspend early"))  # 3.3, C2: for studying on a phone
     early.setEnabled(not P.own_pace(p))
     for n in (0, 1, 2, 3, 5, 7):
         a = early.addAction(_tn("{n} day", "{n} days", n) if n else _t("Off"))

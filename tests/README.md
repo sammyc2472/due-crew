@@ -66,6 +66,9 @@ connection is refused and listed.
     QTWEBENGINE_CHROMIUM_FLAGS="--no-sandbox --disable-gpu" \
         /tmp/ankienv/bin/python tools/click_test.py --out click-test
 
+`tools/plain_anki.py --out plain.json` (the same way) times Anki alone on the same collection; with
+`--plain plain.json` the click test holds its own times to those (`steps.PLAIN_ROOM`; CI runs both).
+
 About a minute and a half (the minute at rest is most of it). `--quick` is a
 dry run (a few presses a view, 30 s at rest); `--only plans,views` runs
 those parts after boot (`plans`, `due`, `windows`, `views`, `bars`, `study`,

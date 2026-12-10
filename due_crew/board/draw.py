@@ -17,7 +17,7 @@ from .crew import _crew_picker, _decks_html, _head, _table_html
 from .insights import _you_insights, ahead_line
 from .plancards import _offer_banners, _you_plans
 from .party import party_html
-from .due import DUE_CSS, _due_html, _test_html
+from .due import DUE_CSS, _due_html
 from .dance import dance_html
 from .fridge import fridge_html
 from .squads import _squads_html
@@ -413,8 +413,6 @@ def you_html(cfg, due=None, you=None, people=None):
         return _due_html(due)
     hidden = hidden_tabs(cfg)
     more = tuple((k, _t(lb)) for k, lb in tuple(t for t in YOU_MORE if t[0] not in hidden))
-    if you.get("test"):  # 3.11.5: a test within thirty days: its tab, named as a countdown
-        more += (("test", _html.escape(str(you["test"].get("label") or ""))),)
     if you.get("party_on"):
         more += ((PARTY_TAB[0], _t(PARTY_TAB[1])),)
     keys = (["today", "upcoming", "later"] if due else []) + [k for k, _l in more]
@@ -423,7 +421,6 @@ def you_html(cfg, due=None, you=None, people=None):
     tab = you.get("tab") if you.get("tab") in keys else keys[0]
     body = (_you_plans(you.get("plans"), None if due else you.get("opened"), people, cfg) if tab == "plans"
             else _you_insights(you.get("insights")) if tab == "insights"
-            else _test_html(you.get("test")) if tab == "test"
             else party_html(you.get("party")) if tab == "party" else "")
     return _due_html(due, more, tab if tab in dict(more) else None, body, folded=bool(you.get("folded")),
                      magic=cfg.get("magic_search", True) is not False)

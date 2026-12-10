@@ -238,7 +238,10 @@ def _plan_card_html(card, people=None, cfg=None, head=None):
         out += (f'<div class="dc-line">{_t("No deck here has this plan&rsquo;s cards yet.")} '
                 f'<a href="#" onclick="{_pycmd("plandeck:" + pid)}">{_t("Pick a deck")}</a></div>')
     out += (_plan_path(card) + _exam_ask(card, pid) + _joy_line(card, pid) + _plan_status(card, pid) + _plan_slid(card, pid)
-            + (_plan_line(card, pid) or _plan_behind(card, pid) or _joy_caught(card)) + ("" if (card.get("own") or {}).get("by") == "set" else _week_html(card, pid)) + _plan_now(card, pid))
+            + (_plan_line(card, pid) or _joy_caught(card))
+            # 3.11.5: how it runs sits at the right of the week's own line (by set there's no week: a line of its own)
+            + (f'<div class="pwh">{_pace_ctl(card, pid)}</div>' if (card.get("own") or {}).get("by") == "set"
+               else _week_html(card, pid, "" if card.get("paused") else _pace_ctl(card, pid))) + _plan_now(card, pid))
     notes = _plan_notes(card, pid)
     if notes:
         out += notes[0]
@@ -255,26 +258,15 @@ def _plan_card_html(card, people=None, cfg=None, head=None):
 
 
 def _plan_status(card, pid):
-    """Round five: the plan's day in a line, "93 to go today"; "" when
-    today's dates are seen. Plans, end to end: what's behind is a line of
-    its own (_plan_behind)."""
-    togo = int((card.get("status") or {}).get("togo") or 0)
-    if not togo:
-        return ""
-    lesson = card.get("lesson_deck") or {}  # Today's lesson, B: today's is a deck of its own
-    act = ""
-    if lesson.get("today"):
-        uid = str(lesson["today"])
-        act = (f'<a href="#" title="{_t("A filtered deck: today&rsquo;s set&rsquo;s new cards and its learning ones due now")}" '
-               f'onclick="{_pycmd(f"planstudydate:{pid}:{uid}")}">{_t("Study")}</a>')
-    # 3.9.6: the first morning says so all day, and Pip says let's go just after the words, once
+    """3.11.5: today's count is the week's own (today's day says "N to go"), so this line is only the first
+    morning's: Day one, all day, and Pip's let's go just after the words, once (3.9.6)."""
     one = (card.get("joy") or {}).get("day1")
-    first = f'<b class="jd1">{_t("Day one")}</b> &middot; ' if one else ""
+    if not one:
+        return ""
     pip = (f'<span class="jgo" data-joy="go"{_joy_ago(one["ago"])}><span class="jgp" aria-hidden="true">{one["pip"]}</span></span>'
-           if one and one.get("ago") is not None and one.get("pip") else "")
-    said = (_t("{n} to go today, in your decks", n=f"<b>{togo:,}</b>") if lesson else _t("{n} to go today", n=f"<b>{togo:,}</b>"))
-    return (f'<div class="pst"><span>{first}{said}</span>{pip}'
-            + (f'<span class="acts">{act}</span>' if act else "") + '</div>')
+           if one.get("ago") is not None and one.get("pip") else "")
+    return f'<div class="pst"><span><b class="jd1">{_t("Day one")}</b></span>{pip}</div>'
+
 
 
 PATH_WORDS = {"done": "d", "behind": "b", "catch": "c", "now": "t", "ahead": "a", "skip": "s"}
@@ -482,24 +474,6 @@ def _plan_slid(card, pid):
             f'onclick="{_pycmd("planunslide:" + pid)}">{_t("Undo")}</a></span></div>')
 
 
-def _plan_behind(card, pid):
-    """Plans, end to end (frame 18): what's behind, one line, "Behind · 2 ·
-    Inflammation, 31 left", with Behind… (the sheet: Slide, Fit it in, Skip
-    what's left; plan_board.behind). None while a catch-up runs (its own
-    note says so) or while 3.2's missed-days question is up (it has its
-    own three ways). The lesson's name is the author's: escaped here."""
-    b = card.get("behind") or {}
-    if not b.get("left") or card.get("catch") or (card.get("session") or {}).get("ask"):
-        return ""
-    more = int(b.get("more") or 0)
-    name = _html.escape(str(b.get("name") or "?"))
-    name = _t("{name} and {n} more", name=name, n=more) if more else name
-    left = _t("{name}, {n} left", name=name, n=f'{int(b["left"]):,}')
-    return (f'<div class="pst pbh"><span class="late">{_t("Behind")} &middot; {left}</span>'
-            f'<span class="acts"><a href="#" title="{_t("Slide your dates, fit it in, or skip what&rsquo;s left")}" '
-            f'onclick="{_pycmd("planbehind:" + pid)}">{_t("Behind&hellip;")}</a></span></div>')
-
-
 def _plan_line(card, pid):
     """3.9.10, catching up, in Behind's place: each day owed a row, oldest first, with
     Study (its deck; a day that waited opens first) and Ignore (the
@@ -584,6 +558,26 @@ def _quiz_line(card, pid):
             f'onclick="{_pycmd(f"planquiz:{pid}:" + str(qz.get("id") or ""))}">{_t("Study for it")}</a></span></div>')
 
 
+def _pace_ctl(card, pid):
+    """3.11.5: how the plan runs, at the right end of the week's line: On its dates | My pace on every plan
+    (the way there and back), and at my pace By date | By set to its left, so the first never moves."""
+    ow = card.get("own")
+
+    def seg(cmd, label, on, tip=""):
+        return (f'<a href="#" class="{"on" if on else ""}"' + (f' title="{tip}"' if tip else "")
+                + f' onclick="{_pycmd(cmd)}">{label}</a>')
+    by = ""
+    if ow:
+        set_ = ow.get("by") == "set"
+        by = (f'<span class="sg">{seg(f"planby:{pid}:date", _t("By date"), not set_)}'
+              f'{seg(f"planby:{pid}:set", _t("By set"), set_)}</span>')
+    mine = "next" if (ow or {}).get("mode") == "next" else "ready"
+    return ('<span class="pmo">' + by
+            + f'<span class="sg">{seg(f"planown:{pid}:", _t("On its dates"), not ow, _t("Each set unsuspends on its date"))}'
+            + seg(f"planown:{pid}:{mine}", _t("My pace"), bool(ow), _t("Nothing unsuspends by itself: start each set when you are ready"))
+            + '</span></span>')
+
+
 def _own_html(ow, pid):
     """3.8.0, at my own pace: the last step's Undo (3.11.5: no Next box:
     any set starts, in any order, from the week by date or the list by set). No Behind; 3.9.10: what's started and not
@@ -594,17 +588,7 @@ def _own_html(ow, pid):
     author's: escaped here."""
     e = _html.escape
     by = "set" if ow.get("by") == "set" else "date"
-
-    def seg(cmd, label, on, tip=""):
-        return (f'<a href="#" class="{"on" if on else ""}"' + (f' title="{tip}"' if tip else "")
-                + f' onclick="{_pycmd(cmd)}">{label}</a>')
-    auto = ow.get("mode") == "next"
-    out = ('<div class="pmo">'
-           f'<span class="sg">{seg(f"planown:{pid}:", _t("On its dates"), False, _t("Each set unsuspends on its date"))}'
-           f'{seg(f"planown:{pid}:" + ("next" if auto else "ready"), _t("My pace"), True)}</span>'
-           f'<span class="sg">{seg(f"planby:{pid}:date", _t("By date"), by == "date")}'
-           f'{seg(f"planby:{pid}:set", _t("By set"), by == "set")}</span>'
-           '</div>')
+    out = ""
     cn = ow.get("counts")
     if cn:
         out += ('<div class="pq">' + _t("{done} done · {started} started · {togo} to go",

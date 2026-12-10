@@ -276,10 +276,7 @@ def _settings_study(cfg, fsrs=None, reach=None, stops=()):
                       _t("Your Pip, on a card you missed or found hard. Off, it&rsquo;s still under More while reviewing."))
             + _st_row(_t("Friends who know a card"), _st_switch("knows_show", g("knows_show", True), _t("Friends who know a card")),
                       _t("Their Pips, when you miss a card a friend has down. Tips and questions still come up."))
-            # 3.9.12: Anki's deck list as what there is to do, where Anki buries siblings
-            + _st_row(_t("Deck counts leave out buried siblings"),
-                      _st_switch("deck_counts", g("deck_counts", True), _t("Deck counts leave out buried siblings")),
-                      _t("Anki&rsquo;s deck list counts every card of a note, then buries the siblings as you study. On, it shows what you&rsquo;ll do."))
+            # (3.11.5: Deck counts' switch is Look's, with the Decks screen's other two)
             + f'</div><div class="st-h">{_t("Fifteen and rooms")}</div><div class="st-box">'
             + _st_row(_t("Fifteen? in the top bar"), _st_switch("fifteen", g("fifteen", True), _t("Fifteen? in the top bar")),
                       _t("And the nudge, when you haven't started by your usual time"))

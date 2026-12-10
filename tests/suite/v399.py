@@ -1093,8 +1093,10 @@ def test_deck_counts_without_buried_siblings_v3912():
           and '<span class="zero-count" title="Anki counts 2. 2 are siblings' in DC.rewrite(row(2, 0, 0, 2), {2: (0, 0)}))
     check("the list: a page that isn't shaped as expected is left alone", DC.rewrite("<table>no rows</table>", got) == "<table>no rows</table>"
           and DC.rewrite(None, got) is None)
-    check("the switch: Settings › Study, on unless turned off, this computer's", SM.change(["set", "deck_counts", "1"], {}) == {"deck_counts": True}
-          and SM.BOARD_DEFAULTS["deck_counts"] is True and "Deck counts leave out buried siblings" in board._settings_study({})
+    check("the switch: Look's (3.11.5; Settings › Study's till then), on unless turned off, this computer's",
+          SM.BOARD_DEFAULTS["deck_counts"] is True and "Deck counts leave out buried siblings" not in board._settings_study({})
+          and __import__("due_crew.backdrop", fromlist=["x"]).look_view({}, False)["counts"]["on"] is True
+          and __import__("due_crew.backdrop", fromlist=["x"]).look_view({"deck_counts": False}, False)["counts"]["on"] is False
           and "deck_counts" not in __import__("due_crew.account", fromlist=["x"]).ACCOUNT_KEYS)
     # the glue: nothing read with the switch off; on, one query and the page's rows rewritten
     asked = []
@@ -2189,7 +2191,7 @@ def test_backdrop_v3114():
     played; a varied width is never the last one, never past the widest; the Look window's clicks are checked
     before they're taken."""
     from due_crew import backdrop, backdrop_flow
-    assert backdrop.chosen({}) == ("", "sheet", 0)
+    assert backdrop.chosen({}) == ("", "plain", 0)
     assert backdrop.view({}, False, "card") is None
     assert backdrop.picked({"backdrop": "nowhere"}) == "" and backdrop.picked({"backdrop": "photo"}) == ""
     assert set(backdrop.ORDER) == set(backdrop.SCENES) and set(backdrop.PICKS) == set(backdrop.names()) and len(backdrop.ORDER) == 7
@@ -2248,64 +2250,6 @@ def test_backdrop_v3114():
     v = backdrop.look_view({"backdrop": "aurora", "backdrop_vary": ["width", "align"], "backdrop_photos": ["photo-1.png"]}, True, {"photo-1.png": "/p/photo-1.png"})
     assert v["at"] == "aurora" and [x[2] for x in v["vary"]["items"]] == [True, False, True, False] and len(v["tiles"]) == 3 and len(v["photos"]) == 1 and v["can_add"]
     assert "100%" in backdrop.look_js(v) and "__VIEW__" not in backdrop.look_js(v)
-
-
-def test_exam_target_v3115():
-    """3.11.5 The exam target: the basket's settings are held to their limits; a forecast sorts the cards by what
-    happens to them, counts unseen as unknown, and brings forward only what Anki won't show before the day; the
-    plan packs backwards (the fragile nearest the day) under the ceiling; Every card brings more than On average;
-    the tab is there only near the day; the cheer window's Pip wears their colour."""
-    from due_crew import examday as E, board
-    st = E.clean({"target": 200, "ceiling": 7, "basket": {"decks": [1, "2", "x"], "tags": ["A::B", 5], "marks": ["g"] * 3000, "since": False}})
-    assert st["target"] == E.TARGET_MAX and st["ceiling"] == E.CEILING and st["basket"]["decks"] == [1, 2] and st["basket"]["tags"] == ["A::B"]
-    assert len(st["basket"]["marks"]) == E.MARKS_MAX and st["basket"]["since"] is False and E.clean(None)["target"] == E.TARGET
-    # growth: a later review grows the memory more (as Anki's own engine does: tools/real_anki.py)
-    assert E.grow(15, 3.2, 0.97) < E.grow(15, 3.2, 0.9) < E.grow(15, 3.2, 0.8)
-    k = 10
-    cards = ([{"cid": i, "state": "ok", "s": 60.0, "d": 5, "ago": 3, "due": 40} for i in range(40)]          # solid, due after: on track
-             + [{"cid": 100 + i, "state": "ok", "s": 9.0, "d": 5, "ago": 5, "due": 14} for i in range(30)]   # middling, due after: forward
-             + [{"cid": 200 + i, "state": "ok", "s": 2.0, "d": 6, "ago": 1, "due": 12} for i in range(10)]   # fragile, due after
-             + [{"cid": 300 + i, "state": "ok", "s": 8.0, "d": 5, "ago": 6, "due": 4} for i in range(10)]    # due before the day
-             + [{"cid": 400 + i, "state": "ok", "s": 5.0, "d": 5, "ago": 20, "due": -3} for i in range(5)]   # overdue
-             + [{"cid": 500 + i, "state": "new"} for i in range(12)] + [{"cid": 600, "state": "off"}, {"cid": 601, "state": "none"}])
-    st = E.clean({"target": 90})
-    f = E.forecast(cards, k, st, secs=12.0)
-    m = f["mix"]
-    assert f["n"] == 108 and m["off"] == 1 and m["new"] == 12 and m["overdue"] == 5 and m["coming"] == 10 and m["none"] == 1
-    assert m["ontrack"] + m["forward"] == 80 and m["forward"] > 0 and f["reach"] > f["now"]
-    placed = [c for day in f["plan"] for c in day]
-    assert len(placed) == f["picked"] == len(set(placed)) and all(100 <= c < 300 for c in placed)   # never one Anki shows anyway
-    where = {c: i for i, day in enumerate(f["plan"]) for c in day}
-    assert all(where[c] >= k - E.WINDOWS[0] for c in placed if c >= 200)                            # the fragile: the last two days
-    assert all(where[c] >= k - E.WINDOWS[1] for c in placed if c < 200)
-    assert f["new_per_day"] == 2 and f["new_days"] == k - E.LEAD
-    every = E.forecast(cards, k, E.clean({"target": 90, "every": True}), secs=12.0)
-    assert every["picked"] >= f["picked"] and every["mix"]["forward"] >= m["forward"]
-    eve = E.forecast(cards, k, E.clean({"target": 90, "every": True, "eve": True}), secs=12.0)
-    assert not eve["plan"][k - 1] and eve["picked"] == every["picked"]
-    many = cards + [{"cid": 1000 + i, "state": "ok", "s": 9.0, "d": 5, "ago": 5, "due": 14} for i in range(400)]
-    tight = E.forecast(many, k, E.clean({"target": 97, "every": True, "ceiling": 25}), secs=12.0)
-    assert max(len(d) for d in tight["plan"]) <= tight["cap"] == 25 and tight["unplaced"] > 0
-    free = E.forecast(many, k, E.clean({"target": 97, "every": True, "ceiling": 0}), secs=12.0)
-    assert free["unplaced"] == 0 and free["picked"] > tight["picked"] and E.clean({"ceiling": 15})["ceiling"] == E.CEILING
-    # the tab: there within thirty days, not when Later hid it; its view fits its shape; three groups
-    assert E.shown(st, "2026-12-18", 30) and not E.shown(st, "2026-12-18", 31) and not E.shown(st, "", 5) and not E.shown(st, "2026-12-18", 0)
-    hid = dict(st, later={"day": "2026-12-18", "until": 7})
-    assert not E.shown(hid, "2026-12-18", 10) and E.shown(hid, "2026-12-18", 7) and E.shown(hid, "2027-01-20", 10)
-    assert not E.shown(dict(st, later={"day": "2026-12-18", "until": 0}), "2026-12-18", 3)
-    from due_crew import views
-    v = E.tab_view(f, st, "2026-12-18", k, "Fri 18 Dec", True, [{"title": "Course", "kind": "deck", "n": 240, "cmd": "aimdrop:deck:0"}])
-    assert not views.test_wrong(v) and v["fine"] + v["forget"] + v["new"] == f["n"] and v["study"] == len(f["late"]) + len(f["plan"][0])
-    assert v["forget"] == m["forward"] + m["overdue"] and v["now"] <= v["reach"] <= 100 and v["label"]
-    html = board._test_html(v)
-    assert "aimstudy" in html and "aimset:target:" in html and "aimadd:deck" in html and "aimlater" in html and "Course" in html
-    assert "aimstudy" not in board._test_html(E.tab_view(None, st, "2026-12-18", k, "Fri 18 Dec", False)) and board._test_html(None) == ""
-    assert E.lean([{"said": 90, "got": 86, "n": 100}, {"said": 91, "got": 89, "n": 50}, {"said": 99, "got": 10, "n": 3}]) == 3.0
-    assert E.tag_match("Cardio::Murmurs leech", ["cardio"]) and not E.tag_match("Cardiology", ["cardio"])
-    # the cheer window: their Pip in their colour
-    js = board.cheer_overlay_js({"uid": "u", "name": "Lina", "emojis": ["x"], "pip": "<svg></svg>", "accent": "rose", "pen": "#2e7d32"})
-    assert '"a": ["' + board.accent_pair("rose")[0] in js and "--sv-a" in js
-
 
 
 def test_deck_detail_v3115():
@@ -2378,11 +2322,28 @@ def test_deck_detail_v3115():
               and "classList.toggle('dc-dd-on', true)" in content.stats)
         R._deck_detail(types.SimpleNamespace(tree=tree, stats=""))
         check("glue, on, nothing changed: not read again", len(asked) == 3)
-        stamp[0] = 2
-        R._deck_detail(types.SimpleNamespace(tree=tree, stats=""))
-        check("glue, on, the collection changed: read again", len(asked) == 6)
+        # the collection changed: the page never waits for the read (the numbers as last read, the read a turn after)
+        import aqt.qt as Q
+        timers, was_shot, was_tree, drew = [], Q.QTimer.singleShot, R._dd_tree, []
+        Q.QTimer.singleShot = staticmethod(lambda ms, fn: timers.append(fn))
+        R._dd_tree = lambda on, fresh: drew.append((on, fresh))
+        try:
+            stamp[0] = 2
+            content = types.SimpleNamespace(tree=tree, stats="")
+            R._deck_detail(content)
+            R._deck_detail(types.SimpleNamespace(tree=tree, stats=""))
+            check("glue, on, the collection changed: drawn from the last numbers, nothing read, one read waiting",
+                  len(asked) == 3 and "data-d=" in content.tree and len(timers) == 1)
+            timers.pop()()
+            check("glue, on, a turn later: read, and the same numbers draw nothing again", len(asked) == 6 and drew == []
+                  and R._DD.get("key", (0,))[0] == 2)
+            R._deck_detail(types.SimpleNamespace(tree=tree, stats=""))
+            check("glue, on, read for this collection: no more reads, none waiting", len(asked) == 6 and timers == [])
+        finally:
+            Q.QTimer.singleShot, R._dd_tree = was_shot, was_tree
         col.db.all = lambda q, *a: 1 / 0
         stamp[0] = 3
+        R._DD.clear()  # nothing kept (a session's first draw): the read is the draw's own
         content = types.SimpleNamespace(tree=tree, stats="")
         R._deck_detail(content)
         check("glue, on, and a read fails: Anki's list as it was", content.tree == tree)
@@ -2390,6 +2351,22 @@ def test_deck_detail_v3115():
         R.cfg, R.mw.col = saved[0], saved[1]
         R._DD.clear()
         R._DD.update(saved[2])
+    # 3.11.5, the easier things: Look's three parts fold and say what's on, its button's dot till it's opened,
+    # Deck counts' switch there, and a plan on its dates has the way to my pace on its card
+    from due_crew import backdrop as BD, backdrop_flow as BF
+    lv = BD.look_view({"heat_map": True, "quiet": True}, False)
+    check("look: each part says what's on while shut; words on the picture unless a sheet was picked",
+          lv["card"]["sum"] == "Words on the picture · Quiet review" and "Heat map" in lv["board"]["sum"] and lv["bg"]["sum"] == "None"
+          and BD.look_view({"backdrop_card": "sheet"}, False)["card"]["at"] == "sheet" and "sect('board'" in BD.LOOK_JS and "dcLookOpen" in BD.LOOK_JS)
+    check("look: a dot on its button while there's something new, none after", "dc-look-new" in BD.button_html(fresh=True)
+          and "dc-look-new" not in BD.button_html() and BD.LOOK_NEW >= 1)
+    check("look: Deck counts' switch is taken, and nothing else by its name", BF.look_ok(["duecrew", "look", "counts", "0"])
+          and not BF.look_ok(["duecrew", "look", "counts", "x"]))
+    dated = board._pace_ctl({}, "p1")
+    mine = board._pace_ctl({"own": {"mode": "next", "by": "set"}}, "p1")
+    check("plans: how it runs, one control: on its dates the way to my pace; at my pace By date | By set left of it",
+          'class="pmo"' in dated and "planown:p1:ready" in dated and "planby" not in dated
+          and mine.index("planby:p1:date") < mine.index("planown:p1:|") < mine.index("planown:p1:next"))
     # the pill, sent as the page sends it
     from due_crew.glue import commands as C
     saved = (C.save_cfg, C._rerender, dc.cfg)

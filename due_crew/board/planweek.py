@@ -28,7 +28,7 @@ def _day_name(d):
     return _t("{dow} {day} {month}", dow=_html.escape(_t(d["dow"])), day=int(d["num"]), month=_mon(d["day"]))
 
 
-def _week_html(card, pid):
+def _week_html(card, pid, right=""):
     """This week (or the one ‹ › moved to). Round five, the maintainer's pick A: seven
     small days, each its bar and what's left (amber when it's behind), a
     quiz's name under its day; the names are in a day's details, which open
@@ -47,7 +47,7 @@ def _week_html(card, pid):
     nav = (f'<span class="nav"><a href="#" title="{_t("Last week")}" onclick="{_pycmd(f"planweek:{pid}:prev")}">&lsaquo;</a>'
            f'<a href="#" class="tb{"" if off else " here"}" onclick="{_pycmd(f"planweek:{pid}:0")}">{_t("Today")}</a>'
            f'<a href="#" title="{_t("Next week")}" onclick="{_pycmd(f"planweek:{pid}:next")}">&rsaquo;</a></span>')
-    out = f'<div class="pwh"><b>{title}</b>{nav}</div>'
+    out = f'<div class="pwh"><b>{title}</b>{nav}{right}</div>'
     cells, details = "", ""
     # 3.8.0: a day's details open on a click, or on the day Browse › Show on my plan asked for
     focus = card.get("focus")
@@ -92,9 +92,14 @@ def _week_html(card, pid):
         cells += f'<div class="{cls}"{click}>{num}{bar}<span class="n">{n}</span>{evs}</div>'
         if has:
             details += (f'<div class="pday" id="{did}"{"" if i == sel else " hidden"}><div class="ph"><b>{_day_name(d)}'
-                        f'{" &middot; " + _t("today") if d["today"] else ""}</b>{_day_line(d)}{_day_study(pid, d)}</div>'
+                        f'{" &middot; " + _t("today") if d["today"] else ""}</b>{_day_line(d)}{_day_behind(card, pid, d)}{_day_study(pid, d, card)}</div>'
                         + "".join(_day_unit(pid, u, d, bool(card.get("own"))) for u in d["units"])
                         + "".join(_day_event(x) for x in d["events"]) + '</div>')
+    if "planbehind:" not in details:
+        # behind on a day this week doesn't show (an earlier week's): Behind… on the week's line, so it's never out of reach
+        late = _day_behind(card, pid, None)
+        if late:
+            out = out.replace(right + "</div>", late.replace('class="acts"', 'class="acts pbl"') + right + "</div>", 1) if right else out[:-6] + late + "</div>"
     return out + f'<div class="pwk">{cells}</div>{details}'
 
 
@@ -188,12 +193,32 @@ def _why_shut(pid, uid, why):
     return f'<div class="pwhy">{" &middot; ".join(bits)}</div>' if bits else ""
 
 
-def _day_study(pid, d):
+def _day_behind(card, pid, d):
+    """3.11.5: Behind… on the day it's about (its line over the week went): a day past with cards left, while the
+    plan is behind and nothing else is asking (a catch-up running, the missed days' question)."""
+    b = card.get("behind") or {}
+    if not b.get("left") or card.get("catch") or (card.get("session") or {}).get("ask"):
+        return ""
+    if d is not None:  # (None: the week's own line, when no day it shows is the one)
+        if not d.get("past"):
+            return ""
+        left = int(d.get("ask") or 0) if d.get("size") is not None else max(0, int(d.get("new") or 0) - int(d.get("seen") or 0))
+        if not left or not any(u["state"] != "skip" for u in d.get("units") or []):
+            return ""
+    return (f'<span class="acts"><a href="#" title="{_t("Slide your dates, fit it in, or skip what&rsquo;s left")}" '
+            f'onclick="{_pycmd("planbehind:" + pid)}">{_t("Behind&hellip;")}</a></span>')
+
+
+def _day_study(pid, d, card=None):
     """3.9.6: the day's details
     have one Study, in their head: a Due Crew deck of what the day asks now,
     its sets' new cards not seen yet and theirs due today (today: every set
     of the plan's due today too), never a review ahead. On a day with a set
     opened here; a set's own Study is this one."""
+    lesson = ((card or {}).get("lesson_deck") or {}).get("today")
+    if d.get("today") and lesson:  # Today's set, B: today's is a deck of its own, and Study goes to it (3.11.5: here from its line)
+        return (f'<span class="acts"><a href="#" title="{_t("A filtered deck: today&rsquo;s set&rsquo;s new cards and its learning ones due now")}" '
+                f'onclick="{_pycmd(f"planstudydate:{pid}:{lesson}")}">{_t("Study")}</a></span>')
     if not any(u["state"] in ("open", "done") and not u.get("shut") for u in d.get("units") or []):
         return ""
     tip = (_t("A filtered deck: today&rsquo;s new cards and what&rsquo;s due today in this plan") if d.get("today")

@@ -33,6 +33,14 @@ BOARD_MAX_S = 4.0  # the Decks screen to the board with its crew, on the fake se
 # 0.1-0.2% from 20 s on (about 30% awake, about 10% from 15 to 20 s); a page that never rests stays near 30%.
 # Five leaves room for a slower machine, not for a loop.
 CPU_REST_MAX = 5.0
+# 3.11.5, beside plain Anki (tools/plain_anki.py: the same collection, no add-on, timed the same way; --plain its
+# file): how much longer than Anki's own each of these may take with Due Crew in, as (times, plus ms), so a slow
+# machine's slower Anki moves the line with it. The board is a page of its own drawn after Anki's list, so the
+# Decks screen has the most room (130 ms beside Anki's 70 when this was written; the list itself is there as soon);
+# an answer has next to none (5 ms beside 4).
+PLAIN_ROOM = {"decks_redraw_ms": (2.5, 20), "decks_redraw_all_ms": (3.0, 20), "deck_to_overview_ms": (1.6, 20),
+              "first_card_ms": (1.4, 40), "answer_ms": (2.0, 4)}
+PAGE_MAX_KB = 420  # what one draw of the Decks screen sends its page (the page and what's run in it after): 333 at 3.11.5
 REST_FROM_S = 20.0
 REST_STATE = ("JSON.stringify({hidden: document.hidden, focus: document.hasFocus(), "
               "rest: !!(window.dcRest && dcRest.resting())})")
@@ -119,8 +127,8 @@ class Run:
     def scenario(self):
         yield from self.part("boot", self.boot)
         for name, fn in (("plans", self.plans), ("due", self.due_items), ("windows", self.dc_windows),
-                         ("views", self.sweep_views), ("bars", self.top_bar), ("study", self.study), ("quiet", self.quiet),
-                         ("backdrop", self.backdrop), ("exam", self.exam), ("detail", self.detail), ("heat", self.heat), ("energy", self.energy)):
+                         ("views", self.sweep_views), ("bars", self.top_bar), ("study", self.study), ("pace", self.pace), ("quiet", self.quiet),
+                         ("backdrop", self.backdrop), ("detail", self.detail), ("heat", self.heat), ("energy", self.energy)):
             if not self.only or name in self.only:
                 yield from self.part(name, fn)
 
@@ -1057,7 +1065,10 @@ class Run:
         self.check(f"study: the first card shows within {FIRST_CARD_MAX_S:g} s of Study Now", first <= FIRST_CARD_MAX_S,
                    f"{first * 1000:.0f} ms")
         yield from self.snap("51-first-card")
-        answers = []
+        answers, shown, quick = [], [], []
+        from aqt import gui_hooks as _gh
+        stamp = lambda card: shown.append(time.perf_counter())  # noqa: E731
+        _gh.reviewer_did_show_question.append(stamp)  # after the add-on's own: its work at a new card is in the time
         for i in range(5):
             probe.step = f"study: card {i + 1}"
             cid = mw.reviewer.card.id if mw.reviewer.card else None
@@ -1078,15 +1089,20 @@ class Run:
             if i == 0:
                 yield from self.snap("52-answer")
                 yield from self.panes()
+            good = time.perf_counter()
             yield self.js("(function(){var b=document.querySelector('button[data-ease=\"3\"]');"
                           "if(b){b.click();return 1}return 0})()", mw.reviewer.bottom.web)
             yield self.r.until(lambda: mw.state != "review" or (mw.reviewer.card and mw.reviewer.card.id != cid
                                                                  and mw.reviewer.state == "question"),
                                10, "the next card")
             answers.append(round((time.perf_counter() - t) * 1000))
+            if shown and shown[-1] > good:  # Good to the next question as Anki says it, not as the robot's poll finds it
+                quick.append(round((shown[-1] - good) * 1000, 1))
             if mw.state != "review":
                 break
+        _gh.reviewer_did_show_question.remove(stamp)
         self.timings["answers_ms"] = answers
+        self.timings["answers_shown_ms"] = quick
         self.check("study: five cards answered (Show Answer, Good)", len(answers) == 5, answers)
         probe.step = "study: back to Decks"
         if mw.state == "review":  # 3.11.3: a pane open as the review ends goes with it
@@ -1859,6 +1875,10 @@ class Run:
         yield self.r.do(lambda: mw.moveToState("review"))
         yield self.r.until(lambda: mw.state == "review" and mw.reviewer.card is not None and self.anki_idle(), 15, "a card")
         yield self.r.pause(700)
+        plain = yield self.js("document.documentElement.classList.contains('dc-bg-plain')")
+        self.check("backdrop: nothing picked, a card's words are on the picture (3.11.5)", plain is True, str(plain))
+        yield self.r.do(lambda: put(card="sheet"))
+        yield self.r.pause(500)
         sheet = yield self.js("(function(){var q=document.getElementById('qa'),c=getComputedStyle(q);return [document.documentElement.classList.contains('dc-bg-sheet'),"
                               "c.backgroundColor,q.getBoundingClientRect().width];})()")
         self.check("backdrop: a card is on a sheet in its own colour",
@@ -2167,133 +2187,65 @@ class Run:
         got = yield self.js("(function(){var b=document.getElementById('dc-dd-pill');return b?[b.getAttribute('aria-pressed'),document.querySelectorAll('td.dc-dd').length]:null;})()")
         self.check("detail: off again, the list as Anki draws it", got == ["false", 0] and not app.cfg().get("deck_detail"), str(got))
 
-    # ---- the exam target ----
-    def exam(self):
-        """3.11.5: no exam, no line; an exam ahead and a deck on it, Today says what I'd know on the day; its
-        window opens, a target changes the plan, Study builds one filtered deck of today's cards (rescheduled
-        by my answers) and an answered card goes home; the review menu marks a card; all put back after."""
-        import datetime
-        import json as _json
-        from due_crew import app, examday_flow, plan_flow
-        mw, probe = self.mw, self.probe
+    # ---- pace ----
+    def _redraws(self, n=5):
+        """The Decks screen drawn again n times, each from the call to its list there and nothing waiting: the median."""
+        import statistics
+        mw, out = self.mw, []
+        for _ in range(n):
+            t = time.perf_counter()
+            yield self.r.do(lambda: mw.deckBrowser.refresh())
+            for _i in range(400):
+                ok = yield self.js("!!document.querySelector('a.deck')")
+                if ok and self.anki_idle():
+                    break
+                yield self.r.pause(5)
+            out.append(round((time.perf_counter() - t) * 1000))
+            yield self.r.pause(150)
+        return statistics.median(out)
+
+    def pace(self):
+        """3.11.5: the Decks screen drawn again, as it comes and with the heat map and deck progress on; with
+        --plain (tools/plain_anki.py's file), each time this run took held to plain Anki's by PLAIN_ROOM."""
+        import statistics
+        from due_crew import app
         yield from self.to_base()
-        probe.step = "exam: none ahead"
-        TAB = "!!document.querySelector('#due-crew .du-tabs a[onclick*=\"duetab:test\"]')"
-        line = yield self.js(TAB)
-        self.check("test: with no exam date there's no tab", line is False, str(line))
-        col, keep = mw.col, {}
-
-        def setup():
-            keep["fsrs"] = col.get_config("fsrs", False)
-            col.set_config("fsrs", True)
-            did = col.decks.id_for_name("Course")
-            keep["did"] = did
-            cids = col.db.list("SELECT id FROM cards WHERE did = ? AND type = 2 AND queue = 2", did)
-            keep["cids"] = cids
-            sday, cutoff = int(col.sched.today), int(col.sched.day_cutoff)
-            for i, cid in enumerate(cids):
-                # a memory each, last seen 6 days ago, due in 12 to 20 days: after the exam, some under the target by then
-                col.db.execute("UPDATE cards SET data = ?, due = ?, ivl = ? WHERE id = ?", _json.dumps({"s": 2.5 + i % 8, "d": 5.0, "dr": 0.9}), sday + 12 + i % 9, 18 + i % 9, cid)
-                if not col.db.scalar("SELECT 1 FROM revlog WHERE cid = ? AND ease > 0", cid):
-                    col.db.execute("INSERT INTO revlog (id, cid, usn, ease, ivl, lastIvl, factor, time, type) VALUES (?, ?, -1, 3, 18, 6, 2500, 6000, 1)",
-                                   (cutoff - 6 * 86400 - 3600) * 1000 + i, cid)
-                else:
-                    col.db.execute("UPDATE revlog SET id = ? WHERE id = (SELECT max(id) FROM revlog WHERE cid = ?)", (cutoff - 6 * 86400 - 3600) * 1000 + i, cid)
-            c = app.cfg()
-            c["exam_date"] = (datetime.date.fromisoformat(plan_flow._today()) + datetime.timedelta(days=10)).isoformat()
-            app.save_cfg(c)
-            data = plan_flow._pcfg()
-            data["exam"] = {"basket": {"since": False, "decks": [did]}}
-            plan_flow._psave(data)
-            examday_flow._kept["key"] = None
-            mw.deckBrowser.refresh()
-        yield self.r.do(setup)
-        yield from self.wait_board()
-        yield self.r.pause(500)
-        probe.step = "test: the tab"
-        w = examday_flow.work(True)
-        v = (w or {}).get("view") or {}
-        self.check("test: a test ten days off with a deck on it: a forecast, and cards I'd forget by then",
-                   bool(v.get("n")) and 0 < v.get("now", 0) <= 100 and v.get("forget", 0) > 0 and v.get("label"), str(v))
-        self.check("test: its tab is in the You box, named as a countdown", (yield self.js(TAB)) is True)
-        yield self.js("document.querySelector('#due-crew .du-tabs a[onclick*=\"duetab:test\"]').click()")
-        yield self.r.pause(700)
-        up = yield self.js("(function(){var e=document.querySelector('#due-crew .tx');return e?e.textContent:null;})()")
-        self.check("test: the tab shows the day, the bar, the target and what's on it", bool(up) and "%" in up and "Course" in up, str(up)[:200])
-        self.shot("81-test-tab")
-        before = v.get("forget")
-        yield self.js("(function(){var d=document.querySelector('#due-crew .tx-dial');d.value=96;d.dispatchEvent(new Event('change'));})()")
-        yield self.r.pause(900)
-        after = (examday_flow.work() or {}).get("view", {})
-        self.check("test: a higher target means more I'd forget, and the tab is drawn again",
-                   after.get("target") == 96 and (after.get("forget") or 0) >= (before or 0) and (yield self.js("!!document.querySelector('#due-crew .tx')")) is True,
-                   str((before, after.get("forget"), after.get("target"))))
-        self.shot("82-test-tab-96")
-        yield self.js("(function(){var b=[].slice.call(document.querySelectorAll('#due-crew .tx-seg a')).filter(function(x){return x.getAttribute('aria-pressed')==='false';})[0];b.click();})()")
-        yield self.r.pause(900)
-        self.check("test: Every card is a choice", examday_flow._st()["every"] is True)
-        st = examday_flow._st()
-        st["later"] = {"day": app.cfg().get("exam_date"), "until": 7}
-        yield self.r.do(lambda: examday_flow._save(st))
-        self.check("test: Later hides the tab till closer to the day", examday_flow.tab() is None)
-        st["later"] = None
-        yield self.r.do(lambda: examday_flow._save(st))
-        probe.step = "exam: Study"
-        w = examday_flow.work(True)
-        today_cids = (list(w["late"]) + list(w["plan"][0] if w["plan"] else [])) if w else []
-        if not today_cids:  # as late as fits: with ten days to go, today's part can be empty; a day off the exam, it isn't
-            def near():
-                c = app.cfg()
-                c["exam_date"] = (datetime.date.fromisoformat(plan_flow._today()) + datetime.timedelta(days=1)).isoformat()
-                app.save_cfg(c)
-                examday_flow._kept["key"] = None
-            yield self.r.do(near)
-            w = examday_flow.work(True)
-            today_cids = list(w["late"]) + list(w["plan"][0])
-        self.check("test: there are cards to study today (the day before, at the latest)", len(today_cids) > 0, str(len(today_cids)))
-        yield self.r.do(examday_flow.study)
-        yield self.r.until(lambda: mw.state == "overview", 10, "the exam's deck")
-        fid = col.decks.id_for_name("Due Crew::Test")
-        inside = col.db.list("SELECT id FROM cards WHERE did = ?", fid) if fid else []
-        self.check("exam: Study builds one filtered deck of today's cards, rescheduled by my answers",
-                   bool(fid) and col.decks.is_filtered(fid) and set(inside) == set(today_cids) and bool(col.decks.get(fid)["resched"]),
-                   str((fid, len(inside), len(today_cids))))
-        self.shot("83-exam-deck")
-        yield self.r.do(lambda: mw.moveToState("review"))
-        yield self.r.until(lambda: mw.state == "review" and mw.reviewer.card is not None and self.anki_idle(), 15, "an exam card")
-        cid = mw.reviewer.card.id
-        s0 = _json.loads(col.db.scalar("SELECT data FROM cards WHERE id = ?", cid) or "{}").get("s")
-        yield self.r.do(lambda: mw.reviewer._showAnswer())
-        yield self.r.pause(300)
-        yield self.r.do(lambda: mw.reviewer._answerCard(3))
-        yield self.r.pause(800)
-        row = col.db.first("SELECT did, odid, due, data FROM cards WHERE id = ?", cid)
-        s1 = _json.loads(row[3] or "{}").get("s")
-        self.check("exam: an answered card goes home at once, its memory grown and its next day past the exam",
-                   row[0] == keep["did"] and row[1] == 0 and (s1 or 0) > (s0 or 0) and row[2] - int(col.sched.today) > 1, str((row[:3], s0, s1)))
-        probe.step = "exam: a mark"
-        card = mw.reviewer.card
-        if card is not None:
-            yield self.r.do(lambda: examday_flow.mark(card, True))
-            self.check("exam: On my exam marks the card's note", card.note().guid in examday_flow._st()["basket"]["marks"])
-            yield self.r.do(lambda: examday_flow.mark(card, False))
-            b = examday_flow._st()["basket"]
-            self.check("exam: Not on my exam takes it off and leaves it out", card.note().guid not in b["marks"] and card.note().guid in b["out"])
-
-        def undo():
-            c = app.cfg()
-            c.pop("exam_date", None)
-            app.save_cfg(c)
-            data = plan_flow._pcfg()
-            data.pop("exam", None)
-            plan_flow._psave(data)
-            examday_flow._kept["key"] = None
-            if fid:
-                col.decks.remove([fid])
-            col.set_config("fsrs", keep["fsrs"])
-            mw.moveToState("deckBrowser")
-        yield self.r.do(undo)
-        yield from self.wait_board()
+        self.probe.step = "pace: the Decks screen again"
+        mw, sent = self.mw, [0]
+        std, ev = mw.web.stdHtml, mw.web.eval
+        mw.web.stdHtml = lambda body, *a, **k: (sent.__setitem__(0, sent[0] + len(body)), std(body, *a, **k))[1]
+        mw.web.eval = lambda js: (sent.__setitem__(0, sent[0] + len(js)), ev(js))[1]
+        try:
+            self.timings["decks_redraw_ms"] = yield from self._redraws()
+        finally:
+            del mw.web.stdHtml, mw.web.eval
+        kb = round(sent[0] / 5 / 1024)
+        self.timings["decks_page_kb"] = kb
+        self.check(f"pace: a draw of the Decks screen sends its page at most {PAGE_MAX_KB} KB", kb <= PAGE_MAX_KB, f"{kb} KB")
+        c = app.cfg()
+        c["heat_map"] = c["deck_detail"] = True
+        app.save_cfg(c)
+        yield self.r.do(lambda: self.mw.deckBrowser.refresh())
+        yield self.r.pause(1500)  # the first draw with them on reads what it keeps; the ones after are the everyday ones
+        self.probe.step = "pace: again, heat map and deck progress on"
+        self.timings["decks_redraw_all_ms"] = yield from self._redraws()
+        yield from self.to_base()
+        plain = getattr(self.args, "plain", None)
+        if not plain:
+            return
+        with open(plain) as f:
+            base = json.load(f)
+        mine = dict(self.timings)
+        if mine.get("answers_shown_ms"):
+            mine["answer_ms"] = statistics.median(mine["answers_shown_ms"])
+        base["answer_ms"] = statistics.median(base["answers_shown_ms"])
+        base["decks_redraw_all_ms"] = base["decks_redraw_ms"]
+        self.timings["plain"] = base
+        for k, (times, more) in PLAIN_ROOM.items():
+            if k in mine and k in base:
+                top = base[k] * times + more
+                self.check(f"pace: {k} at most {times:g} times plain Anki's and {more} ms", mine[k] <= top,
+                           f"{mine[k]:g} ms, plain Anki {base[k]:g} ms, the line {top:.0f} ms")
 
     # ---- energy ----
     def energy(self):

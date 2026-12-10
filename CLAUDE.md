@@ -98,7 +98,7 @@ add-on.
   (`cd worker && npx vitest run`); `consent.test.ts` there is the consent
   model, restating every check of the old rules test. See
   `tests/README.md`. `docs/manual-anki-checklist.md` is the click-test.
-- `tools/click_test.py` — the robot click-test: real Anki 25.02.7 offscreen on the fake server, every board control pressed, its windows, a plan sent, a deck studied, a minute at rest; red on a press no handler takes, anything raised, a slow first card or CPU at rest (CI's `click test (real Anki)`, part of the gate; `tests/README.md`).
+- `tools/click_test.py` — the robot click-test: real Anki 25.02.7 offscreen on the fake server, every board control pressed, its windows, a plan sent, a deck studied, a minute at rest; red on a press no handler takes, anything raised, a slow first card or CPU at rest, or (3.11.5, `--plain`, `tools/plain_anki.py`'s times) anything much slower than Anki without the add-on (CI's `click test (real Anki)`, part of the gate; `tests/README.md`).
 - `.github/workflows/tests.yml` runs on every push: pyflakes, the suite,
   the offscreen dialog build, and the Worker (typecheck + vitest). Green on
   all of them is the release gate. pyflakes is the only thing that reads most of the glue,
@@ -182,7 +182,6 @@ version (`docs/history.md` is its index). Read a feature's entry there before ch
   the leeches view (plans.json: `new_off`, `ahead_trust`, `ahead_line_x`,
   `leech_out`); my exam's scope rides my settings (`exam_last`, `exam_since`).
   3.9.5: How you study; Pip Party's kept picks (`game_night.json`).
-  3.11.5: the Test tab's target, what's on it and its record (plans.json's `exam`).
   3.11.5: the heat map's days (`heat_days.json`: my answers by day, so the log isn't read whole at a launch) and the cards due ahead.
   3.9.9: `errs.json` (beside `wrap.json`) is the exception: what went wrong
   in this install by code (`errs.py`: `save:`, `py:`, `cmd:`, `req:`; never a
