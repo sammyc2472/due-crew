@@ -199,6 +199,18 @@ def _dd_tree(on, fresh):
 _STUDIED = __import__("re").compile(r'<div id="studiedToday">.*?</div>', __import__("re").S)
 
 
+# The Studied line as the deck list's last line with no background on (a background's own styles say the same,
+# backdrop.py): a rule over it, centred, small and quiet, as much room under it as over it. Anki's own colours.
+_STUDIED_CSS = ("<style>html:not(.dc-bg-on) center > table[cellpadding=\"3\"] tr.dc-st td{padding:10px 10px 0;"
+                "border-top:1px solid var(--border-subtle, rgba(128,128,128,.25));text-align:center;background:transparent !important;}"
+                "html:not(.dc-bg-on) center > table[cellpadding=\"3\"] tr.dc-st{pointer-events:none;}"
+                "html:not(.dc-bg-on) center > table[cellpadding=\"3\"] #studiedToday{display:block;margin:0;padding:0;"
+                "font-size:12px;font-weight:500;color:var(--fg-subtle, #777);}"
+                "html:not(.dc-bg-on) center > table[cellpadding=\"3\"] tr.top-level-drag-row:last-of-type td,"
+                "html:not(.dc-bg-on) center > table[cellpadding=\"3\"] tr.top-level-drag-row td{height:8px;line-height:8px;padding:0;font-size:1px;}"
+                "</style>")
+
+
 def _studied_in(content):
     """3.11.5: Anki's "Studied N cards in… today" as the deck list's last line, centred, in the list's own card
     (it floated between the list and the board). Anki's own words and its id, moved, not changed. A fold draws
@@ -216,6 +228,8 @@ def _studied_in(content):
         line = _DD.get("studied")
         if line:
             content.tree = tree + '<tr class="dc-st"><td colspan="12">' + line + "</td></tr>"
+            if not _state.get("tree_only"):
+                content.stats = (content.stats or "") + _STUDIED_CSS
     except Exception:
         oops()
 
