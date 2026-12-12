@@ -695,7 +695,7 @@ def _undo_end(col, pos):
         try:
             col.merge_undo_entries(pos)
         except Exception:
-            pass
+            oops(quiet=True)  # counted, not printed: the step went through, its tidy-up didn't
 
 
 def add_cids(search, cids):

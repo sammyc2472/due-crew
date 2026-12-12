@@ -234,7 +234,7 @@ def _lesson_sync(col, plan_list, state, today, fold=None):
                 try:
                     col.merge_undo_entries(pos)
                 except Exception:
-                    pass
+                    oops(quiet=True)  # counted, not printed: the step went through, its tidy-up didn't
     for p, st in runs:
         out[p["id"]] = [uid for uid, did in (st.get("lesson_decks") or {}).items() if _dyn(col, did)]
     return {"work": len(jobs), "decks": out}
@@ -304,7 +304,7 @@ def _lesson_drop(col, st, uids=None, fold=None):
             try:
                 col.merge_undo_entries(pos)
             except Exception:
-                pass
+                oops(quiet=True)  # counted, not printed: the step went through, its tidy-up didn't
     return len(ids)
 
 
@@ -499,7 +499,7 @@ def raise_limit(pid):
         try:
             col.merge_undo_entries(pos)
         except Exception:
-            pass
+            oops(quiet=True)  # counted, not printed: the step went through, its tidy-up didn't
     _after_change()
     deck = html.escape(col.decks.get(did)["name"])
     tooltip(_t("New cards a day in {deck}: {n} (was {was}).", deck=deck, n=f"{want:,}", was=f"{was:,}") if was is not None

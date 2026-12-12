@@ -571,7 +571,7 @@ def on_close():
         try:
             app.sync(light=True, fetch=False)
         except Exception:
-            pass
+            oops(quiet=True)  # counted, not printed: the step went through, its tidy-up didn't
 
 
 def skip_break():

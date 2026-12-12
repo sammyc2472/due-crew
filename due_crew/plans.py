@@ -23,6 +23,7 @@ import html
 import json
 import re
 
+from .errs import oops
 from . import words as _words
 from .backend.shapes import normalize_code
 
@@ -1210,7 +1211,7 @@ def open_cards(col, cids, label, dry=False, first=False):
         try:
             col.merge_undo_entries(pos)
         except Exception:
-            pass
+            oops(quiet=True)  # counted, not printed: the step went through, its tidy-up didn't
     return len(ids)
 
 
@@ -1257,7 +1258,7 @@ def hold_cards(col, cids, label):
         try:
             col.merge_undo_entries(pos)
         except Exception:
-            pass
+            oops(quiet=True)  # counted, not printed: the step went through, its tidy-up didn't
     return len(ids)
 
 
@@ -2597,7 +2598,7 @@ def sync_tags(col, idx, doc, applied, label, swap=None):
         try:
             col.merge_undo_entries(pos)
         except Exception:
-            pass
+            oops(quiet=True)  # counted, not printed: the step went through, its tidy-up didn't
     return {tid: w[0] for tid, w in wanted.items()}, out
 
 
@@ -2626,7 +2627,7 @@ def drop_tags(col, doc_or_base, label):
         try:
             col.merge_undo_entries(pos)
         except Exception:
-            pass
+            oops(quiet=True)  # counted, not printed: the step went through, its tidy-up didn't
     return n
 
 
