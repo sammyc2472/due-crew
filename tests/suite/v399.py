@@ -1620,6 +1620,21 @@ def test_ask_one_person_v3110():
     check("the one it's for is handed it, marked theirs; anyone else gets only the ask to everyone",
           [(t["guid"], t.get("mine"), "to" in t) for t in for_dre] == [("g1", True, False), ("g2", None, False)]
           and [t["guid"] for t in for_mo] == ["g2"], (for_dre, for_mo))
+    # Dec 2026 (the consent pass): a tip takes an ask down only from someone it was handed to; a card's guid
+    # is no secret, so a friend who was never handed it could take it off my week (worker/test/ask.test.ts)
+    mo.send_cheer("sam", "💡", note="like this", guid="g1")
+    check("a tip from a friend the ask wasn't for leaves it up",
+          [t["guid"] for t in json.loads(store.weeks["sam"][0])["tricky"]] == ["g1", "g2"])
+    sam.push(labels, {})
+    check("and so does my next sync, their cheer still waiting",
+          [t["guid"] for t in json.loads(store.weeks["sam"][0])["tricky"]] == ["g1", "g2"])
+    dre.send_cheer("sam", "💡", note="like this", guid="g1")
+    check("the one it's for answers it: down", [t["guid"] for t in json.loads(store.weeks["sam"][0])["tricky"]] == ["g2"])
+    store.cheers.pop(("sam", "dre"), None)
+    store.cheers.pop(("sam", "mo"), None)
+    sam.session["tricky"] = [{"guid": "g1", "text": "S3", "deck": "Cardio", "at": labels[0], "q": "why?", "to": "dre"},
+                             {"guid": "g2", "text": "S4", "deck": "Cardio", "at": labels[0]}]
+    sam.push(labels, {})
     # an older server: nothing that names a person leaves this computer
     store.takes_ask_to = False
     sam.fetch_board(labels, tomorrow=tomorrow)

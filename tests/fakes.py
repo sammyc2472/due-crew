@@ -1126,9 +1126,13 @@ class FakeWorker:
         week = self._clean_week(body["week"]) if "week" in body else None
         if week is not None:
             # 3.0.1: a flag whose tip is still waiting for me stays down
-            tipped = {c.get("guid") for (to, frm), c in self.cheers.items()
-                      if to == me and c.get("guid") and (frm, me) in self.friends}
-            week = self._without_flags(week, tipped)
+            # (Dec 2026: an ask for one person or one squad, only for a tip from someone it was handed to)
+            tippers = {}
+            for (to, frm), c in self.cheers.items():
+                if to == me and c.get("guid") and (frm, me) in self.friends:
+                    tippers.setdefault(c["guid"], []).append(frm)
+            week = self._without_flags(week, set(tippers), lambda t: any(
+                self._handed_to(t, by, {sq for (sq, u) in self.members if u == by}) for by in tippers.get(t.get("guid"), ())))
         progress = self._progress_part(body["plans"]) if "plans" in body else None
         knows = self._guids(body["knows"], {"reset", "add", "del"}) if "knows" in body else None
         stuck = body.get("stuck")
@@ -1422,19 +1426,27 @@ class FakeWorker:
         # 3.0.1: a tip from someone the flag was shown to takes it down
         if body.get("guid") and (me, to) in self.friends and to in self.weeks:
             text, at = self.weeks[to]
-            new = json.dumps(self._without_flags(json.loads(text), {body["guid"]}), sort_keys=True)
+            mine = {sq for (sq, u) in self.members if u == me}  # an ask for one person or squad: only whom it was handed to
+            new = json.dumps(self._without_flags(json.loads(text), {body["guid"]}, lambda t: self._handed_to(t, me, mine)),
+                             sort_keys=True)
             if new != text:
                 self.weeks[to] = (new, at)  # a tip isn't the owner being active
                 self._count("weeks")
         return 200, {"ok": True}
 
     @staticmethod
-    def _without_flags(week, guids):
+    def _handed_to(t, reader, squads):
+        """social.ts's handedTo: an ask for everyone, for them, or for a squad they're in."""
+        return not (t.get("to") or t.get("sq")) or t.get("to") == reader or bool(t.get("sq") and t["sq"] in squads)
+
+    @staticmethod
+    def _without_flags(week, guids, only=None):
         flags = week.get("tricky")
-        if not isinstance(flags, list) or not any(t.get("guid") in guids for t in flags):
+        goes = lambda t: t.get("guid") in guids and (only is None or only(t))  # noqa: E731
+        if not isinstance(flags, list) or not any(goes(t) for t in flags):
             return week
         out = dict(week)
-        left = [t for t in flags if t.get("guid") not in guids]
+        left = [t for t in flags if not goes(t)]
         if left:
             out["tricky"] = left
         else:

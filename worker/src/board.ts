@@ -3,7 +3,7 @@
 // one request). Plus the lazy reads: shared decks, a heatmap, settings.
 
 import { accentOf, type Session } from "./auth";
-import { listKnocks, withoutFlags } from "./social";
+import { handedTo, listKnocks, withoutFlags } from "./social";
 import * as B from "./bingo";
 import * as C from "./cards";
 import * as F from "./field";
@@ -372,16 +372,30 @@ export async function sync(req: Request, s: Session, env: Env): Promise<Response
     // 3.0.1: a flag a crewmate has tipped stays down. A tip still waiting
     // for me means I haven't read it, so my client doesn't know yet, and
     // this sync would put the flag back up.
-    const flags = Array.isArray(weekDoc.tricky) ? (weekDoc.tricky as { guid: string }[]).map((t) => t.guid) : [];
-    let tipped = new Set<string>();
+    // Dec 2026: an ask for one person or one squad stays down only for a tip from someone it was handed to
+    const asks = Array.isArray(weekDoc.tricky) ? weekDoc.tricky as { guid: string; to?: string; sq?: string }[] : [];
+    const flags = [...new Set(asks.map((t) => t.guid))];
+    const tippers = new Map<string, string[]>();  // a flagged card: who has a tip on it waiting for me
     if (flags.length) {
       const rows = await db.prepare(
-        `SELECT c.guid FROM cheers c WHERE c.to_uid = ?1 AND c.guid IN (${flags.map((_, i) => `?${i + 2}`).join(",")})
+        `SELECT c.guid, c.from_uid FROM cheers c WHERE c.to_uid = ?1 AND c.guid IN (${flags.map((_, i) => `?${i + 2}`).join(",")})
          AND EXISTS (SELECT 1 FROM friends f WHERE f.owner = c.from_uid AND f.friend = ?1)`,
-      ).bind(s.uid, ...flags).all<{ guid: string }>();
-      tipped = new Set(rows.results.map((r) => r.guid));
+      ).bind(s.uid, ...flags).all<{ guid: string; from_uid: string }>();
+      for (const r of rows.results) tippers.set(r.guid, [...(tippers.get(r.guid) ?? []), r.from_uid]);
     }
-    week = JSON.stringify(withoutFlags(weekDoc, tipped));
+    const inSquad = new Map<string, Set<string>>();  // a tipper's squads, read only when a tipped ask was for one
+    const sqs = [...new Set(asks.filter((t) => t.sq && tippers.has(t.guid)).map((t) => t.sq as string))];
+    if (sqs.length) {
+      const who = [...new Set(asks.filter((t) => t.sq).flatMap((t) => tippers.get(t.guid) ?? []))].slice(0, 80);
+      const rows = await db.prepare(
+        `SELECT uid, squad FROM members WHERE squad IN (${sqs.map((_, i) => `?${i + 1}`).join(",")})
+         AND uid IN (${who.map((_, i) => `?${i + 1 + sqs.length}`).join(",")})`,
+      ).bind(...sqs, ...who).all<{ uid: string; squad: string }>();
+      for (const r of rows.results) inSquad.set(r.uid, (inSquad.get(r.uid) ?? new Set()).add(r.squad));
+    }
+    const none = new Set<string>();
+    week = JSON.stringify(withoutFlags(weekDoc, new Set(tippers.keys()),
+      (t) => (tippers.get(t.guid as string) ?? []).some((by) => handedTo(t, by, inSquad.get(by) ?? none))));
   }
   const [cur] = await db.batch([
     db.prepare(`SELECT u.name, u.emoji, u.client_version, u.tz, u.rollover, w.doc AS week,

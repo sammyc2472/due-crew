@@ -233,7 +233,8 @@ export async function sendCheer(req: Request, s: Session, env: Env, [to]: string
   if (c.guid && c.note) await tipWrite(env, s.uid, c.guid, c.note).run();
   // 3.0.1: the first tip on a flagged card takes the flag down for the whole
   // crew. Only a tip from someone the flag was shown to (mutual) counts.
-  if (c.guid && (await added(env, s.uid, to))) await unflag(env, to, c.guid);
+  // Dec 2026: and an ask for one person or one squad, only by whom it was handed to
+  if (c.guid && (await added(env, s.uid, to))) await unflag(env, to, c.guid, s.uid);
   return json({ ok: true });
 }
 
@@ -247,26 +248,45 @@ function doodleSaid(raw: string | null): string {
   return "";
 }
 
-/** Take `guid` off `uid`'s flagged cards. Written only when it was there,
- *  and only over the doc just read, so a sync landing in between wins.
- *  updated_at stays: a tip isn't the owner being active. */
-export async function unflag(env: Env, uid: string, guid: string): Promise<void> {
+/** Take `guid` off `uid`'s flagged cards, for a tip from `by`. Written only
+ *  when it was there, and only over the doc just read, so a sync landing in
+ *  between wins. updated_at stays: a tip isn't the owner being active. An ask
+ *  for one person or one squad (3.11.0, 3.11.3) comes down only for a tip
+ *  from someone it was handed to. */
+export async function unflag(env: Env, uid: string, guid: string, by: string): Promise<void> {
   const doc = await env.DB.prepare("SELECT doc FROM weeks WHERE uid = ?").bind(uid).first<string>("doc");
   if (!doc) return;
   const week = JSON.parse(doc);
-  const next = withoutFlags(week, new Set([guid]));
+  const hit = Array.isArray(week.tricky) ? (week.tricky as Flag[]).filter((t) => t?.guid === guid) : [];
+  if (!hit.length) return;
+  const squads = new Set<string>();
+  if (hit.some((t) => t?.sq)) {  // only then: whether the tipper is in the squad it was for
+    const rows = await env.DB.prepare("SELECT squad FROM members WHERE uid = ?").bind(by).all<{ squad: string }>();
+    for (const r of rows.results) squads.add(r.squad);
+  }
+  const next = withoutFlags(week, new Set([guid]), (t) => handedTo(t, by, squads));
   if (next === week) return;
   await env.DB.prepare("UPDATE weeks SET doc = ? WHERE uid = ? AND doc = ?")
     .bind(JSON.stringify(next), uid, doc).run();
 }
 
+type Flag = { guid?: string; to?: string; sq?: string };
+
+/** Whether a flag in someone's week is one `reader` is handed (board.ts's weekFor, the same rule):
+ *  an ask for everyone, for them, or for a squad they're in. */
+export function handedTo(t: Flag | null | undefined, reader: string, squads: Set<string>): boolean {
+  return (!t?.to && !t?.sq) || t.to === reader || (!!t?.sq && squads.has(t.sq));
+}
+
 /** The week without the flags on these guids; the same object when none
- *  of them is flagged. An empty list goes, as the client leaves it out. */
-export function withoutFlags<T extends Record<string, unknown>>(week: T, guids: Set<string>): T {
+ *  of them is flagged. An empty list goes, as the client leaves it out.
+ *  `only`: of those, just the flags it says yes to. */
+export function withoutFlags<T extends Record<string, unknown>>(week: T, guids: Set<string>, only?: (t: Flag) => boolean): T {
   const tricky = week.tricky;
-  if (!Array.isArray(tricky) || !tricky.some((t) => guids.has(t?.guid))) return week;
+  const goes = (t: Flag) => guids.has(t?.guid as string) && (!only || only(t));
+  if (!Array.isArray(tricky) || !tricky.some(goes)) return week;
   const out: Record<string, unknown> = { ...week };
-  const left = tricky.filter((t) => !guids.has(t?.guid));
+  const left = tricky.filter((t) => !goes(t));
   if (left.length) out.tricky = left;
   else delete out.tricky;
   return out as T;
