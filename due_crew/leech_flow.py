@@ -244,7 +244,7 @@ def _merge(col, pos):
         try:
             col.merge_undo_entries(pos)
         except Exception:
-            pass
+            oops(quiet=True)  # counted, not printed: the step went through, its tidy-up didn't
 
 
 def _untag(col, cids):

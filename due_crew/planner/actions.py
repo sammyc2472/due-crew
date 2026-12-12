@@ -7,6 +7,7 @@ Never suspends, never opens a leech Anki suspended, never moves a due date
 undo step, named."""
 
 from .. import plans as P
+from ..errs import oops
 
 DECK = "QBank cards"  # Study now's deck, under Due Crew: each paste adds to it
 
@@ -62,5 +63,5 @@ def study(col, cids, label, name, build):
             try:
                 col.merge_undo_entries(pos)
             except Exception:
-                pass
+                oops(quiet=True)  # counted, not printed: the step went through, its tidy-up didn't
     return len(shut), (len(in_deck(col, name)) if took else 0)

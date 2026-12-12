@@ -74,3 +74,47 @@ describe("an ask for one person", () => {
     expect((await dre.call("POST", "/cheers/sam", { emoji: "🎉", note: "z".repeat(80) })).status).toBe(200);
   });
 });
+
+// Dec 2026 (the consent pass): "only a tip from someone the flag was shown to counts" held for a friend
+// who hadn't added me back, not for one who was never handed the ask. A card's guid is no secret
+// (a shared deck's notes have the same one everywhere).
+describe("an ask someone wasn't handed isn't theirs to take down", () => {
+  const stored = async () =>
+    (JSON.parse((await db().prepare("SELECT doc FROM weeks WHERE uid = 'sam'").first<string>("doc"))!).tricky ?? []) as any[];
+  const tip = (p: P) => p.call("POST", "/cheers/sam", { emoji: "💡", note: "like this", guid: "g1" });
+
+  it("for one person: another friend's tip on that card leaves it up, theirs takes it down", async () => {
+    const week = { ...WEEK(TODAY), tricky: [{ guid: "g1", deck: "Geo", at: TODAY, q: "why?", to: "dre" }] };
+    await sam.call("POST", "/sync", { week });
+    expect((await tip(mo)).status).toBe(200);
+    expect(await stored()).toHaveLength(1);
+    // and my next sync, with mo's cheer still waiting, doesn't take it down either
+    await sam.call("POST", "/sync", { week: { ...week, examDate: "2027-01-01" } });
+    expect(await stored()).toHaveLength(1);
+    expect(await flagsFor(dre)).toHaveLength(1);
+    expect((await tip(dre)).status).toBe(200);
+    expect(await stored()).toHaveLength(0);
+  });
+
+  it("for a squad: a friend outside it leaves it up (at the tip and at my next sync), a member takes it down", async () => {
+    const sq = (await sam.call("POST", "/squads", { name: "MS2" })).body;
+    expect((await dre.call("POST", `/squads/${sq.id}/join`, { code: sq.code })).status).toBe(200);
+    const week = { ...WEEK(TODAY), tricky: [{ guid: "g1", deck: "Geo", at: TODAY, sq: sq.id }, { guid: "g2", deck: "Geo", at: TODAY }] };
+    await sam.call("POST", "/sync", { week });
+    await tip(mo);
+    expect((await stored()).map((t) => t.guid)).toEqual(["g1", "g2"]);
+    await sam.call("POST", "/sync", { week: { ...week, examDate: "2027-01-01" } });
+    expect((await stored()).map((t) => t.guid)).toEqual(["g1", "g2"]);
+    await tip(dre);
+    expect((await stored()).map((t) => t.guid)).toEqual(["g2"]);
+    // dre's tip still waiting: my next sync keeps it down
+    await sam.call("POST", "/sync", { week: { ...week, examDate: "2027-02-01" } });
+    expect((await stored()).map((t) => t.guid)).toEqual(["g2"]);
+  });
+
+  it("an ask for everyone is anyone's in my crew to answer, as before", async () => {
+    await sam.call("POST", "/sync", { week: { ...WEEK(TODAY), tricky: [{ guid: "g1", deck: "Geo", at: TODAY }] } });
+    await tip(mo);
+    expect(await stored()).toHaveLength(0);
+  });
+});

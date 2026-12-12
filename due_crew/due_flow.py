@@ -647,7 +647,7 @@ def recover_leeches(col, label=_later("Due Crew: recover leeches"), cap=RECOVER_
         try:
             col.merge_undo_entries(pos)
         except Exception:
-            pass
+            oops(quiet=True)  # counted, not printed: the step went through, its tidy-up didn't
     return cids
 
 

@@ -2866,6 +2866,115 @@ def test_schedule_parity_v32():
     check("schedule: the site's arithmetic is the add-on's", out.stdout.strip() == "0", out.stdout + out.stderr)
 
 
+def test_schedule_parity_fuzz():
+    """Dec 2026: the same parity on plans nobody wrote by hand. A seeded few hundred random plans
+    (dates in and out of order, a due before its opens, even splits, catch-up weeks, a taper, the
+    plan's own days) under random schedules the server would take (plans.ts `schedule`: seven days
+    0 to 2 with one above 0, a later start), every day across them: the site's phase, weight,
+    shift, window and quota are the add-on's. Needs node; skipped without it."""
+    import random
+    import shutil
+    import subprocess
+    from due_crew import schedule as S
+    node = shutil.which("node")
+    if not node:
+        print("SKIP schedule fuzz: no node")
+        return
+    js = open(os.path.join(REPO, "site", "public", "app.js")).read()
+    head = js[js.index("const MONTHS"):js.index("const today =")]
+    sched_js = js[js.index("const Sched = (() => {"):js.index("// ---- 3.2: home")]
+    rnd = random.Random(20261212)
+    base = datetime.date(2026, 10, 1)
+    day = lambda k: (base + datetime.timedelta(days=k)).isoformat()  # noqa: E731
+    cases = []
+    for _ in range(300):
+        doc, at = {"deck": "x", "units": []}, rnd.randint(0, 20)
+        for i in range(rnd.randint(1, 6)):
+            u = {"id": "u%d" % i, "name": "U", "opens": day(at)}
+            if rnd.random() < 0.6:
+                u["due"] = day(at + rnd.randint(-3, 16))  # before its opens too: the window is its opens alone
+            if rnd.random() < 0.4:
+                u["even"] = True
+            doc["units"].append(u)
+            at += rnd.randint(0, 12)  # two dates on a day too
+        rnd.shuffle(doc["units"])
+        if rnd.random() < 0.5:
+            doc["phases"] = {"catchup": rnd.choice([0, 1, 2, 3, 4]), "taper": rnd.choice([0, 3, 10])}
+        if rnd.random() < 0.5:
+            doc["end"] = day(at + rnd.randint(-10, 20))
+        if rnd.random() < 0.5:
+            doc["pace"] = {"mode": "placed", "days": rnd.choice([[1, 1, 1, 1, 1, 0, 0], [0, 0, 0, 0, 0, 0, 0],
+                                                                 [0, 1, 0, 1, 0, 0, 1], [0, 0, 0, 0, 0, 0, 1]])}
+        sched = None
+        if rnd.random() < 0.7:
+            days = [rnd.choice([0, 0, 1, 1, 2]) for _ in range(7)]
+            if not any(days):
+                days[rnd.randrange(7)] = 1
+            sched = {"days": days, "minutes": 60}
+            if rnd.random() < 0.4:
+                sched["start"] = day(rnd.randint(-10, 40))
+        sh = S.shift_days(doc, sched)
+        want = {"shift": sh, "win": {}, "days": []}
+        for u in doc["units"]:
+            a, b = S.window(doc, u, sh)
+            want["win"][u["id"]] = [S.iso(a), S.iso(b)]
+        total = rnd.choice([0, 1, 7, 97, 1000])
+        for k in range(-12, at + 75, rnd.choice([1, 2, 3])):
+            x = S.d(day(k))
+            want["days"].append([day(k), S.phase(doc, x, sh), S.weight(doc, sched, x, sh),
+                                 [S.quota(doc, u, sched, total, x) for u in doc["units"]]])
+        cases.append([doc, sched, total, want])
+    prog = head + "\n" + sched_js + (
+        f"const cases = {json.dumps(cases)};\n"
+        "const bad = []; const no = (i, what, got, want) => { if (bad.length < 5) bad.push([i, what, got, want]); };\n"
+        "cases.forEach(([doc, sched, total, want], i) => {\n"
+        " const sh = Sched.shift(doc, sched); if (sh !== want.shift) no(i, 'shift', sh, want.shift);\n"
+        " for (const u of doc.units) { const w = Sched.win(doc, u, sh);"
+        " if (String(w) !== String(want.win[u.id])) no(i, 'win ' + u.id, w, want.win[u.id]); }\n"
+        " for (const [d, ph, wt, qs] of want.days) {\n"
+        "  const p = Sched.phase(doc, d, sh); if (p !== ph) no(i, 'phase ' + d, p, ph);\n"
+        "  const w = Sched.weight(doc, sched, d, sh); if (w !== wt) no(i, 'weight ' + d, w, wt);\n"
+        "  doc.units.forEach((u, k) => { const q = Sched.quota(doc, u, sched, total, d);"
+        " if (q !== qs[k]) no(i, 'quota ' + u.id + ' ' + d, q, qs[k]); });\n"
+        " }\n});\n"
+        "console.log(JSON.stringify(bad));")
+    out = subprocess.run([node, "-"], input=prog, capture_output=True, text=True, timeout=120)
+    check("schedule fuzz: 300 random plans, the site's arithmetic is the add-on's",
+          out.stdout.strip() == "[]", (out.stdout + out.stderr)[:900])
+
+
+def test_background_jobs_leave_the_collection_alone():
+    """Dec 2026 (the glue pass): the threading rule, read off the code. What `_bg` runs off the main
+    thread (its first argument: a lambda, or a function of the caller's) never names the collection:
+    all 78 jobs today are requests alone. The glue is only read by pyflakes, which can't see this."""
+    import ast
+    bad, seen = [], 0
+    for folder, _dirs, files in os.walk(os.path.join(REPO, "due_crew")):
+        for name in files:
+            if not name.endswith(".py"):
+                continue
+            path = os.path.join(folder, name)
+            src = open(path, encoding="utf-8").read()
+            tree = ast.parse(src)
+            inside = {}
+            for fn in ast.walk(tree):
+                if isinstance(fn, ast.FunctionDef):
+                    for node in ast.walk(fn):
+                        inside.setdefault(id(node), fn)  # the outermost function a node is in
+            for call in ast.walk(tree):
+                if not (isinstance(call, ast.Call) and getattr(call.func, "id", getattr(call.func, "attr", "")) == "_bg"
+                        and call.args):
+                    continue
+                seen += 1
+                job, outer = call.args[0], inside.get(id(call))
+                if isinstance(job, ast.Name) and outer is not None:
+                    job = next((x for x in ast.walk(outer) if isinstance(x, ast.FunctionDef) and x.name == job.id), job)
+                text = ast.get_source_segment(src, job) or ""
+                if re.search(r"\bmw\.col\b|\bcol\.(db|decks|sched|tags|find_|get_|update_|add_|merge_|undo)", text):
+                    bad.append("%s:%d" % (os.path.relpath(path, REPO), call.lineno))
+    check("threading: no background job touches the collection (%d jobs read)" % seen, seen >= 60 and not bad, bad)
+
+
 # Names of the parts after this one. The package sets them as each of those parts loads
 # (an import here would load a later part before the ones between).
 _LATER = ("n", "t")

@@ -234,7 +234,7 @@ def _set_zero(col, did, on, keep=(), then=None):
         try:
             col.merge_undo_entries(pos)
         except Exception:
-            pass
+            oops(quiet=True)  # counted, not printed: the step went through, its tidy-up didn't
     return True
 
 

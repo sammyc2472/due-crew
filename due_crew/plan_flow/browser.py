@@ -434,7 +434,7 @@ def tag_for_plan(browser):
                 try:
                     mw.col.merge_undo_entries(pos)
                 except Exception:
-                    pass
+                    oops(quiet=True)  # counted, not printed: the step went through, its tidy-up didn't
             _tags_changed()
         # following my own plan: this copy has it already, so its update doesn't call it new
         c = _pcfg()
