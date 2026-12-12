@@ -685,6 +685,14 @@ def check(path):
            f"{n_menu} opened, undo {step!r}, {t_held*1000:.0f} ms")
         col.undo()
         ok("held back: Edit › Undo shuts them again", all(col.get_card(c).queue == -1 for c in shut))
+        # Dec 2026: the index keeps a deck's tags while its fingerprint holds, and a note's mod is in seconds:
+        # a tag that lands in the second its note was last touched (here: its mod left as it was) is still seen.
+        # (The check above failed one CI run in a dozen for it: the leech tagged within the second, 16 not 15.)
+        P.DeckIndex(col, st9["deck_id"])
+        col.db.execute("UPDATE notes SET tags = tags || 'dc_same_second ' WHERE id = ?", col.get_card(late_new[1]).nid)
+        ok("index: a tag added within the second its note was last touched is seen",
+           "dc_same_second" in P.DeckIndex(col, st9["deck_id"]).tag_names)
+        col.db.execute("UPDATE notes SET tags = replace(tags, 'dc_same_second ', '') WHERE id = ?", col.get_card(late_new[1]).nid)
         # 3.8.1, Study this date: a Due Crew deck of the date's cards, Anki rescheduling them; Anki's own one
         # undo step; its Study screen on it. 3.9.5: its new cards and the ones due today, in
         # the deck's order, never reviews ahead of their date

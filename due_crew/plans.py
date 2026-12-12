@@ -246,8 +246,11 @@ class DeckIndex:
         # (Today's lesson, B): a card going into a filtered deck or back home
         # isn't a change here, so studying a lesson's deck doesn't read it all again
         sig = (tuple(sorted((d, names.get(d, "")) for d in tree)),
+               # (Dec 2026: and the tags' length, since a note's mod is in seconds: a tag added to a note
+               # touched within the same second, a leech's say, left this as it was and the old tags stood)
                tuple(col.db.first("SELECT count(), max(n.mod), total(n.mod), max(c.id), "
-                                  "sum(CASE WHEN c.odid != 0 THEN c.odid ELSE c.did END), sum(c.ord) "
+                                  "sum(CASE WHEN c.odid != 0 THEN c.odid ELSE c.did END), sum(c.ord), "
+                                  "total(length(n.tags)) "
                                   f"FROM cards c JOIN notes n ON n.id = c.nid {where}") or ()))
         key = (id(col), self.did)
         kept = _STATIC.get(key)
