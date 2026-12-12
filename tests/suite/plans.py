@@ -2943,6 +2943,38 @@ def test_schedule_parity_fuzz():
           out.stdout.strip() == "[]", (out.stdout + out.stderr)[:900])
 
 
+def test_background_jobs_leave_the_collection_alone():
+    """Dec 2026 (the glue pass): the threading rule, read off the code. What `_bg` runs off the main
+    thread (its first argument: a lambda, or a function of the caller's) never names the collection:
+    all 78 jobs today are requests alone. The glue is only read by pyflakes, which can't see this."""
+    import ast
+    bad, seen = [], 0
+    for folder, _dirs, files in os.walk(os.path.join(REPO, "due_crew")):
+        for name in files:
+            if not name.endswith(".py"):
+                continue
+            path = os.path.join(folder, name)
+            src = open(path, encoding="utf-8").read()
+            tree = ast.parse(src)
+            inside = {}
+            for fn in ast.walk(tree):
+                if isinstance(fn, ast.FunctionDef):
+                    for node in ast.walk(fn):
+                        inside.setdefault(id(node), fn)  # the outermost function a node is in
+            for call in ast.walk(tree):
+                if not (isinstance(call, ast.Call) and getattr(call.func, "id", getattr(call.func, "attr", "")) == "_bg"
+                        and call.args):
+                    continue
+                seen += 1
+                job, outer = call.args[0], inside.get(id(call))
+                if isinstance(job, ast.Name) and outer is not None:
+                    job = next((x for x in ast.walk(outer) if isinstance(x, ast.FunctionDef) and x.name == job.id), job)
+                text = ast.get_source_segment(src, job) or ""
+                if re.search(r"\bmw\.col\b|\bcol\.(db|decks|sched|tags|find_|get_|update_|add_|merge_|undo)", text):
+                    bad.append("%s:%d" % (os.path.relpath(path, REPO), call.lineno))
+    check("threading: no background job touches the collection (%d jobs read)" % seen, seen >= 60 and not bad, bad)
+
+
 # Names of the parts after this one. The package sets them as each of those parts loads
 # (an import here would load a later part before the ones between).
 _LATER = ("n", "t")
