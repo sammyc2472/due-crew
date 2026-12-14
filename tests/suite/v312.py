@@ -234,6 +234,72 @@ class _AiHost:
         return []
 
 
+def test_ai_connect_v312():
+    """One-press connect's unseen half: another app's settings file gets our entry and loses only our entry."""
+    from due_crew import ai_connect as C
+    toml = '# mine\nmodel = "x"\n\n[mcp_servers.other]\ncommand = "npx"\n\n[profiles.a]\nb = 1\n'
+    a = C.codex_add(toml, "due-crew", "http://127.0.0.1:5/mcp", "Bearer K1")
+    a2 = C.codex_add(a, "due-crew", "http://127.0.0.1:5/mcp", "Bearer K2")
+    check("connect: Codex's config.toml: our table added after what's there, every other line as written; again (a new key) replaces it, "
+          "never a second; out again leaves the file exactly as it was",
+          a.startswith(toml) and '[mcp_servers.due-crew]\nurl = "http://127.0.0.1:5/mcp"\nhttp_headers = { Authorization = "Bearer K1" }' in a
+          and a2.count("[mcp_servers.due-crew]") == 1 and "K2" in a2 and "K1" not in a2 and C.codex_has(a2, "due-crew")
+          and C.codex_remove(a2, "due-crew") == toml and not C.codex_has(toml, "due-crew") and C.codex_remove(toml, "due-crew") == toml, a2)
+    mid = '[mcp_servers.due-crew]\nurl="u"\n[mcp_servers.due-crew.env]\nx=1\n[mcp_servers.due-crewmate]\ny=2\n'
+    check("connect: ...a table under ours goes with it; one that only starts with our name is someone else's",
+          C.codex_remove(mid, "due-crew") == "[mcp_servers.due-crewmate]\ny=2\n")
+    g = C.gemini_add('{"theme": "x", "mcpServers": {"a": {"command": "c"}}}', "due-crew", "u", "Bearer K")
+    back = json.loads(C.gemini_remove(g, "due-crew"))
+    alone = json.loads(C.gemini_remove(C.gemini_add("", "due-crew", "u", "Bearer K"), "due-crew"))
+    check("connect: Gemini's settings.json: ours beside the servers there (httpUrl, the key in a header), the rest key for key; out again, "
+          "and an mcpServers we made goes when it's empty",
+          json.loads(g)["mcpServers"]["due-crew"] == {"httpUrl": "u", "headers": {"Authorization": "Bearer K"}} and json.loads(g)["theme"] == "x"
+          and back == {"theme": "x", "mcpServers": {"a": {"command": "c"}}} and alone == {}, g)
+    said = []
+    for fn, text in ((C.gemini_add, "{not json"), (C.gemini_add, '{"mcpServers": []}'), (C.codex_add, "[broken\nx = ")):
+        try:
+            fn(text, "due-crew", "u", "a")
+            said.append("")
+        except C.Refused as e:
+            said.append(str(e))
+    try:
+        import tomllib  # noqa: F401
+        toml_ok = "TOML" in said[2]
+    except ImportError:
+        toml_ok = True
+    check("connect: a file that doesn't read as its format is refused in words, never rewritten",
+          "JSON" in said[0] and "left it alone" in said[1] and toml_ok, said)
+    home = tempfile.mkdtemp()
+    os.mkdir(os.path.join(home, ".gemini"))
+    path = os.path.join(home, ".gemini", "settings.json")
+    open(path, "w").write('{"theme": "x"}')
+    os.chmod(path, 0o640)
+    C.connect("gemini", "due-crew", "u", "Bearer K1", home)
+    C.connect("gemini", "due-crew", "u", "Bearer K2", home)
+    kept = open(path + C.BACKUP).read()
+    was_in = C.connected("gemini", "due-crew", home)
+    mode = os.stat(path).st_mode & 0o777
+    out = C.disconnect("gemini", "due-crew", home)
+    try:
+        C.connect("codex", "due-crew", "u", "a", home)
+        no_folder = ""
+    except C.Refused as e:
+        no_folder = str(e)
+    check("connect: on disk: the file as it was before our first entry kept beside it (never one with our key in), the file's own "
+          "permissions kept, no .tmp left; disconnect takes ours out and says if there was one; an app with no folder here gets none made",
+          kept == '{"theme": "x"}' and "K1" not in kept and was_in and mode == 0o640 and out and not C.disconnect("gemini", "due-crew", home)
+          and json.load(open(path)) == {"theme": "x"} and sorted(os.listdir(os.path.join(home, ".gemini"))) == ["settings.json", "settings.json" + C.BACKUP]
+          and "isn't on this computer" in no_folder and not os.path.exists(os.path.join(home, ".codex")), (kept, mode, no_folder))
+    os.mkdir(os.path.join(home, ".codex"))
+    C.connect("codex", "due-crew", "u", "Bearer K", home)
+    check("connect: a settings file that isn't there yet is made mine alone (it holds the key); the apps found are the folders they keep",
+          os.stat(C.path_of("codex", home)).st_mode & 0o777 == 0o600 and C.connected("codex", "due-crew", home)
+          and C.found(home, "linux") == {"gemini": True, "codex": True, "claude": False, "chatgpt": False}
+          and C.found(tempfile.mkdtemp(), "win32", {}) == {"gemini": False, "codex": False, "claude": False, "chatgpt": False})
+    src = open(os.path.join(os.path.dirname(C.__file__), "ai_connect.py")).read()
+    check("connect: nothing there prints, and it imports no Anki", "print(" not in src and "aqt" not in src.replace("isn't", "") and "import anki" not in src)
+
+
 def test_ai_app_v312():
     """Your AI app, wider (Labs): the tools by switch, start_here and the prompts on the server; cards read only
     with the cards switch; a change waits in You › AI for my yes and is one undo step; never a rewrite or a
