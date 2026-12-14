@@ -234,3 +234,63 @@ def view(left, togo, total, seen, mature, goal, pace, rate, on, wd0, ex_a, ka, s
         way("cap", fit, None if fit >= 1 else "over")
     out["ways"] = ways
     return out
+
+
+SIM_H = 3650  # a what-if looks ten years out, by week past the first three
+
+
+def _tail(xs, n):
+    """xs to n long: past its end, the mean of its last four weeks (a long run's steady state)."""
+    xs = list(xs)
+    if len(xs) >= n:
+        return xs[:n]
+    last = xs[-28:] or [0.0]
+    return xs + [sum(last) / len(last)] * (n - len(xs))
+
+
+def simulate(left, togo, goal, ex_a, ka, secs, rate, wd0, lag, pace, off=(), breaks=(), paces=(), extra=(), h=SIM_H):
+    """A what-if for the AI app: new cards on a calendar of my own. pace: new cards a day (the week's average
+    over the weekdays kept); off: weekdays with none (0 = Monday); breaks: [(first day, last day)] with no new
+    cards (reviews go on); paces: [(from day, new a day)], each holding till the next; extra: [(first day, last
+    day, cards, counts)], a block's cards started evenly over those days on top of the pace, counts: whether they
+    are among `left`. Days are offsets from today. {done, end, weeks: [(new cards, minutes a day)], peak,
+    left_after}: done None when cards are left at the horizon. By week: a week's answers are the cards I've
+    started plus each earlier week's new cards at their age."""
+    h = int(h) - int(h) % 7
+    on = [i not in set(off) for i in range(7)]
+    sh = shape(rate, on)
+    lagd = int(lag) if goal == "mature" else 0
+    steps = sorted((int(d), float(p)) for d, p in paces)
+    more = [0.0] * h
+    more_counts = [0.0] * h
+    for a, b, n, counts in extra:
+        days = [d for d in range(max(0, int(a)), min(h, int(b) + 1)) if on[(wd0 + d) % 7]] or [d for d in (max(0, min(h - 1, int(a))),)]
+        for d in days:
+            (more_counts if counts else more)[d] += float(n) / len(days)
+    new, rest, done, cur = [0.0] * h, float(left), (0 if left <= 0 else None), float(pace)
+    for d in range(h):
+        while steps and steps[0][0] <= d:
+            cur = steps.pop(0)[1]
+        n = more[d]
+        if done is None:
+            mine = more_counts[d]
+            if not any(a <= d <= b for a, b in breaks):
+                mine += cur * sh[(wd0 + d) % 7]
+            mine = min(mine, rest)
+            rest -= mine
+            n += mine
+            if rest <= 0.5:
+                done = d + 1
+        new[d] = n
+    weeks = h // 7
+    w_new = [sum(new[i * 7:i * 7 + 7]) for i in range(weeks)]
+    ka_w = [sum(x) for x in zip(*[iter(_tail(ka, h))] * 7)]
+    ex_w = [sum(x) for x in zip(*[iter(_tail(ex_a, h))] * 7)]
+    last = max((i for i, n in enumerate(w_new) if n > 0), default=-1)
+    span = min(weeks, max(last + 1, (done or 0) // 7 + 1) + HAND // 7 + 4)
+    out = []
+    for i in range(span):
+        a = ex_w[i] + sum(w_new[j] * ka_w[i - j] for j in range(min(i, last) + 1) if w_new[j])
+        out.append((w_new[i], a * secs / 60.0 / 7.0))
+    return {"done": done, "end": None if done is None else (done + lagd if togo > 0 else 0), "weeks": out,
+            "peak": max((m for _n, m in out), default=0.0), "left_after": max(0, int(round(rest)))}

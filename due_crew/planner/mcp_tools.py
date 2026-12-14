@@ -92,6 +92,24 @@ TOOLS = [
            "goal": {"type": "string", "enum": ["seen", "mature"]},
            "limit_minutes": {"type": "integer", "enum": [90, 120, 150, 180]},
            "high_yield_only": {"type": "boolean"}, "whole_deck": {"type": "boolean", "description": "Suspended cards too."}}),
+    _tool("numbers", "simulate",
+          "A what-if for finishing a deck on this person's real calendar, out to ten years: new_a_day (their own "
+          "pace unless said), days_off (weekdays with no new cards), breaks (no new cards from a day to a day; reviews "
+          "go on), pace_changes (a new pace from a day on) and blocks (a school block's cards started over its "
+          "dates, on top of the pace; in_this_deck: they are among this deck's cards, so they count toward finishing). "
+          "Returns the finish date, the busiest week and each week's new cards and minutes a day. Changes nothing: try "
+          "two or three and compare.",
+          {"deck": DECK, "new_a_day": {"type": "number", "minimum": 0, "maximum": 300},
+           "goal": {"type": "string", "enum": ["seen", "mature"]}, "high_yield_only": {"type": "boolean"},
+           "whole_deck": {"type": "boolean", "description": "Suspended cards too."},
+           "days_off": {"type": "array", "items": {"type": "string", "enum": ["mon", "tue", "wed", "thu", "fri", "sat", "sun"]}},
+           "breaks": {"type": "array", "maxItems": 40, "items": {"type": "object", "required": ["from", "to"], "properties": {
+               "from": {"type": "string", "description": "YYYY-MM-DD"}, "to": {"type": "string"}}}},
+           "pace_changes": {"type": "array", "maxItems": 40, "items": {"type": "object", "required": ["from", "new_a_day"], "properties": {
+               "from": {"type": "string"}, "new_a_day": {"type": "number", "minimum": 0, "maximum": 300}}}},
+           "blocks": {"type": "array", "maxItems": 40, "items": {"type": "object", "required": ["from", "cards"], "properties": {
+               "name": {"type": "string"}, "from": {"type": "string"}, "to": {"type": "string"},
+               "cards": {"type": "integer", "minimum": 1, "maximum": 50000}, "in_this_deck": {"type": "boolean"}}}}}),
     _tool("numbers", "blocks",
           "A deck by block (its own tags): cards, seen, left, hours left at this person's speed, and whether they "
           "are in it now, have been through it, or it is ahead.", {"deck": DECK}),
@@ -116,8 +134,10 @@ TOOLS = [
     # ---- cards ----
     _tool("cards", "match_cards",
           f"One call for a whole lecture or set of notes: up to {IDEAS_MAX} ideas, each two to four key words, and for "
-          "each the cards this deck already has (id, its first field, suspended or not, seen or not). Use it in place "
-          "of find_cards and read_cards an idea at a time.",
+          "each the notes this deck already has, best first: a score, whether it's a direct match, a partial one or "
+          "only mentions the words, the card of the note that tests the idea (a cloze note's other cards under "
+          "same_note), its first field, suspended or not, seen or not. none_for: ideas with no direct match. Use it "
+          "in place of find_cards and read_cards an idea at a time.",
           {"deck": DECK, "ideas": {"type": "array", "maxItems": IDEAS_MAX, "items": {"type": "string"}},
            "each": {"type": "integer", "minimum": 1, "maximum": 10, "description": "Cards an idea, 5 unless said."}}, ["ideas"]),
     _tool("cards", "find_cards",
@@ -129,6 +149,11 @@ TOOLS = [
           "interval, lapses, reviews; and its ids: note_id, note_guid and card_number, and plan_pick, what a plan's "
           "add_picks op takes for this one card ([guid, number]: the same card in every follower's Anki, where "
           "a card id isn't).", {"cards": CARDS}, ["cards"]),
+    _tool("cards", "card_media",
+          "One card's pictures and sound, to look at or listen to: an ECG, a histology slide, a diagram, a heart "
+          "sound. Up to 4 files a call, each as its own image or audio content; an image occlusion's hidden areas "
+          "come as numbers (masks). For a card they keep missing whose words alone don't say why.",
+          {"card": {"type": "integer"}}, ["card"]),
     _tool("cards", "card_history",
           "One card's reviews: day, answer (again, hard, good, easy), interval after, seconds.",
           {"card": {"type": "integer"}}, ["card"]),
@@ -148,6 +173,16 @@ TOOLS = [
           "in `deck` when said. Only cards in their reviews. Waits for a yes.",
           {"cards": CARDS, "missed_days": {"type": "integer", "minimum": 1, "maximum": 30}, "search": {"type": "string"},
            "deck": DECK, "title": {"type": "string", "maxLength": 60}, "why": WHY}, ["title"]),
+    _tool("changes", "propose_filtered_deck",
+          "A change to a filtered deck they already have (decks lists them), waiting for their yes: do rebuild (fill "
+          "it again from its search), empty (its cards go back to their decks; the deck stays), change (a new search, "
+          f"limit up to {1000:,}, or whether answers reschedule; then rebuilt) or merge (from: another filtered deck, whose "
+          "search this one takes on too and which is emptied). Never deletes a deck, a card or a review. A new one "
+          "is propose_study.",
+          {"deck": {"type": "string", "description": "The filtered deck's name or id."},
+           "do": {"type": "string", "enum": ["rebuild", "empty", "change", "merge"]},
+           "search": {"type": "string", "maxLength": 500}, "limit": {"type": "integer", "minimum": 1, "maximum": 1000},
+           "reschedule": {"type": "boolean"}, "from": {"type": "string"}, "why": WHY}, ["deck", "do"]),
     _tool("changes", "propose_tips",
           "The person's own tip on a card they keep missing: one or two lines, theirs alone (not shared with "
           "their crew). Waits for a yes.",
@@ -252,6 +287,10 @@ CAN = (
     "the deck's tags), then a new one whole with propose_plan (name, deck, text: a line a set); onto one they write with add_to_changes, where they review and send. Offer "
     "options as two or three proposals. list_plans, read_plan and plan_progress read what's there. preview_changes "
     "warns of a tag that matches no card; read_cards gives a card's plan_pick for a set that names single cards.\n"
+    "- When will I finish if...? simulate: their breaks, days off, a pace that changes, each school block's cards on its dates. "
+    "finish_line is the quick answer at one pace.\n"
+    "- A card that's a picture or a sound: card_media shows it to you. A filtered deck they have: propose_filtered_deck "
+    "rebuilds, changes, merges or empties it.\n"
     "- Where are my cards? decks: every deck and filtered deck, the cards in it and below it.\n"
     "Rules: every propose_ changes nothing by itself. It waits in Anki (You \u203a AI) for their yes, so tell them "
     "it's there. A tool whose switch is off says so: tell them where to turn it on, don't work around it. Never "

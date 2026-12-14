@@ -310,7 +310,9 @@ class Server:
             if type(e).__name__ != "TransportError":
                 print(f"due crew: the AI app's {name}: {type(e).__name__}")
             return {"content": [{"type": "text", "text": words}], "isError": True}
-        return {"content": [{"type": "text", "text": json.dumps(data, ensure_ascii=False, indent=1)}],
+        # a card's pictures and sound (card_media) go as content of their own, never inside the JSON
+        media = data.pop("_media", None) if isinstance(data, dict) else None
+        return {"content": [{"type": "text", "text": json.dumps(data, ensure_ascii=False, indent=1)}] + list(media or []),
                 "structuredContent": data, "isError": False}
 
     # ---- what the host has, kept a moment ----

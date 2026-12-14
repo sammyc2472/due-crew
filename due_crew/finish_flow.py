@@ -218,7 +218,7 @@ def _chosen(cards, ch):
     return base, base & inb
 
 
-def view(col, did, deck, exam="", over=None):
+def view(col, did, deck, exam="", over=None, raw=None):
     """What the board draws (views.FINISH), or {"few": True} for a deck with too little log.
     over: a choice to try in place of the kept one's parts (the AI app's finish_line)."""
     from . import ahead_flow
@@ -253,6 +253,8 @@ def view(col, did, deck, exam="", over=None):
     args = dict(left=left, togo=togo, total=total, seen=total - left, mature=mature, goal=ch["goal"], rate=rate,
                 on=None, wd0=day["wd"], ex_a=ea, ka=day["ka"], secs=day["secs"], exam_in=exam_in, cap=ch["cap"],
                 usual=day["usual"], lag=day["lag"], paces=paces, due_next=int(round(_ec[1])) if len(_ec) > 1 else 0)
+    if raw is not None:  # what it was counted from, for finish.simulate (the AI app's what-if)
+        raw.update(args, today=today)
     first = F.view(pace=max(1, int(round(day["p4"] or day["p12"] or 20))), **args)
     by = {w["key"]: w for w in first["ways"]}
     way = ch["way"]

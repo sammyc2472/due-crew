@@ -249,7 +249,7 @@ def test_ai_app_v312():
                                                      and t["inputSchema"]["type"] == "object" for t in M.TOOLS)
           and not any(w in n for n in M.NAMES for w in ("answer", "delete", "send", "crew", "friend", "edit")), M.NAMES)
     check("ai: what reads a card's words needs the cards switch; what changes anything is a propose_ and needs changes",
-          {n for n in M.NAMES if M.LEVEL[n] == "cards"} == {"match_cards", "find_cards", "read_cards", "card_history", "note_types"}
+          {n for n in M.NAMES if M.LEVEL[n] == "cards"} == {"match_cards", "find_cards", "read_cards", "card_media", "card_history", "note_types"}
           and all(t["annotations"]["readOnlyHint"] is (M.LEVEL[t["name"]] != "changes") and t["annotations"]["openWorldHint"] is False for t in M.TOOLS)
           and all(n.startswith("propose_") for n in M.NAMES if M.LEVEL[n] == "changes")
           and all(M.LEVEL[n] == "changes" for n in M.NAMES if n.startswith("propose_")))
@@ -471,11 +471,11 @@ def test_ai_app_v312():
         _e, mc = call("match_cards", {"deck": "10", "ideas": ["loop of Henle", "a thing no card has"], "each": 2})
         col.find_cards = real_find
         check("ai: match_cards: every idea of a lecture against the deck in one call, each with its cards' first field and state",
-              not _e and mc["ideas"][0] == {"idea": "loop of Henle", "matches": 3, "cards": [
-                  {"card": 1000, "text": "front 1000", "suspended": False, "seen": True},
-                  {"card": 1200, "text": "front 1200", "suspended": True, "seen": False}]}
-              and mc["none_for"] == ["a thing no card has"] and searched[0] == '"deck:Big <i>Step" "loop" "of" "Henle"'
-              and _state["ai_log"][0]["what"] == "Matched 2 ideas to your cards, read 2", (mc, searched))
+              not _e and mc["ideas"][0] == {"idea": "loop of Henle", "matches": 3, "direct": 0, "cards": [
+                  {"card": 1000, "text": "front 1000", "suspended": False, "seen": True, "score": 0, "match": "mentions"},
+                  {"card": 1200, "text": "front 1200", "suspended": True, "seen": False, "score": 0, "match": "mentions"}]}
+              and mc["none_for"] == ["loop of Henle", "a thing no card has"] and searched[0] == '"deck:Big <i>Step" "loop" "henle"'
+              and "direct" in mc["match_means"] and _state["ai_log"][0]["what"] == "Matched 2 ideas to your cards, read 3", (mc, searched))
         _e, fc = call("find_cards", {"search": "deck:Big", "limit": 2})
         e4, bad = call("find_cards", {"search": "bad("})
         check("ai: find_cards: Anki's own search, how many and the first ids; a search Anki can't read is said",
@@ -667,6 +667,90 @@ def test_ai_app_v312():
               "duecrew:aiapp:yesall" in html and "Yes to all 2" in html and asked[-1] == "Yes to all 2?" and AF.waiting() == []
               and "a1" in conn.execute("SELECT tags FROM notes WHERE id = 1000").fetchone()[0]
               and "a2" in conn.execute("SELECT tags FROM notes WHERE id = 1001").fetchone()[0])
+        # ---- 14 Dec: ranked matching, the what-if, filtered decks, a card's pictures ----
+        from due_crew import finish as FN
+        ws = AF._idea_words("Aortic stenosis and pulse pressure")
+        beside = AF.rank_note(ws, ["Aortic regurgitation has a {{c1::wide}} pulse pressure, unlike aortic stenosis; {{c2::diastolic}} murmur", ""], [0, 1])
+        asks = AF.rank_note(ws, ["Aortic stenosis has a {{c1::wide}} murmur and a {{c2::narrow pulse pressure}}", ""], [0, 1])
+        check("ai: match_cards ranks: small words dropped, a note that asks the idea over one that mentions it beside its own point, "
+              "and the cloze of the note that hides it; stenosis isn't stenotic's match",
+              ws == ["aortic", "stenosis", "pulse", "pressure"] and asks[0] > beside[0] and asks[0] >= 75 and asks[1] == 1
+              and AF.rank_note(ws, ["Mitral valve", ""], [0])[0] == 0 and not AF._has("a stenotic valve", "stenosis") and AF._has("two murmurs", "murmur"), (asks, beside))
+        base = dict(left=700, togo=700, goal="seen", ex_a=[50.0] * 400, ka=[2.0] + [0.2] * 60, secs=10.0, rate=[1.0] * 7, wd0=0, lag=35)
+        s0 = FN.simulate(pace=10, **base)
+        s_brk = FN.simulate(pace=10, breaks=[(10, 23)], **base)
+        s_off = FN.simulate(pace=10 * 6 / 7.0, off=[6], **base)
+        s_fast = FN.simulate(pace=10, paces=[(35, 20.0)], **base)
+        s_blk = FN.simulate(pace=10, extra=[(0, 6, 140, True), (0, 6, 70, False)], **base)
+        s_never = FN.simulate(pace=0, **base)
+        check("finish: a what-if on my own calendar: 700 cards at 10 a day is day 70; a two-week break moves it two weeks; a day off a week "
+              "at the same pace on the others takes a sixth longer; a faster pace from a day on, sooner; a block's cards in the deck count "
+              "toward it and others only cost minutes; no pace never ends, and says what's left",
+              s0["done"] == 70 and s_brk["done"] == 84 and 80 <= s_off["done"] <= 83 and s_fast["done"] < 60
+              and s_blk["done"] == 56 and round(s_blk["weeks"][0][0]) == 280 and s_blk["weeks"][0][1] > s0["weeks"][0][1]
+              and s_never["done"] is None and s_never["left_after"] == 700 and s0["peak"] >= s0["weeks"][0][1] > 0, (s0["done"], s_brk["done"], s_off["done"], s_fast["done"], s_blk["done"]))
+        far = (TODAY + datetime.timedelta(days=20)).isoformat()
+        _e, sim = call("simulate", {"deck": "10", "new_a_day": 5, "days_off": ["sun"], "breaks": [{"from": (TODAY + datetime.timedelta(days=1)).isoformat(), "to": far}],
+                                    "blocks": [{"name": "Renal", "from": far, "cards": 30, "in_this_deck": True}]})
+        _e0, sim0 = call("simulate", {"deck": "10", "new_a_day": 5})
+        e_s, bad_s = call("simulate", {"deck": "10", "breaks": [{"from": "soon", "to": far}]})
+        check("ai: simulate: finish_line on a calendar (days off, a break, a block's cards), each week's new cards and minutes, what it assumed; "
+              "a break ends later than none; a day that isn't one is said; it only reads",
+              not _e and not _e0 and sim["finish"] and sim["in_days"] > sim0["in_days"] and sim["by_week"][0]["minutes_a_day"] >= 0
+              and sim["assumed"]["days_off"] == ["sun"] and sim["assumed"]["blocks"] == [{"name": "Renal", "cards": 30, "counted_toward_finishing": True}]
+              and e_s and "YYYY-MM-DD" in bad_s and M.LEVEL["simulate"] == "numbers", (sim, bad_s))
+        e_f, not_f = call("propose_filtered_deck", {"deck": "10", "do": "empty"})
+        real_get, done_f = col.decks.get, []
+        col.decks.get = lambda did, default=True: {"id": did, "name": "Other", "dyn": 1, "terms": [["is:due", 50, 0]], "resched": True} if did == 20 else real_get(did)
+        col.sched.empty_filtered_deck = lambda did: done_f.append(("empty", did))
+        col.sched.rebuild_filtered_deck = lambda did: done_f.append(("rebuild", did))
+        try:
+            _e, wf = call("propose_filtered_deck", {"deck": "Other", "do": "rebuild", "why": "its search <b>grew</b>"})
+            e_e, emp = call("propose_filtered_deck", {"deck": "Other", "do": "empty"})
+            e_c, chg = call("propose_filtered_deck", {"deck": "Other", "do": "change"})
+            e_m, mrg = call("propose_filtered_deck", {"deck": "Other", "do": "merge", "from": "Other"})
+            html = board.ai_html(dict(AF.tab_view(), on=True, running=True))
+            n_before = len(done_f)
+            dc._on_js(False, as_board(f"duecrew:aiapp:yes:{wf['waiting']}"), DeckBrowser())
+        finally:
+            col.decks.get = real_get
+        check("ai: propose_filtered_deck: only a filtered deck, and only rebuild, empty, change or merge; it waits (escaped), nothing done till "
+              "my yes, then that one thing; emptying says how many go back, a change says what, a deck isn't merged into itself",
+              e_f and "isn't a filtered deck" in not_f and not _e and wf["what"] == "Rebuild “Other”" and n_before == 0
+              and done_f == [("rebuild", 20)] and "its search &lt;b&gt;grew" in html and not e_e and "back to their decks" in emp["what"]
+              and e_c and "What changes" in chg and e_m and "same deck" in mrg and M.LEVEL["propose_filtered_deck"] == "changes", (not_f, wf, done_f, emp, chg, mrg))
+        mdir = tempfile.mkdtemp()
+        open(os.path.join(mdir, "ecg 1.png"), "wb").write(b"\x89PNG1234")
+        open(os.path.join(mdir, "big.png"), "wb").write(b"x" * (AF.MEDIA_BYTES + 1))
+        open(os.path.join(os.path.dirname(mdir), "outside.png"), "wb").write(b"no")
+        col.media = types.SimpleNamespace(dir=lambda: mdir)
+        real_gc = col.get_card
+
+        def pic_card(cid):
+            c = real_gc(cid)
+            n = c.note()
+            n.items = lambda: [("Front", '<img src="ecg%201.png"><img src=big.png><img src="../outside.png"><img src="x.svg"> [sound:gone.mp3] '
+                                         "{{c2::image-occlusion:rect:left=.1:top=.2:width=.3:height=.4}}")]
+            return types.SimpleNamespace(**dict(c.__dict__, note=lambda: n))
+        col.get_card = pic_card
+        try:
+            r = srv.handle({"jsonrpc": "2.0", "id": 9, "method": "tools/call", "params": {"name": "card_media", "arguments": {"card": 1000}}})["result"]
+            AF.set_switch("cards", False)
+            e_off, off_m = call("card_media", {"card": 1000})
+            AF.set_switch("cards", True)
+        finally:
+            col.get_card = real_gc
+        os.remove(os.path.join(os.path.dirname(mdir), "outside.png"))
+        cm = r["structuredContent"]
+        check("ai: card_media: a card's own pictures as image content beside the JSON, never in it; only a picture or sound by its bare name "
+              "in this Anki's media (none from outside the folder, none too big, none of another kind); an occlusion's mask as numbers; "
+              "it's My cards' switch",
+              not r["isError"] and [c["type"] for c in r["content"]] == ["text", "image"] and r["content"][1]["mimeType"] == "image/png"
+              and "_media" not in cm and "data" not in json.dumps(cm) and [f["sent"] for f in cm["files"]] == [True, False, False, False, False]
+              and cm["files"][1]["why"] == "too big to send" and cm["masks"] == [{"cloze": 2, "shape": "rect", "this_card": True, "left": ".1", "top": ".2", "width": ".3", "height": ".4"}]
+              and e_off and "My cards" in off_m and M.LEVEL["card_media"] == "cards", (cm, off_m))
+        for w in list(AF.waiting()):
+            AF._drop(w["id"])
         for i in range(M.WAITING_MAX + 1):
             last = call("propose_plan", {"finish_by": day})
         check("ai: what waits has a ceiling, said to the app", last[0] and "waiting in Anki already" in last[1] and AF.n_waiting() == M.WAITING_MAX)

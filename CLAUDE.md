@@ -142,7 +142,7 @@ version (`docs/history.md` is its index). Read a feature's entry there before ch
   around the scope, `gamenight_flow.near`), pass through a table to phones
   in the room, never kept; Trivia's words stay on the TV (phones get shapes).
   3.12: Your AI app's cards switch (You › AI, off till the person turns
-  it on) lets the AI app they connected read cards from this computer over
+  it on) lets the AI app they connected read cards (and, asked a card at a time, their pictures and sound) from this computer over
   127.0.0.1 (`ai_flow.py`); Due Crew's server never sees them, and the web
   has no such tool.
 - Settings that belong to a person (`account.ACCOUNT_KEYS`) live on the

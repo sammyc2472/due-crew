@@ -105,7 +105,8 @@ jobs:
           QTWEBENGINE_DISABLE_SANDBOX: "1"
           QTWEBENGINE_CHROMIUM_FLAGS: "--no-sandbox --disable-gpu"
         run: |
-          python3 tools/plain_anki.py --out plain.json
+          # plain Anki (no add-on) sometimes never draws its first screen on a runner: its times are a baseline, so one more go
+          python3 tools/plain_anki.py --out plain.json || python3 tools/plain_anki.py --out plain.json
           python3 tools/click_test.py --out click-test --plain plain.json
       - uses: actions/upload-artifact@v7
         if: always()
@@ -142,7 +143,8 @@ jobs:
           QTWEBENGINE_DISABLE_SANDBOX: "1"
           QTWEBENGINE_CHROMIUM_FLAGS: "--no-sandbox --disable-gpu"
         run: |
-          python3 tools/plain_anki.py --out plain.json
+          # plain Anki (no add-on) sometimes never draws its first screen on a runner: its times are a baseline, so one more go
+          python3 tools/plain_anki.py --out plain.json || python3 tools/plain_anki.py --out plain.json
           python3 tools/click_test.py --out click-test --plain plain.json
       - uses: actions/upload-artifact@v7
         if: always()

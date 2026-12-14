@@ -33,7 +33,7 @@ MARKS = "#^$!"      # a shared deck's own tags start with one: never taken off
 NEW_TAG = "from-ai"
 
 _SAID = {"start_here": "Asked what Due Crew does", "today": "Looked at today", "week_ahead": "Looked at the weeks ahead",
-         "finish_line": "Worked out your finish line", "blocks": "Looked at your blocks", "insights": "Looked at Insights",
+         "finish_line": "Worked out your finish line", "simulate": "Tried a calendar for your finish line", "decks": "Looked at your decks", "blocks": "Looked at your blocks", "insights": "Looked at Insights",
          "stuck_cards": "Listed the cards you miss most", "find_topics": "Looked for a topic", "show_in_anki": "Opened cards in Browse",
          "find_cards": "Searched your cards", "read_cards": "Read cards", "card_history": "Read a card's reviews",
          "note_types": "Looked at your note types", "on_track": "Checked if you're on track", "plan_brief": "Read how to plan on your deck", "study_history": "Looked at your studying over time", "plan_progress": "Looked at your plans, set by set", "scheduled": "Looked at what's scheduled"}
@@ -456,6 +456,45 @@ def _t_on_track(args):
     return out
 
 
+_SMALL = frozenset("a an and are as at by for from in is its of on or the to with what which why how does do".split())
+_CLOZE = re.compile(r"\{\{c(\d+)::(.*?)(?:::.*?)?\}\}", re.S)
+MATCH_READ = 30  # notes an idea reads to rank them
+
+
+def _idea_words(idea):
+    ws = [w.lower() for w in re.findall(r"[^\W_]+", idea) if len(w) > 1]
+    return list(dict.fromkeys([w for w in ws if w not in _SMALL] or ws))[:6]
+
+
+def _has(text, w):
+    """The word, or a word it starts (stenosis in "stenotic" is no match; "murmur" in "murmurs" is)."""
+    return re.search(r"(?<![^\W_])" + re.escape(w), text) is not None
+
+
+def rank_note(words, fields, ords):
+    """(score 0-100, the card of `ords` that tests it): how well a note's words answer an idea. Every word there
+    counts; a word in what a cloze hides counts again for that cloze's card (a note that only mentions the idea
+    beside its own point ranks under one that asks it); two of the idea's words side by side count a little."""
+    raw = " ".join(str(v or "") for v in fields)
+    text = plain(raw, 20000).lower()
+    hit = [w for w in words if _has(text, w)]
+    if not words or not hit:
+        return 0, (ords[0] if ords else 0)
+    by = {}
+    for n, inner in _CLOZE.findall(raw):
+        by.setdefault(int(n) - 1, []).append(plain(inner, 2000).lower())
+    best, asked = (ords[0] if ords else 0), 0.0
+    for o in ords:
+        got = sum(1 for w in words if any(_has(x, w) for x in by.get(o, ()))) / len(words)
+        if got > asked:
+            best, asked = o, got
+    if not by:  # no cloze: the first field is the question
+        asked = sum(1 for w in words if _has(plain(str(fields[0] if fields else ""), 2000).lower(), w)) / len(words)
+    near = sum(1 for x, y in zip(words, words[1:]) if re.search(re.escape(x) + r"\w*\W+" + re.escape(y), text))
+    score = 60.0 * len(hit) / len(words) + 30.0 * asked + (10.0 * near / (len(words) - 1) if len(words) > 1 else 10.0 * (len(hit) == 1))
+    return int(round(min(100.0, score))), best
+
+
 def _t_match_cards(args):
     col = _col()
     did, name = _deck(args)
@@ -463,26 +502,51 @@ def _t_match_cards(args):
     if not ideas:
         raise mcp.ToolError("ideas is a list, each two to four key words.")
     each = args.get("each") if isinstance(args.get("each"), int) and 1 <= args["each"] <= 10 else 5
+    scope = '"deck:' + name.replace('"', '\\"') + '" '
+
+    def find(use):
+        try:
+            return [int(c) for c in col.find_cards(scope + " ".join(f'"{w}"' for w in use))] if use else []
+        except Exception:
+            return []
     out, read = [], 0
     for idea in ideas:
-        words = [w for w in re.findall(r"[^\W_]+", idea) if len(w) > 1][:6]
-        cids = []
-        scope = '"deck:' + name.replace('"', '\\"') + '" '
-        for use in (words, sorted(words, key=len, reverse=True)[:2]):  # every word, then its two longest
-            if use and not cids:
-                try:
-                    cids = [int(c) for c in col.find_cards(scope + " ".join(f'"{w}"' for w in use))]
-                except Exception:
-                    cids = []
-        rows = []
-        for cid in cids[:each]:
+        words = _idea_words(idea)
+        cids = find(words)
+        if len(cids) < 2 and len(words) > 2:  # every word, then the idea less one word at a time, then its two longest
+            for i in range(len(words)):
+                cids += [c for c in find(words[:i] + words[i + 1:]) if c not in cids]
+                if len(cids) >= MATCH_READ:
+                    break
+        if not cids:
+            cids = find(sorted(words, key=len, reverse=True)[:2])
+        notes = {}  # a note once: its cards are siblings, and five of one note's clozes aren't five matches
+        for cid in cids:
+            if len(notes) >= MATCH_READ and cid not in notes:
+                break
             card = col.get_card(cid)
-            first = next((plain(v, 200) for _k, v in card.note().items() if str(v or "").strip()), "")
-            rows.append({"card": cid, "text": first, "suspended": int(card.queue) == -1, "seen": int(card.type) != 0})
+            note = card.note()
+            key = getattr(note, "id", None) or getattr(note, "guid", cid)
+            notes.setdefault(key, (note, []))[1].append(card)
+        rows = []
+        for note, cards in notes.values():
+            fields = [v for _k, v in note.items()]
+            by_ord = {int(getattr(c, "ord", 0) or 0): c for c in cards}
+            score, o = rank_note(words, fields, sorted(by_ord))
+            card = by_ord.get(o) or cards[0]
+            row = {"card": int(card.id), "text": next((plain(v, 200) for v in fields if str(v or "").strip()), ""),
+                   "suspended": int(card.queue) == -1, "seen": int(card.type) != 0, "score": score,
+                   "match": "direct" if score >= 75 else "partial" if score >= 40 else "mentions"}
+            if len(cards) > 1:
+                row["same_note"] = [int(c.id) for c in cards if c is not card][:10]
+            rows.append(row)
+        rows.sort(key=lambda r: -r["score"])
         read += len(rows)
-        out.append({"idea": idea, "matches": len(cids), "cards": rows})
+        out.append({"idea": idea, "matches": len(notes), "direct": sum(1 for r in rows if r["match"] == "direct"), "cards": rows[:each]})
     _log(f"Matched {len(ideas)} idea{'s' if len(ideas) != 1 else ''} to your cards, read {read}")
-    return {"deck": name, "ideas": out, "none_for": [x["idea"] for x in out if not x["matches"]]}
+    return {"deck": name, "ideas": out, "none_for": [x["idea"] for x in out if not x["direct"]],
+            "match_means": "direct: the note asks it. partial: most of its words are there. mentions: the words appear beside another point. "
+                           "A row is a note; card is the one of its cards that tests the idea, same_note its other cards."}
 
 
 def _t_week_ahead(args):
@@ -519,6 +583,89 @@ def _finish(args):
     if v.get("few"):
         raise mcp.ToolError(f"{name} has too few reviews yet for a finish line.")
     return name, v
+
+
+_WD = {"mon": 0, "tue": 1, "wed": 2, "thu": 3, "fri": 4, "sat": 5, "sun": 6}
+SIM_ROWS = 60
+
+
+def _t_simulate(args):
+    """finish_line on a calendar of the person's own: days off, breaks, a pace that changes, a block's cards on its dates."""
+    import datetime
+    from . import finish as FN, finish_flow
+    did, name = _deck(args)
+    over = {}
+    if args.get("goal") in ("seen", "mature"):
+        over["goal"] = args["goal"]
+    if isinstance(args.get("high_yield_only"), bool):
+        over["hy"] = args["high_yield_only"]
+    if isinstance(args.get("whole_deck"), bool):
+        over["scope"] = "all" if args["whole_deck"] else "open"
+    raw = {}
+    v = finish_flow.view(_col(), did, _sql(did), _exam(), over, raw=raw)
+    if v.get("few") or not raw:
+        raise mcp.ToolError(f"{name} has too few reviews yet to work this out.")
+    today = datetime.date.fromisoformat(raw["today"])
+
+    def day(x, what):
+        try:
+            k = (datetime.date.fromisoformat(str(x or "").strip()) - today).days
+        except ValueError:
+            raise mcp.ToolError(f"{what} is a day, YYYY-MM-DD.") from None
+        return max(0, min(FN.SIM_H, k))
+
+    def rows(key):
+        got = args.get(key)
+        return [x for x in got if isinstance(x, dict)][:40] if isinstance(got, list) else []
+
+    def num(x, top):
+        return x if isinstance(x, (int, float)) and not isinstance(x, bool) and 0 <= x <= top else None
+    pace = num(args.get("new_a_day"), FN.PACE_MAX)
+    pace = float(v["pace"]) if pace is None else float(pace)
+    off = sorted({_WD[str(x).lower()[:3]] for x in (args.get("days_off") if isinstance(args.get("days_off"), list) else []) if str(x).lower()[:3] in _WD})
+    if len(off) == 7:
+        raise mcp.ToolError("days_off leaves no day to study.")
+    breaks = [(day(b.get("from"), "A break's from"), day(b.get("to"), "A break's to")) for b in rows("breaks")]
+    paces = []
+    for x in rows("pace_changes"):
+        n = num(x.get("new_a_day"), FN.PACE_MAX)
+        if n is None:
+            raise mcp.ToolError(f"A pace change's new_a_day is a number from 0 to {FN.PACE_MAX}.")
+        paces.append((day(x.get("from"), "A pace change's from"), float(n)))
+    extra, said = [], []
+    for x in rows("blocks"):
+        n = num(x.get("cards"), 50000)
+        if not n:
+            raise mcp.ToolError("A block's cards is how many it has.")
+        a, b = day(x.get("from"), "A block's from"), day(x.get("to") or x.get("from"), "A block's to")
+        inside = bool(x.get("in_this_deck"))
+        extra.append((a, max(a, b), n, inside))
+        said.append({"name": " ".join(str(x.get("name") or "").split())[:60], "cards": int(n), "counted_toward_finishing": inside})
+    on_share = (7 - len(off)) / 7.0  # "10 a day" with Sunday off is 60 a week: finish.py's pace is the week's average
+    pace_said, pace = pace, pace * on_share
+    paces = [(d, n * on_share) for d, n in paces]
+    sim = FN.simulate(raw["left"], raw["togo"], raw["goal"], raw["ex_a"], raw["ka"], raw["secs"], raw["rate"], raw["wd0"],
+                      raw["lag"], pace, off=off, breaks=breaks, paces=paces, extra=extra)
+    iso = lambda k: (today + datetime.timedelta(days=int(k))).isoformat()  # noqa: E731
+    wk = sim["weeks"]
+    step = 1 if len(wk) <= SIM_ROWS else 4 if len(wk) <= SIM_ROWS * 4 else 13
+    table = [{"week_from": iso(i * 7), "weeks": len(wk[i:i + step]), "new_cards": int(round(sum(n for n, _m in wk[i:i + step]))),
+              "minutes_a_day": int(round(sum(m for _n, m in wk[i:i + step]) / len(wk[i:i + step])))} for i in range(0, len(wk), step)]
+    busiest = max(range(len(wk)), key=lambda i: wk[i][1]) if wk else 0
+    out = {"deck": name, "done_means": "seen once" if raw["goal"] == "seen" else "mature (21 days between reviews)",
+           "new_left": int(raw["left"]), "finish": iso(sim["end"]) if sim["end"] is not None else None, "in_days": sim["end"],
+           "last_new_card": iso(sim["done"]) if sim["done"] else None,
+           "busiest_week": {"week_from": iso(busiest * 7), "minutes_a_day": int(round(sim["peak"]))},
+           "minutes_a_day_now": int(round(raw.get("usual") or 0)), "by_week": table[:SIM_ROWS],
+           "assumed": {"new_a_day_on_days_they_study": pace_said, "days_off": [k for k, i in _WD.items() if i in off], "breaks": len(breaks),
+                       "pace_changes": len(paces), "blocks": said,
+                       "how": "Their own log: how often they're right, where their misses land, their seconds an answer, and the weekdays "
+                              "they start new cards. Reviews go on through a break; only new cards stop. Past three years it's a steady-state estimate."}}
+    if sim["done"] is None:
+        out["not_within_10_years"] = {"new_left_then": sim["left_after"]}
+    if raw.get("exam_in"):
+        out["exam"] = {"date": _exam(), "finished_before_it": sim["end"] is not None and sim["end"] <= raw["exam_in"]}
+    return out
 
 
 def _t_finish_line(args):
@@ -684,6 +831,62 @@ def _t_read_cards(args):
     return {"cards": out}
 
 
+_IMG = re.compile(r"<img\b[^>]*?\bsrc\s*=\s*[\"']?([^\"'>\s]+)", re.I)
+_SND = re.compile(r"\[sound:([^\]]+)\]")
+_KINDS = {".png": ("image", "image/png"), ".jpg": ("image", "image/jpeg"), ".jpeg": ("image", "image/jpeg"),
+          ".gif": ("image", "image/gif"), ".webp": ("image", "image/webp"),
+          ".mp3": ("audio", "audio/mpeg"), ".wav": ("audio", "audio/wav"), ".ogg": ("audio", "audio/ogg"), ".m4a": ("audio", "audio/mp4")}
+MEDIA_FILES = 4          # a call's pictures and sounds
+MEDIA_BYTES = 1500000    # one file; a bigger one is named, not sent
+_SHAPE = re.compile(r"image-occlusion:(\w+)((?::[\w-]+=[^:}]*)*)")
+
+
+def _t_card_media(args):
+    """One card's pictures and sound from this computer's media folder, and where an image occlusion's masks are.
+    Only files the card's own note names, by their bare names, of kinds a picture or a sound is."""
+    import base64
+    import os
+    import urllib.parse
+    col = _col()
+    cids = _real(_ids([args.get("card")], 1))
+    if not cids:
+        raise mcp.ToolError("That card isn't in this Anki.")
+    card = col.get_card(cids[0])
+    note = card.note()
+    raw = " ".join(str(v or "") for _k, v in note.items())
+    names = list(dict.fromkeys([urllib.parse.unquote(x) for x in _IMG.findall(raw)] + _SND.findall(raw)))
+    folder = os.path.realpath(col.media.dir())
+    files, blocks, left = [], [], MEDIA_FILES
+    for name in names[:20]:
+        kind = _KINDS.get(os.path.splitext(name)[1].lower())
+        path = os.path.realpath(os.path.join(folder, name))
+        row = {"file": name[:120]}
+        if not kind or os.path.basename(name) != name or os.path.dirname(path) != folder or not os.path.isfile(path):
+            row["sent"] = False
+            row["why"] = "not a picture or sound in this Anki's media"
+        elif os.path.getsize(path) > MEDIA_BYTES:
+            row.update(sent=False, why="too big to send", kind=kind[0])
+        elif left <= 0:
+            row.update(sent=False, why=f"{MEDIA_FILES} a call", kind=kind[0])
+        else:
+            with open(path, "rb") as f:
+                blocks.append({"type": kind[0], "data": base64.b64encode(f.read()).decode("ascii"), "mimeType": kind[1]})
+            left -= 1
+            row.update(sent=True, kind=kind[0])
+        files.append(row)
+    masks = []
+    for n, inner in _CLOZE.findall(raw):
+        m = _SHAPE.search(inner)
+        if m:
+            masks.append(dict({"cloze": int(n), "shape": m.group(1), "this_card": int(n) - 1 == int(card.ord)},
+                              **{k: v for k, v in (kv.split("=", 1) for kv in m.group(2).split(":") if "=" in kv)
+                                 if k in ("left", "top", "width", "height", "rx", "ry", "points")}))
+    _log(f"Looked at a card's pictures and sound ({len(blocks)})")
+    return {"card": cids[0], "files": files, "masks": masks[:60],
+            "masks_mean": "an image occlusion's hidden areas, as fractions of the picture; this_card: the one this card asks" if masks else "",
+            "_media": blocks}
+
+
 def _t_card_history(args):
     from .leech_flow import anki_day
     col = _col()
@@ -787,6 +990,105 @@ def _t_propose_study(args):
     if not title:
         raise mcp.ToolError("A title for the deck, a few words.")
     return _propose("study", f"Study deck “{title}”: {_n(len(cids), 'card')}", args.get("why"), lines=rule, cids=cids, name=title)
+
+
+FILTER_LIMIT = 1000
+
+
+def _filtered(ref, what="deck"):
+    """(deck id, name, its dict) for a filtered deck named by id or name."""
+    did, name = _deck({"deck": ref})
+    d = _col().decks.get(did) or {}
+    if not d.get("dyn"):
+        raise mcp.ToolError(f"{name} isn't a filtered deck ({what}). decks lists them; propose_study makes one.")
+    return did, name, d
+
+
+def _t_propose_filtered_deck(args):
+    col = _col()
+    if not str(args.get("deck") or "").strip():
+        raise mcp.ToolError("Which filtered deck? decks lists them.")
+    did, name, d = _filtered(args.get("deck"))
+    do = str(args.get("do") or "")
+    short = name.split("::")[-1]
+    n_in = int(col.db.scalar("SELECT count() FROM cards WHERE did = ?", did) or 0)
+    if do == "rebuild":
+        return _propose("fdeck", f"Rebuild “{short}”", args.get("why"), lines=[f"{_n(n_in, 'card')} in it now, filled again from its search"], do=do, fdid=did)
+    if do == "empty":
+        if not n_in:
+            raise mcp.ToolError(f"{name} is empty already.")
+        return _propose("fdeck", f"Empty “{short}”: {_n(n_in, 'card')} back to their decks", args.get("why"),
+                        lines=["The deck stays, empty. No card or review is lost."], do=do, fdid=did)
+    if do == "change":
+        search = " ".join(str(args.get("search") or "").split())[:500]
+        limit = args.get("limit") if isinstance(args.get("limit"), int) and not isinstance(args.get("limit"), bool) and 1 <= args["limit"] <= FILTER_LIMIT else None
+        resched = args.get("reschedule") if isinstance(args.get("reschedule"), bool) else None
+        if not search and limit is None and resched is None:
+            raise mcp.ToolError("What changes? search, limit or reschedule.")
+        lines = []
+        if search:
+            try:
+                found = len(col.find_cards(search))
+            except Exception:
+                raise mcp.ToolError("Anki couldn't read that search. Its search words: deck:, tag:, is:due, rated:7:1, prop:lapses>3.") from None
+            if not found:
+                raise mcp.ToolError("That search finds no card here.")
+            lines.append(f"Search: {search[:110]} ({_n(found, 'card')})")
+        if limit is not None:
+            lines.append(f"Up to {_n(limit, 'card')}")
+        if resched is not None:
+            lines.append("Answers reschedule the cards" if resched else "Answers don't reschedule the cards (a cram)")
+        return _propose("fdeck", f"Change “{short}” and rebuild it", args.get("why"), lines=lines, do=do, fdid=did,
+                        search=search, limit=limit, resched=resched)
+    if do == "merge":
+        if not str(args.get("from") or "").strip():
+            raise mcp.ToolError("from: the filtered deck whose cards join this one.")
+        oid, oname, od = _filtered(args.get("from"), "from")
+        if oid == did:
+            raise mcp.ToolError("Those are the same deck.")
+        if len(d.get("terms") or []) > 1:
+            raise mcp.ToolError(f"{name} has two searches already, Anki's most. Change its search to cover both.")
+        term = (od.get("terms") or [[""]])[0]
+        if not str(term[0] or "").strip():
+            raise mcp.ToolError(f"{oname} has no search to bring over.")
+        return _propose("fdeck", f"Merge “{oname.split('::')[-1]}” into “{short}”", args.get("why"),
+                        lines=[f"“{short}” also takes: {str(term[0])[:100]}", f"“{oname.split('::')[-1]}” is emptied and stays, empty"],
+                        do=do, fdid=did, other=oid, search=str(term[0]), limit=int(term[1] or 100))
+    raise mcp.ToolError("do is rebuild, empty, change or merge.")
+
+
+def _fdeck_yes(col, d):
+    """A filtered deck's change, one undo step. Nothing here deletes a deck, a card or a review."""
+    did, do = int(d.get("fdid") or 0), d.get("do")
+    if not (col.decks.get(did) or {}).get("dyn"):
+        raise RuntimeError("deck gone")
+    pos = _undo(col, "Due Crew: a filtered deck, from your AI app")
+    if do == "empty":
+        col.sched.empty_filtered_deck(did)
+    elif do == "rebuild":
+        col.sched.rebuild_filtered_deck(did)
+    else:
+        deck = col.sched.get_or_create_filtered_deck(did)
+        terms = deck.config.search_terms
+        if do == "merge":
+            other = int(d.get("other") or 0)
+            if not (col.decks.get(other) or {}).get("dyn"):
+                raise RuntimeError("deck gone")
+            col.sched.empty_filtered_deck(other)
+            t = terms.add()
+            t.search, t.limit, t.order = str(d.get("search") or ""), int(d.get("limit") or 100), terms[0].order
+        else:
+            if d.get("search"):
+                terms[0].search = str(d["search"])
+            if d.get("limit"):
+                terms[0].limit = int(d["limit"])
+            if d.get("resched") is not None:
+                deck.config.reschedule = bool(d["resched"])
+        col.sched.add_or_update_filtered_deck(deck)  # saves and rebuilds
+    _merge(col, pos)
+    _pf()._after_change()
+    n = int(col.db.scalar("SELECT count() FROM cards WHERE did = ?", did) or 0)
+    return f"Done: {_n(n, 'card')} in it now. Edit › Undo takes it back."
 
 
 def _t_propose_tips(args):
@@ -1112,6 +1414,8 @@ def _apply(w):
         return f"{_n(n, 'card')} added, tagged {NEW_TAG}. Edit › Undo takes them back."
     if kind == "lecture":
         return _lecture_yes(col, d)
+    if kind == "fdeck":
+        return _fdeck_yes(col, d)
     if kind == "exam":
         from . import _apply_settings
         from .settings_model import change
@@ -1289,6 +1593,8 @@ def look(wid):
     w = _find(wid)
     d = (w or {}).get("data") or {}
     cids = [int(c) for c in d.get("cids") or []] or [int(t["cid"]) for t in d.get("tips") or []]
+    if d.get("fdid"):  # a filtered deck's change: what's in it now (and in the one merging in)
+        cids = [int(c) for c in _col().db.list("SELECT id FROM cards WHERE did IN (?, ?)", int(d["fdid"]), int(d.get("other") or 0))]
     if cids:
         _pf()._browse(_real(cids), empty="Those cards aren't here any more.")
 
@@ -1446,7 +1752,7 @@ def on_message(parts):
     elif act == "sw" and arg in ("numbers", "cards", "changes") and x in ("0", "1"):
         if arg == "cards" and x == "1":
             sheets.confirm("Let your AI app read your cards?",
-                           "It reads cards from this Anki when you ask it to. Due Crew sends them nowhere; what your AI "
+                           "It reads cards from this Anki when you ask it to, their pictures and sound too. Due Crew sends them nowhere; what your AI "
                            "app does with them is up to its maker.", "Turn on", lambda: set_switch("cards", True))
         else:
             set_switch(arg, x == "1")
