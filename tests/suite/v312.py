@@ -367,6 +367,26 @@ def test_ai_app_v312():
               "that asks before each call asks once", not _e and ot["today"]["day"] == TODAY.isoformat() and ot["finish_line"]["finish"]
               and len(ot["blocks"]["blocks"]) == 2 and [c["card"] for c in ot["stuck_cards"]["cards"]] == [1003, 1004]
               and "week_ahead" in ot and "front" not in json.dumps(ot), list(ot))
+        real_pl = (F.followed, F.refresh_progress)
+        F.followed = lambda: [{"id": "pCV", "name": "CV <b>2</b>", "doc": {"units": [
+            {"id": "u1", "name": "Heart sounds", "opens": (TODAY - datetime.timedelta(days=3)).isoformat()},
+            {"id": "u2", "name": "Murmurs", "opens": (TODAY + datetime.timedelta(days=2)).isoformat()}, {"id": "gone"}]}},
+            {"id": "pX", "name": "Elsewhere", "doc": {"units": []}}]
+        F.refresh_progress = lambda: {"pCV": {"u1": [40, 30, 40], "u2": [0, 0, 25]}}
+        try:
+            _e, pp = call("plan_progress", {"plan": "cv"})
+            e_p, nop = call("plan_progress", {"plan": "nope"})
+            _e2, ot2 = call("on_track", {"deck": "10"})
+        finally:
+            F.followed, F.refresh_progress = real_pl
+        check("ai: plan_progress: a plan I follow set by set (its day, cards, open, seen), its totals and what's past and not all seen; "
+              "one that isn't mine is said; on_track carries it", not _e and len(pp["plans"]) == 1
+              and pp["plans"][0]["sets"] == [
+                  {"set": "Heart sounds", "day": (TODAY - datetime.timedelta(days=3)).isoformat(), "cards": 40, "open": 40, "seen": 30, "seen_pct": 75, "when": "past"},
+                  {"set": "Murmurs", "day": (TODAY + datetime.timedelta(days=2)).isoformat(), "cards": 25, "open": 0, "seen": 0, "seen_pct": 0, "when": "ahead"}]
+              and (pp["plans"][0]["cards"], pp["plans"][0]["seen"], pp["plans"][0]["seen_pct"], pp["plans"][0]["past_sets_not_all_seen"]) == (65, 30, 46, 1)
+              and e_p and "No plan they follow" in nop and not _e2 and [x["id"] for x in ot2["plans"]["plans"]] == ["pCV", "pX"]
+              and "not_here" in ot2["plans"]["plans"][1], (pp, nop))
         tl = srv.handle({"jsonrpc": "2.0", "id": 2, "method": "tools/list"})["result"]["tools"]
         check("ai: every tool says if it only reads (all but the propose_ ones and add_to_changes), and that none reaches past this computer",
               all(t["annotations"]["openWorldHint"] is False for t in tl)

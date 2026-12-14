@@ -51,8 +51,12 @@ TOOLS = [
           "(am I on track, make cards from my notes, a missed question, why do I keep missing these)."),
     # ---- numbers ----
     _tool("numbers", "on_track",
-          "One call for 'am I on track?': today, the exam if set, the next 14 days, the finish line, the deck's blocks "
-          "and the cards missed most. Use it before the single tools below.", {"deck": DECK}),
+          "One call for 'am I on track?': today, the exam if set, the next 14 days, the finish line, the deck's blocks, "
+          "the cards missed most, and each plan they follow set by set. Use it before the single tools below.", {"deck": DECK}),
+    _tool("numbers", "plan_progress",
+          "The plans this person follows, set by set, counted in this Anki: each set's day, its cards, how many are "
+          "open (in their reviews) and how many they've seen; and each plan's totals. plan: a name or id, all unless said.",
+          {"plan": {"type": "string"}}),
     _tool("numbers", "today",
           "Today in Anki, a deck a row: due, new, answered and minutes so far; the exam date if one is set."),
     _tool("numbers", "week_ahead",

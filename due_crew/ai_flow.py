@@ -36,7 +36,7 @@ _SAID = {"start_here": "Asked what Due Crew does", "today": "Looked at today", "
          "finish_line": "Worked out your finish line", "blocks": "Looked at your blocks", "insights": "Looked at Insights",
          "stuck_cards": "Listed the cards you miss most", "find_topics": "Looked for a topic", "show_in_anki": "Opened cards in Browse",
          "find_cards": "Searched your cards", "read_cards": "Read cards", "card_history": "Read a card's reviews",
-         "note_types": "Looked at your note types", "on_track": "Checked if you're on track", "scheduled": "Looked at what's scheduled"}
+         "note_types": "Looked at your note types", "on_track": "Checked if you're on track", "plan_progress": "Looked at your plans, set by set", "scheduled": "Looked at what's scheduled"}
 
 
 def labs():
@@ -218,13 +218,50 @@ def _t_today(args):
     return out
 
 
+SETS_MAX = 150
+
+
+def _t_plan_progress(args):
+    """My plans set by set, as the plan cards count them here (plan_flow's own numbers: opened, seen, total)."""
+    F = _pf()
+    prog = F.refresh_progress() or {}
+    want = " ".join(str(args.get("plan") or "").lower().split())
+    today, out = _today(), []
+    for p in F.followed():
+        name = str(p.get("name") or p.get("title") or "")
+        if want and want not in (str(p["id"]).lower(), name.lower()) and want not in name.lower():
+            continue
+        mine = prog.get(p["id"])
+        if mine is None:
+            out.append({"plan": name, "id": str(p["id"]), "not_here": "Its deck isn't set up in this Anki."})
+            continue
+        sets, tot = [], [0, 0, 0]
+        for u in (p.get("doc") or {}).get("units") or []:
+            if not isinstance(u, dict) or u.get("id") not in mine:
+                continue
+            opened, seen, total = (int(x) for x in mine[u["id"]])
+            tot = [tot[0] + opened, tot[1] + seen, tot[2] + total]
+            day = str(u.get("opens") or "")
+            sets.append({"set": str(u.get("name") or ""), "day": day, "cards": total, "open": opened, "seen": seen,
+                         "seen_pct": round(100.0 * seen / total) if total else 0,
+                         "when": "ahead" if day > today else "today" if day == today else "past"})
+        behind = sum(1 for s in sets if s["when"] == "past" and s["cards"] and s["seen"] < s["cards"])
+        out.append({"plan": name, "id": str(p["id"]), "cards": tot[2], "open": tot[0], "seen": tot[1],
+                    "seen_pct": round(100.0 * tot[1] / tot[2]) if tot[2] else 0, "past_sets_not_all_seen": behind,
+                    "sets": sets[:SETS_MAX], "more_sets": max(0, len(sets) - SETS_MAX)})
+    if want and not out:
+        raise mcp.ToolError(f"No plan they follow is called {args.get('plan')}.")
+    return {"day": today, "plans": out, "seen_means": "answered at least once (no longer new); open means in their reviews, not suspended"}
+
+
 def _t_on_track(args):
     """Am I on track, in one call: each part as its own tool gives it; one that can't be worked out says so."""
     did, name = _deck(args)
     a = {"deck": str(did)}
     out = {"deck": name}
     for key, fn, more in (("today", _t_today, {}), ("week_ahead", _t_week_ahead, a), ("finish_line", _t_finish_line, a),
-                          ("blocks", _t_blocks, a), ("stuck_cards", _t_stuck_cards, dict(a, limit=10))):
+                          ("blocks", _t_blocks, a), ("stuck_cards", _t_stuck_cards, dict(a, limit=10)),
+                          ("plans", _t_plan_progress, {})):
         try:
             out[key] = fn(dict(more))
         except mcp.ToolError as e:
