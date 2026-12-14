@@ -264,6 +264,12 @@ def test_ai_app_v312():
           "the loop of Henle" in got["messages"][0]["content"]["text"] and M.prompt("nope", {}) is None
           and [p["name"] for p in M.prompt_list()] == ["what_can_you_do", "on_track", "cards_from_notes", "lecture", "missed_question", "why_missing"]
           and "2026-09-03" in M.prompt("lecture", {"name": "Renal 4", "date": "2026-09-03"})["messages"][0]["content"]["text"])
+    bad = ('<b>Loop</b> of {{c1::Henle}}<script>pycmd("x")</script><img src="https://evil.example/p.png" onerror="go()">'
+           '<a href="javascript:x()">see</a><iframe src="//evil.example"></iframe><scr<script>ipt>alert(1)</script><div style="background:url(x)">ok</div>')
+    safe = AF.safe_field(bad)
+    check("ai: a new card's field from an app keeps its words and plain markup, and nothing that runs or reaches out "
+          "(script, frame, handler, any address, style)", "<b>Loop</b> of {{c1::Henle}}" in safe and ">see</a>" in safe and "<div>ok</div>" in safe
+          and not any(w in safe.lower() for w in ("script", "onerror", "evil.example", "javascript:", "iframe", "src=", "href=", "style=", "alert")), safe)
     check("ai: a field as plain text: markup and sounds out, a cloze's braces kept, cut at its most",
           AF.plain("<div>The {{c1::loop}} of <b>Henle</b></div><br>[sound:a.mp3]next &amp; last<script>x()</script>") == "The {{c1::loop}} of Henle\nnext & last"
           and len(AF.plain("x" * 5000)) == M.TEXT_MAX)
@@ -311,7 +317,9 @@ def test_ai_app_v312():
         sheets.confirm = lambda title, text, yes, then, **k: asked.append(title) or then()
         for k in keys:
             _state[k] = None
-        check("ai: off Labs the server offers plans alone, as before, and You › AI isn't there",
+        check("ai: it's out of Labs: for everyone", AF.labs() is True)
+        AF.labs = lambda: False
+        check("ai: switched off in code the server offers plans alone, as before, and You › AI isn't there",
               AF.tools() == [] and not AF.shown() and AF.n_waiting() == 0)
         try:
             AF.tool("today", {})
@@ -574,6 +582,12 @@ def test_ai_app_v312():
         _e, w8 = call("propose_lecture", {"name": "Cardio 3", "date": two, "cards": [1212, 1213]})
         dc._on_js(False, as_board(f"duecrew:aiapp:yes:{w8['waiting']}"), DeckBrowser())
         dc._on_js(False, as_board(f"duecrew:aiapp:lec:open:{AF.lectures()[0]['id']}"), DeckBrowser())
+        _eX, wX = call("propose_lecture", {"name": "<img src=x onerror=a()>", "cards": [1214], "deck": "Other", "note_type": "Basic",
+                                           "notes": [{"fields": {"Front": "Q<script>x()</script>"}}]})
+        dc._on_js(False, as_board(f"duecrew:aiapp:yes:{wX['waiting']}"), DeckBrowser())
+        check("ai: an app's own words never reach a tooltip or a new card as markup: the name is escaped, the field's script gone",
+              "&lt;img" in said[-1] and "<img" not in said[-1] and notes_added[-1][0]["Front"] == "Q", (said[-1], notes_added[-1][0]))
+        conn.execute("UPDATE cards SET queue = -1 WHERE id = 1214")
         _e, w9 = call("propose_lecture", {"name": "Today's", "cards": [1214]})
         dc._on_js(False, as_board(f"duecrew:aiapp:yes:{w9['waiting']}"), DeckBrowser())
         check("ai: Open now opens it early; a lecture for today opens on the yes and is never scheduled",

@@ -40,8 +40,33 @@ _SAID = {"start_here": "Asked what Due Crew does", "today": "Looked at today", "
 
 
 def labs():
-    from . import planner
-    return planner.enabled()
+    """Out of Labs since 3.12's second round (the maintainer's call, 14 Dec 2026): for everyone. Kept as the one
+    place that says so (the suite turns it off to see the server as it was)."""
+    return True
+
+
+def _tip(text, **k):
+    """A tooltip, its words escaped: a lecture's name, a tag or a deck's name in it may be an AI app's (Qt draws
+    a tooltip as rich text)."""
+    tooltip(html.escape(str(text), quote=False), **k)
+
+
+_UNSAFE_BLOCK = re.compile(r"<\s*(script|style|iframe|object|embed|form|svg|math)\b.*?<\s*/\s*\1\s*>", re.I | re.S)
+_UNSAFE_TAG = re.compile(r"<\s*/?\s*(script|style|iframe|object|embed|form|link|meta|base|svg|math|input|button|textarea|audio|video|source)\b[^>]*>?", re.I)
+_UNSAFE_ON = re.compile(r"""\s+on[a-z]+\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)""", re.I)
+_UNSAFE_URL = re.compile(r"""\s+(?:src|href|srcset|background|poster|action|formaction|xlink:href|style)\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)""", re.I)
+
+
+def safe_field(text):
+    """A new note's field as an AI app wrote it, with nothing that runs or reaches out: no script, frame, form or
+    style, no on-handler, no link or picture address (a card's own script runs on the review screen, and a remote
+    picture tells its server when the card is studied). Bold, italics, lists, tables and a cloze's braces stay."""
+    t = str(text or "")
+    for _ in range(3):  # a tag hidden inside another's remains
+        t = _UNSAFE_BLOCK.sub("", t)
+        t = _UNSAFE_TAG.sub("", t)
+        t = re.sub(r"<[^>]*>", lambda m: _UNSAFE_URL.sub("", _UNSAFE_ON.sub("", m.group(0))), t)
+    return t
 
 
 def _pf():
@@ -730,7 +755,7 @@ def _notes_arg(args):
         odd = [k for k in fields if k not in names]
         if odd:
             raise mcp.ToolError(f"{nt} has no field called {odd[0]}. Its fields: {', '.join(names)}.")
-        got = {k: str(fields[k])[:M.FIELD_MAX] for k in names if str(fields.get(k) or "").strip()}
+        got = {k: safe_field(str(fields[k])[:M.FIELD_MAX]) for k in names if str(fields.get(k) or "").strip()}
         if not got.get(names[0]):
             raise mcp.ToolError(f"Each note needs its first field, {names[0]}.")
         if int(model.get("type") or 0) == 1 and not re.search(r"\{\{c\d+::", got[names[0]]):
@@ -880,7 +905,7 @@ def _make_plan(w):
     from .planner import flow
     d = w.get("data") or {}
     if not _pf()._signed_in():
-        tooltip("Sign in to Due Crew to make a plan. It's still waiting.")
+        _tip("Sign in to Due Crew to make a plan. It's still waiting.")
         return
     if w.get("busy"):
         return
@@ -899,9 +924,9 @@ def _make_plan(w):
         if got and got[0] == "made":
             w.setdefault("data", {})["pid"] = got[1]  # made, its sets not saved: the next yes tries them on it
             _save()
-        tooltip("That didn't make it: " + (str(got[1]) if got and got[0] == "refused" else "check your connection") + ". It's still waiting.")
+        _tip("That didn't make it: " + (str(got[1]) if got and got[0] == "refused" else "check your connection") + ". It's still waiting.")
         app.swap(cfg())
-    tooltip(f"Making {name}…")
+    _tip(f"Making {name}…")
     flow.StartOps().make(types.SimpleNamespace(_alive=True), name, d["doc"], done, pid=d.get("pid"))
 
 
@@ -1115,7 +1140,7 @@ def open_lecture(lid, quiet=False):
     _lecture_drop(lid)
     _log(f"Opened {lec['name']}: {_n(len(held), 'card')}")
     if not quiet:
-        tooltip(f"{lec['name']}: {_n(len(held), 'card')} opened. Edit › Undo takes it back.")
+        _tip(f"{lec['name']}: {_n(len(held), 'card')} opened. Edit › Undo takes it back.")
     return len(held)
 
 
@@ -1133,7 +1158,7 @@ def open_due():
         oops()
         return ""
     if said:
-        tooltip(" · ".join(said) + ". Edit › Undo takes it back.")
+        _tip(" · ".join(said) + ". Edit › Undo takes it back.")
         app.swap(cfg())
     return " · ".join(said)
 
@@ -1170,13 +1195,13 @@ def yes(wid):
         said = _apply(w)
     except Exception:
         oops()
-        tooltip("That didn't work. It's still waiting.")
+        _tip("That didn't work. It's still waiting.")
         return
     _answered(w, "yes")
     _drop(wid)
     _log("Done: " + w["title"])
     if said:
-        tooltip(said)
+        _tip(said)
     app.swap(cfg())
 
 
@@ -1241,7 +1266,7 @@ def _copy(text):
 def copy_setup():
     from .planner import mcp_host
     if _copy(mcp_host.DialogOps().setup()):
-        tooltip("Copied. Paste it into your AI app's MCP settings.")
+        _tip("Copied. Paste it into your AI app's MCP settings.")
 
 
 APPS = ("claude", "chatgpt", "gemini", "other")
@@ -1292,7 +1317,7 @@ def connect(kind):
         _state["ai_guide"] = "" if _state.get("ai_guide") == "chatgpt" else "chatgpt"
         app.swap(cfg())
     elif kind in _PASTE and _copy(setup_for(kind)):
-        tooltip(_PASTE[kind], period=7000)
+        _tip(_PASTE[kind], period=7000)
 
 
 def bundle(folder=None):
@@ -1326,10 +1351,10 @@ def add_to_claude():
         path = bundle()
         from aqt.qt import QDesktopServices, QUrl
         QDesktopServices.openUrl(QUrl.fromLocalFile(path))
-        tooltip("Opening it in Claude. No Claude app here? Use Copy setup.")
+        _tip("Opening it in Claude. No Claude app here? Use Copy setup.")
     except Exception:
         oops()
-        tooltip("Couldn't make the file. Use Copy setup.")
+        _tip("Couldn't make the file. Use Copy setup.")
 
 
 def on_message(parts):
@@ -1384,10 +1409,10 @@ def on_message(parts):
                            "Yes to all", yes_all)
     elif act == "first":
         if _copy(M.FIRST_MESSAGE):
-            tooltip("Copied. Paste it as your first message to your AI app.")
+            _tip("Copied. Paste it as your first message to your AI app.")
     elif act == "cp" and arg in ("url", "name", "value", "key"):
         if _copy(_fields()[arg]):
-            tooltip("Copied.")
+            _tip("Copied.")
     elif act == "key":
         sheets.confirm("Make a new key?", "The apps you connected stop working until you add them again.", "New key",
                        lambda: (mcp_host.new_token(), app.swap(cfg())))
