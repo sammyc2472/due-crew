@@ -861,6 +861,7 @@ def tab_view():
             "waiting": [{"id": w["id"], "kind": w["kind"], "title": w["title"], "why": w.get("why") or "",
                          "lines": list(w.get("lines") or []), "look": bool((w.get("data") or {}).get("cids") or (w.get("data") or {}).get("tips"))}
                         for w in waiting()],
+            "guide": guide(),
             "lectures": [{"id": x["id"], "name": x["name"], "day": x["day"], "when": _when(x["day"]), "n": len(x.get("cids") or []), "new": int(x.get("new") or 0)}
                          for x in lectures()],
             "log": [{"when": ago(x["at"]), "what": x["what"]} for x in (_state.get("ai_log") or [])[:6]]}
@@ -910,9 +911,31 @@ _PASTE = {"chatgpt": "Copied. Paste it at the end of ~/.codex/config.toml, then 
           "other": "Copied. Paste it into your AI app's MCP settings."}
 
 
+def _fields():
+    """What an app's Add-a-server form asks for, by name: {url, name, value, key}."""
+    from .planner import mcp_host
+    s = mcp_host.state()
+    return {"url": f"http://127.0.0.1:{int(s['port'] or 0)}/mcp", "name": "Authorization", "value": f"Bearer {s['token']}", "key": str(s["token"])}
+
+
+def guide():
+    """The form's fields for the app whose pill is open (ChatGPT's is a form, not a file): what to pick and each
+    value with its own Copy. The key is never drawn, only copied."""
+    if _state.get("ai_guide") != "chatgpt":
+        return None
+    f = _fields()
+    return {"app": "chatgpt", "says": "In ChatGPT: Settings, MCP servers, Add",
+            "rows": [{"label": "Type", "shows": "Streamable HTTP"}, {"label": "URL", "shows": f["url"], "copy": "url"},
+                     {"label": "Header name", "shows": f["name"], "copy": "name"},
+                     {"label": "Header value", "shows": "Bearer and your key", "copy": "value"}]}
+
+
 def connect(kind):
     if kind == "claude":
         add_to_claude()
+    elif kind == "chatgpt":
+        _state["ai_guide"] = "" if _state.get("ai_guide") == "chatgpt" else "chatgpt"
+        app.swap(cfg())
     elif kind in _PASTE and _copy(setup_for(kind)):
         tooltip(_PASTE[kind], period=7000)
 
@@ -999,6 +1022,9 @@ def on_message(parts):
         add_to_claude()
     elif act == "app" and arg in APPS:
         connect(arg)
+    elif act == "cp" and arg in ("url", "name", "value", "key"):
+        if _copy(_fields()[arg]):
+            tooltip("Copied.")
     elif act == "key":
         sheets.confirm("Make a new key?", "The apps you connected stop working until you add them again.", "New key",
                        lambda: (mcp_host.new_token(), app.swap(cfg())))

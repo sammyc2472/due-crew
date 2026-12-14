@@ -39,7 +39,10 @@ AI_CSS = """
     #due-crew .ai-con { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
     #due-crew .ai-con .ai-h { margin: 0 4px 0 0; }
     #due-crew .dc-ai a.pl { border: 1px solid var(--dc-line); border-radius: 99px; padding: 2px 11px; color: var(--dc-ink); font-size: 11.5px; }
-    #due-crew .dc-ai a.pl:hover { border-color: var(--dc-accent); color: var(--dc-accent); }
+    #due-crew .dc-ai a.pl.on { background: var(--dc-accent); border-color: var(--dc-accent); color: var(--dc-accent-ink); }
+    #due-crew .ai-g { margin-top: 7px; }
+    #due-crew .ai-g code { font: inherit; color: var(--dc-muted); overflow-wrap: anywhere; }
+    #due-crew .dc-ai a.pl:hover:not(.on) { border-color: var(--dc-accent); color: var(--dc-accent); }
     #due-crew .ai-con a.b2 { margin-left: auto; font-size: 11.5px; }
     #due-crew .ai-log { color: var(--dc-muted); font-size: 11.5px; display: grid; gap: 2px; }
     #due-crew .ai-log i { font-style: normal; display: inline-block; min-width: 74px; }
@@ -51,7 +54,7 @@ _SWITCHES = (("numbers", "My numbers", "Today, the weeks ahead, Finish line, wha
              ("cards", "My cards", "It reads the cards you ask it about, from this Anki."),
              ("changes", "Changes, each with my yes", "Unsuspend, tag, study decks, tips, new cards, lectures, an exam date, a plan. Each waits here first."))
 _APPS = (("claude", "Claude", "Opens in Claude's desktop app"),
-         ("chatgpt", "ChatGPT", "Copies the setup for ChatGPT's desktop app"),
+         ("chatgpt", "ChatGPT", "What to type into ChatGPT's desktop app"),
          ("gemini", "Gemini", "Copies the setup for Gemini's command line app"),
          ("other", "Other", "Copies the setup any app that takes an MCP server can read"))
 
@@ -118,9 +121,16 @@ def ai_html(v):
                        for key, name, sub in _SWITCHES)
     may = (f'<div><div class="ai-box">{top}{switches}</div>'
            '<div class="ai-note">It never answers a review, deletes, or sends anything.</div></div>')
+    g = v.get("guide") if isinstance(v.get("guide"), dict) else {}
     connect = ('<div class="ai-con"><span class="ai-h">Connect</span>'
-               + "".join(f'<a class="pl" href="#" title="{e(tip)}" onclick="{cmd("app", key)}">{name}</a>' for key, name, tip in _APPS)
+               + "".join(f'<a class="pl{" on" if key == g.get("app") else ""}" href="#" title="{e(tip)}" onclick="{cmd("app", key)}">{name}</a>'
+                         for key, name, tip in _APPS)
                + f'<a class="b2" href="#" title="A new one disconnects the apps you added" onclick="{cmd("key")}">New key</a></div>')
+    if g.get("rows"):
+        connect += ('<div class="ai-box ai-g">' + "".join(
+            row(e(str(r.get("label") or "")), "", f'<code>{e(str(r.get("shows") or ""))}</code>'
+                + (f'<a href="#" onclick="{cmd("cp", r["copy"])}">Copy</a>' if r.get("copy") in ("url", "name", "value", "key") else ""))
+            for r in g["rows"]) + f'</div><div class="ai-note">{e(str(g.get("says") or ""))}</div>')
     tries = ""
     log = v.get("log") or []
     lately = sec("Lately", '<div class="ai-log">'

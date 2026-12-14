@@ -686,6 +686,9 @@ _AI = {"on": True, "running": True, "said": "", "switches": {"numbers": True, "c
        "log": [{"when": "now", "what": "Waiting: 6 new cards in Big Step 1"}, {"when": "1 min ago", "what": "Read 24 cards"},
                {"when": "2 min ago", "what": "Looked for a topic"}, {"when": "9 min ago", "what": "Worked out your finish line"}]}
 for _h, _v, _n in (("off", {"on": False}, 0), ("on, a lecture waiting and two scheduled", _AI, 1),
+                   ("on, ChatGPT's fields open", dict(_AI, waiting=[], lectures=[], log=[], guide={"app": "chatgpt", "says": "In ChatGPT: Settings, MCP servers, Add", "rows": [
+                       {"label": "Type", "shows": "Streamable HTTP"}, {"label": "URL", "shows": "http://127.0.0.1:45123/mcp", "copy": "url"},
+                       {"label": "Header name", "shows": "Authorization", "copy": "name"}, {"label": "Header value", "shows": "Bearer and your key", "copy": "value"}]}), 0),
                    ("on, nothing waiting, cards and changes off", dict(_AI, waiting=[], lectures=[], log=[], switches={"numbers": True, "cards": False, "changes": False}), 0),
                    ("switched on but not running (signed out)", dict(_AI, running=False, waiting=[], lectures=[], log=[], said="It starts once you're signed in to Due Crew."), 0)):
     sections.append(f"<h3 data-fl>3.12 (Labs): You › AI, {_h}</h3>" + board.render(

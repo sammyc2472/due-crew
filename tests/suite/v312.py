@@ -288,7 +288,7 @@ def test_ai_app_v312():
     col.get_card = get_card
     tmp = tempfile.mkdtemp()
     pc, said, shown, asked, studied = {}, [], [], [], []
-    keys = ("ai_log", "ai_store", "finish_cards", "finish_day", "finish_ex", "finish_view", "ahead_day", "insights", "you_decks")
+    keys = ("ai_log", "ai_store", "ai_guide", "finish_cards", "finish_day", "finish_ex", "finish_view", "ahead_day", "insights", "you_decks")
     from due_crew import team_flow as TF, finish_flow as FF
     saved = (F._pcfg, F._psave, F._after_change, F._browse, mw.col, AF.tooltip, AF.app.swap, AF.labs, AF._path, FF.labs,
              sheets.confirm, TF.study_deck, AF._copy, {k: _state.get(k) for k in keys},
@@ -524,14 +524,25 @@ def test_ai_app_v312():
         AF._copy = lambda text: copied.append(text) or True
         dc._on_js(False, as_board("duecrew:aiapp:copy"), DeckBrowser())
         check("ai: Copy setup copies the mcpServers block for any other app", copied and "mcpServers" in copied[0] and "due-crew" in copied[0])
-        for k in ("chatgpt", "gemini", "other", "nope"):
+        for k in ("gemini", "other", "nope"):
             dc._on_js(False, as_board(f"duecrew:aiapp:app:{k}"), DeckBrowser())
-        check("ai: Connect copies each app's own setup: ChatGPT's config.toml, Gemini's settings.json, mcpServers for the rest; "
-              "this computer's address and the key, and it says where it goes", len(copied) == 4
-              and copied[1].startswith("[mcp_servers.due-crew]") and 'url = "http://127.0.0.1:45123/mcp"' in copied[1]
-              and 'Authorization = "Bearer s3cret-token"' in copied[1]
-              and json.loads(copied[2])["mcpServers"]["due-crew"] == {"httpUrl": "http://127.0.0.1:45123/mcp", "headers": {"Authorization": "Bearer s3cret-token"}}
-              and "mcpServers" in copied[3] and "config.toml" in said[-3] and "settings.json" in said[-2], (copied[1:], said[-3:]))
+        check("ai: Connect copies an app's own setup: Gemini's settings.json, mcpServers for the rest; this computer's address and the key, "
+              "and it says where it goes", len(copied) == 3
+              and json.loads(copied[1])["mcpServers"]["due-crew"] == {"httpUrl": "http://127.0.0.1:45123/mcp", "headers": {"Authorization": "Bearer s3cret-token"}}
+              and "mcpServers" in copied[2] and "settings.json" in said[-2], (copied[1:], said[-2:]))
+        dc._on_js(False, as_board("duecrew:aiapp:app:chatgpt"), DeckBrowser())
+        html = board.ai_html(dict(AF.tab_view(), on=True, running=True))
+        for k in ("url", "name", "value", "nope"):
+            dc._on_js(False, as_board(f"duecrew:aiapp:cp:{k}"), DeckBrowser())
+        check("ai: ChatGPT's is a form, so its pill opens the fields, each with its own Copy; the key is copied, never drawn",
+              "Streamable HTTP" in html and "http://127.0.0.1:45123/mcp" in html and "s3cret" not in html
+              and all(f"duecrew:aiapp:cp:{c}" in html for c in ("url", "name", "value"))
+              and copied[3:] == ["http://127.0.0.1:45123/mcp", "Authorization", "Bearer s3cret-token"], copied[3:])
+        dc._on_js(False, as_board("duecrew:aiapp:app:chatgpt"), DeckBrowser())
+        check("ai: ...and the pill again puts them away", AF.tab_view()["guide"] is None
+              and "aiapp:cp:" not in board.ai_html(dict(AF.tab_view(), on=True, running=True)))
+        check("ai: ChatGPT's and Codex's config.toml form, for whoever edits the file", AF.setup_for("chatgpt").startswith("[mcp_servers.due-crew]")
+              and 'Authorization = "Bearer s3cret-token"' in AF.setup_for("chatgpt"))
         check("ai: the switches ride the server's own config key and outlast its saves",
               mcp_host.settings()["token"] == "s3cret-token" and (mcp_host._keep(mcp_host.settings()), cfg()["mcp"]["cards"])[1] is True)
     finally:
