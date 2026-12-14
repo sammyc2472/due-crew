@@ -105,6 +105,8 @@ _T = (
     ("catears", "head", "Secret", _later("Cat ears"), _later("A Friday the 13th"), ("fri13", 1)),
     ("cakehat", "head", "Secret", _later("Birthday cake"), _later("A year with your Pip"), ("sev_days", 365)),
     ("popper", "hand", "Secret", _later("Party popper"), _later("Studied as the year turned"), ("yearturn", 1)),
+    # 3.12 (Labs): your AI app asked this Anki something for the first time (ai_flow.tool)
+    ("antenna", "head", "Secret", _later("Antenna"), _later("Connected your AI app"), ("ai_app", 1)),
     # whole costumes
     ("dino", COSTUME, "Showing up", _later("Dinosaur"), _later("200 days in a row"), ("run", 200)),
     ("robot", COSTUME, "Showing up", _later("Robot"), _later("250 days studied"), ("days", 250)),

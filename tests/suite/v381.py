@@ -3945,7 +3945,7 @@ def test_closet_core_v382():
     holds in its right hand, where the hand goes)."""
     from due_crew import closet as C, closet_art as CA, sev
     ks = [t["k"] for t in C.THINGS]
-    check("every thing has its drawing, and every drawing a thing", set(ks) == set(CA.ART) and len(ks) == len(set(ks)) == 64,
+    check("every thing has its drawing, and every drawing a thing", set(ks) == set(CA.ART) and len(ks) == len(set(ks)) == 65,  # 3.12: the Antenna
           (len(ks), set(ks) ^ set(CA.ART)))
     check("each thing has a place, a group and a rule; seasons say when",
           all(t["slot"] in C.SLOTS + (C.COSTUME,) and t["group"] in C.GROUPS and t["rule"] and t["name"] for t in C.THINGS)

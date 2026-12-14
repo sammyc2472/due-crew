@@ -927,6 +927,18 @@ def tool(name, args):
     if level and not switches()[level]:
         raise mcp.ToolError(M.OFF[level])
     out = _TOOLS[name](args if isinstance(args, dict) else {})
+    d = _data()
+    now = int(time.time())
+    if now - int(d.get("heard") or 0) >= 60:  # when an app last asked, kept to the minute: You \u203a AI says if it's connected
+        d["heard"] = now
+        _save()
+    if not _state.get("ai_met"):  # the first answer an app got here: Pip's Antenna (once a session is enough to ask)
+        _state["ai_met"] = True
+        try:
+            from . import closet_flow
+            closet_flow.note_ai_app()
+        except Exception:
+            oops()
     if name in _SAID and name not in ("read_cards", "match_cards"):
         _log(_SAID[name])
     return out
@@ -1199,12 +1211,12 @@ def tab_view():
 
     def ago(t):
         m = int((now - t) // 60)
-        return "now" if m < 1 else f"{m} min ago" if m < 60 else f"{m // 60} h ago"
+        return "now" if m < 1 else f"{m} min ago" if m < 60 else f"{m // 60} h ago" if m < 2880 else f"{m // 1440} days ago"
     return {"on": bool(s["on"]), "running": bool(s["running"]), "said": str(s.get("said") or ""), "switches": switches(),
             "waiting": [{"id": w["id"], "kind": w["kind"], "title": w["title"], "why": w.get("why") or "",
                          "lines": list(w.get("lines") or []), "look": bool((w.get("data") or {}).get("cids") or (w.get("data") or {}).get("tips"))}
                         for w in waiting()],
-            "guide": guide(),
+            "guide": guide(), "heard": (ago(_data()["heard"]).replace("now", "just now") if _data().get("heard") else ""),
             "lectures": [{"id": x["id"], "name": x["name"], "day": x["day"], "when": _when(x["day"]), "n": len(x.get("cids") or []), "new": int(x.get("new") or 0)}
                          for x in lectures()],
             "log": [{"when": ago(x["at"]), "what": x["what"]} for x in (_state.get("ai_log") or [])[:6]]}

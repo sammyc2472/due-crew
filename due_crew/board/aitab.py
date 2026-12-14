@@ -118,7 +118,8 @@ def ai_html(v):
                         f'<a class="b2" href="#" onclick="{cmd("lec", "x", lid)}">Cancel</a>')
         sched = sec("Scheduled", f'<div class="ai-box">{rows}</div>')
     top = row(f'<span class="ai-dot{"" if run else " no"}"></span>{"On, this computer only" if run else "Not running"}',
-              "" if run else e(str(v.get("said") or "")), _ai_toggle(True, cmd("off"), "Your AI app"))
+              (("Your AI app last asked " + e(str(v["heard"])) if v.get("heard") else "No app has connected yet") if run
+               else e(str(v.get("said") or ""))), _ai_toggle(True, cmd("off"), "Your AI app"))
     switches = "".join(row(name, "", _ai_toggle(bool(sw.get(key)), cmd("sw", key, "0" if sw.get(key) else "1"), name), tip=sub)
                        for key, name, sub in _SWITCHES)
     may = (f'<div><div class="ai-box">{top}{switches}</div>'

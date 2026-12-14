@@ -289,7 +289,7 @@ def test_ai_app_v312():
     col.get_card = get_card
     tmp = tempfile.mkdtemp()
     pc, said, shown, asked, studied = {}, [], [], [], []
-    keys = ("ai_log", "ai_store", "ai_guide", "finish_cards", "finish_day", "finish_ex", "finish_view", "ahead_day", "insights", "you_decks")
+    keys = ("ai_log", "ai_store", "ai_guide", "ai_met", "finish_cards", "finish_day", "finish_ex", "finish_view", "ahead_day", "insights", "you_decks")
     from due_crew import team_flow as TF, finish_flow as FF
     saved = (F._pcfg, F._psave, F._after_change, F._browse, mw.col, AF.tooltip, AF.app.swap, AF.labs, AF._path, FF.labs,
              sheets.confirm, TF.study_deck, AF._copy, {k: _state.get(k) for k in keys},
@@ -333,6 +333,20 @@ def test_ai_app_v312():
         def call(name, args=None):
             r = srv.handle({"jsonrpc": "2.0", "id": 9, "method": "tools/call", "params": {"name": name, "arguments": args or {}}})["result"]
             return r["isError"], (r.get("structuredContent") if not r["isError"] else r["content"][0]["text"])
+        from due_crew import closet, closet_flow as CF
+        tal = {}
+        real_tal = (CF._tallies, CF._save)
+        CF._tallies, CF._save = (lambda: tal), (lambda: None)
+        _state["ai_met"] = False
+        before = AF.tab_view()["heard"]
+        call("start_here")
+        call("start_here")
+        CF._tallies, CF._save = real_tal
+        html = board.ai_html(dict(AF.tab_view(), on=True, running=True))
+        check("ai: the first answer an app gets here earns Pip's Antenna (a secret, drawn, on the site's kit too) and You \u203a AI says when an app last asked",
+              tal == {"ai_app": 1} and "antenna" in closet.earned({"ai_app": 1}) and closet.BY["antenna"]["group"] == "Secret"
+              and before == "" and "Your AI app last asked just now" in html and "No app has connected yet" in board.ai_html({"on": True, "running": True})
+              and '"antenna"' in open(os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), "site", "public", "sev.js")).read(), (tal, before))
         check("ai: the switches start as numbers on, cards off, changes off", AF.switches() == {"numbers": True, "cards": False, "changes": False})
         err, words = call("read_cards", {"cards": [1000]})
         err2, words2 = call("propose_open", {"cards": [1200]})

@@ -677,7 +677,7 @@ for _h, _v in (("its line atop Insights (the last answer)", dict(_PLAN_INS["view
     sections.append(f"<h3 data-fl>3.12 (Labs): Finish line, {_h}</h3>" + board.render(
         DATA, {"period": "today"}, now_ts - 60, plans=PLANS, due=_DV, you=_YOU("insights", insights=dict(_PLAN_INS, view=_v))))
 # 3.12 (Labs), You › AI: off; on with two changes waiting and what it did lately; on, not running (signed out)
-_AI = {"on": True, "running": True, "said": "", "switches": {"numbers": True, "cards": True, "changes": True},
+_AI = {"on": True, "running": True, "said": "", "heard": "2 min ago", "switches": {"numbers": True, "cards": True, "changes": True},
        "waiting": [{"id": "4", "kind": "lecture", "title": "Renal 5 · Wed 16 Dec 2026: 38 cards you have and 6 new", "why": "Wednesday's slides",
                     "lines": ["Your deck already covered 31 of its 37 ideas", "What makes the medulla salty?",
                               "Which diuretic acts on the <macula densa>?"], "look": True}],

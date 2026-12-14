@@ -341,7 +341,7 @@ def _reset_runtime(keep_sync=False):
                   # 3.9.2's audit: keyed by deck id, and the Default deck is 1 in every collection
                   leech_view={}, leech_open={}, leech_line={}, map_at={}, ahead_day={}, ahead_line=None, ahead_asked=set(),
                   # 3.12 (Labs): Finish line's reads of this collection, and the AI tab's log
-                  finish_open={}, finish_view={}, finish_cards={}, finish_day={}, finish_ex={}, ai_log=[], ai_store=None, ai_guide="")
+                  finish_open={}, finish_view={}, finish_cards={}, finish_day={}, finish_ex={}, ai_log=[], ai_store=None, ai_guide="", ai_met=False)
     _pending_cheers.clear()
     try:  # 3.9.3: the plan windows were the last account's (its plans, its requests in flight)
         from .planner import flow as planner_flow
