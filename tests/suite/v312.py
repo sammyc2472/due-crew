@@ -249,7 +249,8 @@ def test_ai_app_v312():
                                                      and t["inputSchema"]["type"] == "object" for t in M.TOOLS)
           and not any(w in n for n in M.NAMES for w in ("answer", "delete", "send", "crew", "friend", "edit")), M.NAMES)
     check("ai: what reads a card's words needs the cards switch; what changes anything is a propose_ and needs changes",
-          {n for n in M.NAMES if M.LEVEL[n] == "cards"} == {"find_cards", "read_cards", "card_history", "note_types"}
+          {n for n in M.NAMES if M.LEVEL[n] == "cards"} == {"match_cards", "find_cards", "read_cards", "card_history", "note_types"}
+          and all(t["annotations"]["readOnlyHint"] is (M.LEVEL[t["name"]] != "changes") and t["annotations"]["openWorldHint"] is False for t in M.TOOLS)
           and all(n.startswith("propose_") for n in M.NAMES if M.LEVEL[n] == "changes")
           and all(M.LEVEL[n] == "changes" for n in M.NAMES if n.startswith("propose_")))
     sh = M.start_here({"numbers": True, "cards": False, "changes": False}, "3.12.0")
@@ -361,6 +362,15 @@ def test_ai_app_v312():
         check("ai: find_topics: the deck's tags with those words, counted, with a search for each", not _e
               and tp["tags"] == [{"tag": "part_1_renal", "cards": tp["tags"][0]["cards"], "seen": tp["tags"][0]["seen"],
                                   "search": 'tag:"part_1_renal"'}] and tp["tags"][0]["cards"] > tp["tags"][0]["seen"] > 0, tp)
+        _e, ot = call("on_track", {"deck": "10"})
+        check("ai: on_track: am I on track in one call (today, the days ahead, the finish line, the blocks, the stuck cards), so an app "
+              "that asks before each call asks once", not _e and ot["today"]["day"] == TODAY.isoformat() and ot["finish_line"]["finish"]
+              and len(ot["blocks"]["blocks"]) == 2 and [c["card"] for c in ot["stuck_cards"]["cards"]] == [1003, 1004]
+              and "week_ahead" in ot and "front" not in json.dumps(ot), list(ot))
+        tl = srv.handle({"jsonrpc": "2.0", "id": 2, "method": "tools/list"})["result"]["tools"]
+        check("ai: every tool says if it only reads (all but the propose_ ones and add_to_changes), and that none reaches past this computer",
+              all(t["annotations"]["openWorldHint"] is False for t in tl)
+              and {t["name"] for t in tl if not t["annotations"]["readOnlyHint"]} == {n for n in M.NAMES if n.startswith("propose_")} | {"add_to_changes"})
         # ---- You › AI's switches ----
         dc._on_js(False, as_board("duecrew:aiapp:sw:cards:1"), DeckBrowser())
         check("ai: My cards is asked before it's on (what it means, in a sheet), then on", asked == ["Let your AI app read your cards?"]
@@ -374,6 +384,17 @@ def test_ai_app_v312():
               not _e and [c["card"] for c in rc["cards"]] == [1000, 1200] and rc["cards"][0]["fields"] == {"Front": "front 1000"}
               and rc["cards"][0]["state"] == "review" and rc["cards"][1]["state"] == "suspended, never seen"
               and rc["cards"][0]["deck"] == "Big <i>Step" and _state["ai_log"][0]["what"] == "Read 2 cards", rc)
+        searched = []
+        real_find = col.find_cards
+        col.find_cards = lambda q: searched.append(q) or ([1000, 1200, 1001] if "henle" in q.lower() else [])
+        _e, mc = call("match_cards", {"deck": "10", "ideas": ["loop of Henle", "a thing no card has"], "each": 2})
+        col.find_cards = real_find
+        check("ai: match_cards: every idea of a lecture against the deck in one call, each with its cards' first field and state",
+              not _e and mc["ideas"][0] == {"idea": "loop of Henle", "matches": 3, "cards": [
+                  {"card": 1000, "text": "front 1000", "suspended": False, "seen": True},
+                  {"card": 1200, "text": "front 1200", "suspended": True, "seen": False}]}
+              and mc["none_for"] == ["a thing no card has"] and searched[0] == '"deck:Big <i>Step" "loop" "Henle"'
+              and _state["ai_log"][0]["what"] == "Matched 2 ideas to your cards, read 2", (mc, searched))
         _e, fc = call("find_cards", {"search": "deck:Big", "limit": 2})
         e4, bad = call("find_cards", {"search": "bad("})
         check("ai: find_cards: Anki's own search, how many and the first ids; a search Anki can't read is said",

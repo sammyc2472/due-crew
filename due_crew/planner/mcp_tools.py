@@ -15,7 +15,8 @@ Pure: the tools' names and shapes, what an app is told about Due Crew
 (start_here, the recipes, the prompts). mcp_host.Host does them in Anki
 (ai_flow.py). Nothing here imports Anki."""
 
-READ_MAX = 50       # cards a read_cards call
+READ_MAX = 50
+IDEAS_MAX = 40       # cards a read_cards call
 FIND_MAX = 500      # card ids a find_cards call
 NOTES_MAX = 50      # new notes a propose_cards call
 FIELD_MAX = 5000    # a new note's field, characters
@@ -36,7 +37,12 @@ def _tool(level, name, description, props=None, required=()):
     schema = {"type": "object", "properties": dict(props or {})}
     if required:
         schema["required"] = list(required)
-    return {"name": name, "description": description, "inputSchema": schema}
+    # what an app goes by when it decides whether to ask before a call: a read is a read; a propose_ changes nothing
+    # in the collection (it waits in Anki for the person's yes) and nothing here reaches outside this computer
+    notes = {"readOnlyHint": level != "changes", "openWorldHint": False}
+    if level == "changes":
+        notes["destructiveHint"] = False
+    return {"name": name, "description": description, "inputSchema": schema, "annotations": notes}
 
 
 TOOLS = [
@@ -44,6 +50,9 @@ TOOLS = [
           "Call this first. What Due Crew is, what's switched on in this Anki, and the steps for the usual jobs "
           "(am I on track, make cards from my notes, a missed question, why do I keep missing these)."),
     # ---- numbers ----
+    _tool("numbers", "on_track",
+          "One call for 'am I on track?': today, the exam if set, the next 14 days, the finish line, the deck's blocks "
+          "and the cards missed most. Use it before the single tools below.", {"deck": DECK}),
     _tool("numbers", "today",
           "Today in Anki, a deck a row: due, new, answered and minutes so far; the exam date if one is set."),
     _tool("numbers", "week_ahead",
@@ -77,6 +86,12 @@ TOOLS = [
           "Opens Anki's browser on these cards (or a search) so the person sees them. Changes nothing.",
           {"cards": CARDS, "search": {"type": "string", "description": "An Anki search, in place of cards."}}),
     # ---- cards ----
+    _tool("cards", "match_cards",
+          f"One call for a whole lecture or set of notes: up to {IDEAS_MAX} ideas, each two to four key words, and for "
+          "each the cards this deck already has (id, its first field, suspended or not, seen or not). Use it in place "
+          "of find_cards and read_cards an idea at a time.",
+          {"deck": DECK, "ideas": {"type": "array", "maxItems": IDEAS_MAX, "items": {"type": "string"}},
+           "each": {"type": "integer", "minimum": 1, "maximum": 10, "description": "Cards an idea, 5 unless said."}}, ["ideas"]),
     _tool("cards", "find_cards",
           "An Anki search (Anki's own search words: deck:, tag:, is:suspended, rated:, prop:lapses>3, plain words). "
           f"Returns how many match and up to {FIND_MAX} card ids.",
@@ -154,12 +169,13 @@ ABOUT = (
 
 RECIPES = [
     {"job": "Am I on track? When will I finish?",
-     "steps": ["today", "finish_line (try their exam's pace and a daily limit)", "blocks",
+     "steps": ["on_track once: it has today, the weeks ahead, the finish line, the blocks and the stuck cards",
+               "finish_line again only to try another pace or a daily limit",
                "say the date, what a day costs, and the one change that helps most",
                "propose_plan or propose_exam if they want it set up"]},
     {"job": "Tomorrow's lecture (or any lecture ahead): slides or notes in, cards ready that morning",
-     "steps": ["find_topics and find_cards for each idea in the slides: a big deck usually has the card already",
-               "read_cards to keep only the ones that really test it",
+     "steps": ["match_cards once, with every idea in the slides: a big deck usually has the card already",
+               "keep only the cards that really test each idea",
                "note_types, then write new notes only for what's missing, one fact a card",
                "propose_lecture once, with the lecture's name and day, the cards found, the new notes, and covers",
                "say what waits in Anki and the day it opens; scheduled lists what's already set up"]},
@@ -219,8 +235,9 @@ def start_here(switches, version="", plans=True):
 
 
 def instructions(base):
-    return (base + " More than plans: call start_here first. It says what Due Crew is, what this person has switched "
-            "on (their numbers, reading their cards, changes that wait for their yes) and the steps for the usual jobs.")
+    return (base + " More than plans, in as few calls as it takes: on_track answers 'am I on track?' in one; "
+            "for a lecture or notes, match_cards once with every idea, then propose_lecture once. A propose_ changes "
+            "nothing: it waits in Anki for the person's yes. start_here has the rest (what's switched on, every job's steps).")
 
 
 def prompt(name, args):

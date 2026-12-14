@@ -36,7 +36,7 @@ _SAID = {"start_here": "Asked what Due Crew does", "today": "Looked at today", "
          "finish_line": "Worked out your finish line", "blocks": "Looked at your blocks", "insights": "Looked at Insights",
          "stuck_cards": "Listed the cards you miss most", "find_topics": "Looked for a topic", "show_in_anki": "Opened cards in Browse",
          "find_cards": "Searched your cards", "read_cards": "Read cards", "card_history": "Read a card's reviews",
-         "note_types": "Looked at your note types", "scheduled": "Looked at what's scheduled"}
+         "note_types": "Looked at your note types", "on_track": "Checked if you're on track", "scheduled": "Looked at what's scheduled"}
 
 
 def labs():
@@ -216,6 +216,49 @@ def _t_today(args):
         from . import ahead_flow
         out["exam"] = {"date": _exam(), "in_days": ahead_flow._days_to(_exam(), _today())}
     return out
+
+
+def _t_on_track(args):
+    """Am I on track, in one call: each part as its own tool gives it; one that can't be worked out says so."""
+    did, name = _deck(args)
+    a = {"deck": str(did)}
+    out = {"deck": name}
+    for key, fn, more in (("today", _t_today, {}), ("week_ahead", _t_week_ahead, a), ("finish_line", _t_finish_line, a),
+                          ("blocks", _t_blocks, a), ("stuck_cards", _t_stuck_cards, dict(a, limit=10))):
+        try:
+            out[key] = fn(dict(more))
+        except mcp.ToolError as e:
+            out[key] = {"not_here": str(e)}
+    return out
+
+
+def _t_match_cards(args):
+    col = _col()
+    did, name = _deck(args)
+    ideas = [" ".join(str(x).split())[:120] for x in (args.get("ideas") if isinstance(args.get("ideas"), list) else []) if str(x).strip()][:M.IDEAS_MAX]
+    if not ideas:
+        raise mcp.ToolError("ideas is a list, each two to four key words.")
+    each = args.get("each") if isinstance(args.get("each"), int) and 1 <= args["each"] <= 10 else 5
+    out, read = [], 0
+    for idea in ideas:
+        words = [w for w in re.findall(r"[^\W_]+", idea) if len(w) > 1][:6]
+        cids = []
+        scope = '"deck:' + name.replace('"', '\\"') + '" '
+        for use in (words, sorted(words, key=len, reverse=True)[:2]):  # every word, then its two longest
+            if use and not cids:
+                try:
+                    cids = [int(c) for c in col.find_cards(scope + " ".join(f'"{w}"' for w in use))]
+                except Exception:
+                    cids = []
+        rows = []
+        for cid in cids[:each]:
+            card = col.get_card(cid)
+            first = next((plain(v, 200) for _k, v in card.note().items() if str(v or "").strip()), "")
+            rows.append({"card": cid, "text": first, "suspended": int(card.queue) == -1, "seen": int(card.type) != 0})
+        read += len(rows)
+        out.append({"idea": idea, "matches": len(cids), "cards": rows})
+    _log(f"Matched {len(ideas)} idea{'s' if len(ideas) != 1 else ''} to your cards, read {read}")
+    return {"deck": name, "ideas": out, "none_for": [x["idea"] for x in out if not x["matches"]]}
 
 
 def _t_week_ahead(args):
@@ -595,7 +638,7 @@ def tool(name, args):
     if level and not switches()[level]:
         raise mcp.ToolError(M.OFF[level])
     out = _TOOLS[name](args if isinstance(args, dict) else {})
-    if name in _SAID and name != "read_cards":
+    if name in _SAID and name not in ("read_cards", "match_cards"):
         _log(_SAID[name])
     return out
 

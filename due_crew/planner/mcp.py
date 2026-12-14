@@ -245,7 +245,9 @@ class Server:
         if method == "ping":
             return {}
         if method == "tools/list":
-            return {"tools": TOOLS + more}
+            return {"tools": [dict(t, annotations={"readOnlyHint": t["name"] != "add_to_changes", "openWorldHint": False,
+                                                   **({"destructiveHint": False} if t["name"] == "add_to_changes" else {})})
+                              for t in TOOLS] + more}
         if method == "tools/call":
             name = params.get("name")
             args = params.get("arguments") if isinstance(params.get("arguments"), dict) else {}
