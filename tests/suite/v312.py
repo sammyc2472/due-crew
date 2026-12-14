@@ -393,7 +393,7 @@ def test_ai_app_v312():
               not _e and mc["ideas"][0] == {"idea": "loop of Henle", "matches": 3, "cards": [
                   {"card": 1000, "text": "front 1000", "suspended": False, "seen": True},
                   {"card": 1200, "text": "front 1200", "suspended": True, "seen": False}]}
-              and mc["none_for"] == ["a thing no card has"] and searched[0] == '"deck:Big <i>Step" "loop" "Henle"'
+              and mc["none_for"] == ["a thing no card has"] and searched[0] == '"deck:Big <i>Step" "loop" "of" "Henle"'
               and _state["ai_log"][0]["what"] == "Matched 2 ideas to your cards, read 2", (mc, searched))
         _e, fc = call("find_cards", {"search": "deck:Big", "limit": 2})
         e4, bad = call("find_cards", {"search": "bad("})
