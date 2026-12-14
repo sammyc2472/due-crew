@@ -4,7 +4,7 @@ were written, one namespace as before. tests/test_due_crew.py runs it."""
 import importlib as _importlib
 import types as _types
 
-_ORDER = ("base", "board", "plans", "v380", "v381", "v382", "v392", "v399")
+_ORDER = ("base", "board", "plans", "v380", "v381", "v382", "v392", "v399", "v312")
 PARTS = ()
 _NAMES = {}
 for _name in _ORDER:

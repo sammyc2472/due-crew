@@ -132,12 +132,12 @@ def habits(log, T=0, lo=LOOK):
 
 def existing(state, hab, extra, h=H, cut=1e-3):
     """(cards, answers) a day, the next h days, from the cards I've started:
-    state [(due day, interval)], an overdue one due today. Each day's cards
+    state [(due day, interval)] or [(due day, interval, how many)], an overdue one due today. Each day's cards
     go on by my habits at their interval: a pass to one of three pushes, a
     miss to where my misses land."""
     groups = defaultdict(float)
-    for due, ivl in state:
-        groups[(max(int(due), 0), max(1, int(ivl)))] += 1.0
+    for due, ivl, *w in state:  # 3.12: a third value is that many cards (finish.py's share of one)
+        groups[(max(int(due), 0), max(1, int(ivl)))] += float(w[0]) if w else 1.0
     heap = list(groups)
     heapq.heapify(heap)
     cards, answers = [0.0] * h, [0.0] * h

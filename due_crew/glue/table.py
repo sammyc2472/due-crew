@@ -2,6 +2,7 @@
 
 from urllib.parse import unquote as _unquote
 
+from .. import ai_flow
 from .. import app
 from .. import backdrop_flow
 from .. import board
@@ -74,6 +75,7 @@ BOARD_CMDS = {
     "calmall": (0, None, _calm_cmd), "calmx": (0, None, _calm_cmd),  # 3.9.9: the calm board (calm.py)
     "calmopen": (1, lambda p: p[2] in ("decks", "squads", "plans", "insights"), _calm_cmd),
     "party": (0, None, lambda c, p: gamenight_flow.on_message(p)),  # 3.9.5's last round: You › Pip Party
+    "aiapp": (1, None, lambda c, p: ai_flow.on_message(p)),  # 3.12 (Labs): You › AI
     # 3.9.7: Magic search (Find a setting); 3.9.9: from its field under the deck list, with what was typed
     "magic": (0, None, lambda c, p: open_magic(" ".join(_unquote(":".join(p[2:])).split())[:400] if len(p) > 2 else "")),
     "css": (0, None, _cmd_css),

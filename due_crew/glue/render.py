@@ -455,10 +455,13 @@ def _you(c, due, plans):
     hidden = board.hidden_tabs(c)
     you = {"tab": due_flow.you_tab(c), "folded": due_flow.folded(c, due), "plans": plans, "insights": None,
            "party_on": "party" not in hidden and gamenight_flow.shown()}  # 3.9.5: You › Pip Party, unless hidden in Settings
+    from .. import ai_flow
+    you["ai_on"] = ai_flow.shown()  # 3.12 (Labs): You › AI
+    you["ai_n"] = ai_flow.n_waiting() if you["ai_on"] else 0
     if you["folded"]:
         return you
     keys = ((["today", "upcoming", "later"] if due else []) + [k for k, _l in board.YOU_MORE if k not in hidden]
-            + ([board.PARTY_TAB[0]] if you["party_on"] else []))
+            + ([board.PARTY_TAB[0]] if you["party_on"] else []) + (["ai"] if you["ai_on"] else []))
     shown = you["tab"] if you["tab"] in keys else (keys[0] if keys else None)
     if shown:
         errs.used(shown if shown in ("plans", "insights", "party") else "due")  # 3.9.9: the tab on screen, once a day
@@ -472,6 +475,8 @@ def _you(c, due, plans):
             you["insights"] = team_flow.you_view(c)
         elif shown == "party" and mw.col:
             you["party"] = gamenight_flow.tab_view(c)
+        elif shown == "ai":
+            you["ai"] = ai_flow.tab_view()
     except Exception:
         oops()
     return you

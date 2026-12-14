@@ -1,0 +1,212 @@
+"""3.12 (Labs), Your AI app, wider: what the local MCP server (mcp.py) offers
+past plans. Three switches, this computer's own (You › AI):
+
+  numbers  my counts: today, the weeks ahead, Finish line, blocks, Insights,
+           the cards I keep missing (ids and counts, never a card's words)
+  cards    my cards' own words, read from this Anki when my AI app asks
+  changes  things set up for me, each waiting in Anki for my yes
+
+Never, at any setting: answering a review, deleting a note, editing a note
+that's already there (but its tags), anything about my crew, sending a
+plan, a cheer or a knock. Due Crew sends none of this anywhere: the AI app
+reads it from this computer.
+
+Pure: the tools' names and shapes, what an app is told about Due Crew
+(start_here, the recipes, the prompts). mcp_host.Host does them in Anki
+(ai_flow.py). Nothing here imports Anki."""
+
+READ_MAX = 50       # cards a read_cards call
+FIND_MAX = 500      # card ids a find_cards call
+NOTES_MAX = 50      # new notes a propose_cards call
+FIELD_MAX = 5000    # a new note's field, characters
+TEXT_MAX = 1500     # a field read back, characters
+IDS_MAX = 2000      # cards a change names
+WAITING_MAX = 20    # changes waiting at once
+TIP_COUNT = 50      # tips a propose_tips call
+
+DECK = {"type": "string", "description": "A deck's name or id. Left out: the deck picked in You › Insights."}
+CARDS = {"type": "array", "maxItems": IDS_MAX, "items": {"type": "integer"}, "description": "Card ids (find_cards, stuck_cards)."}
+WHY = {"type": "string", "maxLength": 200, "description": "One line the person reads beside it in Anki."}
+
+LEVEL = {}  # tool name -> the switch it needs ("" for none)
+
+
+def _tool(level, name, description, props=None, required=()):
+    LEVEL[name] = level
+    schema = {"type": "object", "properties": dict(props or {})}
+    if required:
+        schema["required"] = list(required)
+    return {"name": name, "description": description, "inputSchema": schema}
+
+
+TOOLS = [
+    _tool("", "start_here",
+          "Call this first. What Due Crew is, what's switched on in this Anki, and the steps for the usual jobs "
+          "(am I on track, make cards from my notes, a missed question, why do I keep missing these)."),
+    # ---- numbers ----
+    _tool("numbers", "today",
+          "Today in Anki, a deck a row: due, new, answered and minutes so far; the exam date if one is set."),
+    _tool("numbers", "week_ahead",
+          "Reviews ahead for a deck, counted from this person's own log: each of the next 14 days' reviews, new "
+          "cards and minutes.", {"deck": DECK}),
+    _tool("numbers", "finish_line",
+          "When this person finishes a deck, and each week's minutes till then, counted from their own log. Give a "
+          "pace, a goal or a daily limit to try one; left out, their own choice in Anki. Returns the date, the "
+          "ready-made paces (their last 4 and 12 weeks, what their exam needs, what a daily limit allows) and the "
+          "numbers it was counted from.",
+          {"deck": DECK, "pace": {"type": "integer", "minimum": 1, "maximum": 300, "description": "New cards a day."},
+           "goal": {"type": "string", "enum": ["seen", "mature"]},
+           "limit_minutes": {"type": "integer", "enum": [90, 120, 150, 180]},
+           "high_yield_only": {"type": "boolean"}, "whole_deck": {"type": "boolean", "description": "Suspended cards too."}}),
+    _tool("numbers", "blocks",
+          "A deck by block (its own tags): cards, seen, left, hours left at this person's speed, and whether they "
+          "are in it now, have been through it, or it is ahead.", {"deck": DECK}),
+    _tool("numbers", "insights",
+          "A deck's Insights: right % these two weeks and the two before, the topics not sticking, leeches.",
+          {"deck": DECK}),
+    _tool("numbers", "stuck_cards",
+          "The cards this person misses most in a deck: id, lapses, interval, topic, suspended or not. Ids and "
+          "counts only; read_cards has their words.",
+          {"deck": DECK, "limit": {"type": "integer", "minimum": 1, "maximum": 200}}),
+    _tool("numbers", "find_topics",
+          "A deck's tags that hold these words, with card counts and how many are seen: where a lecture or a "
+          "missed question lives.", {"deck": DECK, "words": {"type": "string"}}, ["words"]),
+    _tool("numbers", "show_in_anki",
+          "Opens Anki's browser on these cards (or a search) so the person sees them. Changes nothing.",
+          {"cards": CARDS, "search": {"type": "string", "description": "An Anki search, in place of cards."}}),
+    # ---- cards ----
+    _tool("cards", "find_cards",
+          "An Anki search (Anki's own search words: deck:, tag:, is:suspended, rated:, prop:lapses>3, plain words). "
+          f"Returns how many match and up to {FIND_MAX} card ids.",
+          {"search": {"type": "string"}, "limit": {"type": "integer", "minimum": 1, "maximum": FIND_MAX}}, ["search"]),
+    _tool("cards", "read_cards",
+          f"Up to {READ_MAX} cards as this Anki has them: fields (plain text), tags, deck, note type, state, "
+          "interval, lapses, reviews.", {"cards": CARDS}, ["cards"]),
+    _tool("cards", "card_history",
+          "One card's reviews: day, answer (again, hard, good, easy), interval after, seconds.",
+          {"card": {"type": "integer"}}, ["card"]),
+    _tool("cards", "note_types",
+          "This Anki's note types: name, fields, how many notes. What propose_cards writes into."),
+    # ---- changes: each waits in Anki for a yes ----
+    _tool("changes", "propose_open",
+          "Unsuspend these cards. Waits in Anki (You › AI) for the person's yes; one undo takes it back.",
+          {"cards": CARDS, "why": WHY}, ["cards"]),
+    _tool("changes", "propose_tags",
+          "Add tags to these cards' notes (and take off tags of the person's own). Waits for a yes.",
+          {"cards": CARDS, "add": {"type": "array", "maxItems": 10, "items": {"type": "string"}},
+           "remove": {"type": "array", "maxItems": 10, "items": {"type": "string"}}, "why": WHY}, ["cards"]),
+    _tool("changes", "propose_study",
+          "A filtered deck of these cards, the most missed first, named `title`. Waits for a yes.",
+          {"cards": CARDS, "title": {"type": "string", "maxLength": 60}, "why": WHY}, ["cards", "title"]),
+    _tool("changes", "propose_tips",
+          "The person's own tip on a card they keep missing: one or two lines, theirs alone (not shared with "
+          "their crew). Waits for a yes.",
+          {"tips": {"type": "array", "maxItems": TIP_COUNT, "items": {
+              "type": "object", "required": ["card", "text"],
+              "properties": {"card": {"type": "integer"}, "text": {"type": "string", "maxLength": 280}}}}, "why": WHY}, ["tips"]),
+    _tool("changes", "propose_cards",
+          f"New notes, up to {NOTES_MAX}: a deck, a note type (note_types has them) and each note's fields by "
+          "name. Look for one that exists first (find_cards). Waits for a yes; they are tagged from-ai.",
+          {"deck": {"type": "string"}, "note_type": {"type": "string"},
+           "notes": {"type": "array", "maxItems": NOTES_MAX, "items": {
+               "type": "object", "required": ["fields"],
+               "properties": {"fields": {"type": "object"}, "tags": {"type": "array", "items": {"type": "string"}}}}},
+           "why": WHY}, ["deck", "note_type", "notes"]),
+    _tool("changes", "propose_exam",
+          "Set the person's exam date (their crew sees it the two weeks before). Waits for a yes.",
+          {"date": {"type": "string", "description": "YYYY-MM-DD"}, "why": WHY}, ["date"]),
+    _tool("changes", "propose_plan",
+          "Start a new study plan that ends on a date (finish_line gives one). On a yes, Anki opens New plan with "
+          "the date in; the person finishes it there.",
+          {"finish_by": {"type": "string", "description": "YYYY-MM-DD"}, "exam": {"type": "string"}, "why": WHY}, ["finish_by"]),
+]
+
+NAMES = tuple(t["name"] for t in TOOLS)
+
+OFF = {"numbers": "My numbers is off in Anki. They turn it on in You › AI.",
+       "cards": "Reading cards is off in Anki. They turn it on in You › AI › My cards.",
+       "changes": "Changes are off in Anki. They turn them on in You › AI › Changes, with my yes."}
+
+WAITS = "Not done yet: it waits in Anki for their yes (You › AI). Tell them it's there."
+
+ABOUT = (
+    "Due Crew is an Anki add-on: a friends board, study plans, and each person's own numbers (Insights, Reviews "
+    "ahead, Finish line). This is their Anki, on their computer. You read it and set things up; they study. "
+    "Words Due Crew uses: a plan (cards opened on dates), a set (a plan's date), a block (a part of a deck, by its "
+    "tags), a tip (their own line on a card they keep missing), unsuspended (never unlocked), their crew (friends; "
+    "nothing about them is here). Say numbers plainly and give the date first. Never answer reviews for them, never "
+    "delete notes, and don't rewrite a shared deck's cards: make a new card or a tip instead.")
+
+RECIPES = [
+    {"job": "Am I on track? When will I finish?",
+     "steps": ["today", "finish_line (try their exam's pace and a daily limit)", "blocks",
+               "say the date, what a day costs, and the one change that helps most",
+               "propose_plan or propose_exam if they want it set up"]},
+    {"job": "Make cards from my notes or slides",
+     "steps": ["find_topics and find_cards for each idea: a big deck usually has the card already",
+               "propose_open for the ones that exist and are suspended",
+               "note_types, then propose_cards only for what's missing, one fact a card",
+               "propose_tags so the lecture's cards share a tag"]},
+    {"job": "I missed this practice question",
+     "steps": ["find_cards on the concept", "read_cards to pick the cards that test it",
+               "propose_open the suspended ones, propose_study the rest", "propose_tips with one line on why they missed it"]},
+    {"job": "Why do I keep missing these?",
+     "steps": ["insights", "stuck_cards", "read_cards and card_history on the worst few",
+               "name the pattern (two look-alikes, a list too long, a card too wordy)",
+               "propose_tips, and propose_cards for a split if a card is the problem"]},
+    {"job": "Plan my week",
+     "steps": ["today", "week_ahead", "list_plans and read_plan for a plan they follow",
+               "say which days are heavy and what to move"]},
+    {"job": "Change a plan I write",
+     "steps": ["list_plans", "read_plan", "deck_tags", "ops_vocabulary", "preview_changes", "add_to_changes"]},
+]
+
+PROMPTS = [
+    {"name": "on_track", "description": "Am I on track to finish before my exam?",
+     "text": "Use Due Crew. Call start_here, then today, finish_line and blocks. Tell me the date I finish at my pace, "
+             "what my exam would need, and the one change that helps most. Short."},
+    {"name": "cards_from_notes", "description": "Turn my notes into cards, without doubling what my deck has",
+     "arguments": [{"name": "notes", "description": "Your notes or slides, pasted", "required": True}],
+     "text": "Use Due Crew. For each idea in the notes below, look for a card my deck already has (find_topics, "
+             "find_cards). Propose opening the ones that exist, and new cards only for what's missing.\n\n{notes}"},
+    {"name": "missed_question", "description": "I missed a practice question: line up the cards for it",
+     "arguments": [{"name": "question", "description": "The question and what you picked", "required": True}],
+     "text": "Use Due Crew. Find my cards on the concept behind this question, propose opening or studying them, and "
+             "propose one tip on why I missed it.\n\n{question}"},
+    {"name": "why_missing", "description": "Why do I keep missing these cards?",
+     "text": "Use Due Crew. Call insights and stuck_cards, read the worst few and their history, name the pattern, "
+             "and propose tips or better cards."},
+]
+
+
+def start_here(switches, version="", plans=True):
+    """What an app is told first: Due Crew in a paragraph, what's on here, the tools by switch, the steps."""
+    on = {k: bool(switches.get(k)) for k in ("numbers", "cards", "changes")}
+    by = {k: [n for n in NAMES if LEVEL[n] == k] for k in on}
+    return {"due_crew": ABOUT, "version": str(version or ""),
+            "on_here": on,
+            "tools": {"numbers": by["numbers"], "cards": by["cards"], "changes": by["changes"],
+                      "plans": ["list_plans", "read_plan", "deck_tags", "ops_vocabulary", "preview_changes", "add_to_changes"] if plans else []},
+            "off_means": "A tool whose switch is off says so. Tell the person where to turn it on (You › AI in Anki); don't work around it.",
+            "changes": WAITS,
+            "recipes": RECIPES}
+
+
+def instructions(base):
+    return (base + " More than plans: call start_here first. It says what Due Crew is, what this person has switched "
+            "on (their numbers, reading their cards, changes that wait for their yes) and the steps for the usual jobs.")
+
+
+def prompt(name, args):
+    """An MCP prompt's messages, or None."""
+    p = next((x for x in PROMPTS if x["name"] == name), None)
+    if p is None:
+        return None
+    text = p["text"]
+    for a in p.get("arguments") or []:
+        text = text.replace("{" + a["name"] + "}", str((args or {}).get(a["name"]) or "")[:20000])
+    return {"description": p["description"], "messages": [{"role": "user", "content": {"type": "text", "text": text}}]}
+
+
+def prompt_list():
+    return [{k: p[k] for k in ("name", "description", "arguments") if k in p} for p in PROMPTS]

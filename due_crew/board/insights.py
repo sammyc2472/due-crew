@@ -8,6 +8,7 @@ import re as _re
 
 from .. import views as _views
 from ..words import later as _later, month as _month, t as _t, weekday as _weekday
+from .finishline import _finish_line, _ins_finish
 from .base import _ahead_r, _day_after, _ins_dname, _ins_r, _pycmd, _short_day
 
 
@@ -101,7 +102,7 @@ def _you_insights(ins):
     if view.get("working") and len(view) == 1:
         # 3.9.9: the day's first look at a big deck is worked out a part at a time, Anki live meanwhile
         return head + f'<div class="tq0" role="status">{_t("Reading your reviews&hellip;")}</div>'
-    line = _habits_line(did, hv) if hv and not isinstance(view.get("leech"), dict) else ""
+    line = _habits_line(did, hv) if hv and not isinstance(view.get("leech"), dict) and not isinstance(view.get("finish"), dict) else ""
     return head + line + _insights_html(did, view)
 
 
@@ -599,9 +600,11 @@ def _insights_html(did, v):
     _views.seen("insights", v)  # 3.9.12: its shape, checked as it's drawn
     e = _html.escape
     v = v if isinstance(v, dict) else {}
+    if isinstance(v.get("finish"), dict):
+        return _ins_finish(did, v["finish"], v.get("deck_name"))  # 3.12 (Labs): Finish line, in Insights' place
     if isinstance(v.get("leech"), dict):
         return _ins_leeches(did, v["leech"], v.get("deck_name"))  # 3.9.2: the leeches view, in Insights' place
-    out = ""
+    out = _finish_line(did, v.get("finish_line"))
     # 3.9.5: no QBank QIDs line here; the head has it
     r = v.get("right") or {}
     now, before = r.get("now") or [0, 0], r.get("before") or [0, 0]

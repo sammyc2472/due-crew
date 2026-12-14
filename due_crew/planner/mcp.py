@@ -34,6 +34,7 @@ from . import ai
 from . import build as B
 from . import draft as D
 from . import edits as E
+from . import mcp_tools as M
 from . import ops as O
 from . import text as T
 from .. import plans as P
@@ -234,29 +235,47 @@ class Server:
             return _err(mid, -32603, "Something went wrong in Anki.")
 
     def _call(self, method, params):
+        more = self._more()  # 3.12 (Labs): the wider tools, when this host has them (mcp_tools.py)
         if method == "initialize":
             want = params.get("protocolVersion")
+            caps = {"tools": {}, "prompts": {}} if more else {"tools": {}}
             return {"protocolVersion": want if want in PROTOCOLS else PROTOCOLS[0],
-                    "capabilities": {"tools": {}}, "serverInfo": {"name": NAME, "version": version()},
-                    "instructions": INSTRUCTIONS}
+                    "capabilities": caps, "serverInfo": {"name": NAME, "version": version()},
+                    "instructions": M.instructions(INSTRUCTIONS) if more else INSTRUCTIONS}
         if method == "ping":
             return {}
         if method == "tools/list":
-            return {"tools": TOOLS}
+            return {"tools": TOOLS + more}
         if method == "tools/call":
             name = params.get("name")
-            if name not in self._tools:
-                raise _RpcError(-32602, f"There's no tool called {name}.")
             args = params.get("arguments") if isinstance(params.get("arguments"), dict) else {}
-            return self._tool(name, args)
+            if name in self._tools:
+                return self._tool(name, args)
+            if any(t["name"] == name for t in more):
+                return self._tool(name, args, lambda a: self.host.more(name, a))
+            raise _RpcError(-32602, f"There's no tool called {name}.")
+        if method == "prompts/list" and more:
+            return {"prompts": M.prompt_list()}
+        if method == "prompts/get" and more:
+            got = M.prompt(params.get("name"), params.get("arguments") if isinstance(params.get("arguments"), dict) else {})
+            if got is None:
+                raise _RpcError(-32602, "There's no prompt called that.")
+            return got
         raise _RpcError(-32601, f"There's no method called {method}.")
 
-    def _tool(self, name, args):
+    def _more(self):
+        fn = getattr(self.host, "more_tools", None)
+        try:
+            return list(fn() or []) if fn is not None else []
+        except Exception:  # noqa: BLE001
+            return []
+
+    def _tool(self, name, args, run=None):
         try:
             live = getattr(self.host, "live", None)
             if live is not None:
                 live()  # its profile and account still: nothing kept is shown past them
-            data = self._tools[name](args)
+            data = (run or self._tools[name])(args)
         except (ToolError, Unavailable, E.Refused) as e:
             return {"content": [{"type": "text", "text": str(e)}], "isError": True}
         except Exception as e:  # noqa: BLE001

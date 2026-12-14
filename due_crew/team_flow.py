@@ -566,6 +566,17 @@ def you_view(c):
         ms = _since_ms(since, mw.col.sched.day_cutoff, _plans_flow()._today()) if since else None
         out["view"]["leech"] = leech_flow.current(mw.col, d["did"], _deck_sql(mw.col, d["did"]), ms)
     try:
+        # 3.12 (Labs): Finish line, its line atop Insights or its view in Insights' place
+        from . import finish_flow
+        fl = None if view.get("working") else finish_flow.line(d["did"])
+        if fl is not None:
+            out["view"]["finish_line"] = fl
+            if finish_flow.is_open(d["did"]) and mw.col:
+                out["view"]["finish"] = finish_flow.current(mw.col, d["did"], _deck_sql(mw.col, d["did"]),
+                                                            str(c.get("exam_date") or ""))
+    except Exception:
+        oops()
+    try:
         from . import habits_flow
         out["habits"] = habits_flow.board_view()  # 3.9.5: How you study, all decks, its line or its view
     except Exception:
@@ -1532,6 +1543,9 @@ def on_message(cmd, parts):
         elif cmd == "insleech":
             from . import leech_flow
             return leech_flow.on_message(did, x, parts[4] if len(parts) > 4 else "")
+        elif cmd == "insfinish":
+            from . import finish_flow
+            return finish_flow.on_message(did, x, parts[4] if len(parts) > 4 else "")
         elif cmd == "insaheadoff" and x in ("now", "week"):
             from . import ahead_flow
             ahead_flow.stop_new(did, x)

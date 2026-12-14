@@ -1,0 +1,796 @@
+"""3.12 (Labs), Your AI app, wider (planner/mcp_tools.py has the tools; the
+server is planner/mcp.py, its switch planner/mcp_host.py): what each tool
+does in Anki, the changes that wait for my yes, and You › AI.
+
+Three switches ride this computer's "mcp" config beside the server's own:
+numbers (on with the server), cards and changes (off till I turn them on).
+A change an app proposes is kept in this profile's ai.json and listed in
+You › AI; nothing happens till I press Yes there, and a change to my
+collection is one undo step.
+
+Never here: an answer to a review, a note deleted, a note's fields
+rewritten, anything of my crew's, anything sent. Card text goes only to the
+app that asked this computer for it (the cards switch); Due Crew's server
+never sees it. Main thread (the server's threads come through
+mcp_host.Host._main)."""
+
+import datetime
+import html
+import os
+import re
+import time
+
+from aqt import mw
+from aqt.utils import tooltip
+
+from . import app
+from .app import _state, cfg
+from .errs import oops
+from .planner import mcp, mcp_tools as M
+
+LOG_MAX = 30
+MARKS = "#^$!"      # a shared deck's own tags start with one: never taken off
+NEW_TAG = "from-ai"
+
+_SAID = {"start_here": "Asked what Due Crew does", "today": "Looked at today", "week_ahead": "Looked at the weeks ahead",
+         "finish_line": "Worked out your finish line", "blocks": "Looked at your blocks", "insights": "Looked at Insights",
+         "stuck_cards": "Listed the cards you miss most", "find_topics": "Looked for a topic", "show_in_anki": "Opened cards in Browse",
+         "find_cards": "Searched your cards", "read_cards": "Read cards", "card_history": "Read a card's reviews",
+         "note_types": "Looked at your note types"}
+
+
+def labs():
+    from . import planner
+    return planner.enabled()
+
+
+def _pf():
+    from . import plan_flow
+    return plan_flow
+
+
+# ---- the switches (this computer's config) ----
+
+def switches(c=None):
+    m = (c or cfg()).get("mcp")
+    m = m if isinstance(m, dict) else {}
+    return {"numbers": m.get("numbers") is not False, "cards": m.get("cards") is True, "changes": m.get("changes") is True}
+
+
+def set_switch(name, on):
+    if name not in ("numbers", "cards", "changes"):
+        return
+    c = cfg()
+    c["mcp"] = dict(c.get("mcp") if isinstance(c.get("mcp"), dict) else {}, **{name: bool(on)})
+    app.save_cfg(c)
+    app.swap(cfg())
+
+
+# ---- what's waiting (this profile's ai.json) ----
+
+def _path():
+    return os.path.join(app._profile_files(), "ai.json")
+
+
+def _data():
+    from . import store
+    have = _state.get("ai_store")
+    if not isinstance(have, dict) or have.get("path") != _path():
+        got = store.read_json(_path(), {})[0]
+        got = got if isinstance(got, dict) else {}
+        got["waiting"] = [w for w in got.get("waiting") or [] if isinstance(w, dict) and w.get("id") and w.get("kind")]
+        have = _state["ai_store"] = {"path": _path(), "data": got}
+    return have["data"]
+
+
+def _save():
+    from . import errs, store
+    if not store.write_json(_path(), _data()):
+        errs.count("file:ai")
+
+
+def waiting():
+    return list(_data()["waiting"])
+
+
+def _log(what):
+    log = _state.get("ai_log")
+    if not isinstance(log, list):
+        log = _state["ai_log"] = []
+    log.insert(0, {"at": time.time(), "what": str(what)})
+    del log[LOG_MAX:]
+
+
+def _propose(kind, title, why="", lines=(), **data):
+    d = _data()
+    if len(d["waiting"]) >= M.WAITING_MAX:
+        raise mcp.ToolError(f"{M.WAITING_MAX} changes are waiting in Anki already. They answer those first (You › AI).")
+    d["n"] = int(d.get("n") or 0) + 1
+    item = {"id": str(d["n"]), "kind": kind, "title": str(title)[:160], "why": " ".join(str(why or "").split())[:200],
+            "lines": [str(x)[:160] for x in lines][:3], "at": int(time.time()), "data": data}
+    d["waiting"].append(item)
+    _save()
+    _log("Waiting: " + item["title"])
+    app.swap(cfg())
+    return {"waiting": item["id"], "what": item["title"], "next": M.WAITS}
+
+
+# ---- reading ----
+
+_TAGS = re.compile(r"<[^>]*>")
+_BREAK = re.compile(r"<\s*(br|/div|/p|/li|/tr)\b[^>]*>", re.I)
+_DROP = re.compile(r"<(script|style)\b.*?</\1\s*>", re.S | re.I)
+_SOUND = re.compile(r"\[sound:[^\]]*\]")
+
+
+def plain(text, most=M.TEXT_MAX):
+    """A field as plain text: markup out, a cloze's braces kept (they say what's asked), at most `most`."""
+    t = _DROP.sub(" ", str(text or ""))
+    t = _TAGS.sub(" ", _BREAK.sub("\n", t))
+    t = _SOUND.sub(" ", html.unescape(t))
+    t = "\n".join(" ".join(line.split()) for line in t.split("\n"))
+    t = re.sub(r"\n{2,}", "\n", t).strip()
+    return t if len(t) <= most else t[:most - 1].rstrip() + "…"
+
+
+def _col():
+    if not mw.col:
+        raise mcp.Unavailable("Anki has no collection open. Try again once it's on the Decks screen.")
+    return mw.col
+
+
+def _deck(args):
+    """(deck id, its name) for a tool's `deck`: an id, a name, or the one Insights shows."""
+    col = _col()
+    ref = str(args.get("deck") or "").strip()
+    names = {int(d.id): str(d.name) for d in col.decks.all_names_and_ids()}
+    if ref.isdigit() and int(ref) in names:
+        return int(ref), names[int(ref)]
+    if ref:
+        low = " ".join(ref.lower().split())
+        hit = [d for d, n in names.items() if n.lower() == low] or [d for d, n in names.items() if n.split("::")[-1].lower() == low]
+        if len(hit) == 1:
+            return hit[0], names[hit[0]]
+        tops = sorted(n for n in names.values() if "::" not in n)[:15]
+        raise mcp.ToolError(f"No deck here is called {ref}. The top ones: {', '.join(tops)}.")
+    from . import team_flow
+    decks = team_flow.you_decks()
+    picked = int(cfg().get("ins_deck") or 0)
+    did = picked if picked in names else (int(decks[0]["did"]) if decks else 0)
+    if not did:
+        raise mcp.ToolError("Which deck? Name one.")
+    return did, names.get(did, "")
+
+
+def _sql(did):
+    from .team_flow import _deck_sql
+    return _deck_sql(_col(), int(did))
+
+
+def _exam():
+    return str(cfg().get("exam_date") or "")
+
+
+def _today():
+    return _pf()._today()
+
+
+def _ids(v, most=M.IDS_MAX):
+    if not isinstance(v, list) or not v:
+        raise mcp.ToolError("cards is a list of card ids (find_cards and stuck_cards give them).")
+    out = []
+    for x in v[:most]:
+        try:
+            out.append(int(x))
+        except (TypeError, ValueError):
+            raise mcp.ToolError("cards is a list of card ids: whole numbers.") from None
+    return out
+
+
+def _real(cids, where=""):
+    """The ones of these that are cards here (and pass `where`), in order."""
+    if not cids:
+        return []
+    have = set(_col().db.list(f"SELECT id FROM cards WHERE id IN ({','.join(map(str, cids))}) {where}"))
+    return [c for c in dict.fromkeys(cids) if c in have]
+
+
+def _t_start_here(args):
+    return M.start_here(switches(), mcp.version())
+
+
+def _t_today(args):
+    col = _col()
+    cutoff = int(col.sched.day_cutoff)
+    start = (cutoff - 86400) * 1000
+    rows = []
+    for node in list(col.sched.deck_due_tree().children)[:40]:
+        did = int(node.deck_id)
+        n, ms = col.db.first(f"SELECT count(), total(time) FROM revlog WHERE id >= ? AND ease > 0 AND cid IN ({_sql(did)})", start) or (0, 0)
+        if not (node.new_count or node.learn_count or node.review_count or n):
+            continue
+        rows.append({"deck": str(getattr(node, "name", "") or col.decks.name(did)), "deck_id": did, "due": int(node.review_count) + int(node.learn_count),
+                     "new": int(node.new_count), "answered": int(n or 0), "minutes": round(float(ms or 0) / 60000.0, 1)})
+    out = {"day": _today(), "decks": rows[:15]}
+    if _exam():
+        from . import ahead_flow
+        out["exam"] = {"date": _exam(), "in_days": ahead_flow._days_to(_exam(), _today())}
+    return out
+
+
+def _t_week_ahead(args):
+    from . import ahead_flow
+    did, name = _deck(args)
+    v = ahead_flow.deck_view(_col(), did, _sql(did), _exam())
+    if not v:
+        raise mcp.ToolError(f"{name} has too few reviews yet for a forecast.")
+    way = next((w for w in v["ways"] if w["key"] == v["on"]), v["ways"][0])
+    secs = float(v.get("secs") or 10.0)
+    days = (v.get("days") or [])[7:21]
+    return {"deck": name, "new_cards_paused": bool(v.get("off")),
+            "days": [{"day": d, "cards": int(round(way["cards"][i])), "answers": int(round(way["answers"][i])),
+                      "minutes": int(round(way["answers"][i] * secs / 60.0))} for i, d in enumerate(days)],
+            "new_cards_a_day": round(float(v.get("rate") or 0) / 7.0, 1), "seconds_an_answer": round(secs, 1),
+            "new_left": int(v.get("left") or 0), "counted_from": "their own reviews" if v.get("own") else "usual figures, till they have more reviews"}
+
+
+def _finish(args):
+    from . import finish_flow
+    did, name = _deck(args)
+    over = {}
+    if args.get("goal") in ("seen", "mature"):
+        over["goal"] = args["goal"]
+    if isinstance(args.get("limit_minutes"), int) and args["limit_minutes"] in (90, 120, 150, 180):
+        over.update(cap=args["limit_minutes"], way="cap")
+    if isinstance(args.get("pace"), int) and not isinstance(args.get("pace"), bool) and 1 <= args["pace"] <= 300:
+        over.update(pace=args["pace"], way="own")
+    if isinstance(args.get("high_yield_only"), bool):
+        over["hy"] = args["high_yield_only"]
+    if isinstance(args.get("whole_deck"), bool):
+        over["scope"] = "all" if args["whole_deck"] else "open"
+    v = finish_flow.view(_col(), did, _sql(did), _exam(), over)
+    if v.get("few"):
+        raise mcp.ToolError(f"{name} has too few reviews yet for a finish line.")
+    return name, v
+
+
+def _t_finish_line(args):
+    name, v = _finish(args)
+    words = {"pace4": "their last 4 weeks", "pace12": "their last 12 weeks", "exam": "a week before their exam",
+             "cap": f"under {int(v['cap'])} minutes a day", "own": "the pace asked"}
+    why = {"noexam": "no exam date set", "nopace": "no pace gets there in time", "over": "their reviews alone already pass it"}
+    f = v["facts"]
+    return {"deck": name, "done_means": "seen once" if v["goal"] == "seen" else "mature (21 days between reviews)",
+            "cards": {"counted": v["total"], "seen": v["seen"], "mature": v["mature"], "new_left": v["left"],
+                      "whole_deck": v["scope"] == "all", "high_yield_only": bool(v["hy"])},
+            "pace": {"new_a_day": v["pace"], "is": words.get(v["way"], "")},
+            "finish": v["day"] or None, "in_days": v["end"], "more_than_3_years": v["kind"] == "none",
+            "busiest_week_minutes_a_day": int(round(v["peak"])), "minutes_a_day_now": int(round(v["usual"] or 0)),
+            "tomorrow": {"new": v["next"]["new"], "reviews": v["next"]["reviews"], "minutes": int(round(v["next"]["mins"]))},
+            "other_paces": [dict({"is": words[w["key"]]}, **({"new_a_day": w["pace"], "finish": w.get("day"),
+                                                               "busiest_week_minutes_a_day": int(round(w["peak"]))}
+                                                              if w.get("pace") is not None else {"cannot": why.get(w.get("why"), "")}))
+                            for w in v["ways"]],
+            "exam": v["exam"] or None,
+            "counted_from": {"new_a_day_last_4_weeks": round(f["p4"], 1), "new_a_day_last_12_weeks": round(f["p12"], 1),
+                             "seconds_an_answer": round(f["secs"], 1), "days_studied_of_28": f["studied"],
+                             "new_by_weekday_mon_first": [round(x, 1) for x in f["week"]]}}
+
+
+def _t_blocks(args):
+    name, v = _finish(args)
+    said = {"now": "in it now", "ahead": "ahead", "done": "been through"}
+    return {"deck": name, "blocks": [{"name": b["name"], "cards": b["total"], "seen": b["seen"], "left": b["left"],
+                                      "hours_left": round(b["hours"], 1), "where": said[b["state"]]} for b in v["blocks"]]}
+
+
+def _t_insights(args):
+    from . import team_flow
+    did, name = _deck(args)
+    v = team_flow.insights(did, None, _exam())
+    r = v.get("right") or {}
+    pct = (lambda p: round(100.0 * p[0] / p[1]) if p and p[1] else None)
+    out = {"deck": name, "right_pct_2_weeks": pct(r.get("now")), "right_pct_2_weeks_before": pct(r.get("before")),
+           "anki_aims_for_pct": int(v.get("target") or 90),
+           "not_sticking": [{"topic": str(x.get("name") or ""), "cards": int(x.get("of") or 0), "not_right_yet": int(x.get("stuck") or 0),
+                             "forgot": int(x.get("forgot") or 0)} for x in (v.get("rows") or [])[:12]],
+           "leeches_suspended": int(v.get("leeches") or 0), "one_miss_from_a_leech": int(v.get("near") or 0)}
+    if v.get("hero"):
+        out["at_risk_before_exam"] = len(v["hero"])
+    return out
+
+
+def _t_stuck_cards(args):
+    from .leech_flow import topic
+    did, name = _deck(args)
+    lim = args.get("limit") if isinstance(args.get("limit"), int) and 1 <= args["limit"] <= 200 else 30
+    rows = _col().db.all(f"SELECT c.id, c.lapses, c.ivl, c.queue, n.tags FROM cards c JOIN notes n ON n.id = c.nid "
+                         f"WHERE c.id IN ({_sql(did)}) AND c.lapses >= 2 ORDER BY c.lapses DESC, c.id LIMIT ?", lim)
+    return {"deck": name, "cards": [{"card": int(c), "lapses": int(lap), "interval_days": int(iv or 0),
+                                     "suspended": int(q) == -1, "topic": topic(tg)} for c, lap, iv, q, tg in rows]}
+
+
+def _t_find_topics(args):
+    did, name = _deck(args)
+    words = [w for w in str(args.get("words") or "").lower().replace("_", " ").split() if w][:6]
+    if not words:
+        raise mcp.ToolError("Which words? A topic's name, a lecture's.")
+    count, seen, read = {}, {}, {}
+    for tags, ctype in _col().db.all(f"SELECT n.tags, c.type FROM cards c JOIN notes n ON n.id = c.nid WHERE c.id IN ({_sql(did)})"):
+        if tags not in read:
+            read[tags] = [t for t in str(tags or "").split() if all(w in t.lower().replace("_", " ") for w in words)]
+        for t in read[tags]:
+            count[t] = count.get(t, 0) + 1
+            seen[t] = seen.get(t, 0) + (1 if int(ctype) != 0 else 0)
+    top = sorted(count, key=lambda t: (-count[t], t))[:60]
+    return {"deck": name, "tags": [{"tag": t, "cards": count[t], "seen": seen[t], "search": f'tag:"{t}"'} for t in top],
+            "more": max(0, len(count) - len(top))}
+
+
+def _t_show_in_anki(args):
+    import aqt
+    search = str(args.get("search") or "").strip()
+    if not search:
+        cids = _real(_ids(args.get("cards")))
+        if not cids:
+            raise mcp.ToolError("None of those cards are in this Anki.")
+        search = "cid:" + ",".join(map(str, cids))
+    aqt.dialogs.open("Browser", mw).search_for(search)
+    return {"shown": True}
+
+
+def _t_find_cards(args):
+    search = str(args.get("search") or "").strip()
+    if not search:
+        raise mcp.ToolError("What should it search for? Anki's own search words work.")
+    lim = args.get("limit") if isinstance(args.get("limit"), int) and 1 <= args["limit"] <= M.FIND_MAX else 100
+    try:
+        cids = [int(c) for c in _col().find_cards(search)]
+    except Exception:
+        raise mcp.ToolError("Anki couldn't read that search. Its search words: deck:, tag:, is:suspended, prop:lapses>3.") from None
+    return {"matches": len(cids), "cards": cids[:lim]}
+
+
+def _state_of(card, today):
+    q, t = int(card.queue), int(card.type)
+    if q == -1:
+        return "suspended, never seen" if t == 0 else "suspended"
+    if t == 0:
+        return "new"
+    return "learning" if t in (1, 3) else "review"
+
+
+def _t_read_cards(args):
+    col = _col()
+    cids = _real(_ids(args.get("cards"), M.READ_MAX))
+    if not cids:
+        raise mcp.ToolError("None of those cards are in this Anki.")
+    today = int(getattr(col.sched, "today", 0) or 0)
+    out = []
+    for cid in cids:
+        card = col.get_card(cid)
+        note = card.note()
+        row = {"card": cid, "note_type": str(note.note_type()["name"]), "deck": str(col.decks.name(card.odid or card.did)),
+               "fields": {str(k): plain(v) for k, v in note.items() if str(v or "").strip()},
+               "tags": list(note.tags)[:60], "state": _state_of(card, today), "interval_days": int(card.ivl or 0),
+               "lapses": int(card.lapses or 0), "reviews": int(card.reps or 0)}
+        if int(card.type) == 2 and int(card.queue) != -1:
+            row["due_in_days"] = int(card.odue or card.due) - today
+        out.append(row)
+    _log(f"Read {len(out)} card{'s' if len(out) != 1 else ''}")
+    return {"cards": out}
+
+
+def _t_card_history(args):
+    from .leech_flow import anki_day
+    col = _col()
+    try:
+        cid = int(args.get("card"))
+    except (TypeError, ValueError):
+        raise mcp.ToolError("card is one card's id.") from None
+    if not _real([cid]):
+        raise mcp.ToolError("That card isn't in this Anki.")
+    cut = int(col.sched.day_cutoff)
+    ease = {1: "again", 2: "hard", 3: "good", 4: "easy"}
+    rows = col.db.all("SELECT id, ease, ivl, time FROM revlog WHERE cid = ? AND ease > 0 ORDER BY id DESC LIMIT 80", cid)
+    return {"card": cid, "reviews": [{"day": anki_day(t, cut), "answer": ease.get(int(e), ""),
+                                      "interval_after_days": int(iv) if int(iv) > 0 else 0, "seconds": round(int(ms) / 1000.0, 1)}
+                                     for t, e, iv, ms in reversed(rows)]}
+
+
+def _t_note_types(args):
+    col = _col()
+    used = {int(m): int(n) for m, n in col.db.all("SELECT mid, count() FROM notes GROUP BY mid")}
+    out = []
+    for x in col.models.all_names_and_ids():
+        m = col.models.get(x.id) or {}
+        out.append({"name": str(x.name), "fields": [str(f["name"]) for f in m.get("flds") or []],
+                    "cloze": int(m.get("type") or 0) == 1, "notes": used.get(int(x.id), 0)})
+    out.sort(key=lambda r: -r["notes"])
+    return {"note_types": out[:40]}
+
+
+# ---- proposing ----
+
+def _n(n, one, many=None):
+    return f"{n:,} {one if n == 1 else (many or one + 's')}"
+
+
+def _tag_list(v, most=10):
+    out = []
+    for t in (v if isinstance(v, list) else [])[:most]:
+        t = "".join(str(t).split())[:100]
+        if t and t not in out:
+            out.append(t)
+    return out
+
+
+def _t_propose_open(args):
+    cids = _real(_ids(args.get("cards")), "AND queue = -1")
+    if not cids:
+        raise mcp.ToolError("None of those are suspended here: nothing to unsuspend.")
+    return _propose("open", f"Unsuspend {_n(len(cids), 'card')}", args.get("why"), cids=cids)
+
+
+def _t_propose_tags(args):
+    cids = _real(_ids(args.get("cards")))
+    add, remove = _tag_list(args.get("add")), _tag_list(args.get("remove"))
+    if not cids:
+        raise mcp.ToolError("None of those cards are in this Anki.")
+    if not add and not remove:
+        raise mcp.ToolError("Which tags? add or remove, a list of each.")
+    bad = [t for t in remove if t[:1] in MARKS or any(seg[:1] in MARKS for seg in t.split("::"))]
+    if bad:
+        raise mcp.ToolError(f"{bad[0]} is a shared deck's own tag: it stays. Only tags of the person's own come off.")
+    said = " · ".join(x for x in (("add " + ", ".join(add)) if add else "", ("take off " + ", ".join(remove)) if remove else "") if x)
+    return _propose("tags", f"Tag {_n(len(cids), 'card')}: {said}", args.get("why"), cids=cids, add=add, remove=remove)
+
+
+def _t_propose_study(args):
+    cids = _real(_ids(args.get("cards")), "AND queue != -1")
+    title = " ".join(str(args.get("title") or "").replace("::", ": ").split())[:60]
+    if not cids:
+        raise mcp.ToolError("None of those are in their reviews (suspended cards can't be studied: propose_open first).")
+    if not title:
+        raise mcp.ToolError("A title for the deck, a few words.")
+    return _propose("study", f"Study deck “{title}”: {_n(len(cids), 'card')}", args.get("why"), cids=cids, name=title)
+
+
+def _t_propose_tips(args):
+    from . import hooks
+    tips = []
+    for x in (args.get("tips") if isinstance(args.get("tips"), list) else [])[:M.TIP_COUNT]:
+        if not isinstance(x, dict):
+            continue
+        try:
+            cid = int(x.get("card"))
+        except (TypeError, ValueError):
+            continue
+        text = hooks.clean_note(x.get("text"), hooks.TIP_MAX)
+        if text and _real([cid]):
+            tips.append({"cid": cid, "text": text})
+    if not tips:
+        raise mcp.ToolError("tips is a list of {card, text}: a card here, and a line or two.")
+    return _propose("tips", f"{_n(len(tips), 'tip')} on cards you keep missing", args.get("why"),
+                    lines=[t["text"] for t in tips], tips=tips)
+
+
+def _t_propose_cards(args):
+    col = _col()
+    deck, nt = str(args.get("deck") or "").strip(), str(args.get("note_type") or "").strip()
+    did = col.decks.id_for_name(deck) if deck else None
+    if not did or col.decks.is_filtered(did):
+        tops = sorted(str(d.name) for d in col.decks.all_names_and_ids() if "::" not in str(d.name))[:15]
+        raise mcp.ToolError(f"No deck here is called {deck}. The top ones: {', '.join(tops)}.")
+    model = col.models.by_name(nt) if nt else None
+    if not model:
+        raise mcp.ToolError(f"No note type here is called {nt}. note_types lists them.")
+    names = [str(f["name"]) for f in model["flds"]]
+    notes = []
+    for x in (args.get("notes") if isinstance(args.get("notes"), list) else [])[:M.NOTES_MAX]:
+        fields = x.get("fields") if isinstance(x, dict) and isinstance(x.get("fields"), dict) else {}
+        odd = [k for k in fields if k not in names]
+        if odd:
+            raise mcp.ToolError(f"{nt} has no field called {odd[0]}. Its fields: {', '.join(names)}.")
+        got = {k: str(fields[k])[:M.FIELD_MAX] for k in names if str(fields.get(k) or "").strip()}
+        if not got.get(names[0]):
+            raise mcp.ToolError(f"Each note needs its first field, {names[0]}.")
+        if int(model.get("type") or 0) == 1 and not re.search(r"\{\{c\d+::", got[names[0]]):
+            raise mcp.ToolError(f"{nt} is a cloze type: its {names[0]} needs a {{{{c1::…}}}}.")
+        notes.append({"fields": got, "tags": [t for t in _tag_list(x.get("tags")) if t != NEW_TAG]})
+    if not notes:
+        raise mcp.ToolError("notes is a list of {fields: {name: text}}.")
+    return _propose("cards", f"{_n(len(notes), 'new card')} in {deck.split('::')[-1]}", args.get("why"),
+                    lines=[plain(n["fields"][names[0]], 140) for n in notes], deck=deck, note_type=nt, notes=notes)
+
+
+def _date(v):
+    try:
+        d = datetime.date.fromisoformat(str(v or "").strip())
+        today = datetime.date.fromisoformat(_today())
+    except ValueError:
+        raise mcp.ToolError("A date as YYYY-MM-DD.") from None
+    if not today < d <= today + datetime.timedelta(days=730):
+        raise mcp.ToolError("A date after today, within two years.")
+    return d
+
+
+def _day_words(d):
+    return f"{d.strftime('%a')} {d.day} {d.strftime('%b %Y')}"
+
+
+def _t_propose_exam(args):
+    d = _date(args.get("date"))
+    return _propose("exam", f"Exam date: {_day_words(d)}", args.get("why"), day=d.isoformat())
+
+
+def _t_propose_plan(args):
+    d = _date(args.get("finish_by"))
+    exam = " ".join(str(args.get("exam") or "").split())[:60]
+    return _propose("plan", f"New plan ending {_day_words(d)}", args.get("why"), day=d.isoformat(), exam=exam)
+
+
+_TOOLS = {n: globals()["_t_" + n] for n in M.NAMES}
+
+
+def tools():
+    """The wider tools, [] off Labs (the server then offers plans alone, as before)."""
+    return list(M.TOOLS) if labs() else []
+
+
+def tool(name, args):
+    """One tool, done. Its switch off: said, in words the app passes on."""
+    if not labs() or name not in _TOOLS:
+        raise mcp.ToolError(f"There's no tool called {name}.")
+    level = M.LEVEL[name]
+    if level and not switches()[level]:
+        raise mcp.ToolError(M.OFF[level])
+    out = _TOOLS[name](args if isinstance(args, dict) else {})
+    if name in _SAID and name != "read_cards":
+        _log(_SAID[name])
+    return out
+
+
+# ---- my yes ----
+
+def _undo(col, label):
+    try:
+        return col.add_custom_undo_entry(label)
+    except Exception:
+        return None
+
+
+def _merge(col, pos):
+    if pos is not None:
+        try:
+            col.merge_undo_entries(pos)
+        except Exception:
+            oops(quiet=True)
+
+
+def _apply(w):
+    """Do one waiting change; what to say after. Raises when it couldn't."""
+    col, d, kind = _col(), w.get("data") or {}, w["kind"]
+    if kind == "open":
+        cids = _real([int(c) for c in d.get("cids") or []], "AND queue = -1")
+        pos = _undo(col, "Due Crew: unsuspended from your AI app")
+        col.sched.unsuspend_cards(cids)
+        _merge(col, pos)
+        _pf()._after_change()
+        return f"{_n(len(cids), 'card')} unsuspended. Edit › Undo takes it back."
+    if kind == "tags":
+        cids = _real([int(c) for c in d.get("cids") or []])
+        nids = [int(n) for n in col.db.list(f"SELECT DISTINCT nid FROM cards WHERE id IN ({','.join(map(str, cids)) or 0})")]
+        pos = _undo(col, "Due Crew: tags from your AI app")
+        if d.get("add"):
+            col.tags.bulk_add(nids, " ".join(d["add"]))
+        if d.get("remove"):
+            col.tags.bulk_remove(nids, " ".join(d["remove"]))
+        _merge(col, pos)
+        return f"{_n(len(nids), 'note')} tagged. Edit › Undo takes it back."
+    if kind == "study":
+        from . import team_flow
+        cids = _real([int(c) for c in d.get("cids") or []], "AND queue != -1")
+        if not team_flow.study_deck(str(d.get("name") or "Cards"), cids):
+            raise RuntimeError("no deck")
+        return ""
+    if kind == "tips":
+        from . import hooks
+        from .cards import log_today
+        n = 0
+        for t in d.get("tips") or []:
+            guid = col.db.scalar("SELECT n.guid FROM cards c JOIN notes n ON n.id = c.nid WHERE c.id = ?", int(t["cid"]))
+            if guid and hooks.put(str(guid), t["text"], log_today(col), share=False):
+                n += 1
+        return f"{_n(n, 'tip')} saved. Each shows on its card; Take it off is there."
+    if kind == "cards":
+        did = col.decks.id_for_name(str(d.get("deck") or ""))
+        model = col.models.by_name(str(d.get("note_type") or ""))
+        if not did or not model:
+            raise RuntimeError("deck or note type gone")
+        pos = _undo(col, "Due Crew: cards from your AI app")
+        n = 0
+        for x in d.get("notes") or []:
+            note = col.new_note(model)
+            for k, v in (x.get("fields") or {}).items():
+                if k in note:
+                    note[k] = str(v)
+            note.tags = list(x.get("tags") or []) + [NEW_TAG]
+            col.add_note(note, did)
+            n += 1
+        _merge(col, pos)
+        _pf()._after_change()
+        return f"{_n(n, 'card')} added, tagged {NEW_TAG}. Edit › Undo takes them back."
+    if kind == "exam":
+        from . import _apply_settings
+        from .settings_model import change
+        changed = change(["setexam", str(d.get("day"))], cfg(), today=datetime.date.fromisoformat(_today()))
+        if changed:
+            _apply_settings(changed)
+        return "Exam date set. Insights has it, with × to take it off."
+    if kind == "plan":
+        from .planner import flow
+        flow.open_new(finish_by=str(d.get("day")), exam=str(d.get("exam") or "") or None)
+        return ""
+    raise RuntimeError("unknown")
+
+
+def _find(wid):
+    return next((w for w in _data()["waiting"] if w["id"] == str(wid)), None)
+
+
+def _drop(wid):
+    d = _data()
+    d["waiting"] = [w for w in d["waiting"] if w["id"] != str(wid)]
+    _save()
+
+
+def yes(wid):
+    w = _find(wid)
+    if not w:
+        return
+    try:
+        said = _apply(w)
+    except Exception:
+        oops()
+        tooltip("That didn't work. It's still waiting.")
+        return
+    _drop(wid)
+    _log("Done: " + w["title"])
+    if said:
+        tooltip(said)
+    app.swap(cfg())
+
+
+def no(wid):
+    w = _find(wid)
+    if w:
+        _drop(wid)
+        _log("Not done: " + w["title"])
+        app.swap(cfg())
+
+
+def look(wid):
+    w = _find(wid)
+    d = (w or {}).get("data") or {}
+    cids = [int(c) for c in d.get("cids") or []] or [int(t["cid"]) for t in d.get("tips") or []]
+    if cids:
+        _pf()._browse(_real(cids), empty="Those cards aren't here any more.")
+
+
+# ---- You › AI ----
+
+def shown():
+    return labs()
+
+
+def tab_view():
+    """What You › AI draws (board.ai_html)."""
+    from .planner import mcp_host
+    s = mcp_host.state()
+    now = time.time()
+
+    def ago(t):
+        m = int((now - t) // 60)
+        return "now" if m < 1 else f"{m} min ago" if m < 60 else f"{m // 60} h ago"
+    return {"on": bool(s["on"]), "running": bool(s["running"]), "said": str(s.get("said") or ""), "switches": switches(),
+            "waiting": [{"id": w["id"], "kind": w["kind"], "title": w["title"], "why": w.get("why") or "",
+                         "lines": list(w.get("lines") or []), "look": bool((w.get("data") or {}).get("cids") or (w.get("data") or {}).get("tips"))}
+                        for w in waiting()],
+            "log": [{"when": ago(x["at"]), "what": x["what"]} for x in (_state.get("ai_log") or [])[:6]]}
+
+
+def n_waiting():
+    try:
+        return len(waiting()) if labs() else 0
+    except Exception:
+        return 0
+
+
+def _copy(text):
+    try:
+        mw.app.clipboard().setText(text)
+        return True
+    except Exception:
+        oops()
+        return False
+
+
+def copy_setup():
+    from .planner import mcp_host
+    if _copy(mcp_host.DialogOps().setup()):
+        tooltip("Copied. Paste it into your AI app's MCP settings.")
+
+
+def bundle(folder=None):
+    """A one-click file for Claude's desktop app (.mcpb: a manifest and a small stdio bridge to this
+    computer's server). Its key is inside it: it stays on this computer."""
+    import json
+    import tempfile
+    import zipfile
+    from .planner import mcp_host
+    s = mcp_host.state()
+    here = os.path.dirname(os.path.abspath(__file__))
+    with open(os.path.join(here, "planner", "mcp_bridge.js"), encoding="utf-8") as f:
+        bridge = f.read()
+    manifest = {"manifest_version": "0.3", "name": "due-crew", "display_name": "Due Crew", "version": mcp.version() or "0.0.0",
+                "description": "Your Anki, through Due Crew: your numbers, your cards if you allow it, and changes that wait for your yes.",
+                "author": {"name": "Due Crew"},
+                "server": {"type": "node", "entry_point": "server/index.js",
+                           "mcp_config": {"command": "node", "args": ["${__dirname}/server/index.js", str(int(s["port"] or 0))],
+                                          "env": {"DUE_CREW_MCP_TOKEN": str(s["token"])}}},
+                "tools_generated": True, "prompts_generated": True, "license": "MIT",
+                "compatibility": {"platforms": ["darwin", "win32", "linux"]}}
+    path = os.path.join(folder or tempfile.mkdtemp(prefix="due-crew-"), "due-crew.mcpb")
+    with zipfile.ZipFile(path, "w", zipfile.ZIP_DEFLATED) as z:
+        z.writestr("manifest.json", json.dumps(manifest, indent=2))
+        z.writestr("server/index.js", bridge)
+    return path
+
+
+def add_to_claude():
+    try:
+        path = bundle()
+        from aqt.qt import QDesktopServices, QUrl
+        QDesktopServices.openUrl(QUrl.fromLocalFile(path))
+        tooltip("Opening it in Claude. No Claude app here? Use Copy setup.")
+    except Exception:
+        oops()
+        tooltip("Couldn't make the file. Use Copy setup.")
+
+
+def on_message(parts):
+    """You › AI's clicks (aiapp:<act>:<arg>). Main thread. Off Labs, nothing."""
+    if not labs():
+        return
+    from . import sheets
+    from .planner import mcp_host
+    act = parts[2] if len(parts) > 2 else ""
+    arg = parts[3] if len(parts) > 3 else ""
+    x = parts[4] if len(parts) > 4 else ""
+    if act == "on":
+        mcp_host.set_on(True)
+        app.swap(cfg())
+    elif act == "off":
+        mcp_host.set_on(False)
+        app.swap(cfg())
+    elif act == "sw" and arg in ("numbers", "cards", "changes") and x in ("0", "1"):
+        if arg == "cards" and x == "1":
+            sheets.confirm("Let your AI app read your cards?",
+                           "It reads cards from this Anki when you ask it to. Due Crew sends them nowhere; what your AI "
+                           "app does with them is up to its maker.", "Turn on", lambda: set_switch("cards", True))
+        else:
+            set_switch(arg, x == "1")
+    elif act == "yes" and arg.isdigit():
+        yes(arg)
+    elif act == "no" and arg.isdigit():
+        no(arg)
+    elif act == "look" and arg.isdigit():
+        look(arg)
+    elif act == "copy":
+        copy_setup()
+    elif act == "claude":
+        add_to_claude()
+    elif act == "key":
+        sheets.confirm("Make a new key?", "The apps you connected stop working until you add them again.", "New key",
+                       lambda: (mcp_host.new_token(), app.swap(cfg())))

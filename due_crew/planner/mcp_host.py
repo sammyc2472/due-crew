@@ -45,7 +45,8 @@ def settings(c=None):
 
 def _keep(m):
     c = app.cfg()
-    c[KEY] = {"on": bool(m["on"]), "port": int(m["port"]), "token": str(m["token"])}
+    old = c.get(KEY) if isinstance(c.get(KEY), dict) else {}  # 3.12: the AI tab's switches ride the same key
+    c[KEY] = dict(old, on=bool(m["on"]), port=int(m["port"]), token=str(m["token"]))
     app.save_cfg(c)
 
 
@@ -192,6 +193,20 @@ class Host:
         if "error" in box:
             raise box["error"]
         return box.get("value")
+
+    def more_tools(self):
+        """3.12 (Labs): the wider tools (mcp_tools.py), [] off Labs."""
+        from .. import ai_flow
+        return ai_flow.tools()
+
+    def more(self, name, args):
+        """One of them, done on Anki's main thread (ai_flow.tool)."""
+        from .. import ai_flow
+
+        def run():
+            self._live()
+            return ai_flow.tool(name, args)
+        return self._main(run)
 
     def _client(self):
         self._live()
