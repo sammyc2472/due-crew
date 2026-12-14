@@ -101,7 +101,9 @@ def ai_html(v):
             rows += row(f'<b>{e(str(w.get("title") or ""))}</b>', e(str(w.get("why") or "")),
                         f'{look}<a class="b2" href="#" onclick="{cmd("no", wid)}">No</a>'
                         f'<a class="bt" href="#" onclick="{cmd("yes", wid)}">Yes</a>', lines)
-        wait = sec("Waiting for your yes", f'<div class="ai-box">{rows}</div>')
+        wait = sec("Waiting for your yes", f'<div class="ai-box">{rows}</div>'
+                   + (f'<div class="ai-note" style="text-align: right"><a href="#" onclick="{cmd("yesall")}">Yes to all {len(waiting)}</a></div>'
+                      if len(waiting) > 1 else ""))
     lecs = v.get("lectures") or []
     sched = ""
     if lecs:
@@ -131,7 +133,8 @@ def ai_html(v):
             row(e(str(r.get("label") or "")), "", f'<code>{e(str(r.get("shows") or ""))}</code>'
                 + (f'<a href="#" onclick="{cmd("cp", r["copy"])}">Copy</a>' if r.get("copy") in ("url", "name", "value", "key") else ""))
             for r in g["rows"]) + f'</div><div class="ai-note">{e(str(g.get("says") or ""))}</div>')
-    tries = ""
+    tries = (f'<div class="ai-note">New chat? <a href="#" title="Copies a first message that has your AI app say what it can do here" '
+             f'onclick="{cmd("first")}">Copy a first message</a></div>')
     log = v.get("log") or []
     lately = sec("Lately", '<div class="ai-log">'
                  + "".join(f'<div><i>{e(str(x.get("when") or ""))}</i>{e(str(x.get("what") or ""))}</div>' for x in log) + "</div>") if log else ""

@@ -262,7 +262,7 @@ def test_ai_app_v312():
     got = M.prompt("cards_from_notes", {"notes": "the loop of Henle"})
     check("ai: the ready-made prompts, an argument put in; one that isn't there is None",
           "the loop of Henle" in got["messages"][0]["content"]["text"] and M.prompt("nope", {}) is None
-          and [p["name"] for p in M.prompt_list()] == ["on_track", "cards_from_notes", "lecture", "missed_question", "why_missing"]
+          and [p["name"] for p in M.prompt_list()] == ["what_can_you_do", "on_track", "cards_from_notes", "lecture", "missed_question", "why_missing"]
           and "2026-09-03" in M.prompt("lecture", {"name": "Renal 4", "date": "2026-09-03"})["messages"][0]["content"]["text"])
     check("ai: a field as plain text: markup and sounds out, a cloze's braces kept, cut at its most",
           AF.plain("<div>The {{c1::loop}} of <b>Henle</b></div><br>[sound:a.mp3]next &amp; last<script>x()</script>") == "The {{c1::loop}} of Henle\nnext & last"
@@ -326,7 +326,8 @@ def test_ai_app_v312():
         check("ai: on the server: plans' six tools, then the wider ones; prompts offered; the instructions point at start_here",
               names[:6] == [t["name"] for t in mcp.TOOLS] and names[6:] == list(M.NAMES) and init["capabilities"] == {"tools": {}, "prompts": {}}
               and "start_here" in init["instructions"]
-              and len(srv.handle({"jsonrpc": "2.0", "id": 3, "method": "prompts/list"})["result"]["prompts"]) == 5
+              and len(srv.handle({"jsonrpc": "2.0", "id": 3, "method": "prompts/list"})["result"]["prompts"]) == 6
+              and all(w in init["instructions"] for w in ("Anki add-on", "on_track", "match_cards", "propose_lecture", "waits in Anki", "their friends"))
               and "finish_line" in srv.handle({"jsonrpc": "2.0", "id": 4, "method": "prompts/get", "params": {"name": "on_track"}})["result"]["messages"][0]["content"]["text"])
 
         def call(name, args=None):
@@ -580,7 +581,49 @@ def test_ai_app_v312():
         _e, w5 = call("propose_plan", {"finish_by": day})
         check("ai: a date is checked (after today, within two years); a plan waits as the rest do",
               e8 and "after today" in past and not _e and w5["what"].startswith("New plan ending") and AF.n_waiting() == 1, (past, w5))
-        for i in range(M.WAITING_MAX):
+        dc._on_js(False, as_board(f"duecrew:aiapp:no:{w5['waiting']}"), DeckBrowser())
+        # ---- a whole new plan from their materials: one yes ----
+        from due_crew.planner import flow as PFl
+        made, opened_p = [], []
+        real_mk = (PFl.StartOps.make, PFl.StartOps.open_plan, F._signed_in)
+        txt = ("2026-09-07 | Heart failure | tag:Big::^Systems::Cardio\n2026-09-09 | Nephron | tag:Big::^Systems::Renal\n"
+               "2026-09-11 | Acid base | tag:Big::^Systems::Renal")
+        _eb, br = call("plan_brief", {"deck": "10", "name": "CV 3", "finish_by": (TODAY + datetime.timedelta(days=60)).isoformat()})
+        check("ai: plan_brief: the plan's own prompt for this deck (the line format, the deck's tags with counts), so the app writes lines propose_plan reads",
+              not _eb and "YYYY-MM-DD | a short name" in br["brief"] and "CV 3" in br["brief"] and "Cardio" in br["brief"] and "Renal" in br["brief"]
+              and "propose_plan" in br["then"] and "front 1" not in br["brief"], br["brief"][:300])
+        eP, noname = call("propose_plan", {"deck": "10", "text": txt})
+        eP2, bad = call("propose_plan", {"name": "CV 3", "deck": "10", "text": "not a plan line at all"})
+        _e, wp = call("propose_plan", {"name": "CV  3", "deck": "10", "text": txt, "why": "from the block calendar"})
+        item = AF.waiting()[-1] if not _e else {}
+        check("ai: propose_plan with its text: read against the deck here before it waits (a name, real sets); the whole plan is one thing to say yes to",
+              eP and "name" in noname and eP2 and not _e and wp["what"] == "New plan “CV 3”: 3 sets on Big <i>Step"
+              and item["lines"] == ["Mon 7 Sep 2026: Heart failure", "Wed 9 Sep 2026: Nephron", "and 1 more set, to Fri 11 Sep 2026"]
+              and len(item["data"]["doc"]["units"]) == 3 and item["data"]["doc"]["deck"] == "Big <i>Step", (noname, bad, wp))
+        try:
+            F._signed_in = lambda: True
+            fate = {"got": None}
+            PFl.StartOps.make = lambda self, owner, name, doc, done, pid=None: (made.append((name, len(doc["units"]), pid)), done(fate["got"]))
+            PFl.StartOps.open_plan = lambda self, pid: opened_p.append(pid)
+            fate["got"] = ("made", "pHalf", "Check your connection.")
+            dc._on_js(False, as_board(f"duecrew:aiapp:yes:{wp['waiting']}"), DeckBrowser())
+            still = AF.n_waiting()
+            fate["got"] = ("saved", {"id": "pNew"})
+            dc._on_js(False, as_board(f"duecrew:aiapp:yes:{wp['waiting']}"), DeckBrowser())
+        finally:
+            PFl.StartOps.make, PFl.StartOps.open_plan, F._signed_in = real_mk
+        check("ai: my yes makes it with every set and opens it; a dropped connection leaves it waiting, and the next yes finishes that plan, never a second",
+              made == [("CV 3", 3, None), ("CV 3", 3, "pHalf")] and still == 1 and "still waiting" in said[-2] and opened_p == ["pNew"]
+              and AF.waiting() == [] and AF._data()["answered"][0]["answer"] == "yes", (made, said[-3:], opened_p))
+        call("propose_tags", {"cards": [1000], "add": ["a1"]})
+        call("propose_tags", {"cards": [1001], "add": ["a2"]})
+        html = board.ai_html(dict(AF.tab_view(), on=True, running=True))
+        dc._on_js(False, as_board("duecrew:aiapp:yesall"), DeckBrowser())
+        check("ai: Yes to all, offered from two waiting, asked once, then each done as its own yes",
+              "duecrew:aiapp:yesall" in html and "Yes to all 2" in html and asked[-1] == "Yes to all 2?" and AF.waiting() == []
+              and "a1" in conn.execute("SELECT tags FROM notes WHERE id = 1000").fetchone()[0]
+              and "a2" in conn.execute("SELECT tags FROM notes WHERE id = 1001").fetchone()[0])
+        for i in range(M.WAITING_MAX + 1):
             last = call("propose_plan", {"finish_by": day})
         check("ai: what waits has a ceiling, said to the app", last[0] and "waiting in Anki already" in last[1] and AF.n_waiting() == M.WAITING_MAX)
         # ---- connecting ----
@@ -606,6 +649,10 @@ def test_ai_app_v312():
               "and it says where it goes", len(copied) == 3
               and json.loads(copied[1])["mcpServers"]["due-crew"] == {"httpUrl": "http://127.0.0.1:45123/mcp", "headers": {"Authorization": "Bearer s3cret-token"}}
               and "mcpServers" in copied[2] and "settings.json" in said[-2], (copied[1:], said[-2:]))
+        dc._on_js(False, as_board("duecrew:aiapp:first"), DeckBrowser())
+        check("ai: Copy a first message: what to say to an app in a new chat so it says what it can do here",
+              copied[-1] == M.FIRST_MESSAGE and "start_here" in copied[-1] and "duecrew:aiapp:first" in board.ai_html(dict(AF.tab_view(), on=True, running=True)))
+        copied.pop()
         dc._on_js(False, as_board("duecrew:aiapp:app:chatgpt"), DeckBrowser())
         html = board.ai_html(dict(AF.tab_view(), on=True, running=True))
         for k in ("url", "name", "value", "nope"):

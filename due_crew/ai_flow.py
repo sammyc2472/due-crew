@@ -36,7 +36,7 @@ _SAID = {"start_here": "Asked what Due Crew does", "today": "Looked at today", "
          "finish_line": "Worked out your finish line", "blocks": "Looked at your blocks", "insights": "Looked at Insights",
          "stuck_cards": "Listed the cards you miss most", "find_topics": "Looked for a topic", "show_in_anki": "Opened cards in Browse",
          "find_cards": "Searched your cards", "read_cards": "Read cards", "card_history": "Read a card's reviews",
-         "note_types": "Looked at your note types", "on_track": "Checked if you're on track", "study_history": "Looked at your studying over time", "plan_progress": "Looked at your plans, set by set", "scheduled": "Looked at what's scheduled"}
+         "note_types": "Looked at your note types", "on_track": "Checked if you're on track", "plan_brief": "Read how to plan on your deck", "study_history": "Looked at your studying over time", "plan_progress": "Looked at your plans, set by set", "scheduled": "Looked at what's scheduled"}
 
 
 def labs():
@@ -811,10 +811,104 @@ def _t_propose_exam(args):
     return _propose("exam", f"Exam date: {_day_words(d)}", args.get("why"), day=d.isoformat())
 
 
-def _t_propose_plan(args):
-    d = _date(args.get("finish_by"))
+PLAN_DOC_MAX = 400_000
+
+
+def _t_plan_brief(args):
+    """The plan's prompt (planner/prompts.py, the one Your plans copies for any AI chat) for a new plan on this deck."""
+    from . import plans as P
+    from .planner import build as B, edits as E, prompts as PR
+    did, deck = _deck(args)
+    name = " ".join(str(args.get("name") or "").split())[:60] or deck.split("::")[-1]
     exam = " ".join(str(args.get("exam") or "").split())[:60]
-    return _propose("plan", f"New plan ending {_day_words(d)}", args.get("why"), day=d.isoformat(), exam=exam)
+    end = _date(args.get("finish_by")).isoformat() if args.get("finish_by") else None
+    start = str(args.get("start") or "").strip()
+    try:
+        start = datetime.date.fromisoformat(start).isoformat()
+    except ValueError:
+        start = B.next_monday(_today())
+    doc, _uids = E.new_plan_doc(deck, [], exam, end)
+    tree = B.Tree(*P.DeckIndex(_col(), did).tree())
+    return {"deck": deck, "brief": PR.for_plan(doc, tree, name, start),
+            "then": "Write the lines the brief asks for, then propose_plan with name, deck and text. It waits in Anki for their yes."}
+
+
+def _t_propose_plan(args):
+    exam = " ".join(str(args.get("exam") or "").split())[:60]
+    text = str(args.get("text") or "").strip()
+    if not text:
+        d = _date(args.get("finish_by"))
+        return _propose("plan", f"New plan ending {_day_words(d)}", args.get("why"), day=d.isoformat(), exam=exam)
+    import json
+    from . import plans as P
+    from .planner import build as B, edits as E, text as T
+    name = " ".join(str(args.get("name") or "").split())[:60]
+    if not name:
+        raise mcp.ToolError("The plan's name, a few words.")
+    did, deck = _deck(args)
+    end = _date(args.get("finish_by")).isoformat() if args.get("finish_by") else None
+    try:
+        doc, _uids = E.new_plan_doc(deck, [], exam, end)
+        tree = B.Tree(*P.DeckIndex(_col(), did).tree())
+        r = T.from_text(doc, tree, text, whole=True, start=B.plan_start(doc, B.next_monday(_today())), plan_name=name)
+        if r["errors"]:
+            raise mcp.ToolError("The plan's text didn't read: " + " ".join(str(e) for e in r["errors"][:4]))
+        doc = T.apply(doc, r, True, name)
+    except E.Refused as e:
+        raise mcp.ToolError(str(e)) from None
+    sets = sorted(P.units(doc), key=lambda u: str(u.get("opens") or ""))
+    if not sets:
+        raise mcp.ToolError("No set in that text. A line a set: 2026-10-05 | Heart failure | tag:Cardio::Heart_Failure")
+    if len(json.dumps(doc)) > PLAN_DOC_MAX:
+        raise mcp.ToolError("That plan is too big to keep waiting. Fewer sets, or tags in place of single cards.")
+    days = [datetime.date.fromisoformat(str(u["opens"])) for u in sets]
+    lines = [f"{_day_words(d)}: {str(u.get('name') or 'A set')}" for d, u in zip(days, sets)][:2]
+    if len(sets) > 2:
+        lines.append(f"and {_n(len(sets) - 2, 'more set')}, to {_day_words(days[-1])}")
+    warn = [str(x) for x in (r.get("warns") or []) + (r.get("missing") or [])][:6]
+    out = _propose("plan", f"New plan “{name}”: {_n(len(sets), 'set')} on {deck.split('::')[-1]}", args.get("why"), lines=lines,
+                   name=name, did=did, doc=doc)
+    if warn:
+        out["check"] = warn
+    return out
+
+
+def _make_plan(w):
+    """Yes to a whole new plan: made on duecrew.com with its sets (one request on the click, then its save), then
+    opened. It keeps waiting till it's made, so a dropped connection loses nothing; never a second plan for one yes."""
+    import types
+    from .planner import flow
+    d = w.get("data") or {}
+    if not _pf()._signed_in():
+        tooltip("Sign in to Due Crew to make a plan. It's still waiting.")
+        return
+    if w.get("busy"):
+        return
+    w["busy"] = True
+    wid, name = w["id"], str(d.get("name") or "Plan")
+
+    def done(got):
+        w["busy"] = False
+        if got and got[0] == "saved":
+            _answered(w, "yes")
+            _drop(wid)
+            _log("Done: " + w["title"])
+            app.swap(cfg())
+            flow.StartOps().open_plan(got[1].get("id"))
+            return
+        if got and got[0] == "made":
+            w.setdefault("data", {})["pid"] = got[1]  # made, its sets not saved: the next yes tries them on it
+            _save()
+        tooltip("That didn't make it: " + (str(got[1]) if got and got[0] == "refused" else "check your connection") + ". It's still waiting.")
+        app.swap(cfg())
+    tooltip(f"Making {name}…")
+    flow.StartOps().make(types.SimpleNamespace(_alive=True), name, d["doc"], done, pid=d.get("pid"))
+
+
+def yes_all():
+    """Every change waiting, said yes to, oldest first."""
+    for w in list(waiting()):
+        yes(w["id"])
 
 
 _TOOLS = {n: globals()["_t_" + n] for n in M.NAMES}
@@ -1057,6 +1151,9 @@ def yes(wid):
     w = _find(wid)
     if not w:
         return
+    if w["kind"] == "plan" and isinstance((w.get("data") or {}).get("doc"), dict):
+        _make_plan(w)
+        return
     try:
         said = _apply(w)
     except Exception:
@@ -1268,6 +1365,14 @@ def on_message(parts):
         add_to_claude()
     elif act == "app" and arg in APPS:
         connect(arg)
+    elif act == "yesall":
+        n = len(waiting())
+        if n > 1:
+            sheets.confirm(f"Yes to all {n}?", "Each is done as if you'd said yes to it. Edit \u203a Undo takes back the last.",
+                           "Yes to all", yes_all)
+    elif act == "first":
+        if _copy(M.FIRST_MESSAGE):
+            tooltip("Copied. Paste it as your first message to your AI app.")
     elif act == "cp" and arg in ("url", "name", "value", "key"):
         if _copy(_fields()[arg]):
             tooltip("Copied.")

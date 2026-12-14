@@ -53,6 +53,12 @@ TOOLS = [
     _tool("numbers", "on_track",
           "One call for 'am I on track?': today, the exam if set, the next 14 days, the finish line, the deck's blocks, "
           "the cards missed most, and each plan they follow set by set. Use it before the single tools below.", {"deck": DECK}),
+    _tool("numbers", "plan_brief",
+          "Call this before writing a new plan. Due Crew's own brief for planning on this deck: the exact line format, "
+          "the rules, and this deck's tags with their card counts (names and counts, never a card's words). Then "
+          "write the lines it asks for and give them to propose_plan as text.",
+          {"deck": DECK, "name": {"type": "string", "maxLength": 60}, "start": {"type": "string", "description": "YYYY-MM-DD, next Monday unless said"},
+           "finish_by": {"type": "string", "description": "YYYY-MM-DD"}, "exam": {"type": "string"}}),
     _tool("numbers", "plan_progress",
           "The plans this person follows, set by set, counted in this Anki: each set's day, its cards, how many are "
           "open (in their reviews) and how many they've seen, how many are young and mature, reviews due now, and "
@@ -162,9 +168,14 @@ TOOLS = [
           "Set the person's exam date (their crew sees it the two weeks before). Waits for a yes.",
           {"date": {"type": "string", "description": "YYYY-MM-DD"}, "why": WHY}, ["date"]),
     _tool("changes", "propose_plan",
-          "Start a new study plan that ends on a date (finish_line gives one). On a yes, Anki opens New plan with "
-          "the date in; the person finishes it there.",
-          {"finish_by": {"type": "string", "description": "YYYY-MM-DD"}, "exam": {"type": "string"}, "why": WHY}, ["finish_by"]),
+          "A new study plan, whole, as one thing to say yes to: name, deck, and text, the plan in the plan text format "
+          "(plan_brief first: it has the format, the rules and this deck's tags. A line a set: '2026-10-05 | Heart failure | tag:Cardio::Heart_Failure | due 2026-10-09'; an exam: "
+          "'2026-10-30 | exam | Block exam'; read_plan shows a plan this way, find_topics has this deck's tags). On a "
+          "yes Due Crew makes it with every set and opens it; nobody else sees it till they share it. Tags and dates "
+          "only, never a card's words. Without text: only finish_by, and Anki opens New plan with the date in for "
+          "them to finish. To offer options, propose two or three, each named for what differs.",
+          {"name": {"type": "string", "maxLength": 60}, "deck": DECK, "text": {"type": "string"},
+           "finish_by": {"type": "string", "description": "YYYY-MM-DD"}, "exam": {"type": "string"}, "why": WHY}),
 ]
 
 NAMES = tuple(t["name"] for t in TOOLS)
@@ -195,6 +206,12 @@ RECIPES = [
                "note_types, then write new notes only for what's missing, one fact a card",
                "propose_lecture once, with the lecture's name and day, the cards found, the new notes, and covers",
                "say what waits in Anki and the day it opens; scheduled lists what's already set up"]},
+    {"job": "My syllabus, calendar or block into a plan",
+     "steps": ["plan_brief once, for the deck: the line format, the rules, and the deck's tags with their counts",
+               "find_topics only for a lecture the brief's tags don't settle",
+               "propose_plan with name, deck and text, a line a set (date | name | tag:...); two or three if they want options",
+               "say it waits in Anki: one yes makes it and opens it",
+               "add_to_changes instead, when it belongs on a plan they already write (read_plan first)"]},
     {"job": "Make cards from my notes, no date",
      "steps": ["find_topics and find_cards for each idea", "propose_open for the ones that exist and are suspended",
                "note_types, then propose_cards only for what's missing", "propose_tags so they share a tag"]},
@@ -212,9 +229,32 @@ RECIPES = [
      "steps": ["list_plans", "read_plan", "deck_tags", "ops_vocabulary", "preview_changes", "add_to_changes"]},
 ]
 
+CAN = (
+    "What you can do here, each in as few calls as it takes:\n"
+    "- Am I on track? on_track, one call: today, the next two weeks, the finish date, the deck's blocks, the cards "
+    "missed most, and each plan they follow set by set. study_history has the weeks behind them.\n"
+    "- What am I weak on? stuck_cards: each card's kind of miss, grouped by topic. read_cards has their words.\n"
+    "- A lecture or notes into cards: match_cards once with every idea (the deck usually has the card), write new "
+    "ones only for the gaps, then propose_lecture once with its day.\n"
+    "- Drill my misses: propose_study with a rule (missed_days, a search), no card ids needed.\n"
+    "- Their materials into a plan (a syllabus, a calendar, a block's lectures): plan_brief first (the format and "
+    "the deck's tags), then a new one whole with propose_plan (name, deck, text: a line a set); onto one they write with add_to_changes, where they review and send. Offer "
+    "options as two or three proposals. list_plans, read_plan and plan_progress read what's there.\n"
+    "Rules: every propose_ changes nothing by itself. It waits in Anki (You \u203a AI) for their yes, so tell them "
+    "it's there. A tool whose switch is off says so: tell them where to turn it on, don't work around it. Never "
+    "answer reviews, delete notes or rewrite a shared deck's cards. Nothing here is about their friends. "
+    "Give the date or the number first, then one thing to do. start_here has what's switched on and every job's steps.")
+
+# what a person pastes into an app that doesn't show a server's own briefing or prompts
+FIRST_MESSAGE = ("Use the Due Crew tools for my Anki. Call start_here, then tell me in five short lines what you can "
+                 "do for me with them, and what's switched off. Then check if I'm on track (on_track) and give me the "
+                 "date first.")
+
+
 PROMPTS = [
+    {"name": "what_can_you_do", "description": "What can you do with my Anki?", "text": FIRST_MESSAGE},
     {"name": "on_track", "description": "Am I on track to finish before my exam?",
-     "text": "Use Due Crew. Call start_here, then today, finish_line and blocks. Tell me the date I finish at my pace, "
+     "text": "Use Due Crew. Call on_track (it has today, finish_line, the blocks and my plans). Tell me the date I finish at my pace, "
              "what my exam would need, and the one change that helps most. Short."},
     {"name": "cards_from_notes", "description": "Turn my notes into cards, without doubling what my deck has",
      "arguments": [{"name": "notes", "description": "Your notes or slides, pasted", "required": True}],
@@ -250,10 +290,13 @@ def start_here(switches, version="", plans=True):
             "recipes": RECIPES}
 
 
+def briefing():
+    """What an app is told when it connects (the server's instructions) and what its `what_can_you_do` prompt says."""
+    return ABOUT + "\n\n" + CAN
+
+
 def instructions(base):
-    return (base + " More than plans, in as few calls as it takes: on_track answers 'am I on track?' in one; "
-            "for a lecture or notes, match_cards once with every idea, then propose_lecture once. A propose_ changes "
-            "nothing: it waits in Anki for the person's yes. start_here has the rest (what's switched on, every job's steps).")
+    return base + "\n\n" + briefing()
 
 
 def prompt(name, args):
