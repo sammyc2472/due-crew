@@ -1618,7 +1618,7 @@ def tab_view():
             "waiting": [{"id": w["id"], "kind": w["kind"], "title": w["title"], "why": w.get("why") or "",
                          "lines": list(w.get("lines") or []), "look": bool((w.get("data") or {}).get("cids") or (w.get("data") or {}).get("tips"))}
                         for w in waiting()],
-            "guide": guide(), "heard": (ago(_data()["heard"]).replace("now", "just now") if _data().get("heard") else ""),
+            "apps": apps_view(), "guide": guide(), "heard": (ago(_data()["heard"]).replace("now", "just now") if _data().get("heard") else ""),
             "lectures": [{"id": x["id"], "name": x["name"], "day": x["day"], "when": _when(x["day"]), "n": len(x.get("cids") or []), "new": int(x.get("new") or 0)}
                          for x in lectures()],
             "log": [{"when": ago(x["at"]), "what": x["what"]} for x in (_state.get("ai_log") or [])[:6]]}
@@ -1646,7 +1646,114 @@ def copy_setup():
         _tip("Copied. Paste it into your AI app's MCP settings.")
 
 
-APPS = ("claude", "chatgpt", "gemini", "other")
+APPS = ("claude", "gemini", "codex", "chatgpt", "other")
+APP_NAMES = {"claude": "Claude", "gemini": "Gemini", "codex": "Codex", "chatgpt": "ChatGPT"}
+FILE_APPS = ("gemini", "codex")  # the ones that read a settings file Due Crew can write (ai_connect.py)
+
+
+def _url_auth():
+    from .planner import mcp_host
+    s = mcp_host.state()
+    return f"http://127.0.0.1:{int(s['port'] or 0)}/mcp", f"Bearer {s['token']}"
+
+
+def apps_view():
+    """You › AI's Connect rows: the AI apps this computer has first (the rest behind More apps), each with where
+    it stands: none, added (our entry is in its settings, or its file went to Claude) or on (an app has asked
+    since). An app's questions don't say which app it is, so "on" is the last ask after this one was added."""
+    from . import ai_connect
+    try:
+        found = ai_connect.found()
+    except Exception:
+        oops()
+        found = {}
+    d = _data()
+    added = d.get("added") if isinstance(d.get("added"), dict) else {}
+    heard = int(d.get("heard") or 0)
+    rows, hidden = [], 0
+    for kind in ("claude", "gemini", "codex", "chatgpt"):
+        inn = ai_connect.connected(kind, mcp.NAME) if kind in FILE_APPS else kind in added
+        if not (found.get(kind) or inn or _state.get("ai_more")):
+            hidden += 1
+            continue
+        state = "none" if not inn else "on" if heard and heard >= int(added.get(kind) or 0) else "added"
+        rows.append({"key": kind, "name": APP_NAMES[kind], "state": state, "file": kind in FILE_APPS, "found": bool(found.get(kind))})
+    one = [k for k in ("claude", "gemini", "codex") if found.get(k)]
+    return {"rows": rows, "more": hidden, "first": one[0] if len(one) == 1 else ""}
+
+
+def _added(kind, on=True):
+    d = _data()
+    added = d.get("added") if isinstance(d.get("added"), dict) else {}
+    if on:
+        added[kind] = int(time.time())
+    else:
+        added.pop(kind, None)
+    d["added"] = added
+    _save()
+
+
+def file_connect(kind):
+    """Our entry into that app's settings file (my yes was the sheet's). The server on first: the entry is its address."""
+    from . import ai_connect
+    from .planner import mcp_host
+    if not mcp_host.state()["on"]:
+        mcp_host.set_on(True)
+    url, auth = _url_auth()
+    try:
+        ai_connect.connect(kind, mcp.NAME, url, auth)
+    except ai_connect.Refused as e:
+        _tip(str(e), period=7000)
+        app.swap(cfg())
+        return False
+    except Exception:
+        oops()
+        _tip("That didn't work. Another app lists what to copy instead.", period=7000)
+        return False
+    _added(kind)
+    _tip(f"Added. Open {APP_NAMES[kind]} and ask it about your Anki.", period=7000)
+    app.swap(cfg())
+    return True
+
+
+def file_disconnect(kind):
+    from . import ai_connect
+    try:
+        gone = ai_connect.disconnect(kind, mcp.NAME)
+    except ai_connect.Refused as e:
+        _tip(str(e), period=7000)
+        return
+    _added(kind, False)
+    _tip(f"Taken out of {APP_NAMES[kind]}'s settings." if gone else f"It wasn't in {APP_NAMES[kind]}'s settings.")
+    app.swap(cfg())
+
+
+def resync_files():
+    """A new key or a new port: the settings files Due Crew wrote get it, so those apps go on working. Names of the
+    apps it reached."""
+    from . import ai_connect
+    url, auth = _url_auth()
+    done = []
+    for kind in FILE_APPS:
+        try:
+            if ai_connect.connected(kind, mcp.NAME):
+                ai_connect.connect(kind, mcp.NAME, url, auth)
+                done.append(APP_NAMES[kind])
+        except ai_connect.Refused:
+            pass
+        except Exception:
+            oops()
+    return done
+
+
+def _new_key():
+    from .planner import mcp_host
+    mcp_host.new_token()
+    done = resync_files()
+    _tip(("New key. " + " and ".join(done) + (" has it" if len(done) == 1 else " have it") + "; add any other app again.") if done
+         else "New key. Add your apps again.", period=7000)
+    app.swap(cfg())
+
 
 
 def setup_for(kind):
@@ -1688,8 +1795,15 @@ def guide():
 
 
 def connect(kind):
+    from . import sheets
     if kind == "claude":
         add_to_claude()
+        _added("claude")
+        app.swap(cfg())
+    elif kind in FILE_APPS:
+        name = APP_NAMES[kind]
+        sheets.confirm(f"Add Due Crew to {name}?", f"Due Crew adds itself to {name}'s settings file and keeps a copy of the file as it was. "
+                       "Disconnect takes it out again.", "Add", lambda: file_connect(kind), no_label="Not now")
     elif kind == "chatgpt":
         _state["ai_guide"] = "" if _state.get("ai_guide") == "chatgpt" else "chatgpt"
         app.swap(cfg())
@@ -1779,6 +1893,15 @@ def on_message(parts):
         add_to_claude()
     elif act == "app" and arg in APPS:
         connect(arg)
+    elif act == "go" and arg in ("claude",) + FILE_APPS:  # off: turn on and connect the one app found, one press
+        mcp_host.set_on(True)
+        app.swap(cfg())
+        connect(arg)
+    elif act == "dis" and arg in FILE_APPS:
+        file_disconnect(arg)
+    elif act == "more":
+        _state["ai_more"] = not _state.get("ai_more")
+        app.swap(cfg())
     elif act == "yesall":
         n = len(waiting())
         if n > 1:
@@ -1791,5 +1914,5 @@ def on_message(parts):
         if _copy(_fields()[arg]):
             _tip("Copied.")
     elif act == "key":
-        sheets.confirm("Make a new key?", "The apps you connected stop working until you add them again.", "New key",
-                       lambda: (mcp_host.new_token(), app.swap(cfg())))
+        sheets.confirm("Make a new key?", "The old one stops working at once. Due Crew puts the new one into the settings files it wrote; "
+                       "an app added another way (Claude, ChatGPT) needs adding again.", "New key", _new_key)

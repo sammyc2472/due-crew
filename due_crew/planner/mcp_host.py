@@ -79,6 +79,12 @@ def _start(m):
         _server[0] = srv
         if srv.port != m["port"]:
             _keep(dict(m, port=srv.port))  # the address stays the same from now on, so the AI app's setup does
+            try:  # ...and the settings files Due Crew wrote for an app get the new address (ai_flow.resync_files)
+                from .. import ai_flow
+                if m["port"]:
+                    ai_flow.resync_files()
+            except Exception:
+                oops()
         return srv
     _said[0] = _later("It couldn't start: no port on this computer was free.")
     return None

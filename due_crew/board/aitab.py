@@ -31,19 +31,15 @@ AI_CSS = """
     #due-crew .ai-r { display: flex; align-items: center; gap: 14px; flex: none; }
     #due-crew .ai-dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--dc-accent); margin-right: 6px; vertical-align: 1px; }
     #due-crew .ai-dot.no { background: var(--dc-faded); }
+    #due-crew .ai-dot.wait { background: var(--dc-hours); }
+    #due-crew .ai-apps .ai-l small { margin-left: 13px; }
     __TG__
     #due-crew .ai-tg::after { content: ""; position: absolute; top: 2px; left: 2px; width: 13px; height: 13px; border-radius: 50%; background: var(--dc-bg); }
     #due-crew .ai-tg.on { background: var(--dc-accent); }
     #due-crew .ai-tg.on::after { left: 15px; }
     #due-crew .ai-tg:focus-visible { outline: 2px solid var(--dc-accent) !important; outline-offset: 2px; }
-    #due-crew .ai-con { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
-    #due-crew .ai-con .ai-h { margin: 0 4px 0 0; }
-    #due-crew .dc-ai a.pl { border: 1px solid var(--dc-line); border-radius: 99px; padding: 2px 11px; color: var(--dc-ink); font-size: 11.5px; }
-    #due-crew .dc-ai a.pl.on { background: var(--dc-accent); border-color: var(--dc-accent); color: var(--dc-accent-ink); }
     #due-crew .ai-g { margin-top: 7px; }
     #due-crew .ai-g code { font: inherit; color: var(--dc-muted); overflow-wrap: anywhere; }
-    #due-crew .dc-ai a.pl:hover:not(.on) { border-color: var(--dc-accent); color: var(--dc-accent); }
-    #due-crew .ai-con a.b2 { margin-left: auto; font-size: 11.5px; }
     #due-crew .ai-log { color: var(--dc-muted); font-size: 11.5px; display: grid; gap: 2px; }
     #due-crew .ai-log i { font-style: normal; display: inline-block; min-width: 74px; }
     @media (max-width: 520px) { #due-crew .ai-row { flex-wrap: wrap; } }
@@ -53,10 +49,17 @@ AI_CSS = """
 _SWITCHES = (("numbers", "My numbers", "Today, the weeks ahead, Finish line, what you keep missing. Never a card's words."),
              ("cards", "My cards", "It reads the cards you ask it about, from this Anki."),
              ("changes", "Changes, each with my yes", "Unsuspend, tag, study decks, tips, new cards, lectures, an exam date, a plan. Each waits here first."))
-_APPS = (("claude", "Claude", "Opens in Claude's desktop app"),
-         ("chatgpt", "ChatGPT", "What to type into ChatGPT's desktop app"),
-         ("gemini", "Gemini", "Copies the setup for Gemini's command line app"),
-         ("other", "Other", "Copies the setup any app that takes an MCP server can read"))
+_APP_SUB = {"claude": "", "gemini": "The command line app", "codex": "The command line app", "chatgpt": "It takes a short form"}
+
+
+def _ai_first(v, cmd):
+    """Off: turning on and connecting are one press when this computer has one AI app Due Crew can add itself to."""
+    apps = v.get("apps") if isinstance(v.get("apps"), dict) else {}
+    first = str(apps.get("first") or "")
+    names = {str(r.get("key")): str(r.get("name") or "") for r in apps.get("rows") or []}
+    if first in ("claude", "gemini", "codex") and names.get(first):
+        return f'<a class="bt" href="#" onclick="{cmd("go", first)}">Connect {_html.escape(names[first])}</a>'
+    return f'<a class="bt" href="#" onclick="{cmd("on")}">{"Connect" if apps.get("rows") else "Turn on"}</a>'
 
 
 def _ai_toggle(on, cmd, label):
@@ -80,7 +83,7 @@ def ai_html(v):
     if not v.get("on"):
         return (f'{css}<div class="dc-ai"><div class="ai-off"><b>Your AI app, in your Anki</b>'
                 '<span>Claude, ChatGPT or another AI app can read your numbers and set things up, on this computer only.</span>'
-                f'<a class="bt" href="#" onclick="{cmd("on")}">Turn on</a></div></div>')
+                + _ai_first(v, cmd) + '</div></div>')
     sw = v.get("switches") or {}
     run = bool(v.get("running"))
 
@@ -125,10 +128,32 @@ def ai_html(v):
     may = (f'<div><div class="ai-box">{top}{switches}</div>'
            '<div class="ai-note">It never answers a review, deletes, or sends anything.</div></div>')
     g = v.get("guide") if isinstance(v.get("guide"), dict) else {}
-    connect = ('<div class="ai-con"><span class="ai-h">Connect</span>'
-               + "".join(f'<a class="pl{" on" if key == g.get("app") else ""}" href="#" title="{e(tip)}" onclick="{cmd("app", key)}">{name}</a>'
-                         for key, name, tip in _APPS)
-               + f'<a class="b2" href="#" title="A new one disconnects the apps you added" onclick="{cmd("key")}">New key</a></div>')
+    apps = v.get("apps") if isinstance(v.get("apps"), dict) else {}
+    heard = e(str(v.get("heard") or ""))
+    arows = ""
+    for r in apps.get("rows") or []:
+        key, name, state = str(r.get("key") or ""), e(str(r.get("name") or "")), r.get("state")
+        if key not in _APP_SUB:
+            continue
+        if key == "chatgpt":
+            sub, right, dot = _APP_SUB[key], f'<a href="#" onclick="{cmd("app", key)}">{"Hide" if g.get("app") == key else "Show me"}</a>', " no"
+        elif state == "on":
+            sub, dot = "Connected" + (f" · last asked {heard}" if heard else ""), ""
+            right = (f'<a class="b2" href="#" onclick="{cmd("dis", key)}">Disconnect</a>' if r.get("file")
+                     else f'<a class="b2" href="#" title="Sends the file to Claude again" onclick="{cmd("app", key)}">Again</a>')
+        elif state == "added":
+            sub, dot = (f"Added. Open {name} and ask it about your Anki." if r.get("file") else "Opened in Claude. Say yes there, then ask it about your Anki."), " wait"
+            right = (f'<a href="#" title="Copies a first message that has your AI app say what it can do here" onclick="{cmd("first")}">Copy a first message</a>'
+                     + (f'<a class="b2" href="#" onclick="{cmd("dis", key)}">Disconnect</a>' if r.get("file")
+                        else f'<a class="b2" href="#" onclick="{cmd("app", key)}">Again</a>'))
+        else:
+            sub, dot, right = _APP_SUB[key], " no", f'<a class="bt" href="#" onclick="{cmd("app", key)}">Connect</a>'
+        arows += row(f'<span class="ai-dot{dot}"></span>{name}', sub, right)
+    more = (f'<a href="#" onclick="{cmd("more")}">More apps</a> · ' if apps.get("more") else "")
+    connect = (sec("Connect", (f'<div class="ai-box ai-apps">{arows}</div>' if arows else "")
+                   + f'<div class="ai-note">{more}<a href="#" title="Copies the setup any app that takes an MCP server can read" '
+                   f'onclick="{cmd("app", "other")}">Another app</a> · '
+                   f'<a class="b2" href="#" title="The old key stops working at once" onclick="{cmd("key")}">New key</a></div>'))
     if g.get("rows"):
         connect += ('<div class="ai-box ai-g">' + "".join(
             row(e(str(r.get("label") or "")), "", f'<code>{e(str(r.get("shows") or ""))}</code>'

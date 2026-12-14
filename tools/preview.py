@@ -685,7 +685,16 @@ _AI = {"on": True, "running": True, "said": "", "heard": "2 min ago", "switches"
                     {"id": "3", "name": "Cardio: heart sounds", "when": "Thu 17 Dec 2026", "n": 26, "new": 0}],
        "log": [{"when": "now", "what": "Waiting: 6 new cards in Big Step 1"}, {"when": "1 min ago", "what": "Read 24 cards"},
                {"when": "2 min ago", "what": "Looked for a topic"}, {"when": "9 min ago", "what": "Worked out your finish line"}]}
-for _h, _v, _n in (("off", {"on": False}, 0), ("on, a lecture waiting and two scheduled", _AI, 1),
+_APPS3 = [{"key": "claude", "name": "Claude", "state": "none", "file": False, "found": True},
+          {"key": "gemini", "name": "Gemini", "state": "none", "file": True, "found": True},
+          {"key": "chatgpt", "name": "ChatGPT", "state": "none", "file": False, "found": True}]
+_AI = dict(_AI, apps={"rows": _APPS3, "more": 1, "first": ""})
+_app_st = lambda **st: {"rows": [dict(r, state=st.get(r["key"], "none")) for r in _APPS3], "more": 1, "first": ""}  # noqa: E731
+for _h, _v, _n in (("off, one app found", {"on": False, "apps": {"rows": _APPS3[:1], "more": 3, "first": "claude"}}, 0),
+                   ("off, no app found", {"on": False, "apps": {"rows": [], "more": 4, "first": ""}}, 0),
+                   ("connect: Gemini added and waiting, Claude sent", dict(_AI, waiting=[], lectures=[], log=[], apps=_app_st(gemini="added", claude="added")), 0),
+                   ("connect: Gemini connected", dict(_AI, waiting=[], lectures=[], log=[], apps=_app_st(gemini="on", claude="on")), 0),
+                   ("on, a lecture waiting and two scheduled", _AI, 1),
                    ("on, ChatGPT's fields open", dict(_AI, waiting=[], lectures=[], log=[], guide={"app": "chatgpt", "says": "In ChatGPT: Settings, MCP servers, Add", "rows": [
                        {"label": "Type", "shows": "Streamable HTTP"}, {"label": "URL", "shows": "http://127.0.0.1:45123/mcp", "copy": "url"},
                        {"label": "Header name", "shows": "Authorization", "copy": "name"}, {"label": "Header value", "shows": "Bearer and your key", "copy": "value"}]}), 0),

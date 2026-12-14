@@ -7,6 +7,7 @@ import json
 import os
 import sqlite3
 import tempfile
+import time
 import types
 import zipfile
 
@@ -262,11 +263,8 @@ def test_ai_connect_v312():
             said.append("")
         except C.Refused as e:
             said.append(str(e))
-    try:
-        import tomllib  # noqa: F401
-        toml_ok = "TOML" in said[2]
-    except ImportError:
-        toml_ok = True
+    import importlib.util
+    toml_ok = "TOML" in said[2] if importlib.util.find_spec("tomllib") else True
     check("connect: a file that doesn't read as its format is refused in words, never rewritten",
           "JSON" in said[0] and "left it alone" in said[1] and toml_ok, said)
     home = tempfile.mkdtemp()
@@ -367,6 +365,12 @@ def test_ai_app_v312():
              sheets.confirm, TF.study_deck, AF._copy, {k: _state.get(k) for k in keys},
              (mw.addonManager.getConfig, mw.addonManager.writeConfig))
     try:
+        from due_crew import ai_connect as AC
+        ac_home = tempfile.mkdtemp()  # another app's settings are never this computer's real ones
+        os.mkdir(os.path.join(ac_home, ".gemini"))
+        ac_saved = (AC.found, AC.path_of)
+        AC.found = lambda *a_, **k_: {"claude": True, "gemini": True, "codex": False, "chatgpt": True}
+        AC.path_of = lambda kind, home=None, _p=AC.path_of: _p(kind, ac_home)
         box = {}  # this computer's config, kept (the fake Anki's keeps none)
         mw.addonManager.getConfig = lambda name: json.loads(json.dumps(box))
         mw.addonManager.writeConfig = lambda name, c: (box.clear(), box.update(json.loads(json.dumps(c))))
@@ -837,12 +841,60 @@ def test_ai_app_v312():
         AF._copy = lambda text: copied.append(text) or True
         dc._on_js(False, as_board("duecrew:aiapp:copy"), DeckBrowser())
         check("ai: Copy setup copies the mcpServers block for any other app", copied and "mcpServers" in copied[0] and "due-crew" in copied[0])
-        for k in ("gemini", "other", "nope"):
+        # ---- one-press connect (14 Dec) ----
+        gpath = os.path.join(ac_home, ".gemini", "settings.json")
+        open(gpath, "w").write('{"theme": "x"}')
+        rows0 = {r["key"]: r for r in AF.tab_view()["apps"]["rows"]}
+        html0 = board.ai_html(dict(AF.tab_view(), on=True, running=True))
+        n_asked = len(asked)
+        dc._on_js(False, as_board("duecrew:aiapp:app:gemini"), DeckBrowser())
+        ginn = json.load(open(gpath))
+        rows1 = {r["key"]: r for r in AF.tab_view()["apps"]["rows"]}
+        html1 = board.ai_html(dict(AF.tab_view(), on=True, running=True))
+        check("ai: Connect: the apps this computer has, a row each (one it hasn't behind More apps); Gemini's Connect asks first (its settings "
+              "file, a copy kept, Disconnect takes it out), then writes Due Crew's entry with this computer's address and the key, and the "
+              "row waits with what to do next; the key is never drawn",
+              list(rows0) == ["claude", "gemini", "chatgpt"] and rows0["gemini"]["state"] == "none" and AF.tab_view()["apps"]["more"] == 1
+              and "More apps" in html0 and html0.count(">Connect</a>") == 2 and asked[n_asked:] == ["Add Due Crew to Gemini?"]
+              and ginn == {"theme": "x", "mcpServers": {"due-crew": {"httpUrl": "http://127.0.0.1:45123/mcp", "headers": {"Authorization": "Bearer s3cret-token"}}}}
+              and open(gpath + AC.BACKUP).read() == '{"theme": "x"}' and "Open Gemini" in said[-1]
+              and rows1["gemini"]["state"] in ("added", "on") and "duecrew:aiapp:dis:gemini" in html1 and "s3cret" not in html1, (rows0, rows1, said[-1]))
+        AF._data()["heard"] = 0
+        waits = board.ai_html(dict(AF.tab_view(), on=True, running=True))
+        AF._data()["heard"] = int(time.time()) + 5
+        on_v = AF.tab_view()
+        check("ai: ...added and waiting till an app asks, then Connected with when it last asked",
+              "Added. Open Gemini and ask it about your Anki." in waits and "ai-dot wait" in waits
+              and {r["key"]: r["state"] for r in on_v["apps"]["rows"]}["gemini"] == "on" and "Connected · last asked" in board.ai_html(dict(on_v, on=True, running=True)))
+        n_asked = len(asked)
+        dc._on_js(False, as_board("duecrew:aiapp:key"), DeckBrowser())
+        new_tok = mcp_host.settings()["token"]
+        check("ai: New key, asked first: the settings file Due Crew wrote gets the new one, so that app goes on working, and it says which",
+              asked[n_asked:] == ["Make a new key?"] and new_tok != "s3cret-token"
+              and json.load(open(gpath))["mcpServers"]["due-crew"]["headers"] == {"Authorization": "Bearer " + new_tok}
+              and "Gemini has it" in said[-1] and new_tok not in said[-1], said[-1])
+        c = cfg()
+        c["mcp"] = dict(c["mcp"], token="s3cret-token")
+        AF.app.save_cfg(c)
+        dc._on_js(False, as_board("duecrew:aiapp:dis:gemini"), DeckBrowser())
+        dc._on_js(False, as_board("duecrew:aiapp:dis:claude"), DeckBrowser())
+        dc._on_js(False, as_board("duecrew:aiapp:app:codex"), DeckBrowser())
+        check("ai: Disconnect, on the same row, takes only Due Crew's entry out; an app with no folder here is said and gets none made",
+              json.load(open(gpath)) == {"theme": "x"} and {r["key"]: r["state"] for r in AF.tab_view()["apps"]["rows"]}["gemini"] == "none"
+              and "isn't on this computer" in said[-1] and not os.path.exists(os.path.join(ac_home, ".codex")), said[-2:])
+        dc._on_js(False, as_board("duecrew:aiapp:more"), DeckBrowser())
+        more_rows = [r["key"] for r in AF.tab_view()["apps"]["rows"]]
+        dc._on_js(False, as_board("duecrew:aiapp:more"), DeckBrowser())
+        off1 = board.ai_html({"on": False, "apps": {"rows": [{"key": "claude", "name": "Claude"}], "more": 3, "first": "claude"}})
+        off0 = board.ai_html({"on": False, "apps": {"rows": [], "more": 4, "first": ""}})
+        check("ai: More apps shows the rest and puts them away again; off, one app found is one press to turn on and connect it, none found is Turn on",
+              more_rows == ["claude", "gemini", "codex", "chatgpt"] and [r["key"] for r in AF.tab_view()["apps"]["rows"]] == ["claude", "gemini", "chatgpt"]
+              and "duecrew:aiapp:go:claude" in off1 and "Connect Claude" in off1 and "duecrew:aiapp:on" in off0 and "Turn on" in off0)
+        for k in ("other", "nope"):
             dc._on_js(False, as_board(f"duecrew:aiapp:app:{k}"), DeckBrowser())
-        check("ai: Connect copies an app's own setup: Gemini's settings.json, mcpServers for the rest; this computer's address and the key, "
-              "and it says where it goes", len(copied) == 3
-              and json.loads(copied[1])["mcpServers"]["due-crew"] == {"httpUrl": "http://127.0.0.1:45123/mcp", "headers": {"Authorization": "Bearer s3cret-token"}}
-              and "mcpServers" in copied[2] and "settings.json" in said[-2], (copied[1:], said[-2:]))
+        check("ai: Another app copies mcpServers, this computer's address and the key; Gemini's own form is still there to copy by hand",
+              len(copied) == 2 and "mcpServers" in copied[1]
+              and json.loads(AF.setup_for("gemini"))["mcpServers"]["due-crew"] == {"httpUrl": "http://127.0.0.1:45123/mcp", "headers": {"Authorization": "Bearer s3cret-token"}}, copied[1:])
         dc._on_js(False, as_board("duecrew:aiapp:first"), DeckBrowser())
         check("ai: Copy a first message: what to say to an app in a new chat so it says what it can do here",
               copied[-1] == M.FIRST_MESSAGE and "start_here" in copied[-1] and "duecrew:aiapp:first" in board.ai_html(dict(AF.tab_view(), on=True, running=True)))
@@ -854,7 +906,7 @@ def test_ai_app_v312():
         check("ai: ChatGPT's is a form, so its pill opens the fields, each with its own Copy; the key is copied, never drawn",
               "Streamable HTTP" in html and "http://127.0.0.1:45123/mcp" in html and "s3cret" not in html
               and all(f"duecrew:aiapp:cp:{c}" in html for c in ("url", "name", "value"))
-              and copied[3:] == ["http://127.0.0.1:45123/mcp", "Authorization", "Bearer s3cret-token"], copied[3:])
+              and copied[2:] == ["http://127.0.0.1:45123/mcp", "Authorization", "Bearer s3cret-token"], copied[2:])
         dc._on_js(False, as_board("duecrew:aiapp:app:chatgpt"), DeckBrowser())
         check("ai: ...and the pill again puts them away", AF.tab_view()["guide"] is None
               and "aiapp:cp:" not in board.ai_html(dict(AF.tab_view(), on=True, running=True)))
@@ -865,6 +917,10 @@ def test_ai_app_v312():
     finally:
         (F._pcfg, F._psave, F._after_change, F._browse, mw.col, AF.tooltip, AF.app.swap, AF.labs, AF._path, FF.labs,
          sheets.confirm, TF.study_deck, AF._copy, st, was) = saved
+        try:
+            AC.found, AC.path_of = ac_saved
+        except NameError:
+            pass
         for k, x in st.items():
             _state[k] = x
         mw.addonManager.getConfig, mw.addonManager.writeConfig = was
