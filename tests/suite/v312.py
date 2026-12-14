@@ -261,7 +261,8 @@ def test_ai_app_v312():
     got = M.prompt("cards_from_notes", {"notes": "the loop of Henle"})
     check("ai: the ready-made prompts, an argument put in; one that isn't there is None",
           "the loop of Henle" in got["messages"][0]["content"]["text"] and M.prompt("nope", {}) is None
-          and [p["name"] for p in M.prompt_list()] == ["on_track", "cards_from_notes", "missed_question", "why_missing"])
+          and [p["name"] for p in M.prompt_list()] == ["on_track", "cards_from_notes", "lecture", "missed_question", "why_missing"]
+          and "2026-09-03" in M.prompt("lecture", {"name": "Renal 4", "date": "2026-09-03"})["messages"][0]["content"]["text"])
     check("ai: a field as plain text: markup and sounds out, a cloze's braces kept, cut at its most",
           AF.plain("<div>The {{c1::loop}} of <b>Henle</b></div><br>[sound:a.mp3]next &amp; last<script>x()</script>") == "The {{c1::loop}} of Henle\nnext & last"
           and len(AF.plain("x" * 5000)) == M.TEXT_MAX)
@@ -324,7 +325,7 @@ def test_ai_app_v312():
         check("ai: on the server: plans' six tools, then the wider ones; prompts offered; the instructions point at start_here",
               names[:6] == [t["name"] for t in mcp.TOOLS] and names[6:] == list(M.NAMES) and init["capabilities"] == {"tools": {}, "prompts": {}}
               and "start_here" in init["instructions"]
-              and len(srv.handle({"jsonrpc": "2.0", "id": 3, "method": "prompts/list"})["result"]["prompts"]) == 4
+              and len(srv.handle({"jsonrpc": "2.0", "id": 3, "method": "prompts/list"})["result"]["prompts"]) == 5
               and "finish_line" in srv.handle({"jsonrpc": "2.0", "id": 4, "method": "prompts/get", "params": {"name": "on_track"}})["result"]["messages"][0]["content"]["text"])
 
         def call(name, args=None):
@@ -392,8 +393,8 @@ def test_ai_app_v312():
         html = board.ai_html(dict(view, on=True, running=True))
         check("board: You › AI lists it with Look, No and Yes; what the app wrote is escaped; the three switches; how to connect",
               "Unsuspend 2 cards" in html and "Renal lecture &lt;b&gt;4&lt;/b&gt;" in html and "<b>4</b>" not in html
-              and all(f"duecrew:aiapp:{c}" in html for c in ("yes:1", "no:1", "look:1", "sw:numbers:0", "sw:cards:0", "sw:changes:0", "claude", "copy", "key", "off"))
-              and "Add to Claude" in html and "Never: answer a review" in html and board.ai_tab_label(1) == "AI <i>1</i>", html[:600])
+              and all(f"duecrew:aiapp:{c}" in html for c in ("yes:1", "no:1", "look:1", "sw:numbers:0", "sw:cards:0", "sw:changes:0", "app:claude", "app:chatgpt", "app:gemini", "app:other", "key", "off"))
+              and "never answers a review" in html and board.ai_tab_label(1) == "AI <i>1</i>", html[:600])
         check("board: off, it's one card and one button", "duecrew:aiapp:on" in board.ai_html({"on": False})
               and "aiapp:sw" not in board.ai_html({"on": False}))
         dc._on_js(False, as_board("duecrew:aiapp:look:1"), DeckBrowser())
@@ -424,6 +425,80 @@ def test_ai_app_v312():
         dc._on_js(False, as_board("duecrew:aiapp:yes:4"), DeckBrowser())
         check("ai: propose_study: a filtered deck of the ones in my reviews, on my yes", not _e
               and studied == [("Renal: misses", [1000, 1001, 1200])], studied)
+        # ---- a lecture, scheduled ahead ----
+        two = (TODAY + datetime.timedelta(days=2)).isoformat()
+
+        def add_note(note, did):
+            nid = 9000 + len(notes_added)
+            notes_added.append((dict(note), list(note.tags), did))
+            note.id = nid
+            fakes.add_card(conn, nid, did=did)
+        col.add_note = add_note
+        was_added = len(notes_added)
+        held0 = conn.execute("SELECT count() FROM cards WHERE queue = -1").fetchone()[0]
+        el, late = call("propose_lecture", {"name": "Renal 4", "date": "2020-01-01", "cards": [1000]})
+        el2, none = call("propose_lecture", {"name": "Renal 4", "date": two})
+        _e, w6 = call("propose_lecture", {"name": "Renal  4", "date": two, "cards": [1000, 1210, 1211, 555], "deck": "Other", "note_type": "Basic",
+                                          "notes": [{"fields": {"Front": "What does the <b>macula densa</b> sense?"}}],
+                                          "covers": {"have": 9, "of": 10}, "why": "Tuesday's slides"})
+        lid = w6["waiting"] if not _e else "0"
+        check("ai: propose_lecture: one thing waits (the cards I have and the new ones, its day, what my deck covered); a past day "
+              "or an empty one is said; nothing changed yet", el and "today or later" in late and el2 and "needs cards" in none and not _e
+              and w6["what"] == "Renal 4 · Thu 3 Sep 2026: 3 cards you have and 1 new" and AF.n_waiting() == 1
+              and AF.tab_view()["waiting"][0]["lines"] == ["Your deck already covered 9 of its 10 ideas", "What does the macula densa sense?"]
+              and len(notes_added) == was_added and AF.lectures() == []
+              and conn.execute("SELECT count() FROM cards WHERE queue = -1").fetchone()[0] == held0, (late, none, w6))
+        dc._on_js(False, as_board(f"duecrew:aiapp:yes:{lid}"), DeckBrowser())
+        lec = (AF.lectures() or [{}])[0]
+        tagged = conn.execute("SELECT count() FROM notes WHERE tags LIKE '%Lecture::Renal_4%'").fetchone()[0]
+        check("ai: my yes, once: the new card added and held back, all of it tagged Lecture::<name>, the held cards still held, "
+              "scheduled for its day; one undo step", lec.get("name") == "Renal 4" and lec.get("day") == two and lec.get("tag") == "Lecture::Renal_4"
+              and lec.get("cids") == [1000, 1210, 1211, 9000 + was_added] and lec.get("new") == 1 and tagged == 4
+              and notes_added[-1][1] == ["from-ai"] and conn.execute("SELECT queue FROM cards WHERE id = ?", (9000 + was_added,)).fetchone()[0] == -1
+              and conn.execute("SELECT count() FROM cards WHERE queue = -1").fetchone()[0] == held0 + 1
+              and col.undo_steps[-1][0] == "Due Crew: a lecture from your AI app" and "Thu 3 Sep" in said[-1] and AF.waiting() == [], (lec, said[-1]))
+        e9, twice = call("propose_lecture", {"name": "renal 4", "date": two, "cards": [1000]})
+        _e, sc = call("scheduled")
+        check("ai: scheduled lists it for the app; the same lecture twice is said", e9 and "scheduled already" in twice and not _e
+              and sc == {"lectures": [{"name": "Renal 4", "day": two, "cards": 4, "new": 1, "tag": "Lecture::Renal_4"}], "changes_waiting_for_a_yes": 0}, sc)
+        html = board.ai_html(dict(AF.tab_view(), on=True, running=True))
+        check("board: You › AI's Scheduled: the lecture, its day and cards, with Browse, Open now and Cancel",
+              "Scheduled" in html and "Thu 3 Sep 2026 · 4 cards, 1 new" in html
+              and all(f"duecrew:aiapp:lec:{c}:{lec.get('id')}" in html for c in ("look", "open", "x")), html[:900])
+        AF.on_state("deckBrowser")
+        check("ai: before its day a morning opens nothing", len(AF.lectures()) == 1
+              and conn.execute("SELECT count() FROM cards WHERE queue = -1").fetchone()[0] == held0 + 1)
+        real_today = AF._today
+        AF._today = lambda: two
+        n_said = len(said)
+        try:
+            AF.on_state("deckBrowser")
+            AF.on_state("overview")
+        finally:
+            AF._today = real_today
+        check("ai: on its morning its held cards go into my reviews, once, in one undo step, and it leaves the list",
+              AF.lectures() == [] and conn.execute("SELECT count() FROM cards WHERE queue = -1").fetchone()[0] == held0 - 2
+              and col.undo_steps[-1][0] == "Due Crew: Renal 4 opened" and len(said) == n_said + 1 and "Renal 4: 3 cards opened" in said[-1]
+              and _state["ai_log"][0]["what"] == "Opened Renal 4: 3 cards", (said[-1], AF.lectures()))
+        _e, w7 = call("propose_lecture", {"name": "Cardio 2", "date": two, "cards": [1212, 1213]})
+        dc._on_js(False, as_board(f"duecrew:aiapp:yes:{w7['waiting']}"), DeckBrowser())
+        l2 = AF.lectures()[0]["id"]
+        shown.clear()
+        dc._on_js(False, as_board(f"duecrew:aiapp:lec:look:{l2}"), DeckBrowser())
+        dc._on_js(False, as_board("duecrew:aiapp:lec:open:999"), DeckBrowser())
+        dc._on_js(False, as_board(f"duecrew:aiapp:lec:x:{l2}"), DeckBrowser())
+        check("ai: Browse shows its cards; Cancel asks, then it's off the list with its cards as they were, still tagged; one that isn't there does nothing",
+              shown == [[1212, 1213]] and asked[-1] == "Cancel Cardio 2?" and AF.lectures() == []
+              and conn.execute("SELECT count() FROM cards WHERE queue = -1 AND id IN (1212, 1213)").fetchone()[0] == 2
+              and conn.execute("SELECT count() FROM notes WHERE tags LIKE '%Lecture::Cardio_2%'").fetchone()[0] == 2, (shown, asked[-1]))
+        _e, w8 = call("propose_lecture", {"name": "Cardio 3", "date": two, "cards": [1212, 1213]})
+        dc._on_js(False, as_board(f"duecrew:aiapp:yes:{w8['waiting']}"), DeckBrowser())
+        dc._on_js(False, as_board(f"duecrew:aiapp:lec:open:{AF.lectures()[0]['id']}"), DeckBrowser())
+        _e, w9 = call("propose_lecture", {"name": "Today's", "cards": [1214]})
+        dc._on_js(False, as_board(f"duecrew:aiapp:yes:{w9['waiting']}"), DeckBrowser())
+        check("ai: Open now opens it early; a lecture for today opens on the yes and is never scheduled",
+              AF.lectures() == [] and conn.execute("SELECT count() FROM cards WHERE queue = -1 AND id IN (1212, 1213, 1214)").fetchone()[0] == 0
+              and w9["what"] == "Today's · today: 1 card you have" and "1 card ready" in said[-1], (w9, said[-1]))
         day = (TODAY + datetime.timedelta(days=90)).isoformat()
         e8, past = call("propose_exam", {"date": "2020-01-01"})
         _e, w5 = call("propose_plan", {"finish_by": day})
@@ -449,6 +524,14 @@ def test_ai_app_v312():
         AF._copy = lambda text: copied.append(text) or True
         dc._on_js(False, as_board("duecrew:aiapp:copy"), DeckBrowser())
         check("ai: Copy setup copies the mcpServers block for any other app", copied and "mcpServers" in copied[0] and "due-crew" in copied[0])
+        for k in ("chatgpt", "gemini", "other", "nope"):
+            dc._on_js(False, as_board(f"duecrew:aiapp:app:{k}"), DeckBrowser())
+        check("ai: Connect copies each app's own setup: ChatGPT's config.toml, Gemini's settings.json, mcpServers for the rest; "
+              "this computer's address and the key, and it says where it goes", len(copied) == 4
+              and copied[1].startswith("[mcp_servers.due-crew]") and 'url = "http://127.0.0.1:45123/mcp"' in copied[1]
+              and 'Authorization = "Bearer s3cret-token"' in copied[1]
+              and json.loads(copied[2])["mcpServers"]["due-crew"] == {"httpUrl": "http://127.0.0.1:45123/mcp", "headers": {"Authorization": "Bearer s3cret-token"}}
+              and "mcpServers" in copied[3] and "config.toml" in said[-3] and "settings.json" in said[-2], (copied[1:], said[-3:]))
         check("ai: the switches ride the server's own config key and outlast its saves",
               mcp_host.settings()["token"] == "s3cret-token" and (mcp_host._keep(mcp_host.settings()), cfg()["mcp"]["cards"])[1] is True)
     finally:

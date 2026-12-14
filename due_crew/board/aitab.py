@@ -12,50 +12,48 @@ from .base import _pycmd, button_reset
 AI_TAB = ("ai", "AI")
 
 AI_CSS = """
-    #due-crew .dc-ai { display: grid; gap: 14px; text-align: left; font-size: 12px; color: var(--dc-ink); }
+    #due-crew .dc-ai { display: grid; gap: 12px; text-align: left; font-size: 12.5px; color: var(--dc-ink); }
     #due-crew .dc-ai a { color: var(--dc-accent); font-weight: 700; text-decoration: none; }
-    #due-crew .ai-off { background: var(--dc-you-bg); border-radius: 10px; padding: 14px; display: grid; gap: 6px; justify-items: start; }
-    #due-crew .ai-off b { font-size: 15px; }
+    /* the board's own controls: one pill for the thing to do, words for the rest (Party's Start, Settings' switch) */
+    #due-crew .dc-ai a.bt { background: var(--dc-accent); color: var(--dc-accent-ink); border-radius: 99px; padding: 4px 16px; white-space: nowrap; }
+    #due-crew .dc-ai a.b2 { color: var(--dc-muted); }
+    #due-crew .ai-off { display: grid; gap: 8px; justify-items: start; padding: 4px 0; }
+    #due-crew .ai-off b { font-size: 14px; }
     #due-crew .ai-off span { color: var(--dc-muted); max-width: 46em; }
-    #due-crew .dc-ai a.bt { background: var(--dc-accent); color: var(--dc-accent-ink); border-radius: 7px; padding: 6px 14px; display: inline-block; }
-    #due-crew .dc-ai a.b2 { border: 1px solid var(--dc-line); color: var(--dc-ink); border-radius: 7px; padding: 5px 12px; display: inline-block; font-weight: 600; }
-    #due-crew .ai-top { display: flex; align-items: center; gap: 8px; }
-    #due-crew .ai-top b { font-size: 13.5px; }
-    #due-crew .ai-top .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--dc-accent); }
-    #due-crew .ai-top .dot.no { background: var(--dc-faded); }
-    #due-crew .ai-top span.m { color: var(--dc-muted); }
-    #due-crew .ai-top .ai-tg { margin-left: auto; }
+    #due-crew .ai-h { font-size: 11px; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; color: var(--dc-muted); margin-bottom: 5px; }
+    #due-crew .ai-box { border: 1px solid var(--dc-line); border-radius: 9px; overflow: hidden; }
+    #due-crew .ai-row { display: flex; align-items: center; justify-content: space-between; gap: 6px 14px; padding: 7px 11px; }
+    #due-crew .ai-row + .ai-row { border-top: 1px solid var(--dc-line); }
+    #due-crew .ai-l { display: grid; gap: 1px; min-width: 0; }
+    #due-crew .ai-l small, #due-crew .ai-note { color: var(--dc-muted); font-size: 11.5px; }
+    #due-crew .ai-l small.ln { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--dc-ink); }
+    #due-crew .ai-note { margin-top: 6px; }
+    #due-crew .ai-r { display: flex; align-items: center; gap: 14px; flex: none; }
+    #due-crew .ai-dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--dc-accent); margin-right: 6px; vertical-align: 1px; }
+    #due-crew .ai-dot.no { background: var(--dc-faded); }
     __TG__
     #due-crew .ai-tg::after { content: ""; position: absolute; top: 2px; left: 2px; width: 13px; height: 13px; border-radius: 50%; background: var(--dc-bg); }
     #due-crew .ai-tg.on { background: var(--dc-accent); }
     #due-crew .ai-tg.on::after { left: 15px; }
     #due-crew .ai-tg:focus-visible { outline: 2px solid var(--dc-accent) !important; outline-offset: 2px; }
-    #due-crew .ai-h { font-size: 10.5px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--dc-muted); }
-    #due-crew .ai-sec { display: grid; gap: 7px; border-top: 1px solid var(--dc-line); padding-top: 11px; }
-    #due-crew .ai-w { background: var(--dc-you-bg); border-radius: 9px; padding: 9px 11px; display: grid; grid-template-columns: 1fr max-content; gap: 4px 12px; align-items: center; }
-    #due-crew .ai-w b { font-size: 13px; }
-    #due-crew .ai-w .y { color: var(--dc-muted); grid-column: 1; }
-    #due-crew .ai-w .ln { grid-column: 1; color: var(--dc-ink); border-left: 2px solid var(--dc-line); padding-left: 8px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
-    #due-crew .ai-w .go { grid-column: 2; grid-row: 1 / span 3; display: flex; gap: 8px; align-items: center; }
-    #due-crew .ai-sw { display: grid; grid-template-columns: 1fr max-content; gap: 2px 12px; align-items: center; padding: 2px 0; }
-    #due-crew .ai-sw b { font-size: 12.5px; }
-    #due-crew .ai-sw span { grid-column: 1; color: var(--dc-muted); }
-    #due-crew .ai-sw .ai-tg { grid-column: 2; grid-row: 1 / span 2; }
-    #due-crew .ai-go { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; }
-    #due-crew .ai-try { display: flex; flex-wrap: wrap; gap: 6px; }
-    #due-crew .ai-try span { background: var(--dc-well); border-radius: 999px; padding: 3px 11px; }
-    #due-crew .ai-log { color: var(--dc-muted); display: grid; gap: 2px; }
+    #due-crew .ai-con { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+    #due-crew .ai-con .ai-h { margin: 0 4px 0 0; }
+    #due-crew .dc-ai a.pl { border: 1px solid var(--dc-line); border-radius: 99px; padding: 2px 11px; color: var(--dc-ink); font-size: 11.5px; }
+    #due-crew .dc-ai a.pl:hover { border-color: var(--dc-accent); color: var(--dc-accent); }
+    #due-crew .ai-con a.b2 { margin-left: auto; font-size: 11.5px; }
+    #due-crew .ai-log { color: var(--dc-muted); font-size: 11.5px; display: grid; gap: 2px; }
     #due-crew .ai-log i { font-style: normal; display: inline-block; min-width: 74px; }
-    #due-crew .ai-never { color: var(--dc-muted); }
-    @media (max-width: 520px) { #due-crew .ai-w { grid-template-columns: 1fr; } #due-crew .ai-w .go { grid-column: 1; grid-row: auto; } }
-""".replace("__TG__", button_reset("#due-crew .ai-tg", "width: 30px; height: 17px; border-radius: 99px; background: var(--dc-line); "
-                                                        "position: relative; flex: none; cursor: pointer;"))
+    @media (max-width: 520px) { #due-crew .ai-row { flex-wrap: wrap; } }
+""".replace("__TG__", button_reset("#due-crew .ai-tg", "width: 30px; height: 17px; border-radius: 99px; border: 0; padding: 0; "
+                                                        "background: var(--dc-line); position: relative; flex: none; cursor: pointer;"))
 
 _SWITCHES = (("numbers", "My numbers", "Today, the weeks ahead, Finish line, what you keep missing. Never a card's words."),
              ("cards", "My cards", "It reads the cards you ask it about, from this Anki."),
-             ("changes", "Changes, with my yes", "Unsuspend, tag, study decks, tips, new cards, an exam date, a plan. Each waits here first."))
-_TRY = ("Am I on track for my exam?", "Make cards from these notes, without doubling my deck", "I missed this question. Line up the cards",
-        "Why do I keep missing these?")
+             ("changes", "Changes, each with my yes", "Unsuspend, tag, study decks, tips, new cards, lectures, an exam date, a plan. Each waits here first."))
+_APPS = (("claude", "Claude", "Opens in Claude's desktop app"),
+         ("chatgpt", "ChatGPT", "Copies the setup for ChatGPT's desktop app"),
+         ("gemini", "Gemini", "Copies the setup for Gemini's command line app"),
+         ("other", "Other", "Copies the setup any app that takes an MCP server can read"))
 
 
 def _ai_toggle(on, cmd, label):
@@ -78,40 +76,53 @@ def ai_html(v):
         return _pycmd(":".join(("aiapp", act) + tuple(str(x) for x in more)))
     if not v.get("on"):
         return (f'{css}<div class="dc-ai"><div class="ai-off"><b>Your AI app, in your Anki</b>'
-                '<span>Ask Claude or another AI app about your studying and have it set things up. '
-                'It talks to Anki on this computer; Due Crew sends nothing.</span>'
+                '<span>Claude, ChatGPT or another AI app can read your numbers and set things up, on this computer only.</span>'
                 f'<a class="bt" href="#" onclick="{cmd("on")}">Turn on</a></div></div>')
     sw = v.get("switches") or {}
     run = bool(v.get("running"))
-    top = (f'<div class="ai-top"><span class="dot{"" if run else " no"}"></span><b>{"On" if run else "Not running"}</b>'
-           f'<span class="m">{e(str(v.get("said") or "")) if not run else "This computer only"}</span>'
-           + _ai_toggle(True, cmd("off"), "Your AI app") + "</div>")
+
+    def row(name, sub, right, lines="", tip=""):
+        return ('<div class="ai-row"' + (f' title="{e(tip)}"' if tip else "") + f'><span class="ai-l"><span>{name}</span>'
+                + (f"<small>{sub}</small>" if sub else "") + lines + f'</span><span class="ai-r">{right}</span></div>')
+
+    def sec(head, inner):
+        return f'<div><div class="ai-h">{head}</div>{inner}</div>'
     waiting = v.get("waiting") or []
     wait = ""
     if waiting:
         rows = ""
         for w in waiting:
             wid = e(str(w.get("id") or ""))
-            lines = "".join(f'<span class="ln">{e(str(x))}</span>' for x in (w.get("lines") or [])[:3])
+            lines = "".join(f'<small class="ln">{e(str(x))}</small>' for x in (w.get("lines") or [])[:3])
             look = f'<a href="#" onclick="{cmd("look", wid)}">Look</a>' if w.get("look") else ""
-            rows += (f'<div class="ai-w"><b>{e(str(w.get("title") or ""))}</b>'
-                     + (f'<span class="y">{e(str(w["why"]))}</span>' if w.get("why") else "") + lines
-                     + f'<span class="go">{look}<a class="b2" href="#" onclick="{cmd("no", wid)}">No</a>'
-                       f'<a class="bt" href="#" onclick="{cmd("yes", wid)}">Yes</a></span></div>')
-        wait = f'<div class="ai-sec"><div class="ai-h">Waiting for your yes</div>{rows}</div>'
-    switches = "".join(
-        f'<div class="ai-sw"><b>{name}</b><span>{sub}</span>'
-        + _ai_toggle(bool(sw.get(key)), cmd("sw", key, "0" if sw.get(key) else "1"), name) + "</div>"
-        for key, name, sub in _SWITCHES)
-    may = (f'<div class="ai-sec"><div class="ai-h">What it may do</div>{switches}'
-           '<div class="ai-never">Never: answer a review, delete a note, rewrite a card, see your crew, send anything.</div></div>')
-    connect = ('<div class="ai-sec"><div class="ai-h">Connect an app</div><div class="ai-go">'
-               f'<a class="bt" href="#" title="Opens a one-click file in Claude&rsquo;s desktop app" onclick="{cmd("claude")}">Add to Claude</a>'
-               f'<a href="#" title="For any other app that takes an MCP server: paste it into its settings" onclick="{cmd("copy")}">Copy setup</a>'
-               f'<a href="#" title="The apps you connected stop working until you add them again" onclick="{cmd("key")}">New key</a></div></div>')
-    tries = ('<div class="ai-sec"><div class="ai-h">Try asking</div><div class="ai-try">'
-             + "".join(f"<span>{e(t)}</span>" for t in _TRY) + "</div></div>")
+            rows += row(f'<b>{e(str(w.get("title") or ""))}</b>', e(str(w.get("why") or "")),
+                        f'{look}<a class="b2" href="#" onclick="{cmd("no", wid)}">No</a>'
+                        f'<a class="bt" href="#" onclick="{cmd("yes", wid)}">Yes</a>', lines)
+        wait = sec("Waiting for your yes", f'<div class="ai-box">{rows}</div>')
+    lecs = v.get("lectures") or []
+    sched = ""
+    if lecs:
+        rows = ""
+        for x in lecs:
+            lid = e(str(x.get("id") or ""))
+            n, new = int(x.get("n") or 0), int(x.get("new") or 0)
+            rows += row(e(str(x.get("name") or "")),
+                        e(str(x.get("when") or "")) + f' · {n:,} card{"" if n == 1 else "s"}' + (f", {new:,} new" if new else ""),
+                        f'<a href="#" onclick="{cmd("lec", "look", lid)}">Browse</a>'
+                        f'<a href="#" onclick="{cmd("lec", "open", lid)}">Open now</a>'
+                        f'<a class="b2" href="#" onclick="{cmd("lec", "x", lid)}">Cancel</a>')
+        sched = sec("Scheduled", f'<div class="ai-box">{rows}</div>')
+    top = row(f'<span class="ai-dot{"" if run else " no"}"></span>{"On, this computer only" if run else "Not running"}',
+              "" if run else e(str(v.get("said") or "")), _ai_toggle(True, cmd("off"), "Your AI app"))
+    switches = "".join(row(name, "", _ai_toggle(bool(sw.get(key)), cmd("sw", key, "0" if sw.get(key) else "1"), name), tip=sub)
+                       for key, name, sub in _SWITCHES)
+    may = (f'<div><div class="ai-box">{top}{switches}</div>'
+           '<div class="ai-note">It never answers a review, deletes, or sends anything.</div></div>')
+    connect = ('<div class="ai-con"><span class="ai-h">Connect</span>'
+               + "".join(f'<a class="pl" href="#" title="{e(tip)}" onclick="{cmd("app", key)}">{name}</a>' for key, name, tip in _APPS)
+               + f'<a class="b2" href="#" title="A new one disconnects the apps you added" onclick="{cmd("key")}">New key</a></div>')
+    tries = ""
     log = v.get("log") or []
-    lately = ('<div class="ai-sec"><div class="ai-h">Lately</div><div class="ai-log">'
-              + "".join(f'<div><i>{e(str(x.get("when") or ""))}</i>{e(str(x.get("what") or ""))}</div>' for x in log) + "</div></div>") if log else ""
-    return f'{css}<div class="dc-ai">{top}{wait}{may}{connect}{tries}{lately}</div>'
+    lately = sec("Lately", '<div class="ai-log">'
+                 + "".join(f'<div><i>{e(str(x.get("when") or ""))}</i>{e(str(x.get("what") or ""))}</div>' for x in log) + "</div>") if log else ""
+    return f'{css}<div class="dc-ai">{wait}{sched}{may}{connect}{tries}{lately}</div>'

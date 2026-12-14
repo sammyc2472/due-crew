@@ -61,7 +61,7 @@ FINISH_CSS = """
     #due-crew .fl-next { color: var(--dc-muted); }
     #due-crew .fl-next b { color: var(--dc-ink); }
     #due-crew .fl-go { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; }
-    #due-crew .fl-go a.bt { background: var(--dc-accent); color: var(--dc-accent-ink); border-radius: 7px; padding: 6px 14px; }
+    #due-crew .fl-go a.bt { background: var(--dc-accent); color: var(--dc-accent-ink); border-radius: 99px; padding: 4px 16px; }
     #due-crew .fl-facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(104px, 1fr)); gap: 8px; }
     #due-crew .fl-facts > div { background: var(--dc-well); border-radius: 10px; padding: 9px 11px; display: grid; gap: 2px; align-content: start; }
     #due-crew .fl-facts b { font-size: 18px; font-variant-numeric: tabular-nums; line-height: 1.15; }

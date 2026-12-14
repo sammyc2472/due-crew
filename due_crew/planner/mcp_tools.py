@@ -71,6 +71,8 @@ TOOLS = [
     _tool("numbers", "find_topics",
           "A deck's tags that hold these words, with card counts and how many are seen: where a lecture or a "
           "missed question lives.", {"deck": DECK, "words": {"type": "string"}}, ["words"]),
+    _tool("numbers", "scheduled",
+          "What's set up and waiting: lectures scheduled ahead (name, day, cards) and how many changes wait for a yes."),
     _tool("numbers", "show_in_anki",
           "Opens Anki's browser on these cards (or a search) so the person sees them. Changes nothing.",
           {"cards": CARDS, "search": {"type": "string", "description": "An Anki search, in place of cards."}}),
@@ -112,6 +114,19 @@ TOOLS = [
                "type": "object", "required": ["fields"],
                "properties": {"fields": {"type": "object"}, "tags": {"type": "array", "items": {"type": "string"}}}}},
            "why": WHY}, ["deck", "note_type", "notes"]),
+    _tool("changes", "propose_lecture",
+          "A lecture, scheduled ahead, as one thing to say yes to: the cards the deck already has for it (cards), "
+          f"new notes only for what's missing (deck, note_type, notes, up to {NOTES_MAX}), and its day. On a yes they "
+          "are all tagged Lecture::<name>; the ones not in their reviews yet stay out until that morning, then open "
+          "by themselves. date left out or today: they open at once. covers: how many of the lecture's ideas the "
+          "deck already had, and of how many, if you counted.",
+          {"name": {"type": "string", "maxLength": 60}, "date": {"type": "string", "description": "YYYY-MM-DD, the lecture's day"},
+           "cards": CARDS, "deck": {"type": "string"}, "note_type": {"type": "string"},
+           "notes": {"type": "array", "maxItems": NOTES_MAX, "items": {
+               "type": "object", "required": ["fields"],
+               "properties": {"fields": {"type": "object"}, "tags": {"type": "array", "items": {"type": "string"}}}}},
+           "covers": {"type": "object", "properties": {"have": {"type": "integer"}, "of": {"type": "integer"}}},
+           "why": WHY}, ["name"]),
     _tool("changes", "propose_exam",
           "Set the person's exam date (their crew sees it the two weeks before). Waits for a yes.",
           {"date": {"type": "string", "description": "YYYY-MM-DD"}, "why": WHY}, ["date"]),
@@ -142,11 +157,15 @@ RECIPES = [
      "steps": ["today", "finish_line (try their exam's pace and a daily limit)", "blocks",
                "say the date, what a day costs, and the one change that helps most",
                "propose_plan or propose_exam if they want it set up"]},
-    {"job": "Make cards from my notes or slides",
-     "steps": ["find_topics and find_cards for each idea: a big deck usually has the card already",
-               "propose_open for the ones that exist and are suspended",
-               "note_types, then propose_cards only for what's missing, one fact a card",
-               "propose_tags so the lecture's cards share a tag"]},
+    {"job": "Tomorrow's lecture (or any lecture ahead): slides or notes in, cards ready that morning",
+     "steps": ["find_topics and find_cards for each idea in the slides: a big deck usually has the card already",
+               "read_cards to keep only the ones that really test it",
+               "note_types, then write new notes only for what's missing, one fact a card",
+               "propose_lecture once, with the lecture's name and day, the cards found, the new notes, and covers",
+               "say what waits in Anki and the day it opens; scheduled lists what's already set up"]},
+    {"job": "Make cards from my notes, no date",
+     "steps": ["find_topics and find_cards for each idea", "propose_open for the ones that exist and are suspended",
+               "note_types, then propose_cards only for what's missing", "propose_tags so they share a tag"]},
     {"job": "I missed this practice question",
      "steps": ["find_cards on the concept", "read_cards to pick the cards that test it",
                "propose_open the suspended ones, propose_study the rest", "propose_tips with one line on why they missed it"]},
@@ -169,6 +188,13 @@ PROMPTS = [
      "arguments": [{"name": "notes", "description": "Your notes or slides, pasted", "required": True}],
      "text": "Use Due Crew. For each idea in the notes below, look for a card my deck already has (find_topics, "
              "find_cards). Propose opening the ones that exist, and new cards only for what's missing.\n\n{notes}"},
+    {"name": "lecture", "description": "Get a lecture's cards ready for its day",
+     "arguments": [{"name": "name", "description": "The lecture's name", "required": True},
+                   {"name": "date", "description": "Its day, YYYY-MM-DD", "required": True},
+                   {"name": "slides", "description": "The slides or notes, pasted (or attach them)", "required": False}],
+     "text": "Use Due Crew. Lecture: {name}, on {date}. For each idea in the slides, find the cards my deck already has "
+             "and write new ones only for the gaps. Then propose it as one lecture (propose_lecture) so the cards open "
+             "that morning. Tell me how much my deck already covered.\n\n{slides}"},
     {"name": "missed_question", "description": "I missed a practice question: line up the cards for it",
      "arguments": [{"name": "question", "description": "The question and what you picked", "required": True}],
      "text": "Use Due Crew. Find my cards on the concept behind this question, propose opening or studying them, and "

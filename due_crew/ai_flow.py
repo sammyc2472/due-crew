@@ -36,7 +36,7 @@ _SAID = {"start_here": "Asked what Due Crew does", "today": "Looked at today", "
          "finish_line": "Worked out your finish line", "blocks": "Looked at your blocks", "insights": "Looked at Insights",
          "stuck_cards": "Listed the cards you miss most", "find_topics": "Looked for a topic", "show_in_anki": "Opened cards in Browse",
          "find_cards": "Searched your cards", "read_cards": "Read cards", "card_history": "Read a card's reviews",
-         "note_types": "Looked at your note types"}
+         "note_types": "Looked at your note types", "scheduled": "Looked at what's scheduled"}
 
 
 def labs():
@@ -475,7 +475,8 @@ def _t_propose_tips(args):
                     lines=[t["text"] for t in tips], tips=tips)
 
 
-def _t_propose_cards(args):
+def _notes_arg(args):
+    """(deck, note type, its first field, notes) of a tool's new notes, each checked against the note type."""
     col = _col()
     deck, nt = str(args.get("deck") or "").strip(), str(args.get("note_type") or "").strip()
     did = col.decks.id_for_name(deck) if deck else None
@@ -500,8 +501,56 @@ def _t_propose_cards(args):
         notes.append({"fields": got, "tags": [t for t in _tag_list(x.get("tags")) if t != NEW_TAG]})
     if not notes:
         raise mcp.ToolError("notes is a list of {fields: {name: text}}.")
+    return deck, nt, names[0], notes
+
+
+def _t_propose_cards(args):
+    deck, nt, first, notes = _notes_arg(args)
     return _propose("cards", f"{_n(len(notes), 'new card')} in {deck.split('::')[-1]}", args.get("why"),
-                    lines=[plain(n["fields"][names[0]], 140) for n in notes], deck=deck, note_type=nt, notes=notes)
+                    lines=[plain(n["fields"][first], 140) for n in notes], deck=deck, note_type=nt, notes=notes)
+
+
+def lecture_tag(name):
+    """Lecture::<its name>, as one tag."""
+    return "Lecture::" + "_".join(str(name).replace("::", " ").split())[:80]
+
+
+def _t_propose_lecture(args):
+    name = " ".join(str(args.get("name") or "").split())[:60]
+    if not name:
+        raise mcp.ToolError("The lecture's name, a few words.")
+    today = datetime.date.fromisoformat(_today())
+    raw = str(args.get("date") or "").strip()
+    try:
+        day = datetime.date.fromisoformat(raw) if raw else today
+    except ValueError:
+        raise mcp.ToolError("date is the lecture's day as YYYY-MM-DD.") from None
+    if not today <= day <= today + datetime.timedelta(days=365):
+        raise mcp.ToolError("The lecture's day is today or later, within a year.")
+    cids = _real(_ids(args.get("cards"))) if args.get("cards") else []
+    deck = nt = first = ""
+    notes = []
+    if args.get("notes"):
+        deck, nt, first, notes = _notes_arg(args)
+    if not cids and not notes:
+        raise mcp.ToolError("A lecture needs cards the deck has (cards) or new notes (deck, note_type, notes).")
+    if any(lec.get("name", "").lower() == name.lower() for lec in lectures()):
+        raise mcp.ToolError(f"{name} is scheduled already (scheduled lists it). They cancel it in Anki first, or give this one another name.")
+    said = " and ".join(x for x in (f"{_n(len(cids), 'card')} you have" if cids else "", f"{len(notes):,} new" if notes else "") if x)
+    cov = args.get("covers") if isinstance(args.get("covers"), dict) else {}
+    lines = []
+    if isinstance(cov.get("have"), int) and isinstance(cov.get("of"), int) and 0 <= cov["have"] <= cov["of"] and cov["of"] > 0:
+        lines.append(f"Your deck already covered {cov['have']} of its {cov['of']} ideas")
+    lines += [plain(n["fields"][first], 140) for n in notes]
+    when = "today" if day == today else _day_words(day)
+    return _propose("lecture", f"{name} · {when}: {said}", args.get("why"), lines=lines, name=name, day=day.isoformat(),
+                    cids=cids, deck=deck, note_type=nt, notes=notes)
+
+
+def _t_scheduled(args):
+    return {"lectures": [{"name": lec["name"], "day": lec["day"], "cards": len(lec.get("cids") or []), "new": int(lec.get("new") or 0),
+                          "tag": lec.get("tag") or ""} for lec in lectures()],
+            "changes_waiting_for_a_yes": len(waiting())}
 
 
 def _date(v):
@@ -621,6 +670,8 @@ def _apply(w):
         _merge(col, pos)
         _pf()._after_change()
         return f"{_n(n, 'card')} added, tagged {NEW_TAG}. Edit › Undo takes them back."
+    if kind == "lecture":
+        return _lecture_yes(col, d)
     if kind == "exam":
         from . import _apply_settings
         from .settings_model import change
@@ -633,6 +684,119 @@ def _apply(w):
         flow.open_new(finish_by=str(d.get("day")), exam=str(d.get("exam") or "") or None)
         return ""
     raise RuntimeError("unknown")
+
+
+# ---- a lecture, scheduled ahead ----
+
+LECTURES_MAX = 60
+
+
+def lectures():
+    """The lectures scheduled and not opened yet, soonest first: [{id, name, day, tag, cids, new}]."""
+    got = [x for x in _data().get("lectures") or [] if isinstance(x, dict) and x.get("id") and x.get("day")]
+    return sorted(got, key=lambda x: (str(x["day"]), str(x["id"])))
+
+
+def _lecture_yes(col, d):
+    """Yes to a lecture: its new notes added, every note tagged Lecture::<name>; today's opens now, a later one's
+    cards that aren't in my reviews stay out till its morning (the new ones suspended meanwhile). One undo step."""
+    name, day = str(d.get("name") or "Lecture"), str(d.get("day") or "")
+    tag = lecture_tag(name)
+    cids = _real([int(c) for c in d.get("cids") or []])
+    pos = _undo(col, "Due Crew: a lecture from your AI app")
+    made = []
+    if d.get("notes"):
+        did = col.decks.id_for_name(str(d.get("deck") or ""))
+        model = col.models.by_name(str(d.get("note_type") or ""))
+        if not did or not model:
+            raise RuntimeError("deck or note type gone")
+        for x in d["notes"]:
+            note = col.new_note(model)
+            for k, v in (x.get("fields") or {}).items():
+                if k in note:
+                    note[k] = str(v)
+            note.tags = list(x.get("tags") or []) + [NEW_TAG]
+            col.add_note(note, did)
+            made += [int(c) for c in col.db.list("SELECT id FROM cards WHERE nid = ?", int(getattr(note, "id", 0) or 0))]
+    every = cids + made
+    if every:
+        nids = [int(n) for n in col.db.list(f"SELECT DISTINCT nid FROM cards WHERE id IN ({','.join(map(str, every))})")]
+        col.tags.bulk_add(nids, tag)
+    now = day <= _today()
+    if now:
+        held = _real(every, "AND queue = -1")
+        if held:
+            col.sched.unsuspend_cards(held)
+    elif made:
+        col.sched.suspend_cards(made)
+    _merge(col, pos)
+    _pf()._after_change()
+    if now:
+        return f"{name}: {_n(len(every), 'card')} ready, tagged {tag}. Edit › Undo takes it back."
+    data = _data()
+    data["n"] = int(data.get("n") or 0) + 1
+    data["lectures"] = (lectures() + [{"id": str(data["n"]), "name": name, "day": day, "tag": tag, "cids": every, "new": len(made)}])[-LECTURES_MAX:]
+    return f"{name} is set for {_day_words(datetime.date.fromisoformat(day))}. Its cards open that morning."
+
+
+def _when(day):
+    try:
+        return _day_words(datetime.date.fromisoformat(str(day)))
+    except ValueError:
+        return str(day)
+
+
+def _lecture(lid):
+    return next((x for x in lectures() if x["id"] == str(lid)), None)
+
+
+def _lecture_drop(lid):
+    d = _data()
+    d["lectures"] = [x for x in lectures() if x["id"] != str(lid)]
+    _save()
+
+
+def open_lecture(lid, quiet=False):
+    """Its day (or Open now): the cards of it still suspended go into my reviews, in one undo step."""
+    lec = _lecture(lid)
+    col = mw.col
+    if not lec or not col:
+        return 0
+    held = _real([int(c) for c in lec.get("cids") or []], "AND queue = -1")
+    if held:
+        pos = _undo(col, f"Due Crew: {lec['name']} opened")
+        col.sched.unsuspend_cards(held)
+        _merge(col, pos)
+        _pf()._after_change()
+    _lecture_drop(lid)
+    _log(f"Opened {lec['name']}: {_n(len(held), 'card')}")
+    if not quiet:
+        tooltip(f"{lec['name']}: {_n(len(held), 'card')} opened. Edit › Undo takes it back.")
+    return len(held)
+
+
+def open_due():
+    """The lectures whose day has come, opened (each morning's first look at Anki). What it opened, in words."""
+    if not labs() or not mw.col:
+        return ""
+    try:
+        if not _data().get("lectures"):
+            return ""
+        today = _today()
+        due = [x for x in lectures() if str(x["day"]) <= today]
+        said = [f"{x['name']}: {_n(open_lecture(x['id'], quiet=True), 'card')} opened" for x in due]
+    except Exception:
+        oops()
+        return ""
+    if said:
+        tooltip(" · ".join(said) + ". Edit › Undo takes it back.")
+        app.swap(cfg())
+    return " · ".join(said)
+
+
+def on_state(new_state, *_args):
+    if new_state in ("deckBrowser", "overview", "review"):
+        open_due()
 
 
 def _find(wid):
@@ -697,6 +861,8 @@ def tab_view():
             "waiting": [{"id": w["id"], "kind": w["kind"], "title": w["title"], "why": w.get("why") or "",
                          "lines": list(w.get("lines") or []), "look": bool((w.get("data") or {}).get("cids") or (w.get("data") or {}).get("tips"))}
                         for w in waiting()],
+            "lectures": [{"id": x["id"], "name": x["name"], "day": x["day"], "when": _when(x["day"]), "n": len(x.get("cids") or []), "new": int(x.get("new") or 0)}
+                         for x in lectures()],
             "log": [{"when": ago(x["at"]), "what": x["what"]} for x in (_state.get("ai_log") or [])[:6]]}
 
 
@@ -720,6 +886,35 @@ def copy_setup():
     from .planner import mcp_host
     if _copy(mcp_host.DialogOps().setup()):
         tooltip("Copied. Paste it into your AI app's MCP settings.")
+
+
+APPS = ("claude", "chatgpt", "gemini", "other")
+
+
+def setup_for(kind):
+    """The setup in that app's own form, as text: ChatGPT's desktop app reads Codex's config.toml, Gemini's CLI its
+    settings.json; anything else takes mcpServers. The address is this computer's, the key in its header."""
+    import json
+    from .planner import mcp_host
+    s = mcp_host.state()
+    url, auth = f"http://127.0.0.1:{int(s['port'] or 0)}/mcp", f"Bearer {s['token']}"
+    if kind == "chatgpt":
+        return f'[mcp_servers.{mcp.NAME}]\nurl = "{url}"\nhttp_headers = {{ Authorization = "{auth}" }}\n'
+    if kind == "gemini":
+        return json.dumps({"mcpServers": {mcp.NAME: {"httpUrl": url, "headers": {"Authorization": auth}}}}, indent=2)
+    return mcp_host.DialogOps().setup()
+
+
+_PASTE = {"chatgpt": "Copied. Paste it at the end of ~/.codex/config.toml, then reopen ChatGPT.",
+          "gemini": "Copied. Paste it into ~/.gemini/settings.json (Gemini's command line app).",
+          "other": "Copied. Paste it into your AI app's MCP settings."}
+
+
+def connect(kind):
+    if kind == "claude":
+        add_to_claude()
+    elif kind in _PASTE and _copy(setup_for(kind)):
+        tooltip(_PASTE[kind], period=7000)
 
 
 def bundle(folder=None):
@@ -787,10 +982,23 @@ def on_message(parts):
         no(arg)
     elif act == "look" and arg.isdigit():
         look(arg)
+    elif act == "lec" and arg in ("open", "look", "x") and x.isdigit() and _lecture(x):
+        lec = _lecture(x)
+        if arg == "open":
+            open_lecture(x)
+            app.swap(cfg())
+        elif arg == "look":
+            _pf()._browse(_real([int(c) for c in lec.get("cids") or []]), empty="Those cards aren't here any more.")
+        else:
+            sheets.confirm(f"Cancel {lec['name']}?", f"Its cards stay in your deck as they are, tagged {lec.get('tag') or ''}. "
+                           "They won't open by themselves.", "Cancel it", lambda: (_lecture_drop(x), app.swap(cfg())),
+                           no_label="Keep it")
     elif act == "copy":
         copy_setup()
     elif act == "claude":
         add_to_claude()
+    elif act == "app" and arg in APPS:
+        connect(arg)
     elif act == "key":
         sheets.confirm("Make a new key?", "The apps you connected stop working until you add them again.", "New key",
                        lambda: (mcp_host.new_token(), app.swap(cfg())))

@@ -678,15 +678,16 @@ for _h, _v in (("its line atop Insights (the last answer)", dict(_PLAN_INS["view
         DATA, {"period": "today"}, now_ts - 60, plans=PLANS, due=_DV, you=_YOU("insights", insights=dict(_PLAN_INS, view=_v))))
 # 3.12 (Labs), You › AI: off; on with two changes waiting and what it did lately; on, not running (signed out)
 _AI = {"on": True, "running": True, "said": "", "switches": {"numbers": True, "cards": True, "changes": True},
-       "waiting": [{"id": "4", "kind": "open", "title": "Unsuspend 38 cards", "why": "Renal lecture 4: the cards your deck already has", "lines": [], "look": True},
-                   {"id": "5", "kind": "cards", "title": "6 new cards in Big Step 1", "why": "What the lecture covered that your deck doesn't",
-                    "lines": ["What makes the medulla salty?", "The {{c1::thick ascending limb}} is impermeable to water",
-                              "Which diuretic acts on the <macula densa>?"], "look": False}],
+       "waiting": [{"id": "4", "kind": "lecture", "title": "Renal 5 · Wed 16 Dec 2026: 38 cards you have and 6 new", "why": "Wednesday's slides",
+                    "lines": ["Your deck already covered 31 of its 37 ideas", "What makes the medulla salty?",
+                              "Which diuretic acts on the <macula densa>?"], "look": True}],
+       "lectures": [{"id": "2", "name": "Renal 4", "when": "Tue 15 Dec 2026", "n": 41, "new": 3},
+                    {"id": "3", "name": "Cardio: heart sounds", "when": "Thu 17 Dec 2026", "n": 26, "new": 0}],
        "log": [{"when": "now", "what": "Waiting: 6 new cards in Big Step 1"}, {"when": "1 min ago", "what": "Read 24 cards"},
                {"when": "2 min ago", "what": "Looked for a topic"}, {"when": "9 min ago", "what": "Worked out your finish line"}]}
-for _h, _v, _n in (("off", {"on": False}, 0), ("on, two changes waiting", _AI, 2),
-                   ("on, nothing waiting, cards and changes off", dict(_AI, waiting=[], log=[], switches={"numbers": True, "cards": False, "changes": False}), 0),
-                   ("switched on but not running (signed out)", dict(_AI, running=False, waiting=[], log=[], said="It starts once you're signed in to Due Crew."), 0)):
+for _h, _v, _n in (("off", {"on": False}, 0), ("on, a lecture waiting and two scheduled", _AI, 1),
+                   ("on, nothing waiting, cards and changes off", dict(_AI, waiting=[], lectures=[], log=[], switches={"numbers": True, "cards": False, "changes": False}), 0),
+                   ("switched on but not running (signed out)", dict(_AI, running=False, waiting=[], lectures=[], log=[], said="It starts once you're signed in to Due Crew."), 0)):
     sections.append(f"<h3 data-fl>3.12 (Labs): You › AI, {_h}</h3>" + board.render(
         DATA, {"period": "today"}, now_ts - 60, plans=PLANS, due=_DV, you=_YOU("ai", ai_on=True, ai_n=_n, ai=_v)))
 # 3.9.5's last round, round three: You › Pip Party, after Insights (testers for now): the games

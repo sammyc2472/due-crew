@@ -8,6 +8,7 @@ from .. import heat_flow
 from .. import quiet_flow
 from .. import account
 from .. import ahead_flow
+from .. import ai_flow
 from .. import app
 from .. import cards as crew_cards
 from .. import due_flow
@@ -94,6 +95,7 @@ if hasattr(gui_hooks, "reviewer_will_answer_card"):
 if hasattr(gui_hooks, "reviewer_will_init_answer_buttons"):
     gui_hooks.reviewer_will_init_answer_buttons.append(two_buttons.will_init_buttons)  # 3.9.1: Again and Good
 gui_hooks.state_did_change.append(rooms.on_state)
+gui_hooks.state_did_change.append(ai_flow.on_state)  # 3.12 (Labs): a lecture scheduled ahead opens on its morning
 gui_hooks.state_did_change.append(due_flow.on_state)  # 3.8.0: Study today's walk
 gui_hooks.state_will_change.append(lambda new, old: keys.typing(False))  # 3.10.3: a screen left mid-typing gives Anki its keys back
 gui_hooks.state_shortcuts_will_change.append(due_flow.walk_keys)  # and Escape stops it
