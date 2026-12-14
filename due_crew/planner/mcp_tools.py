@@ -55,8 +55,14 @@ TOOLS = [
           "the cards missed most, and each plan they follow set by set. Use it before the single tools below.", {"deck": DECK}),
     _tool("numbers", "plan_progress",
           "The plans this person follows, set by set, counted in this Anki: each set's day, its cards, how many are "
-          "open (in their reviews) and how many they've seen; and each plan's totals. plan: a name or id, all unless said.",
+          "open (in their reviews) and how many they've seen, how many are young and mature, reviews due now, and "
+          "how often they were right on its reviews these 30 days; and each plan's totals. plan: a name or id, all unless said.",
           {"plan": {"type": "string"}}),
+    _tool("numbers", "study_history",
+          "This person's studying over time, from Anki's own log: answers, different cards, new cards started, minutes "
+          "and right % on reviews. By day up to 60 days, by week beyond. days: 30 unless said (730 at most). "
+          "deck: one deck; search: an Anki search (a tag, a plan set's tag) to count only those cards.",
+          {"days": {"type": "integer", "minimum": 1, "maximum": 730}, "deck": DECK, "search": {"type": "string"}}),
     _tool("numbers", "today",
           "Today in Anki, a deck a row: due, new, answered and minutes so far; the exam date if one is set."),
     _tool("numbers", "week_ahead",
@@ -78,14 +84,17 @@ TOOLS = [
           "A deck's Insights: right % these two weeks and the two before, the topics not sticking, leeches.",
           {"deck": DECK}),
     _tool("numbers", "stuck_cards",
-          "The cards this person misses most in a deck: id, lapses, interval, topic, suspended or not. Ids and "
-          "counts only; read_cards has their words.",
-          {"deck": DECK, "limit": {"type": "integer", "minimum": 1, "maximum": 200}}),
+          "The cards this person misses most in a deck: id, lapses, interval, topic, suspended or not, and what kind "
+          "of miss (never stuck: missed while learning; forgotten: was mature, missed lately; keeps lapsing; slow: "
+          "right but long). Grouped by topic too, most missed first, so one weak idea shows as one row. Ids and "
+          "counts only; read_cards has their words. search: an Anki search to look only there (a plan set's tag).",
+          {"deck": DECK, "limit": {"type": "integer", "minimum": 1, "maximum": 200}, "search": {"type": "string"}}),
     _tool("numbers", "find_topics",
           "A deck's tags that hold these words, with card counts and how many are seen: where a lecture or a "
           "missed question lives.", {"deck": DECK, "words": {"type": "string"}}, ["words"]),
     _tool("numbers", "scheduled",
-          "What's set up and waiting: lectures scheduled ahead (name, day, cards) and how many changes wait for a yes."),
+          "What's set up and waiting: lectures scheduled ahead (name, day, cards), the changes waiting for a yes, "
+          "and what the person answered to the last ones (yes or no)."),
     _tool("numbers", "show_in_anki",
           "Opens Anki's browser on these cards (or a search) so the person sees them. Changes nothing.",
           {"cards": CARDS, "search": {"type": "string", "description": "An Anki search, in place of cards."}}),
@@ -117,8 +126,11 @@ TOOLS = [
           {"cards": CARDS, "add": {"type": "array", "maxItems": 10, "items": {"type": "string"}},
            "remove": {"type": "array", "maxItems": 10, "items": {"type": "string"}}, "why": WHY}, ["cards"]),
     _tool("changes", "propose_study",
-          "A filtered deck of these cards, the most missed first, named `title`. Waits for a yes.",
-          {"cards": CARDS, "title": {"type": "string", "maxLength": 60}, "why": WHY}, ["cards", "title"]),
+          "A filtered deck named `title`, the most missed first. Give cards, or a rule: missed_days (the cards "
+          "answered Again in the last N days, 1 to 30) and/or search (an Anki search: a tag, a deck, prop:lapses>3), "
+          "in `deck` when said. Only cards in their reviews. Waits for a yes.",
+          {"cards": CARDS, "missed_days": {"type": "integer", "minimum": 1, "maximum": 30}, "search": {"type": "string"},
+           "deck": DECK, "title": {"type": "string", "maxLength": 60}, "why": WHY}, ["title"]),
     _tool("changes", "propose_tips",
           "The person's own tip on a card they keep missing: one or two lines, theirs alone (not shared with "
           "their crew). Waits for a yes.",

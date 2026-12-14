@@ -36,7 +36,7 @@ _SAID = {"start_here": "Asked what Due Crew does", "today": "Looked at today", "
          "finish_line": "Worked out your finish line", "blocks": "Looked at your blocks", "insights": "Looked at Insights",
          "stuck_cards": "Listed the cards you miss most", "find_topics": "Looked for a topic", "show_in_anki": "Opened cards in Browse",
          "find_cards": "Searched your cards", "read_cards": "Read cards", "card_history": "Read a card's reviews",
-         "note_types": "Looked at your note types", "on_track": "Checked if you're on track", "plan_progress": "Looked at your plans, set by set", "scheduled": "Looked at what's scheduled"}
+         "note_types": "Looked at your note types", "on_track": "Checked if you're on track", "study_history": "Looked at your studying over time", "plan_progress": "Looked at your plans, set by set", "scheduled": "Looked at what's scheduled"}
 
 
 def labs():
@@ -219,6 +219,97 @@ def _t_today(args):
 
 
 SETS_MAX = 150
+RIGHT_MIN = 10  # a right % from fewer review answers than this isn't said
+
+
+def _recent(days=30):
+    """{cid: [review answers, right]} over the last `days`, from the log (reviews only: a learning step isn't recall)."""
+    col = _col()
+    since = (int(col.sched.day_cutoff) - 86400 * int(days)) * 1000
+    return {int(c): [int(n), int(r or 0)] for c, n, r in col.db.all(
+        "SELECT cid, count(), sum(ease > 1) FROM revlog WHERE id >= ? AND ease > 0 AND type = 1 GROUP BY cid", since)}
+
+
+def _set_stats(p):
+    """{unit id: {young, mature, due_now, right_pct_30d, review_answers_30d, missed_30d}} for a plan's sets here;
+    {} when the plan's deck isn't set up (the counts stand without them)."""
+    col, F = _col(), _pf()
+    try:
+        from . import plans as P
+        st = F._state_cfg().get(p["id"])
+        if not st or not F._deck_ok(col, st.get("deck_id")):
+            return {}
+        by = P.unit_matches(F._index(col, st, None), p["doc"], F._swap(st))
+    except Exception:
+        oops()
+        return {}
+    every = set().union(*by.values()) if by else set()
+    if not every:
+        return {}
+    today = int(getattr(col.sched, "today", 0) or 0)
+    state = {int(c): (int(t), int(q), int(iv or 0), int(due or 0)) for c, t, q, iv, due in col.db.all(
+        f"SELECT id, type, queue, ivl, due FROM cards WHERE id IN ({_sql(st['deck_id'])})")}
+    recent = _recent()
+    out = {}
+    for uid, cids in by.items():
+        young = mature = due = n = right = missed = 0
+        for c in cids:
+            t, q, iv, d = state.get(int(c), (0, 0, 0, 0))
+            if t == 2:
+                mature += iv >= 21
+                young += iv < 21
+            due += (q == 2 and d <= today) or q in (1, 3)
+            a = recent.get(int(c))
+            if a:
+                n += a[0]
+                right += a[1]
+                missed += a[1] < a[0]
+        out[uid] = {"young": young, "mature": mature, "due_now": due, "review_answers_30d": n,
+                    "right_pct_30d": round(100.0 * right / n) if n >= RIGHT_MIN else None, "missed_30d": missed}
+    return out
+
+
+def _t_study_history(args):
+    col = _col()
+    days = args.get("days") if isinstance(args.get("days"), int) and 1 <= args["days"] <= 730 else 30
+    where, name = "", ""
+    if str(args.get("search") or "").strip():
+        try:
+            cids = [int(c) for c in col.find_cards(str(args["search"]).strip())]
+        except Exception:
+            raise mcp.ToolError("Anki couldn't read that search. Its search words: deck:, tag:, is:suspended, prop:lapses>3.") from None
+        if not cids:
+            raise mcp.ToolError("That search finds no cards here.")
+        where, name = f" AND cid IN ({','.join(map(str, cids[:200000]))})", str(args["search"]).strip()
+    elif str(args.get("deck") or "").strip():
+        did, name = _deck(args)
+        where = f" AND cid IN ({_sql(did)})"
+    cut = int(col.sched.day_cutoff)
+    since = (cut - 86400 * days) * 1000
+    step = 1 if days <= 60 else 7
+    rows = col.db.all(
+        "SELECT CAST((? - id / 1000) / 86400 AS INTEGER) AS ago, count(), count(DISTINCT cid), sum(type = 0 AND lastIvl = 0), total(time), "
+        f"sum(type = 1), sum(type = 1 AND ease > 1) FROM revlog WHERE id >= ? AND id < ? AND ease > 0{where} GROUP BY ago", cut, since, cut * 1000)
+    first = datetime.date.fromisoformat(_today())
+    got = {}
+    for ago, n, cards, new, ms, rev, right in rows:
+        k = int(ago) // step
+        g = got.setdefault(k, [0, 0, 0, 0.0, 0, 0])
+        for i, x in enumerate((n, cards, new or 0, ms or 0, rev or 0, right or 0)):
+            g[i] += x
+    out = []
+    for k in sorted(got, reverse=True):
+        n, cards, new, ms, rev, right = got[k]
+        day = first - datetime.timedelta(days=k * step + (step - 1 if step > 1 else 0))
+        out.append({("day" if step == 1 else "week_from"): day.isoformat(), "answers": int(n), "cards": int(cards), "new_started": int(new),
+                    "minutes": round(ms / 60000.0), "right_pct": round(100.0 * right / rev) if rev >= RIGHT_MIN else None})
+    studied = len(got) if step == 1 else None
+    res = {"of": name or "everything", "days": days, "by": "day" if step == 1 else "week", "rows": out,
+           "means": {"cards": "different cards answered" + (" (a week's is its days added up)" if step > 1 else ""),
+                     "new_started": "cards answered for the first time", "right_pct": "of review answers, not learning steps; left out under 10"}}
+    if studied is not None:
+        res["days_studied"] = studied
+    return res
 
 
 def _t_plan_progress(args):
@@ -236,15 +327,16 @@ def _t_plan_progress(args):
             out.append({"plan": name, "id": str(p["id"]), "not_here": "Its deck isn't set up in this Anki."})
             continue
         sets, tot = [], [0, 0, 0]
+        more = _set_stats(p)
         for u in (p.get("doc") or {}).get("units") or []:
             if not isinstance(u, dict) or u.get("id") not in mine:
                 continue
             opened, seen, total = (int(x) for x in mine[u["id"]])
             tot = [tot[0] + opened, tot[1] + seen, tot[2] + total]
             day = str(u.get("opens") or "")
-            sets.append({"set": str(u.get("name") or ""), "day": day, "cards": total, "open": opened, "seen": seen,
-                         "seen_pct": round(100.0 * seen / total) if total else 0,
-                         "when": "ahead" if day > today else "today" if day == today else "past"})
+            sets.append(dict({"set": str(u.get("name") or ""), "day": day, "cards": total, "open": opened, "seen": seen,
+                              "seen_pct": round(100.0 * seen / total) if total else 0,
+                              "when": "ahead" if day > today else "today" if day == today else "past"}, **more.get(u["id"], {})))
         behind = sum(1 for s in sets if s["when"] == "past" and s["cards"] and s["seen"] < s["cards"])
         out.append({"plan": name, "id": str(p["id"]), "cards": tot[2], "open": tot[0], "seen": tot[1],
                     "seen_pct": round(100.0 * tot[1] / tot[2]) if tot[2] else 0, "past_sets_not_all_seen": behind,
@@ -384,10 +476,45 @@ def _t_stuck_cards(args):
     from .leech_flow import topic
     did, name = _deck(args)
     lim = args.get("limit") if isinstance(args.get("limit"), int) and 1 <= args["limit"] <= 200 else 30
-    rows = _col().db.all(f"SELECT c.id, c.lapses, c.ivl, c.queue, n.tags FROM cards c JOIN notes n ON n.id = c.nid "
-                         f"WHERE c.id IN ({_sql(did)}) AND c.lapses >= 2 ORDER BY c.lapses DESC, c.id LIMIT ?", lim)
-    return {"deck": name, "cards": [{"card": int(c), "lapses": int(lap), "interval_days": int(iv or 0),
-                                     "suspended": int(q) == -1, "topic": topic(tg)} for c, lap, iv, q, tg in rows]}
+    col = _col()
+    scope = f"c.id IN ({_sql(did)})"
+    if str(args.get("search") or "").strip():
+        try:
+            found = [int(c) for c in col.find_cards(str(args["search"]).strip())]
+        except Exception:
+            raise mcp.ToolError("Anki couldn't read that search. Its search words: deck:, tag:, is:suspended, prop:lapses>3.") from None
+        scope += f" AND c.id IN ({','.join(map(str, found[:200000])) or '0'})"
+    since = (int(col.sched.day_cutoff) - 86400 * 30) * 1000
+    # these 30 days, a card at a time: misses while learning, misses of a mature card, and how long a right answer takes
+    late = {int(c): (int(a or 0), int(b or 0), float(s or 0)) for c, a, b, s in col.db.all(
+        f"SELECT r.cid, sum(r.ease = 1 AND r.type IN (0, 2)), sum(r.ease = 1 AND r.type = 1 AND r.lastIvl >= 21), "
+        f"avg(CASE WHEN r.ease > 1 AND r.type = 1 THEN r.time END) FROM revlog r JOIN cards c ON c.id = r.cid "
+        f"WHERE r.id >= ? AND r.ease > 0 AND {scope} GROUP BY r.cid", since)}
+    rows = col.db.all(f"SELECT c.id, c.lapses, c.ivl, c.queue, n.tags FROM cards c JOIN notes n ON n.id = c.nid WHERE {scope} "
+                      f"AND (c.lapses >= 2 OR c.id IN ({','.join(str(c) for c, v in late.items() if v[0] >= 3 or v[1] or v[2] >= SLOW_MS) or '0'})) "
+                      "ORDER BY c.lapses DESC, c.id")
+
+    def kind(cid, lap):
+        learn, forgot, ms = late.get(int(cid), (0, 0, 0.0))
+        return ("forgotten" if forgot else "keeps lapsing" if int(lap) >= 4 else "never stuck" if learn >= 3 else
+                "slow" if ms >= SLOW_MS and int(lap) < 2 else "keeps lapsing" if int(lap) >= 2 else "never stuck")
+    cards = [{"card": int(c), "lapses": int(lap), "interval_days": int(iv or 0), "suspended": int(q) == -1, "topic": topic(tg),
+              "kind": kind(c, lap)} for c, lap, iv, q, tg in rows]
+    by, kinds = {}, {}
+    for x in cards:
+        t = by.setdefault(x["topic"] or "", {"topic": x["topic"] or "", "cards": 0, "lapses": 0, "ids": []})
+        t["cards"] += 1
+        t["lapses"] += x["lapses"]
+        if len(t["ids"]) < 12:
+            t["ids"].append(x["card"])
+        kinds[x["kind"]] = kinds.get(x["kind"], 0) + 1
+    topics = sorted((t for t in by.values() if t["topic"] and t["cards"] >= 2), key=lambda t: (-t["cards"], -t["lapses"], t["topic"]))[:20]
+    return {"deck": name, "stuck": len(cards), "by_kind": kinds, "topics": topics, "cards": cards[:lim],
+            "kinds": {"never stuck": "missed 3 or more times while learning, these 30 days", "forgotten": "was mature, missed these 30 days",
+                      "keeps lapsing": "2 or more lapses in all", "slow": "right, but 20 seconds or more a time"}}
+
+
+SLOW_MS = 20000
 
 
 def _t_find_topics(args):
@@ -526,14 +653,44 @@ def _t_propose_tags(args):
     return _propose("tags", f"Tag {_n(len(cids), 'card')}: {said}", args.get("why"), cids=cids, add=add, remove=remove)
 
 
+STUDY_MAX = 500
+
+
 def _t_propose_study(args):
-    cids = _real(_ids(args.get("cards")), "AND queue != -1")
+    col = _col()
+    rule = []
+    if args.get("cards"):
+        cids = _real(_ids(args.get("cards")), "AND queue != -1")
+    else:
+        days = args.get("missed_days") if isinstance(args.get("missed_days"), int) and 1 <= args["missed_days"] <= 30 else 0
+        search = str(args.get("search") or "").strip()
+        if not days and not search:
+            raise mcp.ToolError("Which cards? cards, or a rule: missed_days and/or search.")
+        parts = ["-is:suspended"]
+        if str(args.get("deck") or "").strip():
+            parts.append('"deck:' + _deck(args)[1].replace('"', '\\"') + '"')
+        if days:
+            parts.append(f"rated:{days}:1")
+            rule.append(f"missed in the last {_n(days, 'day')}")
+        if search:
+            parts.append(f"({search})")
+            rule.append(search[:80])
+        try:
+            found = [int(c) for c in col.find_cards(" ".join(parts))]
+        except Exception:
+            raise mcp.ToolError("Anki couldn't read that search. Its search words: deck:, tag:, rated:7:1, prop:lapses>3.") from None
+        if len(found) > STUDY_MAX:  # the most missed first
+            order = {int(c): i for i, c in enumerate(col.db.list(
+                f"SELECT id FROM cards WHERE id IN ({','.join(map(str, found))}) ORDER BY lapses DESC, id LIMIT {STUDY_MAX}"))}
+            found = sorted(order, key=order.get)
+        cids = found
     title = " ".join(str(args.get("title") or "").replace("::", ": ").split())[:60]
     if not cids:
-        raise mcp.ToolError("None of those are in their reviews (suspended cards can't be studied: propose_open first).")
+        raise mcp.ToolError("No card of those is in their reviews." if rule else
+                            "None of those are in their reviews (suspended cards can't be studied: propose_open first).")
     if not title:
         raise mcp.ToolError("A title for the deck, a few words.")
-    return _propose("study", f"Study deck “{title}”: {_n(len(cids), 'card')}", args.get("why"), cids=cids, name=title)
+    return _propose("study", f"Study deck “{title}”: {_n(len(cids), 'card')}", args.get("why"), lines=rule, cids=cids, name=title)
 
 
 def _t_propose_tips(args):
@@ -630,7 +787,8 @@ def _t_propose_lecture(args):
 def _t_scheduled(args):
     return {"lectures": [{"name": lec["name"], "day": lec["day"], "cards": len(lec.get("cids") or []), "new": int(lec.get("new") or 0),
                           "tag": lec.get("tag") or ""} for lec in lectures()],
-            "changes_waiting_for_a_yes": len(waiting())}
+            "changes_waiting_for_a_yes": [{"id": w["id"], "what": w["title"]} for w in waiting()],
+            "answered": list(_data().get("answered") or [])}
 
 
 def _date(v):
@@ -889,6 +1047,12 @@ def _drop(wid):
     _save()
 
 
+def _answered(w, said):
+    """What I said to a change, kept for the app that proposed it (the last 20: its title, yes or no, the day)."""
+    d = _data()
+    d["answered"] = ([{"id": w["id"], "what": w["title"], "answer": said, "day": _today()}] + list(d.get("answered") or []))[:20]
+
+
 def yes(wid):
     w = _find(wid)
     if not w:
@@ -899,6 +1063,7 @@ def yes(wid):
         oops()
         tooltip("That didn't work. It's still waiting.")
         return
+    _answered(w, "yes")
     _drop(wid)
     _log("Done: " + w["title"])
     if said:
@@ -909,6 +1074,7 @@ def yes(wid):
 def no(wid):
     w = _find(wid)
     if w:
+        _answered(w, "no")
         _drop(wid)
         _log("Not done: " + w["title"])
         app.swap(cfg())

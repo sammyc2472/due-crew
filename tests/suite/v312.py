@@ -373,6 +373,28 @@ def test_ai_app_v312():
             {"id": "u2", "name": "Murmurs", "opens": (TODAY + datetime.timedelta(days=2)).isoformat()}, {"id": "gone"}]}},
             {"id": "pX", "name": "Elsewhere", "doc": {"units": []}}]
         F.refresh_progress = lambda: {"pCV": {"u1": [40, 30, 40], "u2": [0, 0, 25]}}
+        from due_crew import plans as P
+        real_st = (F._state_cfg, F._index, P.unit_matches)
+        try:
+            F._state_cfg = lambda c=None: {"pCV": {"deck_id": 10}}
+            F._index = lambda c, st, idxs: None
+            P.unit_matches = lambda idx, doc, swap=None: {"u1": {1000, 1001, 1070, 1200}, "u2": set()}
+            more = AF._set_stats({"id": "pCV", "doc": {}})
+            hist = AF.tool("study_history", {"deck": "10", "days": 14})
+            wk = AF.tool("study_history", {"days": 120})
+            sk = AF.tool("stuck_cards", {"deck": "10"})
+        finally:
+            F._state_cfg, F._index, P.unit_matches = real_st
+        check("ai: a plan set's cards here: young and mature, due now, its review answers these 30 days and how often right (not said under 10)",
+              more["u1"]["mature"] == 2 and more["u1"]["young"] == 1 and set(more["u1"]) == {"young", "mature", "due_now", "review_answers_30d", "right_pct_30d", "missed_30d"}
+              and (more["u1"]["right_pct_30d"] is None) == (more["u1"]["review_answers_30d"] < 10) and more["u2"]["mature"] == 0, more)
+        check("ai: study_history: by day to 60 days (answers, different cards, new started, minutes, right %), by week beyond; never today's unfinished day twice",
+              hist["by"] == "day" and hist["rows"] and all(set(r) == {"day", "answers", "cards", "new_started", "minutes", "right_pct"} for r in hist["rows"])
+              and hist["rows"] == sorted(hist["rows"], key=lambda r: r["day"]) and hist["days_studied"] == len(hist["rows"]) <= 14
+              and wk["by"] == "week" and "week_from" in wk["rows"][0] and sum(r["answers"] for r in wk["rows"]) >= sum(r["answers"] for r in hist["rows"]), (hist, wk["rows"][:2]))
+        check("ai: stuck_cards: each with its kind of miss, counted by kind, and grouped by topic so one weak idea is one row",
+              sk["stuck"] == len(sk["cards"]) == 2 and sk["by_kind"] == {"keeps lapsing": 2} and all(c["kind"] == "keeps lapsing" for c in sk["cards"])
+              and (sk["topics"] == [] or sk["topics"][0]["cards"] == 2) and "forgotten" in sk["kinds"], sk)
         try:
             _e, pp = call("plan_progress", {"plan": "cv"})
             e_p, nop = call("plan_progress", {"plan": "nope"})
@@ -501,7 +523,9 @@ def test_ai_app_v312():
         e9, twice = call("propose_lecture", {"name": "renal 4", "date": two, "cards": [1000]})
         _e, sc = call("scheduled")
         check("ai: scheduled lists it for the app; the same lecture twice is said", e9 and "scheduled already" in twice and not _e
-              and sc == {"lectures": [{"name": "Renal 4", "day": two, "cards": 4, "new": 1, "tag": "Lecture::Renal_4"}], "changes_waiting_for_a_yes": 0}, sc)
+              and sc["lectures"] == [{"name": "Renal 4", "day": two, "cards": 4, "new": 1, "tag": "Lecture::Renal_4"}]
+              and sc["changes_waiting_for_a_yes"] == [] and sc["answered"][0]["answer"] == "yes" and sc["answered"][0]["what"].startswith("Renal 4")
+              and [a["answer"] for a in sc["answered"]].count("no") == 1 and sc["answered"][0]["day"] == TODAY.isoformat(), sc)
         html = board.ai_html(dict(AF.tab_view(), on=True, running=True))
         check("board: You › AI's Scheduled: the lecture, its day and cards, with Browse, Open now and Cancel",
               "Scheduled" in html and "Thu 3 Sep 2026 · 4 cards, 1 new" in html
@@ -540,6 +564,17 @@ def test_ai_app_v312():
         check("ai: Open now opens it early; a lecture for today opens on the yes and is never scheduled",
               AF.lectures() == [] and conn.execute("SELECT count() FROM cards WHERE queue = -1 AND id IN (1212, 1213, 1214)").fetchone()[0] == 0
               and w9["what"] == "Today's · today: 1 card you have" and "1 card ready" in said[-1], (w9, said[-1]))
+        searched = []
+        real_find = col.find_cards
+        col.find_cards = lambda q: searched.append(q) or [1000, 1001]
+        _eR, wR = call("propose_study", {"missed_days": 7, "search": "tag:renal", "deck": "10", "title": "This week's misses"})
+        eR2, noR = call("propose_study", {"title": "x"})
+        col.find_cards = real_find
+        check("ai: propose_study by rule: what I missed in the last N days and/or a search, only cards in my reviews; it waits with its rule said; "
+              "no cards and no rule is said", not _eR and wR["what"] == "Study deck “This week's misses”: 2 cards"
+              and searched == ['-is:suspended "deck:Big <i>Step" rated:7:1 (tag:renal)'] and eR2 and "a rule" in noR
+              and AF.tab_view()["waiting"][-1]["lines"] == ["missed in the last 7 days", "tag:renal"], (wR, searched, noR))
+        dc._on_js(False, as_board(f"duecrew:aiapp:no:{wR['waiting']}"), DeckBrowser())
         day = (TODAY + datetime.timedelta(days=90)).isoformat()
         e8, past = call("propose_exam", {"date": "2020-01-01"})
         _e, w5 = call("propose_plan", {"finish_by": day})
