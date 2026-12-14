@@ -289,9 +289,9 @@ def test_ai_app_v312():
 
     def get_card(cid):
         q, t, iv, lap = conn.execute("SELECT queue, type, ivl, lapses FROM cards WHERE id = ?", (cid,)).fetchone()
-        note = types.SimpleNamespace(guid=f"guid{cid:06d}", tags=["Big::^Systems::Cardio"], note_type=lambda: model,
+        note = types.SimpleNamespace(id=cid + 5, guid=f"guid{cid:06d}", tags=["Big::^Systems::Cardio"], note_type=lambda: model,
                                      items=lambda: [("Front", f"<b>front {cid}</b>"), ("Back", "")])
-        return types.SimpleNamespace(id=cid, queue=q, type=t, ivl=iv, lapses=lap, reps=3, odid=0, did=10, odue=0, due=1003, note=lambda: note)
+        return types.SimpleNamespace(id=cid, queue=q, type=t, ivl=iv, lapses=lap, reps=3, ord=1, odid=0, did=10, odue=0, due=1003, note=lambda: note)
     col.get_card = get_card
     tmp = tempfile.mkdtemp()
     pc, said, shown, asked, studied = {}, [], [], [], []
@@ -403,14 +403,29 @@ def test_ai_app_v312():
             F._index = lambda c, st, idxs: None
             P.unit_matches = lambda idx, doc, swap=None: {"u1": {1000, 1001, 1070, 1200}, "u2": set()}
             more = AF._set_stats({"id": "pCV", "doc": {}})
+            P.unit_matches = lambda idx, doc, swap=None: {"u1": {1000, 1001, 1070, 1200}, "u2": {1001, 1070, 1005}}
+            twice = AF._set_stats({"id": "pCV", "doc": {"units": [{"id": "u2", "opens": "2026-01-02"}, {"id": "u1", "opens": "2026-01-01"}]}})
+            F._index = lambda c, st, idxs: types.SimpleNamespace(counts=lambda cids: [len(cids) - 1, 2, len(cids)])
+            once = AF._once({"id": "pCV", "doc": {}})
+            F._index = lambda c, st, idxs: None
+            P.unit_matches = lambda idx, doc, swap=None: {"u1": {1000, 1001, 1070, 1200}, "u2": set()}
             hist = AF.tool("study_history", {"deck": "10", "days": 14})
             wk = AF.tool("study_history", {"days": 120})
             sk = AF.tool("stuck_cards", {"deck": "10"})
         finally:
             F._state_cfg, F._index, P.unit_matches = real_st
         check("ai: a plan set's cards here: young and mature, due now, its review answers these 30 days and how often right (not said under 10)",
-              more["u1"]["mature"] == 2 and more["u1"]["young"] == 1 and set(more["u1"]) == {"young", "mature", "due_now", "review_answers_30d", "right_pct_30d", "missed_30d"}
+              more["u1"]["mature"] == 2 and more["u1"]["young"] == 1 and set(more["u1"]) == {"new_to_plan", "young", "mature", "due_now", "review_answers_30d", "right_pct_30d", "missed_30d"}
               and (more["u1"]["right_pct_30d"] is None) == (more["u1"]["review_answers_30d"] < 10) and more["u2"]["mature"] == 0, more)
+        check("ai: a card on two sets is new to the plan on the earlier one alone, and the plan's own total counts it once (the audit's 3,464 against 2,527)",
+              (twice["u1"]["new_to_plan"], twice["u2"]["new_to_plan"]) == (4, 1) and more["u1"]["new_to_plan"] == 4 and once == [4, 2, 5], (twice, once))
+        dk = AF.tool("decks", {})
+        dk2 = AF.tool("decks", {"find": "other"})
+        check("ai: decks: a row a deck with cards (its path and id, filtered or not, the cards in it and with its subdecks, new, learning, review, suspended); "
+              "one with none only when asked for; never a card's words",
+              [d["deck"] for d in dk["decks"]] == ["Big <i>Step"] and dk["decks"][0]["cards_in_it"] == dk["decks"][0]["cards_with_subdecks"] == 300
+              and dk["decks"][0]["filtered"] is False and dk["decks"][0]["suspended"] == 100 and dk["decks"][0]["review"] == 160
+              and [d["deck"] for d in dk2["decks"]] == ["Other"] and M.LEVEL["decks"] == "numbers" and "front" not in json.dumps(dk), dk)
         check("ai: study_history: by day to 60 days (answers, different cards, new started, minutes, right %), by week beyond; never today's unfinished day twice",
               hist["by"] == "day" and hist["rows"] and all(set(r) == {"day", "answers", "cards", "new_started", "minutes", "right_pct"} for r in hist["rows"])
               and hist["rows"] == sorted(hist["rows"], key=lambda r: r["day"]) and hist["days_studied"] == len(hist["rows"]) <= 14
@@ -448,6 +463,7 @@ def test_ai_app_v312():
         check("ai: read_cards: a card's fields as plain text, tags, deck, state; one that isn't here left out; it's in Lately",
               not _e and [c["card"] for c in rc["cards"]] == [1000, 1200] and rc["cards"][0]["fields"] == {"Front": "front 1000"}
               and rc["cards"][0]["state"] == "review" and rc["cards"][1]["state"] == "suspended, never seen"
+              and rc["cards"][0]["plan_pick"] == ["guid001000", 1] == [rc["cards"][0]["note_guid"], rc["cards"][0]["card_number"]] and rc["cards"][0]["note_id"] == 1005
               and rc["cards"][0]["deck"] == "Big <i>Step" and _state["ai_log"][0]["what"] == "Read 2 cards", rc)
         searched = []
         real_find = col.find_cards

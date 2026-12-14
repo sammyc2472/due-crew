@@ -115,7 +115,8 @@ TOOLS = [
      "inputSchema": {"type": "object", "properties": {}}},
     {"name": "preview_changes",
      "description": "What these ops would change, in words, and who each change touches; or why one won't go on. "
-                    "Tried on the plan with the changes already waiting. Changes nothing.",
+                    "Tried on the plan with the changes already waiting. warnings: a tag or subdeck it would add "
+                    "that matches no card in this Anki. Changes nothing.",
      "inputSchema": {"type": "object", "required": ["plan", "ops"], "properties": {"plan": PLAN, "ops": OPS}}},
     {"name": "add_to_changes",
      "description": "Puts these ops under the plan as changes waiting, on this computer. Nothing is sent: the "
@@ -139,6 +140,29 @@ def _ops_arg(v):
     if len(v) > O.OPS_MAX:
         raise ToolError(f"At most {O.OPS_MAX:,} changes at once.")
     return v
+
+
+def empty_sources(doc, tree):
+    """[(date id, its name, "tag:PATH")]: a date's tags and subdecks that hold no card in this deck (a typo, or a
+    tag this copy of the deck doesn't have). The plan's own tags aren't the deck's: left out. [] without the deck."""
+    if tree is None:
+        return []
+    own = P.plan_tag_map(doc)
+    out = []
+    for u in P.units(doc):
+        for k in B.srcs(u):
+            if k.startswith("tag:") and own.get(B.path_of(k).lower()):
+                continue
+            if not tree.has(k) or not tree.n(k):
+                out.append((u["id"], str(u.get("name") or ""), k))
+    return out
+
+
+def _warnings(before, after, tree):
+    """What a change would put on a date that matches nothing here, in words."""
+    had = set(empty_sources(before, tree))
+    return [f"{k} on {name or uid} matches no card in this Anki. Check its spelling with deck_tags; leave it only "
+            "if followers' decks have it." for uid, name, k in empty_sources(after, tree) if (uid, name, k) not in had]
 
 
 def _words(x):
@@ -374,6 +398,9 @@ class Server:
         tree = ctx.tree
         placed = B.placed_keys(doc, tree) if tree is not None else None
         evs = {e["id"]: e for e in ai._events(doc)}
+        empty = {}
+        for uid, _name, k in empty_sources(doc, tree):
+            empty.setdefault(uid, []).append(k)
         dates = []
         for u in sorted(P.units(doc), key=lambda u: str(u.get("opens") or "")):
             ev = evs.get(u.get("for"))
@@ -384,13 +411,18 @@ class Server:
                 x["due"] = u["due"]
             if u.get("even"):
                 x["even"] = True
+            if empty.get(u["id"]):
+                x["matches_nothing_here"] = empty[u["id"]]
             dates.append(x)
         out = {"id": pid, "name": raw.get("name") or p.get("name") or "Plan", "role": raw.get("role") or p.get("role"),
                "version": raw.get("version"), "deck": doc.get("deck") or "",
                "deck_here": tree is not None, "text": T.to_text(doc), "dates": dates,
                "events": [{"id": e["id"], "day": e.get("day"), "name": e.get("name") or ""} for e in ai._events(doc)],
                "plan_tags": [{"id": t["id"], "name": t.get("name") or ""} for t in P.plan_tags(doc)],
-               "waiting": waiting}
+               "waiting": waiting,
+               "cards_means": "A date's cards is the sum of its sources in this deck, as the plan's builder counts "
+                              "it: a card under two of a date's tags, or on two dates, counts each time. "
+                              "plan_progress has each set's cards counted once and how many are new to the plan."}
         if dropped:
             out["dropped"] = dropped
         n = len(waiting)
@@ -438,9 +470,10 @@ class Server:
         ctx = self._ctx(pid, raw, doc)
         if author:
             doc = self._draft(pid, raw, doc).doc(ctx)
-        kept, refused, _after = ai.try_ops(ops_in, doc, ctx)
+        kept, refused, after = ai.try_ops(ops_in, doc, ctx)
         return {"changes": [{"op": o, "entries": [_words(x) for x in entries]} for o, entries in kept],
                 "refused": [{"op": o, "why": w} for o, w in refused],
+                "warnings": _warnings(doc, after, ctx.tree),
                 "note": "Nothing changed." + ("" if author else " You follow this plan: only its authors change it.")}
 
     def _add(self, args):
@@ -455,6 +488,7 @@ class Server:
         with self._plan_lock(pid):
             for _try in range(3):
                 d = self._draft(pid, raw, doc)
+                before = d.doc(ctx)
                 added, refused = [], []
                 for x in ops_in:
                     o, words = ai.clean_op(x)
@@ -483,6 +517,7 @@ class Server:
             else:
                 raise ToolError("The plan's changes kept changing in Anki meanwhile. Try again.")
         return {"added": added, "refused": refused, "waiting": len(d),
+                "warnings": _warnings(before, d.doc(ctx), ctx.tree) if added else [],
                 "note": (f"{len(added):,} change{'s' if len(added) != 1 else ''} waiting to be sent, "
                          f"{len(d):,} in all. {SEND}") if added else "Nothing was added."}
 

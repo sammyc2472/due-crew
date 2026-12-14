@@ -2218,6 +2218,14 @@ def test_mcp_server():
                   and data["changes"][0]["entries"][0]["who"] == "Not open for anyone yet"
                   and data["refused"] == [{"op": ops[1], "why": "No set on the plan is Nope."}]
                   and not any(host.drafts.values()) and not host.heard and not res["isError"], data)
+            typo = [{"op": "add_cards", "date": "u1", "tags": ["Cardio::Shcok"]}, {"op": "add_cards", "date": "u1", "tags": ["Cardio::Valves"]}]
+            data2 = _tool(port, "preview_changes", {"plan": "p1", "ops": typo})[2]
+            check("mcp: preview_changes warns of a tag that matches no card here (a typo goes on a plan as easily as a tag), and of no other",
+                  len(data2["changes"]) == 2 and len(data2["warnings"]) == 1 and data2["warnings"][0].startswith("tag:Cardio::Shcok on ")
+                  and data["warnings"] == [] and not any(host.drafts.values()), data2)
+            plain = _tool(port, "read_plan", {"plan": "p1"})[2]
+            check("mcp: read_plan says what a date's cards counts, and marks no date whose sources are all here",
+                  "counted once" in plain["cards_means"] and not any("matches_nothing_here" in d for d in plain["dates"]), plain["dates"])
             _s, res, data = _tool(port, "add_to_changes", {"plan": "p1", "ops": ops, "why": "Shock a day later"})
             kept = json.loads(host.drafts["p1"])
             check("mcp: add_to_changes: under the plan as changes waiting (its version, who asked, the line), an open Your plans told",

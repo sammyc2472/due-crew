@@ -62,7 +62,9 @@ TOOLS = [
     _tool("numbers", "plan_progress",
           "The plans this person follows, set by set, counted in this Anki: each set's day, its cards, how many are "
           "open (in their reviews) and how many they've seen, how many are young and mature, reviews due now, and "
-          "how often they were right on its reviews these 30 days; and each plan's totals. plan: a name or id, all unless said.",
+          "how often they were right on its reviews these 30 days; and each plan's totals. A card on two sets counts "
+          "in both: new_to_plan is a set's cards on no earlier set, and a plan's cards counts each once "
+          "(cards_summed_over_sets and on_more_than_one_set say the difference). plan: a name or id, all unless said.",
           {"plan": {"type": "string"}}),
     _tool("numbers", "study_history",
           "This person's studying over time, from Anki's own log: answers, different cards, new cards started, minutes "
@@ -70,7 +72,14 @@ TOOLS = [
           "deck: one deck; search: an Anki search (a tag, a plan set's tag) to count only those cards.",
           {"days": {"type": "integer", "minimum": 1, "maximum": 730}, "deck": DECK, "search": {"type": "string"}}),
     _tool("numbers", "today",
-          "Today in Anki, a deck a row: due, new, answered and minutes so far; the exam date if one is set."),
+          "Today in Anki, a top deck a row with everything under it: due, new, answered and minutes so far; the exam "
+          "date if one is set. decks says which subdeck the cards are in."),
+    _tool("numbers", "decks",
+          "This Anki's decks, a row each: its full path and id, whether it's a filtered deck, the cards in it "
+          "directly and with its subdecks, and of those directly in it how many are new, learning, in review and "
+          "suspended. A filtered deck: its searches, whether it reschedules, and the decks its cards came from. "
+          "under: a deck to list below; find: words in the name. Counts only.",
+          {"under": {"type": "string"}, "find": {"type": "string"}}),
     _tool("numbers", "week_ahead",
           "Reviews ahead for a deck, counted from this person's own log: each of the next 14 days' reviews, new "
           "cards and minutes.", {"deck": DECK}),
@@ -117,7 +126,9 @@ TOOLS = [
           {"search": {"type": "string"}, "limit": {"type": "integer", "minimum": 1, "maximum": FIND_MAX}}, ["search"]),
     _tool("cards", "read_cards",
           f"Up to {READ_MAX} cards as this Anki has them: fields (plain text), tags, deck, note type, state, "
-          "interval, lapses, reviews.", {"cards": CARDS}, ["cards"]),
+          "interval, lapses, reviews; and its ids: note_id, note_guid and card_number, and plan_pick, what a plan's "
+          "add_picks op takes for this one card ([guid, number]: the same card in every follower's Anki, where "
+          "a card id isn't).", {"cards": CARDS}, ["cards"]),
     _tool("cards", "card_history",
           "One card's reviews: day, answer (again, hard, good, easy), interval after, seconds.",
           {"card": {"type": "integer"}}, ["card"]),
@@ -239,7 +250,9 @@ CAN = (
     "- Drill my misses: propose_study with a rule (missed_days, a search), no card ids needed.\n"
     "- Their materials into a plan (a syllabus, a calendar, a block's lectures): plan_brief first (the format and "
     "the deck's tags), then a new one whole with propose_plan (name, deck, text: a line a set); onto one they write with add_to_changes, where they review and send. Offer "
-    "options as two or three proposals. list_plans, read_plan and plan_progress read what's there.\n"
+    "options as two or three proposals. list_plans, read_plan and plan_progress read what's there. preview_changes "
+    "warns of a tag that matches no card; read_cards gives a card's plan_pick for a set that names single cards.\n"
+    "- Where are my cards? decks: every deck and filtered deck, the cards in it and below it.\n"
     "Rules: every propose_ changes nothing by itself. It waits in Anki (You \u203a AI) for their yes, so tell them "
     "it's there. A tool whose switch is off says so: tell them where to turn it on, don't work around it. Never "
     "answer reviews, delete notes or rewrite a shared deck's cards. Nothing here is about their friends. "

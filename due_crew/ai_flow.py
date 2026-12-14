@@ -243,6 +243,46 @@ def _t_today(args):
     return out
 
 
+DECKS_MAX = 200
+
+
+def _t_decks(args):
+    """Every deck with where its cards really are: today's rows are a top deck with all below it, and a filtered
+    deck's cards are counted under it while they're there."""
+    col = _col()
+    names = {int(d.id): str(d.name) for d in col.decks.all_names_and_ids(include_filtered=True)}
+    here = {int(d): [int(x or 0) for x in r] for d, *r in col.db.all(
+        "SELECT did, count(), sum(type = 0 AND queue != -1), sum(queue IN (1, 3)), sum(queue = 2), sum(queue = -1) "
+        "FROM cards GROUP BY did")}
+    under = " ".join(str(args.get("under") or "").lower().split())
+    find = [w for w in str(args.get("find") or "").lower().split() if w]
+    if under.isdigit() and int(under) in names:
+        under = names[int(under)].lower()
+    rows = []
+    for did, name in sorted(names.items(), key=lambda x: x[1].lower()):
+        low = name.lower()
+        if under and not (low == under or low.startswith(under + "::")):
+            continue
+        if find and not all(w in low for w in find):
+            continue
+        n = here.get(did, [0] * 5)
+        below = sum(v[0] for d, v in here.items() if d in names and names[d].lower().startswith(low + "::"))
+        row = {"deck": name, "deck_id": did, "filtered": False, "cards_in_it": n[0], "cards_with_subdecks": n[0] + below,
+               "new": n[1], "learning": n[2], "review": n[3], "suspended": n[4]}
+        if not row["cards_with_subdecks"] and not under and not find:
+            continue
+        d = col.decks.get(did) or {}
+        if d.get("dyn"):
+            row["filtered"] = True
+            row["searches"] = [str(t[0]) for t in d.get("terms") or [] if t][:2]
+            row["reschedules"] = bool(d.get("resched", True))
+            homes = col.db.all("SELECT odid, count() FROM cards WHERE did = ? AND odid != 0 GROUP BY odid", did)
+            row["cards_came_from"] = [{"deck": names.get(int(o), "?"), "cards": int(c)} for o, c in homes][:20]
+        rows.append(row)
+    return {"decks": rows[:DECKS_MAX], "more": max(0, len(rows) - DECKS_MAX),
+            "note": "cards_in_it: in that deck and none below it. A card in a filtered deck counts there, not in the deck it came from, until it goes back."}
+
+
 SETS_MAX = 150
 RIGHT_MIN = 10  # a right % from fewer review answers than this isn't said
 
@@ -276,6 +316,12 @@ def _set_stats(p):
         f"SELECT id, type, queue, ivl, due FROM cards WHERE id IN ({_sql(st['deck_id'])})")}
     recent = _recent()
     out = {}
+    first = {}  # a set's cards on no earlier set (by day, then the plan's order)
+    before = set()
+    days = {u["id"]: str(u.get("opens") or "") for u in (p.get("doc") or {}).get("units") or [] if isinstance(u, dict) and u.get("id")}
+    for uid in sorted(by, key=lambda x: days.get(x, "")):
+        first[uid] = len(by[uid] - before)
+        before |= by[uid]
     for uid, cids in by.items():
         young = mature = due = n = right = missed = 0
         for c in cids:
@@ -289,9 +335,25 @@ def _set_stats(p):
                 n += a[0]
                 right += a[1]
                 missed += a[1] < a[0]
-        out[uid] = {"young": young, "mature": mature, "due_now": due, "review_answers_30d": n,
+        out[uid] = {"new_to_plan": first.get(uid, 0), "young": young, "mature": mature, "due_now": due, "review_answers_30d": n,
                     "right_pct_30d": round(100.0 * right / n) if n >= RIGHT_MIN else None, "missed_30d": missed}
     return out
+
+
+def _once(p):
+    """[opened, seen, total] for a plan's cards here, each counted once; None when its deck isn't set up."""
+    col, F = _col(), _pf()
+    try:
+        from . import plans as P
+        st = F._state_cfg().get(p["id"])
+        if not st or not F._deck_ok(col, st.get("deck_id")):
+            return None
+        idx = F._index(col, st, None)
+        by = P.unit_matches(idx, p["doc"], F._swap(st))
+        return [int(x) for x in idx.counts(set().union(*by.values()) if by else set())]
+    except Exception:
+        oops()
+        return None
 
 
 def _t_study_history(args):
@@ -363,7 +425,15 @@ def _t_plan_progress(args):
                               "seen_pct": round(100.0 * seen / total) if total else 0,
                               "when": "ahead" if day > today else "today" if day == today else "past"}, **more.get(u["id"], {})))
         behind = sum(1 for s in sets if s["when"] == "past" and s["cards"] and s["seen"] < s["cards"])
-        out.append({"plan": name, "id": str(p["id"]), "cards": tot[2], "open": tot[0], "seen": tot[1],
+        row = {"plan": name, "id": str(p["id"]), "cards": tot[2], "open": tot[0], "seen": tot[1]}
+        if more:
+            # each card once: a card on two sets is in both sets' numbers above, and once here
+            once = _once(p)
+            if once:
+                row.update(cards=once[2], open=once[0], seen=once[1], cards_summed_over_sets=tot[2],
+                           on_more_than_one_set=tot[2] - once[2])
+                tot = [once[0], once[1], once[2]]
+        out.append({**row,
                     "seen_pct": round(100.0 * tot[1] / tot[2]) if tot[2] else 0, "past_sets_not_all_seen": behind,
                     "sets": sets[:SETS_MAX], "more_sets": max(0, len(sets) - SETS_MAX)})
     if want and not out:
@@ -602,7 +672,8 @@ def _t_read_cards(args):
     for cid in cids:
         card = col.get_card(cid)
         note = card.note()
-        row = {"card": cid, "note_type": str(note.note_type()["name"]), "deck": str(col.decks.name(card.odid or card.did)),
+        row = {"card": cid, "note_id": int(note.id), "note_guid": str(note.guid), "card_number": int(card.ord),
+               "plan_pick": [str(note.guid), int(card.ord)], "note_type": str(note.note_type()["name"]), "deck": str(col.decks.name(card.odid or card.did)),
                "fields": {str(k): plain(v) for k, v in note.items() if str(v or "").strip()},
                "tags": list(note.tags)[:60], "state": _state_of(card, today), "interval_days": int(card.ivl or 0),
                "lapses": int(card.lapses or 0), "reviews": int(card.reps or 0)}
