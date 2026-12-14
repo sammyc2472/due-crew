@@ -890,6 +890,11 @@ def test_ai_app_v312():
         check("ai: More apps shows the rest and puts them away again; off, one app found is one press to turn on and connect it, none found is Turn on",
               more_rows == ["claude", "gemini", "codex", "chatgpt"] and [r["key"] for r in AF.tab_view()["apps"]["rows"]] == ["claude", "gemini", "chatgpt"]
               and "duecrew:aiapp:go:claude" in off1 and "Connect Claude" in off1 and "duecrew:aiapp:on" in off0 and "Turn on" in off0)
+        AC.found = lambda *a_, **k_: {"claude": False, "gemini": False, "codex": True, "chatgpt": True}
+        both = AF.tab_view()["apps"]
+        AC.found = lambda *a_, **k_: {"claude": True, "gemini": True, "codex": False, "chatgpt": True}
+        check("ai: Codex found beside ChatGPT is one row, ChatGPT's (the app people know); Codex waits under More apps, and is never the one-press app",
+              [r["key"] for r in both["rows"]] == ["chatgpt"] and both["more"] == 3 and both["first"] == "", both)
         for k in ("other", "nope"):
             dc._on_js(False, as_board(f"duecrew:aiapp:app:{k}"), DeckBrowser())
         check("ai: Another app copies mcpServers, this computer's address and the key; Gemini's own form is still there to copy by hand",

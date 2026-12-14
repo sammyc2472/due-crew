@@ -1673,12 +1673,14 @@ def apps_view():
     rows, hidden = [], 0
     for kind in ("claude", "gemini", "codex", "chatgpt"):
         inn = ai_connect.connected(kind, mcp.NAME) if kind in FILE_APPS else kind in added
-        if not (found.get(kind) or inn or _state.get("ai_more")):
+        # Codex is the same maker's coding app: to most people ChatGPT is the one row, so Codex shows once it's
+        # connected or under More apps, never just for being found
+        if not ((found.get(kind) and kind != "codex") or inn or _state.get("ai_more")):
             hidden += 1
             continue
         state = "none" if not inn else "on" if heard and heard >= int(added.get(kind) or 0) else "added"
         rows.append({"key": kind, "name": APP_NAMES[kind], "state": state, "file": kind in FILE_APPS, "found": bool(found.get(kind))})
-    one = [k for k in ("claude", "gemini", "codex") if found.get(k)]
+    one = [k for k in ("claude", "gemini") if found.get(k)]
     return {"rows": rows, "more": hidden, "first": one[0] if len(one) == 1 else ""}
 
 
