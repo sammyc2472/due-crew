@@ -42,13 +42,42 @@ AI_CSS = """
     #due-crew .ai-g code { font: inherit; color: var(--dc-muted); overflow-wrap: anywhere; }
     #due-crew .ai-log { color: var(--dc-muted); font-size: 11.5px; display: grid; gap: 2px; }
     #due-crew .ai-log i { font-style: normal; display: inline-block; min-width: 74px; }
-    @media (max-width: 520px) { #due-crew .ai-row { flex-wrap: wrap; } }
+    /* 3.11.7: a change's pictures and sound before the yes (the strip; Look opened in place; before and after; an occlusion's boxes) */
+    #due-crew .ai-strip { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; margin-top: 5px; }
+    #due-crew .ai-th { width: 44px; height: 34px; border-radius: 5px; border: 1px solid var(--dc-line); background: var(--dc-well); object-fit: cover; flex: none; display: block; }
+    #due-crew .dc-ai a.ai-snd { display: inline-flex; align-items: center; gap: 5px; height: 22px; padding: 0 9px; border-radius: 99px; background: var(--dc-well);
+        color: var(--dc-muted); font-size: 11.5px; font-weight: 400; max-width: 170px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+    #due-crew .dc-ai a.ai-snd::before { content: ""; flex: none; border-left: 7px solid var(--dc-accent); border-top: 4.5px solid transparent; border-bottom: 4.5px solid transparent; }
+    #due-crew .ai-open { border-top: 1px solid var(--dc-line); }
+    #due-crew .ai-nc { display: grid; grid-template-columns: 132px minmax(0, 1fr) auto; gap: 12px; padding: 10px 11px; align-items: start; }
+    #due-crew .ai-nc + .ai-nc { border-top: 1px solid var(--dc-line); }
+    #due-crew .ai-pic { width: 132px; height: 96px; border-radius: 7px; border: 1px solid var(--dc-line); background: var(--dc-well); object-fit: contain; display: block; }
+    #due-crew .ai-pic.none { display: flex; align-items: center; justify-content: center; color: var(--dc-faded); font-size: 11.5px; border-style: dashed; background: none; }
+    #due-crew .ai-tx { display: grid; gap: 4px; min-width: 0; overflow-wrap: anywhere; }
+    #due-crew .ai-tx small { color: var(--dc-muted); font-size: 11.5px; }
+    #due-crew .dc-ai a.ai-x { color: var(--dc-muted); font-size: 15px; line-height: 1; padding: 2px 4px; }
+    #due-crew .ai-ba { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 6px; }
+    #due-crew .ai-ba > span { display: grid; gap: 3px; align-content: start; border: 1px solid var(--dc-line); border-radius: 7px; padding: 7px 9px; min-width: 0;
+        overflow-wrap: anywhere; white-space: pre-line; }
+    #due-crew .ai-ba > span + span { border-color: var(--dc-accent); }
+    #due-crew .ai-ba small { white-space: normal; }
+    #due-crew .ai-warn { color: var(--dc-hours); font-size: 11.5px; margin-top: 4px; }
+    #due-crew .ai-io { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); gap: 14px; padding: 11px; align-items: start; }
+    #due-crew .ai-iop { position: relative; border: 1px solid var(--dc-line); border-radius: 7px; overflow: hidden; line-height: 0; background: var(--dc-well); min-height: 60px; }
+    #due-crew .ai-iop img { width: 100%; display: block; }
+    #due-crew .ai-iop i { position: absolute; box-sizing: border-box; background: color-mix(in srgb, var(--dc-accent) 86%, transparent); border: 1px solid var(--dc-accent);
+        border-radius: 3px; color: var(--dc-accent-ink); font: 700 11px/1 inherit; font-style: normal; display: flex; align-items: center; justify-content: center; overflow: hidden; }
+    #due-crew .ai-iol { display: grid; gap: 5px; }
+    #due-crew .ai-iol > span { display: flex; justify-content: space-between; gap: 8px; }
+    @media (max-width: 520px) { #due-crew .ai-row { flex-wrap: wrap; } #due-crew .ai-io, #due-crew .ai-ba { grid-template-columns: 1fr; }
+        #due-crew .ai-nc { grid-template-columns: 88px minmax(0, 1fr) auto; } #due-crew .ai-pic { width: 88px; height: 64px; } }
 """.replace("__TG__", button_reset("#due-crew .ai-tg", "width: 30px; height: 17px; border-radius: 99px; border: 0; padding: 0; "
                                                         "background: var(--dc-line); position: relative; flex: none; cursor: pointer;"))
 
 _SWITCHES = (("numbers", "My numbers", "Today, the weeks ahead, when you'd finish, what you keep missing. Never a card's words."),
              ("cards", "My cards", "It reads the cards you ask it about, from this Anki."),
-             ("changes", "Changes, each with my yes", "Unsuspend, tag, study decks, tips, new cards, lectures, an exam date, a plan. Each waits here first."))
+             ("changes", "Changes, each with my yes", "Unsuspend, tag, study decks, tips, new cards (with pictures and sound), lectures, an exam date, a plan, "
+              "and a change to a card you have. Each waits here first."))
 _APP_SUB = {"claude": "", "gemini": "The command line app", "codex": "The command line app", "chatgpt": "It takes a short form"}
 
 
@@ -65,6 +94,74 @@ def _ai_first(v, cmd):
 def _ai_toggle(on, cmd, label):
     return (f'<button class="ai-tg{" on" if on else ""}" role="switch" aria-checked="{"true" if on else "false"}" '
             f'aria-label="{_html.escape(label)}" onclick="{cmd}"></button>')
+
+
+def _ai_strip(files, wid, cmd, more=0, px=""):
+    """A change's files at a glance: each picture small, each sound a pill that plays it. What an app named is escaped;
+    a picture's address is Due Crew's own (ai_flow._thumb)."""
+    e = _html.escape
+    out = ""
+    for f in files or []:
+        if f.get("kind") == "audio":
+            out += f'<a class="ai-snd" href="#" title="Play" onclick="{cmd("play", wid, int(f.get("k", -1)))}">{e(str(f.get("name") or ""))}</a>'
+        elif str(f.get("pic") or "").startswith("data:image/"):
+            out += f'<img class="ai-th" alt="{e(str(f.get("name") or ""))}" title="{e(str(f.get("name") or ""))}" src="{e(f["pic"])}"{px}>'
+    if more:
+        out += f'<small>+{int(more)}</small>'
+    return f'<span class="ai-strip">{out}</span>' if out else ""
+
+
+def _ai_named(files):
+    e = _html.escape
+    return " · ".join(f'{e(str(f.get("name") or ""))} · {e(str(f.get("size") or ""))}' for f in files or [])
+
+
+def _ai_cards(op, wid, cmd):
+    """Look, opened: every new card as it will be, its picture, its sounds, its files, and × to leave it out."""
+    e = _html.escape
+    out = ""
+    for it in op.get("items") or []:
+        files = it.get("files") or []
+        pic = next((f for f in files if str(f.get("pic") or "").startswith("data:image/")), None)
+        box = (f'<img class="ai-pic" alt="{e(str(pic.get("name") or ""))}" src="{e(pic["pic"])}">' if pic
+               else f'<span class="ai-pic none">{"picture" if any(f.get("kind") == "image" for f in files) else "no picture"}</span>')
+        rest = [f for f in files if f is not pic]
+        x = (f'<a class="ai-x" href="#" title="Leave this card out" aria-label="Leave this card out" onclick="{cmd("drop", wid, int(it.get("i", -1)))}">×</a>'
+             if op.get("x") else "<span></span>")
+        out += (f'<div class="ai-nc">{box}<span class="ai-tx"><span>{e(str(it.get("text") or ""))}</span>{_ai_strip(rest, wid, cmd)}'
+                f'<small>{_ai_named(files) or "Text only"}</small></span>{x}</div>')
+    return out
+
+
+def _ai_edit(op, wid, cmd):
+    """A card I have, before and after: the field as it is, and as it would be, with what's added under it."""
+    e = _html.escape
+    field = e(str(op.get("field") or ""))
+    files = op.get("files") or []
+    asked = f'<small>You asked: “{e(str(op.get("asked") or ""))}”</small>' if op.get("asked") else ""
+    warn = ('<div class="ai-warn">From a shared deck: its next update may undo this.</div>' if op.get("shared") else "")
+    after = e(str(op.get("after") or "")) + _ai_strip(files, wid, cmd, px=' style="width: 96px; height: 64px"')
+    return (f'{asked}<span class="ai-ba"><span><small>Now · {field}</small>{e(str(op.get("before") or "")) or "<small>empty</small>"}</span>'
+            f'<span><small>After · {field}</small>{after}{f"<small>{_ai_named(files)}</small>" if files else ""}</span></span>{warn}')
+
+
+def _ai_occlusion(op, wid, cmd):
+    """An image occlusion before the yes: the picture with every box drawn and numbered, each label with its ×."""
+    e = _html.escape
+    files = op.get("files") or []
+    pic = next((f for f in files if str(f.get("pic") or "").startswith("data:image/")), None)
+    marks = rows = ""
+    for n, b in enumerate(op.get("boxes") or [], 1):
+        try:
+            at = "left:{:.2f}%;top:{:.2f}%;width:{:.2f}%;height:{:.2f}%".format(*(100 * float(b.get(k) or 0) for k in ("left", "top", "width", "height")))
+        except (TypeError, ValueError):
+            continue
+        marks += f'<i style="{at}">{n}</i>'
+        rows += (f'<span><span>{n} · {e(str(b.get("label") or "")) or "no label"}</span><a class="ai-x" href="#" title="Leave this box out" '
+                 f'aria-label="Leave this box out" onclick="{cmd("dropbox", wid, int(b.get("i", -1)))}">×</a></span>')
+    img = f'<img alt="" src="{e(pic["pic"])}">' if pic else ""
+    return (f'<div class="ai-io"><div class="ai-iop">{img}{marks}</div><div class="ai-iol">{rows}<small class="ai-note">{_ai_named(files)}</small>'
+            '<small class="ai-note">A box in the wrong place? Say yes, then move it in Anki\'s own editor.</small></div></div>')
 
 
 def ai_tab_label(n=0):
@@ -100,13 +197,25 @@ def ai_html(v):
         for w in waiting:
             wid = e(str(w.get("id") or ""))
             lines = "".join(f'<small class="ln">{e(str(x))}</small>' for x in (w.get("lines") or [])[:3])
-            look = f'<a href="#" onclick="{cmd("look", wid)}">Look</a>' if w.get("look") else ""
+            op = w.get("open") if isinstance(w.get("open"), dict) else None
+            if w.get("own"):
+                lines = ""  # a card I have: its before and after say it
+            look = (f'<a href="#" onclick="{cmd("look", wid)}">{"Close" if op and not w.get("own") else "Look"}</a>'
+                    if w.get("look") else "")
+            under = ""
+            if op and op.get("kind") == "edit":
+                lines += _ai_edit(op, wid, cmd)
+            elif op:
+                under = f'<div class="ai-open">{_ai_occlusion(op, wid, cmd) if op.get("kind") == "occlusion" else _ai_cards(op, wid, cmd)}</div>'
+            elif w.get("strip"):
+                lines += _ai_strip(w["strip"], wid, cmd, int(w.get("more") or 0))
             rows += row(f'<b>{e(str(w.get("title") or ""))}</b>', e(str(w.get("why") or "")),
                         f'{look}<a class="b2" href="#" onclick="{cmd("no", wid)}">No</a>'
-                        f'<a class="bt" href="#" onclick="{cmd("yes", wid)}">Yes</a>', lines)
+                        f'<a class="bt" href="#" onclick="{cmd("yes", wid)}">Yes</a>', lines) + under
+        many = sum(1 for w in waiting if not w.get("own"))  # a change to a card I have takes its own yes
         wait = sec("Waiting for your yes", f'<div class="ai-box">{rows}</div>'
-                   + (f'<div class="ai-note" style="text-align: right"><a href="#" onclick="{cmd("yesall")}">Yes to all {len(waiting)}</a></div>'
-                      if len(waiting) > 1 else ""))
+                   + (f'<div class="ai-note" style="text-align: right"><a href="#" onclick="{cmd("yesall")}">Yes to all {many}</a></div>'
+                      if many > 1 else ""))
     lecs = v.get("lectures") or []
     sched = ""
     if lecs:

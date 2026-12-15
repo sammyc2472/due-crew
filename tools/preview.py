@@ -656,6 +656,49 @@ for _h, _v, _n in (("off, one app found", {"on": False, "apps": {"rows": _APPS3[
                    ("switched on but not running (signed out)", dict(_AI, running=False, waiting=[], lectures=[], log=[], said="It starts once you're signed in to Due Crew."), 0)):
     sections.append(f"<h3 data-fl>3.11.6 (Labs): You › AI, {_h}</h3>" + board.render(
         DATA, {"period": "today"}, now_ts - 60, plans=PLANS, due=_DV, you=_YOU("ai", ai_on=True, ai_n=_n, ai=_v)))
+# 3.11.7, You › AI: an AI app's cards with pictures and sound (the strip; Look opened), a card I have before and
+# after (a picture added; a reword I asked for, on a shared deck's card), an image occlusion's boxes
+def _svg(body, w=264, h=192):
+    import base64 as _b64
+    return "data:image/svg+xml;base64," + _b64.b64encode(
+        (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {w} {h}"><rect width="{w}" height="{h}" fill="#f2f2ec"/>{body}</svg>').encode()).decode()
+
+
+# stand-ins for ai_flow._thumb's pictures (those are data:image/png or jpeg of the person's own file)
+_P1 = _svg('<path d="M20 150Q70 10 120 110T244 50" fill="none" stroke="#2e7d32" stroke-width="5"/>')
+_P2 = _svg('<circle cx="100" cy="96" r="52" fill="none" stroke="#b26a00" stroke-width="5"/><circle cx="168" cy="96" r="52" fill="none" stroke="#2e7d32" stroke-width="5"/>')
+_P3 = _svg('<path d="M360 120c-60-68-184-36-172 68 8 80 100 144 172 208 72-64 164-128 172-208 12-104-112-136-172-68z" fill="none" stroke="#aaa" stroke-width="6"/>', 720, 460)
+_F = lambda k, name, size, pic="": {"k": k, "kind": "image" if pic else "audio", "name": name, "size": size, "pic": pic}  # noqa: E731
+_MW = {"id": "7", "kind": "cards", "title": "12 new cards in Cardiology · 5 pictures, 2 sounds", "why": "From Tuesday's murmurs lecture, only what your deck was missing",
+       "lines": ["The murmur of {{c1::aortic stenosis}} radiates to the {{c2::carotids}}", "{{c1::Mitral regurgitation}} is heard best at the {{c2::apex}}"],
+       "look": True, "own": False}
+_MSTRIP = dict(_MW, strip=[_F(0, "as_murmur.png", "212 KB", _P1), _F(2, "mr_apex.png", "380 KB", _P2), _F(3, "s2.png", "90 KB", _P1), _F(4, "loop.png", "140 KB", _P2),
+                           _F(1, "as_murmur.mp3", "88 KB"), _F(6, "mr <b>apex</b>.mp3", "120 KB")], more=1)
+_MOPEN = dict(_MW, open={"kind": "cards", "note_type": "Cloze", "x": True, "items": [
+    {"i": 0, "text": "The murmur of {{c1::aortic stenosis}} radiates to the {{c2::carotids}}",
+     "files": [_F(0, "as_murmur.png", "212 KB", _P1), _F(1, "as_murmur.mp3", "88 KB")]},
+    {"i": 1, "text": "{{c1::Mitral regurgitation}} is heard best at the {{c2::apex}}", "files": [_F(2, "mr_apex.png", "380 KB", _P2)]},
+    {"i": 2, "text": "A fixed split S2 points to an {{c1::atrial septal defect}}", "files": []}]})
+_MEDIT = {"id": "8", "kind": "edit", "title": "Add a picture to a card you have", "why": "You've missed it 6 times; the loop shows the shift", "lines": [], "look": False, "own": True,
+          "open": {"kind": "edit", "field": "Extra", "before": "Rightward shift: more preload, same contractility", "after": "Rightward shift: more preload, same contractility",
+                   "files": [_F(0, "pv_loop.png", "140 KB", _P2)], "asked": "", "shared": False}}
+_MWORD = {"id": "9", "kind": "edit", "title": "Reword Text on a card you have", "why": "As you asked", "lines": [], "look": False, "own": True,
+          "open": {"kind": "edit", "field": "Text", "before": "The murmur of {{c1::AS}} radiates to the {{c2::carotids}}",
+                   "after": "The murmur of {{c1::aortic stenosis}} radiates to the {{c2::carotids}}", "files": [],
+                   "asked": "spell out AS on that <murmur> card", "shared": True}}
+_MIO = {"id": "10", "kind": "occlusion", "title": "Heart, anterior view · 4 boxes, 4 cards in image occlusion", "why": "From lab 3's slide", "lines": [], "look": True, "own": False,
+        "open": {"kind": "occlusion", "files": [_F(0, "heart_anterior.png", "640 KB", _P3)], "boxes": [
+            {"i": 0, "left": 0.05, "top": 0.1, "width": 0.27, "height": 0.09, "label": "Superior vena cava"},
+            {"i": 1, "left": 0.69, "top": 0.08, "width": 0.26, "height": 0.09, "label": "Pulmonary trunk"},
+            {"i": 2, "left": 0.04, "top": 0.52, "width": 0.24, "height": 0.09, "label": "Right atrium"},
+            {"i": 3, "left": 0.73, "top": 0.58, "width": 0.23, "height": 0.09, "label": ""}]}}
+_TAGW = {"id": "11", "kind": "tags", "title": "Tag 40 cards: add Renal::Week_3", "why": "So they share a tag with your plan's set", "lines": [], "look": True, "own": False}
+for _h, _w in (("new cards with pictures and sound, waiting", [_MSTRIP, _TAGW]), ("Look, opened", [_MOPEN]),
+               ("a card you have: a picture added, a reword you asked for", [_MEDIT, _MWORD, _TAGW, dict(_TAGW, id="12")]),
+               ("image occlusion, opened", [_MIO])):
+    sections.append(f"<h3 data-fl>3.11.7: You › AI, {_h}</h3>" + board.render(
+        DATA, {"period": "today"}, now_ts - 60, plans=PLANS, due=_DV,
+        you=_YOU("ai", ai_on=True, ai_n=len(_w), ai=dict(_AI, waiting=_w, lectures=[], log=[], apps=_app_st(claude="on")))))
 # 3.9.5's last round, round three: You › Pip Party, after Insights (testers for now): the games
 # up top, the map to pick on (Systems, Tags, Decks), find, which of their cards, the picks at the foot, Host
 _PG = lambda t, i, l, a: [{"id": "trivia", "label": "Trivia", "n": t, "need": 10, "first": a == "trivia"},  # noqa: E731

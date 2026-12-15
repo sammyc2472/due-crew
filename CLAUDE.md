@@ -145,6 +145,11 @@ version (`docs/history.md` is its index). Read a feature's entry there before ch
   it on) lets the AI app they connected read cards (and, asked a card at a time, their pictures and sound) from this computer over
   127.0.0.1 (`ai_flow.py`); Due Crew's server never sees them, and the web
   has no such tool.
+  3.11.7: an AI app's new cards may carry pictures and sound, always a file on this computer (never an address:
+  `ai_media.py` takes a file for what is in it and copies it at the yes, only if it is still the file looked
+  at); a card I have changes one at a time with its own yes, never Yes to all's, and its words only when I
+  asked (`propose_edit`, `they_asked`); what an app is told about each is `mcp_tools.MEDIA_HOW`, `EDIT_HOW`,
+  `OCCLUSION_HOW`: a new tool that changes cards says its rule there and in its own description.
 - Settings that belong to a person (`account.ACCOUNT_KEYS`) live on the
   server; an install pulls before it uploads (`account.ensure()`). Since
   3.8.1 a save names the rev it started from; one made over an older rev

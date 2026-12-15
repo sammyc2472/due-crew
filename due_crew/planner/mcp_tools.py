@@ -23,11 +23,49 @@ FIELD_MAX = 5000    # a new note's field, characters
 TEXT_MAX = 1500     # a field read back, characters
 IDS_MAX = 2000      # cards a change names
 WAITING_MAX = 20    # changes waiting at once
+FILES_MAX = 20      # a change's pictures and sounds (ai_media.FILES_MAX)
+FILE_MB = 5         # one of them (ai_media.FILE_BYTES)
+BOXES_MAX = 20      # an image occlusion's boxes (ai_media.BOXES_MAX)
 TIP_COUNT = 50      # tips a propose_tips call
 
 DECK = {"type": "string", "description": "A deck's name or id. Left out: the deck picked in You › Insights."}
 CARDS = {"type": "array", "maxItems": IDS_MAX, "items": {"type": "integer"}, "description": "Card ids (find_cards, stuck_cards)."}
 WHY = {"type": "string", "maxLength": 200, "description": "One line the person reads beside it in Anki."}
+FILE = {"type": "string", "description": "A picture or sound: the whole path of a file on this computer (~/Downloads/loop.png), "
+                                          "or the bare name of a file this Anki's media already has (card_media and read_cards name them). "
+                                          "Never a web address, never the file's bytes."}
+MEDIA = {"type": "array", "maxItems": FILES_MAX, "description": "Pictures and sounds for this note, each put at the end of the field it names.",
+         "items": {"type": "object", "required": ["file", "field"], "properties": {"file": FILE, "field": {"type": "string"}}}}
+NOTE = {"type": "object", "required": ["fields"],
+        "properties": {"fields": {"type": "object"}, "tags": {"type": "array", "items": {"type": "string"}}, "media": MEDIA}}
+
+# how pictures and sound get onto a card: said once, in start_here and in every tool that takes them
+MEDIA_HOW = (
+    "Pictures and sound on a card. You name a file; Anki copies it into its media when the person says yes, never before. "
+    "file is the whole path of a file on this computer (save or export the picture or clip to a file first, then give its "
+    f"path), or the bare name of a file this Anki's media already has. Taken: PNG, JPEG, GIF, WebP; MP3, WAV, OGG, M4A; {FILE_MB} MB "
+    f"a file, {FILES_MAX} files a change. A file is taken for what is in it, not its name. Not taken: a web address, base64, SVG, video. "
+    "Don't write <img> or [sound:] into a field yourself: it is stripped. Give media: [{file, field}] and the file goes at "
+    "the end of that field. If you can't write files to this computer, say so and ask the person to save the file and tell "
+    "you its path. In Anki they see each picture and can play each sound before the yes, and can leave single cards out. "
+    "Use a picture when it carries the fact (a diagram, a slide's figure, an ECG), not as decoration; only files the "
+    "person gave you or you made for them.")
+EDIT_HOW = (
+    "A card the person already has. propose_edit changes one card and always waits for its own yes, with before and "
+    "after shown; Yes to all never includes it. Adding media (a picture or sound at a field's end) you may propose when "
+    "it helps. Changing a card's words you may propose ONLY when the person asked you for that change to that card: "
+    "they_asked carries their own words asking, and they read it beside the change. Never reword on your own initiative, "
+    "never to tidy, never many cards because one was asked: if you think a card should change, say why and ask first. "
+    "A reword is find (the words there now, a stretch without formatting inside) and replace; everything else on the card "
+    "stays. A shared deck's card may lose the change at that deck's next update: a tip or a new card lasts.")
+OCCLUSION_HOW = (
+    f"Image occlusion (Anki's own kind): propose_occlusion with one picture and up to {BOXES_MAX} boxes makes a card a box; while "
+    "one is asked the others stay hidden. A box is {left, top, width, height, label}, each a fraction of the picture from 0 "
+    "to 1: left and top are the box's top left corner (left 0.25 is a quarter of the way across from the left edge, top "
+    "0.5 is halfway down). Cover the whole label's words and nothing else; boxes shouldn't overlap. Look at the picture "
+    "itself before you place boxes: if you can't see it, or can't place them with confidence, say so instead of guessing. "
+    "label says what the box hides (the person checks each box against it, and it goes on the card's back). They see every "
+    "box drawn on the picture before the yes and can drop single boxes; one in the wrong place they move in Anki's editor.")
 
 LEVEL = {}  # tool name -> the switch it needs ("" for none)
 
@@ -191,12 +229,41 @@ TOOLS = [
               "properties": {"card": {"type": "integer"}, "text": {"type": "string", "maxLength": 280}}}}, "why": WHY}, ["tips"]),
     _tool("changes", "propose_cards",
           f"New notes, up to {NOTES_MAX}: a deck, a note type (note_types has them) and each note's fields by "
-          "name. Look for one that exists first (find_cards). Waits for a yes; they are tagged from-ai.",
+          "name. Look for one that exists first (find_cards). Waits for a yes; they are tagged from-ai. A note can carry "
+          "pictures and sound: media: [{file, field}], file a path on this computer or the name of a file Anki's media "
+          f"has, put at the end of that field ({FILE_MB} MB a file, {FILES_MAX} files a call; no web address, no <img> written "
+          "by you). start_here's media_how has the whole of it.",
           {"deck": {"type": "string"}, "note_type": {"type": "string"},
-           "notes": {"type": "array", "maxItems": NOTES_MAX, "items": {
-               "type": "object", "required": ["fields"],
-               "properties": {"fields": {"type": "object"}, "tags": {"type": "array", "items": {"type": "string"}}}}},
+           "notes": {"type": "array", "maxItems": NOTES_MAX, "items": NOTE},
            "why": WHY}, ["deck", "note_type", "notes"]),
+    _tool("changes", "propose_edit",
+          "A change to ONE card the person already has, waiting for its own yes with before and after shown. Two things "
+          "it can do. (1) media: pictures or sound put at the end of a field. (2) A reword: find (the words on the card "
+          "now, as read_cards shows them, with no formatting inside the stretch) and replace. A reword is ONLY for when "
+          "the person asked you to change that card's words: they_asked is their own words asking for it, shown to them "
+          "beside the change. If they didn't ask, don't call this with find: ask them, or use propose_tips or a new "
+          "card. Never reword to tidy. One card a call. start_here's edit_how has the whole of it.",
+          {"card": {"type": "integer", "description": "The card's id (find_cards, read_cards)."},
+           "field": {"type": "string", "description": "The field that changes, by name (read_cards has them)."},
+           "media": {"type": "array", "maxItems": FILES_MAX, "items": {"type": "object", "required": ["file"], "properties": {"file": FILE}}},
+           "find": {"type": "string", "description": "Reword only: the words there now. It must be in the field exactly once."},
+           "replace": {"type": "string", "description": "Reword only: what goes in find's place."},
+           "they_asked": {"type": "string", "maxLength": 200, "description": "Reword only, required: the person's own words asking for this change."},
+           "why": WHY}, ["card", "field"]),
+    _tool("changes", "propose_occlusion",
+          f"An image occlusion note of Anki's own kind: one picture (file) and up to {BOXES_MAX} boxes, a card a box. A box is "
+          "{left, top, width, height, label} as fractions of the picture, 0 to 1, left and top its top left corner. Look "
+          "at the picture before placing boxes and cover each label's words exactly; if you can't see the picture, say so "
+          "instead of guessing. label: what the box hides. header: the picture's title. Waits for a yes, every box drawn "
+          "on the picture first. start_here's occlusion_how has the whole of it.",
+          {"deck": {"type": "string"}, "file": FILE, "header": {"type": "string", "maxLength": 120},
+           "boxes": {"type": "array", "maxItems": BOXES_MAX, "items": {
+               "type": "object", "required": ["left", "top", "width", "height"],
+               "properties": {"left": {"type": "number", "minimum": 0, "maximum": 1}, "top": {"type": "number", "minimum": 0, "maximum": 1},
+                              "width": {"type": "number", "minimum": 0, "maximum": 1}, "height": {"type": "number", "minimum": 0, "maximum": 1},
+                              "label": {"type": "string", "maxLength": 80}}}},
+           "extra": {"type": "string", "description": "Shown on the back, under the picture."},
+           "tags": {"type": "array", "items": {"type": "string"}}, "why": WHY}, ["deck", "file", "boxes"]),
     _tool("changes", "propose_lecture",
           "A lecture, scheduled ahead, as one thing to say yes to: the cards the deck already has for it (cards), "
           f"new notes only for what's missing (deck, note_type, notes, up to {NOTES_MAX}), and its day. On a yes they "
@@ -205,9 +272,7 @@ TOOLS = [
           "deck already had, and of how many, if you counted.",
           {"name": {"type": "string", "maxLength": 60}, "date": {"type": "string", "description": "YYYY-MM-DD, the lecture's day"},
            "cards": CARDS, "deck": {"type": "string"}, "note_type": {"type": "string"},
-           "notes": {"type": "array", "maxItems": NOTES_MAX, "items": {
-               "type": "object", "required": ["fields"],
-               "properties": {"fields": {"type": "object"}, "tags": {"type": "array", "items": {"type": "string"}}}}},
+           "notes": {"type": "array", "maxItems": NOTES_MAX, "items": NOTE},
            "covers": {"type": "object", "properties": {"have": {"type": "integer"}, "of": {"type": "integer"}}},
            "why": WHY}, ["name"]),
     _tool("changes", "propose_exam",
@@ -238,7 +303,8 @@ ABOUT = (
     "Words Due Crew uses: a plan (cards opened on dates), a set (a plan's date), a block (a part of a deck, by its "
     "tags), a tip (their own line on a card they keep missing), unsuspended (never unlocked), their crew (friends; "
     "nothing about them is here). Say numbers plainly and give the date first. Never answer reviews for them, never "
-    "delete notes, and don't rewrite a shared deck's cards: make a new card or a tip instead.")
+    "delete notes, and don't rewrite a shared deck's cards: make a new card or a tip instead. A card they have changes "
+    "only through propose_edit, one card and one yes at a time, and its words only when they asked you to.")
 
 RECIPES = [
     {"job": "Am I on track? When will I finish?",
@@ -261,6 +327,17 @@ RECIPES = [
     {"job": "Make cards from my notes, no date",
      "steps": ["find_topics and find_cards for each idea", "propose_open for the ones that exist and are suspended",
                "note_types, then propose_cards only for what's missing", "propose_tags so they share a tag"]},
+    {"job": "Cards with a picture or a sound (a slide's figure, a diagram, a heart sound)",
+     "steps": ["get the picture or clip into a file on this computer and know its whole path (if you can't write files, "
+               "ask them to save it and tell you the path); card_media names the files a card of theirs already has",
+               "note_types, then propose_cards with media: [{file, field}] on each note that needs one",
+               "a labelled figure to learn label by label: propose_occlusion, one picture, a box a label",
+               "say what waits in Anki: they see each picture and can play each sound before the yes"]},
+    {"job": "Add a picture to this card / fix this card's wording (a card they have)",
+     "steps": ["read_cards for its fields as they are",
+               "a picture or sound: propose_edit with card, field and media",
+               "its words: only if they asked for that change. propose_edit with find, replace and they_asked (their words)",
+               "one card a call; each waits for its own yes with before and after shown"]},
     {"job": "I missed this practice question",
      "steps": ["find_cards on the concept", "read_cards to pick the cards that test it",
                "propose_open the suspended ones, propose_study the rest", "propose_tips with one line on why they missed it"]},
@@ -292,6 +369,9 @@ CAN = (
     "- A card that's a picture or a sound: card_media shows it to you. A filtered deck they have: propose_filtered_deck "
     "rebuilds, changes, merges or empties it.\n"
     "- Where are my cards? decks: every deck and filtered deck, the cards in it and below it.\n"
+    "- A picture or sound on a new card: propose_cards with media (a file's path on this computer). A labelled figure, "
+    "label by label: propose_occlusion. A card they have: propose_edit, to add media, or to reword only when they asked "
+    "for that. start_here's media_how, edit_how and occlusion_how say exactly how.\n"
     "Rules: every propose_ changes nothing by itself. It waits in Anki (You \u203a AI) for their yes, so tell them "
     "it's there. A tool whose switch is off says so: tell them where to turn it on, don't work around it. Never "
     "answer reviews, delete notes or rewrite a shared deck's cards. Nothing here is about their friends. "
@@ -339,6 +419,7 @@ def start_here(switches, version="", plans=True):
                       "plans": ["list_plans", "read_plan", "deck_tags", "ops_vocabulary", "preview_changes", "add_to_changes"] if plans else []},
             "off_means": "A tool whose switch is off says so. Tell the person where to turn it on (You › AI in Anki); don't work around it.",
             "changes": WAITS,
+            "media_how": MEDIA_HOW, "edit_how": EDIT_HOW, "occlusion_how": OCCLUSION_HOW,
             "recipes": RECIPES}
 
 
