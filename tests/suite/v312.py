@@ -1023,7 +1023,15 @@ def test_launch_log_v312():
         check("launch log: another add-on's time is its folder's; Anki's own is Anki's",
               LL._where(frame(aqt_run, (a + "1234567/__init__.py", "go")))[0] == "1234567"
               and LL._where(frame(aqt_run, ("/x/anki/collection.py", "load")))[0] == "anki")
-        LL._L.update(t0=time.perf_counter() - 2, at={"deck_list": 0.4}, who={}, entry={}, inner={}, under={}, sec={}, stalls=[[1.5, 300, "team_flow:warm"]])
+        check("launch log: who asked for a build of the Decks screen: Due Crew's function, another add-on, or Anki's callers",
+              LL._asked(frame(aqt_run, (a + "due_crew/glue/refresh.py", "_commit"), (a + "due_crew/glue/render.py", "_rerender"), ("/x/aqt/deckbrowser.py", "refresh")))
+              == "glue/render:_rerender"
+              and LL._asked(frame(aqt_run, (a + "1234567/main.py", "go"), ("/x/aqt/deckbrowser.py", "refresh"))) == "add-on 1234567"
+              and LL._asked(frame(("/x/aqt/main.py", "loadCollection"), ("/x/aqt/main.py", "moveToState"), ("/x/aqt/deckbrowser.py", "show")))
+              == "anki main:moveToState < main:loadCollection")
+        LL._L.update(t0=time.perf_counter() - 2, secs=LL.SECS, kind="launch", on=True, screens=[], asked=["0.08s: anki main:moveToState"],
+                     at={"deck_list": 0.4}, who={}, entry={}, inner={}, under={}, sec={}, stalls=[[1.5, 300, "team_flow:warm"]])
+        LL._screen("review", "overview")
         LL._L["under"] = __import__("collections").Counter()
         LL._L["who"], LL._L["entry"], LL._L["inner"] = (__import__("collections").Counter({"due_crew": 30, "1234567": 10}),
                                                        __import__("collections").Counter({"glue/render:_on_render": 30}),
@@ -1032,6 +1040,10 @@ def test_launch_log_v312():
         check("launch log: the report: when things drew, whose the time was in ms, each freeze",
               got["at_s"] == {"deck_list": 0.4} and got["main_thread_ms"] == {"due_crew": 300, "1234567": 100}
               and got["window_froze"] == ["1.5s: 300 ms in team_flow:warm"] and got["due_crew_by_entry_ms"] == {"glue/render:_on_render": 300}, got)
+        check("launch log: ...who asked for each build, the screens I moved to, and which watch it is",
+              got["decks_screen_asked_by"] == ["0.08s: anki main:moveToState"] and len(got["screens"]) == 1 and got["screens"][0].endswith(": review")
+              and got["watch"] == "launch", got)
+        check("launch log: time what I do next runs ten minutes, where a launch runs one", LL.LONG == 600 and LL.SECS == 60)
     finally:
         mw.addonManager.getConfig = was
         LL._L.clear()
