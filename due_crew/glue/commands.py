@@ -341,7 +341,7 @@ def _swap(c, focus=None, quiet=False):
     person has open stays), and only what arrives is played. A click's own draw is never skipped: it may
     be what closes something the page opened itself."""
     if _state["entries"] is None:
-        if _state.get("board_loading") and app.board_up() and _run.fetching:
+        if _state.get("board_loading") and app.board_up() and (_run.fetching or plan_flow.warming()):
             return  # 3.12: the loading card is up and its refresh is out: its answer draws the board (refresh._commit)
         _rerender()
         return

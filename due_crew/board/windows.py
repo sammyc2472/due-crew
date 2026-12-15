@@ -379,14 +379,15 @@ MAGIC_HOWTO_JS = r"""
 (function () {
     var V = __VIEW__;
     function W(s) { return (V.w && V.w[s]) || s; }
-    if (document.getElementById('dc-magic')) { return; }
+    if (document.getElementById('dc-magic') || window.dcMagicHowWaits) { return; }  // (3.12: one wait a page, one card)
+    window.dcMagicHowWaits = true;
     var BUSY = __BUSY__;
     function clear() {
         return document.getElementById('dc-mgf') && !BUSY.some(function (id) { return !!document.getElementById(id); });
     }
     function later(n) {
-        if (clear()) { draw(); return; }
-        if (n < 30) { setTimeout(function () { later(n + 1); }, 700); }
+        if (clear()) { window.dcMagicHowWaits = false; if (!document.getElementById('dc-magic')) { draw(); } return; }
+        if (n < 30) { setTimeout(function () { later(n + 1); }, 700); } else { window.dcMagicHowWaits = false; }
     }
     function draw() {
     var T = window.dcPop.theme(), tok = T.tok;

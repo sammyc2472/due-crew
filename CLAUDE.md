@@ -189,7 +189,7 @@ version (`docs/history.md` is its index). Read a feature's entry there before ch
   3.11.5: the heat map's days (`heat_days.json`: my answers by day, so the log isn't read whole at a launch) and the cards due ahead.
   3.12: `plan_searches.json` (what a plan's searches found here, card ids by deck, so a launch doesn't find them again).
   3.12 (Labs): `user_files/launch.json`, a launch's timings by function (`launch_log.py`), copied only by me.
-  3.12: Finish line (Labs; plans.json's `finish`: my choice and the last answer) and what my AI app proposed, the lectures it scheduled and when it last asked (`ai.json`).
+  3.12: what my AI app proposed, the lectures it scheduled and when it last asked (`ai.json`).
   3.9.9: `errs.json` (beside `wrap.json`) is the exception: what went wrong
   in this install by code (`errs.py`: `save:`, `py:`, `cmd:`, `req:`; never a
   message, card text, a name or an id), sent to the maintainer as counts behind

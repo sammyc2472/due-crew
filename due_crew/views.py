@@ -96,8 +96,6 @@ INSIGHTS = {
     "behind": (int, float),
     "deck_name": str,
     "did": (int, float),
-    "finish": dict,        # 3.12 (Labs): Finish line's view, in Insights' place (FINISH)
-    "finish_line": dict,   # and its line: the last answer, {} before the first look
     "fsrs": dict,
     "fsrs_on": bool,
     "hard": dict,
@@ -119,7 +117,7 @@ INSIGHTS = {
     "two": str,
 }
 
-# 3.12 (Labs), Finish line (board._ins_finish; finish_flow.view)
+# 3.12, when I'd finish, for my AI app (finish_flow.view; its screen in Insights' place went before it left Labs)
 FINISH = {
     "_exam": str, "_mod": (int, float, type(None)),
     "blocks": (list, tuple), "cap": (int, float), "day": str, "days": (int, float, type(None)), "did": (int, float),

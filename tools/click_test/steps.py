@@ -27,6 +27,8 @@ from .probe import clean
 from .robot import BLOCKED, Robot, Timeout
 
 FIRST_CARD_MAX_S = 3.0
+HOWTO_MAX_S = 45.0  # Magic search's how-to at launch: behind the waiting cheer's show and its banner
+LAUNCH_PUSH_S = 9.5  # the launch's push (glue.profile: 8 s after the profile opens) has gone by then
 BOARD_MAX_S = 4.0  # the Decks screen to the board with its crew, on the fake server (a warning: not measured before 3.9.9)
 # CPU at rest, % of one core, from REST_FROM_S after the last input: the page rests at 12 s (sev.REST_JS) and
 # its loops play their round out by about 20. Measured on the code of 8 Nov 2026 (3.9.8, a 4-core container):
@@ -310,7 +312,9 @@ class Run:
         # Magic search's how-to comes over the Decks screen once a person, a moment after it's drawn
         mf = __import__("due_crew.magic_flow", fromlist=["board_howto"])
         pop, t = "", time.perf_counter()
-        while mf.board_howto() is not None and time.perf_counter() - t < 15:
+        # (3.12: the cheer that waits for me plays its show at launch now, where a second build of the Decks
+        # screen used to throw it away; the how-to waits behind it, a show's twenty seconds at most, then its banner)
+        while mf.board_howto() is not None and time.perf_counter() - t < HOWTO_MAX_S:
             pop = yield self.js(pagejs.call("pop"))
             if pop:
                 break
@@ -322,6 +326,12 @@ class Run:
         if pop:
             yield from self.snap("00-howto")
             yield from self.esc_check(pop, None, "Magic search's how-to (shown by itself)")
+        # 3.12: the launch's own push goes 8 s after the profile opens and redraws my row when it lands: the parts
+        # after this one start once it has, so none of them opens a window in the turn the board is drawn under it
+        # (how long the how-to waited for the show decided which did)
+        yield self.r.until(lambda: time.perf_counter() - t_decks > LAUNCH_PUSH_S and not __import__("sys").modules["due_crew.glue.refresh"]._run.fetching,
+                           LAUNCH_PUSH_S + 15, "the launch's push")
+        yield self.r.pause(300)
         self.base_cfg = json.loads(json.dumps(dc.cfg()))
         self.base_state = {k: dc._state.get(k) for k in VIEW_STATE}
 

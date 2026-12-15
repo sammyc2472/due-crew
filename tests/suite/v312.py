@@ -103,43 +103,36 @@ def _finish_world():
 
 
 def test_finish_line_v312():
-    """Finish line in Anki (Labs): Insights' line, its view in Insights' place worked out from my own log and
-    kept choice, every control a command with its handler, and nothing off Labs."""
+    """3.12: Finish line's screen went before it left Labs (the maintainer's call, 15 Dec 2026); the forecast stays
+    for my AI app: worked out from my own log, the choice coming with each ask, nothing kept, and no command of
+    the board's reaches it."""
     import due_crew as dc
     from aqt import mw
     from aqt.deckbrowser import DeckBrowser
     from due_crew import finish_flow as FF, plan_flow as F, team_flow as TF, views
     from due_crew.app import _state
     conn, col = _finish_world()
-    pc, shown, built, opened, said = {}, [], [], [], []
-    keys = ("finish_open", "finish_view", "finish_cards", "finish_day", "finish_ex", "ahead_day")
-    saved = (F._pcfg, F._psave, F._after_change, F._browse, F._filtered, mw.col, FF.tooltip, FF.app.swap, FF.labs,
-             {k: _state.get(k) for k in keys})
-    from due_crew.planner import flow as PFLOW
-    sv_new = PFLOW.open_new
+    pc, saves = {}, []
+    keys = ("finish_cards", "finish_day", "finish_ex", "ahead_day")
+    saved = (F._pcfg, F._psave, mw.col, {k: _state.get(k) for k in keys})
     try:
         F._pcfg = lambda: pc
-        F._psave = lambda d: None
-        F._after_change = lambda: None
-        F._browse = lambda cids, q=None, empty="": shown.append(list(cids))
-        F._filtered = lambda col_, name, cids, order=4, until=None, did=None: built.append((name, list(cids), order)) or 99
-        PFLOW.open_new = lambda start=None, finish_by=None, exam=None: opened.append(finish_by)
+        F._psave = lambda d: saves.append(1)
         mw.col = col
-        FF.tooltip = lambda m, **k: said.append(m)
-        FF.app.swap = lambda c=None: None
         for k in keys:
             _state[k] = {}
         deck = TF._deck_sql(col, 10)
-        check("finish: off Labs there's no line, no view, and its commands do nothing",
-              FF.line(10) is None and not FF.is_open(10)
-              and dc._on_js(False, as_board("duecrew:insfinish:10:open:0"), DeckBrowser()) == (True, None) and not FF.is_open(10))
-        FF.labs = lambda: True
-        check("finish: before the first look, the line is the question", FF.line(10) == {}
-              and "When will you finish this deck?" in board._finish_line(10, FF.line(10)) and "insfinish:10:open:0" in board._finish_line(10, {}))
+        check("finish: the screen is gone: no part of the board draws it, Insights has no line for it, its command isn't taken",
+              not hasattr(board, "_ins_finish") and not hasattr(board, "_finish_line") and not hasattr(FF, "on_message")
+              and not hasattr(FF, "open_view") and "insfinish" not in board._insights_html(10, {"deck_name": "x"})
+              and "insfinish" not in __import__("srcs").due_src("team_flow.py") and "finish_line" not in views.INSIGHTS and "finish" not in views.INSIGHTS)
         dc._on_js(False, as_board("duecrew:insfinish:10:open:0"), DeckBrowser())
-        v = FF.current(col, 10, deck, "")
-        check("finish: opened in Insights' place: the whole deck, seen once, at my last 4 weeks' pace",
-              FF.is_open(10) and v["scope"] == "all" and v["goal"] == "seen" and v["way"] == "pace4" and v["total"] == 300
+
+        def look(**over):
+            return FF.view(col, 10, deck, "", over)
+        v = look()
+        check("finish: the whole deck, seen once, at my last 4 weeks' pace",
+              v["scope"] == "all" and v["goal"] == "seen" and v["way"] == "pace4" and v["total"] == 300
               and v["seen"] == 160 and v["left"] == 140 and v["mature"] == 60 and v["kind"] == "seen" and v["day"] > TODAY.isoformat()
               and v["ready"] == 40 and v["has_susp"] and v["has_hy"], {k: v.get(k) for k in ("scope", "way", "total", "seen", "left", "mature", "kind", "day", "ready")})
         check("finish: the view fits its shape (views.FINISH)", views.finish_wrong(v) == [], views.finish_wrong(v))
@@ -150,71 +143,34 @@ def test_finish_line_v312():
         check("finish: the deck by block, from its own tags: seen, left, hours at my speed, and where I am in each",
               set(by) == {"Cardio", "Renal"} and by["Cardio"]["total"] == 160 and by["Cardio"]["seen"] == 120 and by["Cardio"]["left"] == 40
               and by["Renal"]["left"] == 100 and by["Renal"]["state"] == "now" and by["Renal"]["hours"] > by["Cardio"]["hours"] > 0, by)
-        check("finish: the last answer is kept for Insights' line (the day, what kind, the pace)",
-              FF.line(10) == {"day": v["day"], "kind": "seen", "pace": v["pace"]}
-              and "Seen once by <b>" in board._finish_line(10, FF.line(10)))
-        html = board._insights_html(10, {"finish": v, "deck_name": "Big <i>Step", "finish_line": FF.line(10)})
-        check("board: the trail back, the date, what counts, the paces, the chart, the buttons; the deck's name escaped",
-              "duecrew:insfinish:10:shut:0" in html and "Seen once by" in html and "Big &lt;i&gt;Step" in html and "<i>Step" not in html
-              and all(f"duecrew:insfinish:10:{c}" in html for c in ("scope:open", "hy:1", "goal:mature", "way:pace4", "cap:120", "plan:", "study:", "browse:", "block:0"))
-              and "fl-chart" in html and "Counted from your reviews" in html and "Add exam date" in html, html[:800])
-        check("board: the line atop Insights, and not the view, when it's shut",
-              "insfinish:10:open:0" in board._insights_html(10, {"finish_line": FF.line(10)})
-              and "fl-hero" not in board._insights_html(10, {"finish_line": FF.line(10)}))
-
-        def send(act, arg="0"):
-            dc._on_js(False, as_board(f"duecrew:insfinish:10:{act}:{arg}"), DeckBrowser())
-            return FF.current(col, 10, deck, "")
-        o = send("scope", "open")
+        o = look(scope="open")
         check("finish: In my reviews counts only what isn't suspended", o["scope"] == "open" and o["total"] == 200 and o["left"] == 40
               and o["end"] < v["end"], (o["total"], o["left"]))
-        h = send("hy", "1")
-        check("finish: High yield only halves it; the choice is kept in this profile's plans.json",
-              h["hy"] and h["total"] == 100 and pc["finish"]["10"]["hy"] is True and pc["finish"]["10"]["scope"] == "open", h["total"])
-        send("hy", "0")
-        send("scope", "all")
-        m = send("goal", "mature")
+        h = look(scope="open", hy=True)
+        check("finish: High yield only halves it", h["hy"] and h["total"] == 100, h["total"])
+        m = look(goal="mature")
         check("finish: Mature ends later than Seen once, by my own days to mature", m["goal"] == "mature" and m["end"] == m["days"] + m["lag"]
               and m["togo"] == 240, (m["end"], m["days"], m["lag"]))
-        send("goal", "seen")
-        p = send("pace", "20")
+        p = look(way="own", pace=20)
         check("finish: my own pace: sooner, a busier week, and the way says so", p["way"] == "own" and p["pace"] == 20
               and p["end"] < v["end"] and p["peak"] >= v["peak"], (p["end"], v["end"]))
-        c = send("cap", "90")
-        check("finish: a daily limit is a pace too: the fastest that stays under it", c["way"] == "cap" and c["cap"] == 90 and c["peak"] <= 90
-              and pc["finish"]["10"]["cap"] == 90, (c["way"], c["peak"]))
-        e = FF.current(col, 10, deck, (TODAY + datetime.timedelta(days=30)).isoformat())
+        c = look(way="cap", cap=90)
+        check("finish: a daily limit is a pace too: the fastest that stays under it", c["way"] == "cap" and c["cap"] == 90 and c["peak"] <= 90,
+              (c["way"], c["peak"]))
+        e = FF.view(col, 10, deck, (TODAY + datetime.timedelta(days=30)).isoformat())
         ex = {w["key"]: w for w in e["ways"]}["exam"]
         check("finish: with my exam set, the pace that ends a week before it", ex["pace"] and ex["end"] <= 23 and e["exam_in"] == 30, ex)
-        send("way", "pace4")
-        i_renal = next(b["i"] for b in v["blocks"] if b["name"] == "Renal")
-        b1 = send("block", str(i_renal))
-        check("finish: tap a block to count only it; All blocks counts them all again",
-              b1["n_blocks"] == 1 and b1["total"] == 140 and b1["left"] == 100 and send("blocks", "all")["total"] == 300, b1["total"])
-        for bad in ("scope:x", "goal:x", "pace:0", "pace:999", "cap:7", "way:own", "block:99"):
-            dc._on_js(False, as_board("duecrew:insfinish:10:" + bad), DeckBrowser())
-        check("finish: a value that isn't one of its own changes nothing", FF.choice(pc["finish"]["10"]) == dict(
-            FF.choice({}), cap=90, pace=20), FF.choice(pc["finish"]["10"]))
-        send("plan")
-        check("finish: Make it a plan opens New plan ending that day", opened == [FF.current(col, 10, deck, "")["day"]], opened)
-        send("study")
-        check("finish: Study builds Due Crew's filtered deck of the next new cards in my reviews, in the deck's order",
-              len(built) == 1 and built[0][0].endswith("Finish line") and built[0][2] == 6 and built[0][1]
-              and all(1160 <= x < 1200 for x in built[0][1]), built)
-        send("browse")
-        check("finish: Browse opens what's left, the ones in my reviews first", len(shown) == 1 and len(shown[0]) == 140
-              and shown[0][0] == 1160 and shown[0][-1] >= 1200)
-        send("shut")
-        check("finish: Insights' trail shuts it", not FF.is_open(10))
+        renal = next(b["key"] for b in FF._cards(col, 10, deck)["blocks"] if b["name"] == "Renal")
+        b1 = look(blocks=[renal])
+        check("finish: only some blocks counts only them", b1["n_blocks"] == 1 and b1["total"] == 140 and b1["left"] == 100, b1["total"])
+        check("finish: nothing is kept: no choice, no last answer, plans.json untouched", pc == {} and saves == [] and look()["total"] == 300, pc)
         few = FF.view(col, 20, TF._deck_sql(col, 20), "")
-        check("finish: a deck with too little log says so, and draws", few == {"few": True}
-              and "after a few weeks of reviews" in board._ins_finish(20, few, "Other"))
+        check("finish: a deck with too little log says so", few == {"few": True})
         check("finish: high yield is a tag's own words, never a low-yield one",
               FF.high_yield("Big::^Other::^HighYield::1") and FF.high_yield("high_yield") and not FF.high_yield("Big::Low_Yield")
               and not FF.high_yield("Big::Cardio"))
     finally:
-        (F._pcfg, F._psave, F._after_change, F._browse, F._filtered, mw.col, FF.tooltip, FF.app.swap, FF.labs, st) = saved
-        PFLOW.open_new = sv_new
+        (F._pcfg, F._psave, mw.col, st) = saved
         for k, x in st.items():
             _state[k] = x
 
@@ -360,8 +316,8 @@ def test_ai_app_v312():
     tmp = tempfile.mkdtemp()
     pc, said, shown, asked, studied = {}, [], [], [], []
     keys = ("ai_log", "ai_store", "ai_guide", "ai_met", "finish_cards", "finish_day", "finish_ex", "finish_view", "ahead_day", "insights", "you_decks")
-    from due_crew import team_flow as TF, finish_flow as FF
-    saved = (F._pcfg, F._psave, F._after_change, F._browse, mw.col, AF.tooltip, AF.app.swap, AF.labs, AF._path, FF.labs,
+    from due_crew import team_flow as TF
+    saved = (F._pcfg, F._psave, F._after_change, F._browse, mw.col, AF.tooltip, AF.app.swap, AF.labs, AF._path,
              sheets.confirm, TF.study_deck, AF._copy, {k: _state.get(k) for k in keys},
              (mw.addonManager.getConfig, mw.addonManager.writeConfig))
     try:
@@ -397,7 +353,7 @@ def test_ai_app_v312():
         except mcp.ToolError:
             off = True
         check("ai: ...and a wider tool called anyway isn't one", off)
-        AF.labs = FF.labs = lambda: True
+        AF.labs = lambda: True
         srv = mcp.Server(_AiHost(AF), "tok")
         init = srv.handle({"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {}})["result"]
         names = [t["name"] for t in srv.handle({"jsonrpc": "2.0", "id": 2, "method": "tools/list"})["result"]["tools"]]
@@ -920,7 +876,7 @@ def test_ai_app_v312():
         check("ai: the switches ride the server's own config key and outlast its saves",
               mcp_host.settings()["token"] == "s3cret-token" and (mcp_host._keep(mcp_host.settings()), cfg()["mcp"]["cards"])[1] is True)
     finally:
-        (F._pcfg, F._psave, F._after_change, F._browse, mw.col, AF.tooltip, AF.app.swap, AF.labs, AF._path, FF.labs,
+        (F._pcfg, F._psave, F._after_change, F._browse, mw.col, AF.tooltip, AF.app.swap, AF.labs, AF._path,
          sheets.confirm, TF.study_deck, AF._copy, st, was) = saved
         try:
             AC.found, AC.path_of = ac_saved
@@ -1139,6 +1095,71 @@ def test_plan_searches_kept_across_launches_v312():
         P._STATIC.clear()
 
 
+def test_plan_searches_warmed_in_steps_v312():
+    """3.12, Anki first: a launch after a note changed found every search of my plans in the turn that drew the
+    board (5.2 s frozen on the maintainer's Mac, with a shared deck's own sync changing notes most days). They're
+    found before the refresh's answer is committed, a step at a time with Anki's loop between; the commit follows,
+    an answer that comes meanwhile waits behind it, and with nothing cold the commit runs at once."""
+    qt = __import__("sys").modules["aqt.qt"]
+    from aqt import mw
+    from due_crew import plans as P, app
+    from due_crew.plan_flow import lessons as L
+    from due_crew.glue import refresh as RF, commands as C
+    import inspect
+    from .plans import _plan_col
+    col = _plan_col()
+    runs, later, done = [], [], []
+    col.find_cards = lambda q: (runs.append(q), [5, 6])[1]
+    doc = {"units": [{"id": "u1", "search": ["heart", "is:due"]}, {"id": "u2", "search": ["lung", "heart"]}]}
+    saved = (L.followed, L._state_cfg, L._deck_ok, mw.col, qt.QTimer, L.SEARCH_STEP, L.P.units, app.generation)
+
+    class Timer:
+        @staticmethod
+        def singleShot(_ms, fn):
+            later.append(fn)
+
+    def turn():
+        fns = list(later)
+        del later[:]
+        for fn in fns:
+            fn()
+    try:
+        L.followed = lambda: [{"id": "p1", "doc": doc}]
+        L._state_cfg = lambda: {"p1": {"deck_id": 10}}
+        L._deck_ok = lambda _col, _did: True
+        L.P.units = lambda d: d["units"]
+        mw.col, qt.QTimer, L.SEARCH_STEP = col, Timer, 0     # a step is one search
+        P._STATIC.clear()
+        L._warm["then"] = None
+        L.warm_searches(lambda: done.append("a"))
+        check("warm: cold searches: nothing found in the asking turn, the commit waits, and it says it's warming",
+              runs == [] and done == [] and L.warming() and len(later) == 1, (runs, done))
+        L.warm_searches(lambda: done.append("b"))    # another answer came in meanwhile
+        turn()
+        check("warm: a step finds one search and gives Anki's loop its turn", len(runs) == 1 and done == [] and len(later) == 1, runs)
+        turn()
+        turn()
+        check("warm: each search of the plan once (one about my own reviews is the refresh's), then the commits in the order they came",
+              sorted(runs) == ["heart", "lung"] and done == ["a", "b"] and not L.warming() and later == [], (runs, done))
+        idx = P.DeckIndex(col, 10)
+        idx.search_cards("heart")
+        check("warm: the refresh's own index reads what was found and runs nothing again", sorted(runs) == ["heart", "lung"], runs)
+        L.warm_searches(lambda: done.append("c"))
+        check("warm: with the deck read this session, the commit runs at once", done[-1] == "c" and later == [] and not L.warming())
+        P._STATIC.clear()
+        L.warm_searches(lambda: done.append("d"))
+        app.generation += 1          # the profile closed
+        turn()
+        check("warm: another profile since: nothing more is found or committed", "d" not in done and not L.warming() and later == [], done)
+    finally:
+        (L.followed, L._state_cfg, L._deck_ok, mw.col, qt.QTimer, L.SEARCH_STEP, L.P.units, app.generation) = saved
+        L._warm["then"] = None
+        P._STATIC.clear()
+    src = inspect.getsource(RF.refresh_board)
+    check("warm: a refresh's answer goes through it to the commit; a fetch isn't asked again while it runs, and a redraw waits",
+          "plan_flow.warm_searches(" in src and "plan_flow.warming()" in src and "plan_flow.warming()" in inspect.getsource(C._swap), src[-900:])
+
+
 def test_board_swapped_into_the_loading_page_v312():
     """3.12, the launch: the first refresh's answer rebuilt Anki's whole Decks screen to put the board on it (on the
     maintainer's Mac, a second of another add-on's work each time). The loading page now carries the rest of the
@@ -1157,7 +1178,11 @@ def test_board_swapped_into_the_loading_page_v312():
           and "onigiri.PRESENT" in swap and "_board_off(c)" in swap and "signed_in" in swap, swap)
     from due_crew import app, magic_flow as MF
     from due_crew.app import _state
-    check("launch: Magic search's how-to is asked for again once the board is swapped in", "_magic_howto" in swap, swap)
+    dr = inspect.getsource(R._on_did_render)
+    check("launch: Magic search's how-to is asked for once the board is swapped in, and not by the loading card's draw "
+          "(asked by both, it was drawn twice: the second came up later over another window); the page keeps to one wait",
+          "_magic_howto" in swap and 'not _state.get("board_loading")' in dr[dr.index("wrapped_open"):]
+          and "dcMagicHowWaits" in board.MAGIC_HOWTO_JS, swap)
     was = (MF.show_board_howto, app.board_up, R.errs_flow.use_ready, _state.get("board_loading"))
     shown = []
     try:

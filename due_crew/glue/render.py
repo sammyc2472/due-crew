@@ -579,7 +579,9 @@ def _on_did_render(deck_browser):
         QTimer.singleShot(2500, habits_flow.check)  # 3.9.5: once a day, How you study (and the Fifteen at 35)
     sheets.redraw()  # 3.9.1: a question that was open goes back up on the page drawn anew
     rooms.refresh_widgets()
-    if not _run.closing and not _state.get("wrapped_open"):
+    if not _run.closing and not _state.get("wrapped_open") and not _state.get("board_loading"):
+        # (3.12: over the loading card it isn't asked for: the swap that brings the board asks, once.
+        # Asked here too, the two came 20 ms apart, each waited out the cheer's show, and each drew it)
         from aqt.qt import QTimer
         QTimer.singleShot(900, _magic_howto)  # 3.9.7, round 2: Magic search's how-to, once a person
 

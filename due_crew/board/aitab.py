@@ -46,7 +46,7 @@ AI_CSS = """
 """.replace("__TG__", button_reset("#due-crew .ai-tg", "width: 30px; height: 17px; border-radius: 99px; border: 0; padding: 0; "
                                                         "background: var(--dc-line); position: relative; flex: none; cursor: pointer;"))
 
-_SWITCHES = (("numbers", "My numbers", "Today, the weeks ahead, Finish line, what you keep missing. Never a card's words."),
+_SWITCHES = (("numbers", "My numbers", "Today, the weeks ahead, when you'd finish, what you keep missing. Never a card's words."),
              ("cards", "My cards", "It reads the cards you ask it about, from this Anki."),
              ("changes", "Changes, each with my yes", "Unsuspend, tag, study decks, tips, new cards, lectures, an exam date, a plan. Each waits here first."))
 _APP_SUB = {"claude": "", "gemini": "The command line app", "codex": "The command line app", "chatgpt": "It takes a short form"}

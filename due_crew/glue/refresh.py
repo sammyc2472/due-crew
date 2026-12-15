@@ -159,8 +159,8 @@ def refresh_board(upload_stats=None, backfill=None, shared_decks=None,
     uploading = (upload_stats is not None or shared_decks is not None
                  or backfill is not None)
     with _lock:
-        if _run.fetching and not uploading:
-            return
+        if (_run.fetching or plan_flow.warming()) and not uploading:
+            return  # (3.12: an answer that's in, waiting on the plans' searches, is still this refresh)
         _run.fetching = True
     try:
         c = cfg()
@@ -215,7 +215,8 @@ def refresh_board(upload_stats=None, backfill=None, shared_decks=None,
             knocks = data["knocks"]
             failed = not pushed
             mw.taskman.run_on_main(
-                lambda: _current(gen) and _commit(data, c, labels, tomorrow, knocks, gone, failed))
+                lambda: _current(gen) and plan_flow.warm_searches(  # 3.12: the plans' searches first, in steps
+                    lambda: _current(gen) and _commit(data, c, labels, tomorrow, knocks, gone, failed)))
         except TransportError:
             # expected when offline or flaky — stderr raises Anki's error
             # dialog, so this stays off that channel; the cache is untouched
