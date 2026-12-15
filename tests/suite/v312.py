@@ -986,3 +986,97 @@ def test_ahead_line_kept_for_the_day_v312():
     finally:
         (F._today, F._pcfg, F._psave, mw.col, AF.cfg, AF.app.swap, TF.you_decks, AF.deck_view, TF._deck_sql, st) = saved
         _state.update(st)
+
+
+def test_launch_log_v312():
+    """3.12 (Labs): the launch timer runs only with this computer's labs on, says whose the main thread is
+    (Due Crew's and where, another add-on's by folder, Anki's, or at rest), and its report holds times and
+    function names alone."""
+    from aqt import mw
+    from due_crew import launch_log as LL
+    kept, was = dict(LL._L), mw.addonManager.getConfig
+
+    def frame(*path):
+        """A stack, outermost first: (file, function) pairs."""
+        f = None
+        for fn, name in path:
+            f = types.SimpleNamespace(f_code=types.SimpleNamespace(co_filename=fn, co_name=name), f_back=f)
+        return f
+    sep = os.sep
+    aqt_run = (f"{sep}x{sep}aqt{sep}__init__.py", "_run")
+    try:
+        mw.addonManager.getConfig = lambda name: {"labs": False}
+        LL._L.clear()
+        LL._L["on"] = False
+        LL.start("due_crew")
+        check("launch log: without Labs nothing starts, and there's nothing to copy", LL._L.get("t0") is None and LL.report() == "")
+        LL._L.update(folder="due_crew")
+        a = "/p/addons21/"
+        check("launch log: at rest in Anki's loop is nobody's time", LL._where(frame(aqt_run)) == ("", "", ""))
+        check("launch log: in Due Crew: the way in and the function it's in now",
+              LL._where(frame(aqt_run, (a + "due_crew/glue/render.py", "_on_render"), (a + "due_crew/board/draw.py", "render")))
+              == ("due_crew", "glue/render:_on_render", "board/draw:render"))
+        check("launch log: another add-on's time is its folder's; Anki's own is Anki's",
+              LL._where(frame(aqt_run, (a + "1234567/__init__.py", "go")))[0] == "1234567"
+              and LL._where(frame(aqt_run, ("/x/anki/collection.py", "load")))[0] == "anki")
+        LL._L.update(t0=time.perf_counter() - 2, at={"deck_list": 0.4}, who={}, entry={}, inner={}, sec={}, stalls=[[1.5, 300, "team_flow:warm"]])
+        LL._L["who"], LL._L["entry"], LL._L["inner"] = (__import__("collections").Counter({"due_crew": 30, "1234567": 10}),
+                                                       __import__("collections").Counter({"glue/render:_on_render": 30}),
+                                                       __import__("collections").Counter({"board/draw:render": 30}))
+        got = json.loads(LL.report())
+        check("launch log: the report: when things drew, whose the time was in ms, each freeze",
+              got["at_s"] == {"deck_list": 0.4} and got["main_thread_ms"] == {"due_crew": 300, "1234567": 100}
+              and got["window_froze"] == ["1.5s: 300 ms in team_flow:warm"] and got["due_crew_by_entry_ms"] == {"glue/render:_on_render": 300}, got)
+    finally:
+        mw.addonManager.getConfig = was
+        LL._L.clear()
+        LL._L.update(kept)
+
+
+def test_ahead_line_waits_for_the_warm_up_v312():
+    """3.12, Anki first: with Insights' warm-up still to come, the board's line reads nothing itself (the read held
+    Anki's window two seconds into a launch); when the warm-up is through, the line comes from what's at hand."""
+    from aqt import mw
+    from due_crew import ahead_flow as AF, plan_flow as F, team_flow as TF
+    from due_crew import app
+    from due_crew.app import _state
+    pc, worked, asked = {}, [], []
+    v = {"climb": (3, 330.2), "days": [f"d{k}" for k in range(40)], "past": [250] * 7, "cause": 1}
+    col = types.SimpleNamespace(decks=types.SimpleNamespace(get=lambda did, default=True: {"id": did}))
+    saved = (F._today, F._pcfg, F._psave, mw.col, AF.cfg, AF.app.swap, TF.you_decks, AF.deck_view, TF._deck_sql, TF.insights_ready,
+             TF.insights, {k: _state.get(k) for k in ("ahead_line", "board_shown", "entries", "ins_warm", "ins_job")})
+    F._today, F._pcfg, F._psave = (lambda: "2026-12-15"), (lambda: pc), (lambda d: None)
+    mw.col, AF.cfg, AF.app.swap = col, (lambda: {"exam_date": ""}), (lambda c=None, **k: None)
+    TF.you_decks, TF._deck_sql = (lambda: [{"did": 10, "name": "Spanish"}]), (lambda c, did: "0")
+    AF.deck_view = lambda *a, **k: (worked.append(1), v)[1]
+    ready = [False]
+    TF.insights_ready = lambda did, pid=None, exam="": ready[0]
+    TF.insights = lambda did, pid=None, exam="": (asked.append(did), {"ahead": v})[1]
+    _state.update(ahead_line=None, board_shown=True, entries=[], ins_job=None)
+    try:
+        _state["ins_warm"] = {"gen": app.generation, "till": time.time() + 60}
+        AF.check()
+        check("anki first: the warm-up still to come: the line reads nothing and stays to be asked",
+              not worked and not asked and _state["ahead_line"] is None and AF.board_line({}) is None, (worked, asked))
+        ready[0] = True
+        TF._warm_over()
+        check("anki first: the warm-up through: the line is what it worked out, read once by nobody else, and kept for the day",
+              not worked and asked == [10] and (AF.board_line({}) or {}).get("n") == 330 and pc["ahead_line_day"]["line"]["n"] == 330
+              and "ins_warm" not in _state, (worked, asked, pc))
+        _state.update(ahead_line=None, ins_warm={"gen": app.generation, "till": time.time() - 1})
+        pc.clear()
+        ready[0] = False
+        AF.check()
+        check("anki first: a warm-up that never came (past its wait): the line reads for itself, as before", len(worked) == 1 and pc.get("ahead_line_day"), worked)
+        _state.update(ahead_line=None, ins_warm={"gen": app.generation - 1, "till": time.time() + 60})
+        pc.clear()
+        AF.check()
+        check("anki first: another profile's warm-up isn't waited for", len(worked) == 2, worked)
+    finally:
+        (F._today, F._pcfg, F._psave, mw.col, AF.cfg, AF.app.swap, TF.you_decks, AF.deck_view, TF._deck_sql, TF.insights_ready,
+         TF.insights, st) = saved
+        for k, x in st.items():
+            if x is None and k == "ins_warm":
+                _state.pop(k, None)
+            else:
+                _state[k] = x

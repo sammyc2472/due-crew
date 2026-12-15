@@ -513,13 +513,18 @@ def check():
             app.swap(cfg())
         return
     from . import team_flow
+    if team_flow.warm_due():
+        # 3.12: Insights' warm-up (20 s after a profile opens, a step a turn of the screen) works this deck's
+        # Reviews ahead out anyway: the line waits for it instead of reading the same log here, in one go
+        _state["ahead_line"] = None
+        return
     line = None
     try:
         decks = team_flow.you_decks()
         if decks:
             d = decks[0]
-            if d.get("pid"):
-                v = team_flow.insights(d["did"], d["pid"], exam).get("ahead")
+            if d.get("pid") or team_flow.insights_ready(d["did"], None, exam):
+                v = team_flow.insights(d["did"], d.get("pid"), exam).get("ahead")  # a plan's own, or at hand
             else:
                 v = deck_view(mw.col, d["did"], team_flow._deck_sql(mw.col, d["did"]), exam)
             if v and v.get("climb"):

@@ -642,10 +642,39 @@ WHOLE = "DUE_CREW_INSIGHTS_WHOLE"  # set in the environment (the suite's and the
 WARM_AFTER = 20000  # ms after a profile opens: the sync and the morning are usually through
 
 
+WARM_WAIT = 90  # seconds from a profile's open that the board's Reviews ahead line waits for the warm-up's answer
+
+
 def warm_soon():
     """At a profile's open: Insights worked out before it's asked for."""
     gen = app.generation
-    _later(lambda: gen == app.generation and warm(), WARM_AFTER)
+    _state["ins_warm"] = {"gen": gen, "till": time.time() + WARM_WAIT}  # 3.12: the board's line rides it (warm_due)
+    _later(lambda: gen == app.generation and _warm_then_line(), WARM_AFTER)
+
+
+def warm_due():
+    """3.12: this profile's warm-up is still to come or under way: what it works out isn't read twice
+    (ahead_flow.check waits for it, a while at most)."""
+    w = _state.get("ins_warm")
+    return bool(w) and w.get("gen") == app.generation and time.time() < float(w.get("till") or 0)
+
+
+def _warm_over():
+    """The warm-up is through (or isn't coming): the board's Reviews ahead line, from what's at hand now."""
+    if _state.pop("ins_warm", None) is None:
+        return
+    try:
+        from . import ahead_flow
+        ahead_flow.check()
+    except Exception:
+        oops()
+
+
+def _warm_then_line():
+    warm()
+    job = _state.get("ins_job")
+    if not (job and job.get("quiet") and job["gen"] == app.generation):
+        _warm_over()  # nothing was started (at hand already, the tab hidden, no deck): the line needn't wait
 
 
 def warm():
@@ -721,6 +750,7 @@ def _ins_step(job):
     _state["ins_job"] = None
     _state.setdefault("insights", {})[job["did"]] = {"at": time.time(), "view": view, "key": job["key"], "stamp": job["stamp"]}
     if job.get("quiet"):
+        _warm_over()  # 3.12: the board's line was waiting for this
         return  # warmed ahead: nothing on screen is waiting for it
     try:
         app.swap(cfg())
@@ -898,6 +928,16 @@ def _work_steps(did, pid=None, exam=""):
         out["behind"] = 0 if catch else sum(sum((ld.get(u["id"]) or [0, 0, 0])[1:]) for u in units
                                            if str(u.get("opens") or "") < today)
         out["pid"] = p["id"]
+
+    yield
+    # 3.12: Reviews ahead's read of the log is a step of its own (it was half of the longest one): kept for
+    # the day by deck (ahead_flow._day_part), so the view after it starts from it
+    try:
+        from . import ahead_flow
+        if today and sday:
+            ahead_flow._day_part(col, did, deck, today)
+    except Exception:
+        oops()
 
     yield
     # 3.9.2, Reviews ahead (Your week until now): the next six weeks in cards a day,

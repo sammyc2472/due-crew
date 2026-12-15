@@ -59,3 +59,4 @@
 | An ask that's hard to miss (3.11.3: its asker's Pip brings it, the top bar's count, a second look, the thank-you and the tally) | `cards.py` (`_arrive`, `asked_dot`), `together.py` (`asked_new`, `second_look`, `thanked`, `helped_tally`), `board/draw.py`, `board/crew.py` | none (rides `/board`) |
 | Quiet review (3.11.3, behind a switch, off by default: the line with the counts cut into it, a Fifteen as its clock, the bar floating on the card's colour) | `quiet.py` (pure), `quiet_flow.py` | none |
 | Backgrounds and the Look button (3.11.4: a scene or a photo behind Decks, Overview and review; this computer's) | `backdrop.py` (pure), `backdrop_flow.py`, `store.copy_in` |
+| The launch timer (3.12, Labs: a minute of whose the main thread is from the add-on's load; Tools › Due Crew: copy launch timing) | `launch_log.py`, `__init__.py`'s first lines; in a cloud session `tools/launch_time.py` | none |
