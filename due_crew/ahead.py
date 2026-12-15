@@ -136,7 +136,7 @@ def existing(state, hab, extra, h=H, cut=1e-3):
     go on by my habits at their interval: a pass to one of three pushes, a
     miss to where my misses land."""
     groups = defaultdict(float)
-    for due, ivl, *w in state:  # 3.12: a third value is that many cards (finish.py's share of one)
+    for due, ivl, *w in state:  # 3.11.6: a third value is that many cards (finish.py's share of one)
         groups[(max(int(due), 0), max(1, int(ivl)))] += float(w[0]) if w else 1.0
     heap = list(groups)
     heapq.heapify(heap)

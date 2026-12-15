@@ -342,7 +342,7 @@ def _swap(c, focus=None, quiet=False):
     be what closes something the page opened itself."""
     if _state["entries"] is None:
         if _state.get("board_loading") and app.board_up() and (_run.fetching or plan_flow.warming()):
-            return  # 3.12: the loading card is up and its refresh is out: its answer draws the board (refresh._commit)
+            return  # 3.11.6: the loading card is up and its refresh is out: its answer draws the board (refresh._commit)
         _rerender()
         return
     html_out = _board_html(c)

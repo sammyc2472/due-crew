@@ -160,7 +160,7 @@ def refresh_board(upload_stats=None, backfill=None, shared_decks=None,
                  or backfill is not None)
     with _lock:
         if (_run.fetching or plan_flow.warming()) and not uploading:
-            return  # (3.12: an answer that's in, waiting on the plans' searches, is still this refresh)
+            return  # (3.11.6: an answer that's in, waiting on the plans' searches, is still this refresh)
         _run.fetching = True
     try:
         c = cfg()
@@ -215,7 +215,7 @@ def refresh_board(upload_stats=None, backfill=None, shared_decks=None,
             knocks = data["knocks"]
             failed = not pushed
             mw.taskman.run_on_main(
-                lambda: _current(gen) and plan_flow.warm_searches(  # 3.12: the plans' searches first, in steps
+                lambda: _current(gen) and plan_flow.warm_searches(  # 3.11.6: the plans' searches first, in steps
                     lambda: _current(gen) and _commit(data, c, labels, tomorrow, knocks, gone, failed)))
         except TransportError:
             # expected when offline or flaky — stderr raises Anki's error
@@ -448,7 +448,7 @@ def _commit(data, c, labels, tomorrow, knocks=None, gone=(), failed=False):
         together.show_luck_card()  # 3.9.9: a line that came with this refresh, on my exam morning (only a draw showed it)
     elif (_state.get("board_loading") and app.board_up() and not _board_off(c) and client().signed_in
           and not getattr(mw, onigiri.PRESENT, False)):
-        # 3.12 (the launch): the page holds the loading card with the rest of the board's page around it
+        # 3.11.6 (the launch): the page holds the loading card with the rest of the board's page around it
         # (render._on_render): the board goes into its place, and the Decks screen isn't built again
         _state["board_loading"] = False
         _state["board_shown"] = True

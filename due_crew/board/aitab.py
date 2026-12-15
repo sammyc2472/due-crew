@@ -1,4 +1,4 @@
-"""3.12 (Labs), You › AI: my AI app's switch on this computer, what it may do (my numbers, my cards, changes
+"""3.11.6 (Labs), You › AI: my AI app's switch on this computer, what it may do (my numbers, my cards, changes
 with my yes), the changes waiting for that yes, how to connect an app, and what it did lately
 (ai_flow.tab_view; planner/mcp_tools.py has what an app is offered).
 
@@ -137,7 +137,7 @@ def ai_html(v):
         if key == "chatgpt":
             sub, right, dot = _APP_SUB[key], f'<a href="#" onclick="{cmd("app", key)}">{"Hide" if g.get("app") == key else "Show me"}</a>', " no"
         elif state == "on":
-            asked = e(str(r.get("asked") or ""))  # 3.12: this app's own last ask (one time for all was on every row)
+            asked = e(str(r.get("asked") or ""))  # 3.11.6: this app's own last ask (one time for all was on every row)
             sub, dot = "Connected" + (f" · last asked {asked}" if asked else ""), ""
             right = (f'<a class="b2" href="#" onclick="{cmd("dis", key)}">Disconnect</a>' if r.get("file")
                      else f'<a class="b2" href="#" title="Sends the file to Claude again" onclick="{cmd("app", key)}">Again</a>')

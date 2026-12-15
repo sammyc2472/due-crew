@@ -1,4 +1,4 @@
-"""3.12 (Labs), Your AI app, wider: what the local MCP server (mcp.py) offers
+"""3.11.6 (Labs), Your AI app, wider: what the local MCP server (mcp.py) offers
 past plans. Three switches, this computer's own (You › AI):
 
   numbers  my counts: today, the weeks ahead, when I'd finish, blocks, Insights,

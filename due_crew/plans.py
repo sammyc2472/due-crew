@@ -218,7 +218,7 @@ _STATIC = {}  # (collection, deck id) -> (fingerprint, the parts that change onl
 _STATIC_KEYS = ("leech", "by_deck", "by_ref", "home", "by_tag", "tag_names", "tag_keys", "by_guid", "guid_of", "by_nid", "nid_of", "_searches")
 
 
-# 3.12 (the launch): what a deck's searches found, kept across launches while its notes are as they were. The
+# 3.11.6 (the launch): what a deck's searches found, kept across launches while its notes are as they were. The
 # glue sets the two (plan_flow: this profile's plan_searches.json); without them nothing is kept, as before.
 SEARCH_KEEP = {"load": None, "save": None}
 SEARCH_KEEP_MAX = (400, 600000)  # searches and card ids a deck's kept file holds at most; past either, none are
@@ -293,7 +293,7 @@ class DeckIndex:
             self._read_static(col, tree, where)
             _SEARCH_NEW.discard(key)
             if SEARCH_KEEP["load"] is not None:
-                # 3.12: a launch found every search of a plan again (2.3 s of a 5 s freeze on the maintainer's
+                # 3.11.6: a launch found every search of a plan again (2.3 s of a 5 s freeze on the maintainer's
                 # deck): what they found is read back while the deck's notes are as they were (the fingerprint)
                 try:
                     home = self.home

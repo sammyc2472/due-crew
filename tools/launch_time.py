@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""What a launch costs (3.12): real Anki, headless, on the speed budget's big collection (30,000 notes, a
+"""What a launch costs (3.11.6): real Anki, headless, on the speed budget's big collection (30,000 notes, a
 million answers), with Due Crew from a repo or without it, timed from Anki's start to the Decks screen at
 rest. It says when the deck list drew, when the board drew, how long the main thread was Due Crew's (a
 sample every 5 ms, by function: cProfile misreads the generators), the longest stretch it held it, and the

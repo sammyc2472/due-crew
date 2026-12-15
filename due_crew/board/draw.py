@@ -416,7 +416,7 @@ def you_html(cfg, due=None, you=None, people=None):
     more = tuple((k, _t(lb)) for k, lb in tuple(t for t in YOU_MORE if t[0] not in hidden))
     if you.get("party_on"):
         more += ((PARTY_TAB[0], _t(PARTY_TAB[1])),)
-    if you.get("ai_on"):  # 3.12 (Labs): You › AI, after Party
+    if you.get("ai_on"):  # 3.11.6 (Labs): You › AI, after Party
         more += ((AI_TAB[0], ai_tab_label(you.get("ai_n"))),)
     keys = (["today", "upcoming", "later"] if due else []) + [k for k, _l in more]
     if not keys:

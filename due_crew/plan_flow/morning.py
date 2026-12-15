@@ -801,6 +801,11 @@ def study_date(pid, uid):
             return
         idx = P.DeckIndex(mw.col, st["deck_id"])
     cids = P.new_and_due(idx, idx.match(u, _swap(st), doc))
+    if not cids and P.own_pace(p) and idx.openable(idx.match(u, _swap(st), doc)):
+        # 3.11.6: at my own pace nothing opens a set but me, so Study on one still shut said "Nothing new or due
+        # in it" (Sam's testers). Study is the asking: it opens, in its undo step, and goes on to its deck
+        open_next(pid, study=True, uid=uid)
+        return
     if not cids:
         tooltip(_t("Nothing new or due in it."))
         return
@@ -841,6 +846,11 @@ def study_day(pid, day):
         return
     when = "Today" if day == today else _day_words(day)
     cids, n_new, n_due = P.day_cards(idx, doc, day, today, st.get("applied"), _swap(st))
+    if not cids and P.own_pace(p):  # 3.11.6, at my own pace: the day's first set still shut opens, as its own Study does
+        for u in P.units(doc):
+            if str(u.get("opens") or "") == day and idx.openable(idx.match(u, _swap(st), doc)):
+                open_next(pid, study=True, uid=u["id"])
+                return
     if not cids:
         tooltip(_t("Nothing new or due today in this plan.") if day == today else _t("Nothing new or due from {day}.", day=P.day_said(day)))
         return
@@ -1083,8 +1093,8 @@ def build_checks(plan_list):
 # Names of the parts after this one. The package sets them as each of those parts loads
 # (an import here would load a later part before the ones between).
 _LATER = ("OPENED_DATES", "_free", "_go_deck", "_lesson_did", "_lesson_drop", "_plan_idx", "_put_away",
-          "_refill", "_take_next", "apply_catch", "back", "lesson_sync", "refresh_progress",
+          "_refill", "_take_next", "apply_catch", "back", "lesson_sync", "open_next", "refresh_progress",
           "welcome_back")
 OPENED_DATES = _free = _go_deck = _lesson_did = _lesson_drop = _plan_idx = None
 _put_away = _refill = _take_next = apply_catch = back = lesson_sync = None
-refresh_progress = welcome_back = None
+refresh_progress = welcome_back = open_next = None

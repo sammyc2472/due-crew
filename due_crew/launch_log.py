@@ -1,4 +1,4 @@
-"""3.12 (Labs), what a launch costs on this computer: from the moment Anki loads Due Crew, a minute of where
+"""3.11.6 (Labs), what a launch costs on this computer: from the moment Anki loads Due Crew, a minute of where
 Anki's main thread was (a look every 10 ms from a thread of its own: in Due Crew and in which function, in
 another add-on by its folder, in Anki itself, or at rest), each stretch the window didn't answer, and when the
 profile opened, the deck list drew and the board drew. Tools › Due Crew: copy timing puts it on the

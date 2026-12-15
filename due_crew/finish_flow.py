@@ -1,4 +1,4 @@
-"""3.12, when I finish the cards I choose in a deck, worked out for my AI app (ai_flow's finish_line and
+"""3.11.6, when I finish the cards I choose in a deck, worked out for my AI app (ai_flow's finish_line and
 simulate; finish.py is its counting; ahead_flow's habits and curve are what it counts with).
 
 It began as Finish line, a Labs view in Insights' place; the maintainer took the screen out before it left Labs

@@ -646,7 +646,7 @@ and sends in Anki (Your plans › the plan › Review and send).
   for byte; the suite checks): stdio to the server for an app that starts
   a program. When Anki isn't running it says so on stderr, never the
   token, and each request gets an error back.
-- **Wider, in Labs** (3.12): the same server offers a person's numbers, their
+- **Wider, in Labs** (3.11.6): the same server offers a person's numbers, their
   cards and changes that wait for their yes (`mcp_tools.py`, `ai_flow.py`),
   switched in You › AI, with Add to Claude (`mcp_bridge.js`). Its entry in
   `docs/history/` has the rules.

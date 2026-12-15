@@ -1,4 +1,4 @@
-"""3.12 (Labs), Your AI app, wider (planner/mcp_tools.py has the tools; the
+"""3.11.6 (Labs), Your AI app, wider (planner/mcp_tools.py has the tools; the
 server is planner/mcp.py, its switch planner/mcp_host.py): what each tool
 does in Anki, the changes that wait for my yes, and You › AI.
 
@@ -40,7 +40,7 @@ _SAID = {"start_here": "Asked what Due Crew does", "today": "Looked at today", "
 
 
 def labs():
-    """Out of Labs since 3.12's second round (the maintainer's call, 14 Dec 2026): for everyone. Kept as the one
+    """Out of Labs since 3.11.6's second round (the maintainer's call, 14 Dec 2026): for everyone. Kept as the one
     place that says so (the suite turns it off to see the server as it was)."""
     return True
 
@@ -1331,7 +1331,7 @@ def tool(name, args, who=""):
     by = d.get("heard_by") if isinstance(d.get("heard_by"), dict) else {}
     last = int(by.get(who) or 0) if who else int(d.get("heard_plain") or 0)
     if now - int(d.get("heard") or 0) >= 60 or now - last >= 60:
-        # when an app last asked, kept to the minute: You \u203a AI says if it's connected. 3.12: and which app,
+        # when an app last asked, kept to the minute: You \u203a AI says if it's connected. 3.11.6: and which app,
         # by the address Due Crew gave it (one time for all of them said "last asked" on every app's row)
         d["heard"] = now
         if who:
@@ -1672,7 +1672,7 @@ def _url_auth(kind=""):
 
 def apps_view():
     """You › AI's Connect rows: the AI apps this computer has first (the rest behind More apps), each with where
-    it stands: none, added (our entry is in its settings, or its file went to Claude) or on (it has asked). 3.12:
+    it stands: none, added (our entry is in its settings, or its file went to Claude) or on (it has asked). 3.11.6:
     the address Due Crew gives an app names it, so a row says when that app last asked; an ask from an address
     that doesn't (one set up by hand, or before this) counts for the rows added before it, with no time said."""
     from . import ai_connect
@@ -1694,7 +1694,7 @@ def apps_view():
         if not ((found.get(kind) and kind != "codex") or inn or _state.get("ai_more")):
             hidden += 1
             continue
-        asked = int(by.get(kind) or 0)  # 3.12: this app's own asks, by the address it was given
+        asked = int(by.get(kind) or 0)  # 3.11.6: this app's own asks, by the address it was given
         # an ask that didn't say whose can't be from an app whose settings Due Crew wrote (name_files): Claude's, or one by hand
         plain = heard and heard >= int(added.get(kind) or 0) and (old or kind not in FILE_APPS)
         state = "none" if not inn else "on" if asked or plain else "added"
@@ -1769,7 +1769,7 @@ def resync_files():
 
 def name_files():
     """As the server starts: an entry Due Crew wrote in an app's settings before its address named the app
-    (3.12's first builds) is written again with one that does, so that app's row says when it last asked."""
+    (3.11.6's first builds) is written again with one that does, so that app's row says when it last asked."""
     from . import ai_connect
     for kind in FILE_APPS:
         try:

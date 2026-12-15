@@ -103,7 +103,7 @@ def open_next(pid, study=False, uid=None):
                 mw.moveToState("overview")
                 return
         if not new:
-            # 3.12: a set with nothing new here (its cards seen already, as in a deck studied before the plan) did
+            # 3.11.6: a set with nothing new here (its cards seen already, as in a deck studied before the plan) did
             # nothing at all on Filtered deck. As a started set's Study: its cards due today, or it says there are none
             app.swap(cfg())
             study_date(pid, u["id"])

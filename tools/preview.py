@@ -630,7 +630,7 @@ sections.append("<h3>3.8.0: You › Insights, the map opened on Cardio</h3>" + b
 sections.append("<h3>3.8.0: You › Insights, a deck with no plan (my exam date, its tags), Due off</h3>" + board.render(
     DATA, {"period": "today", "due_show": False}, now_ts - 60, plans=PLANS,
     you=_YOU("insights", insights={"decks": _DECKS, "did": 20, "exam": True, "plan": None, "view": _DECK_INS})))
-# 3.12 (Labs), You › AI: off; on with two changes waiting and what it did lately; on, not running (signed out)
+# 3.11.6 (Labs), You › AI: off; on with two changes waiting and what it did lately; on, not running (signed out)
 _AI = {"on": True, "running": True, "said": "", "heard": "2 min ago", "switches": {"numbers": True, "cards": True, "changes": True},
        "waiting": [{"id": "4", "kind": "lecture", "title": "Renal 5 · Wed 16 Dec 2026: 38 cards you have and 6 new", "why": "Wednesday's slides",
                     "lines": ["Your deck already covered 31 of its 37 ideas", "What makes the medulla salty?",
@@ -654,7 +654,7 @@ for _h, _v, _n in (("off, one app found", {"on": False, "apps": {"rows": _APPS3[
                        {"label": "Header name", "shows": "Authorization", "copy": "name"}, {"label": "Header value", "shows": "Bearer and your key", "copy": "value"}]}), 0),
                    ("on, nothing waiting, cards and changes off", dict(_AI, waiting=[], lectures=[], log=[], switches={"numbers": True, "cards": False, "changes": False}), 0),
                    ("switched on but not running (signed out)", dict(_AI, running=False, waiting=[], lectures=[], log=[], said="It starts once you're signed in to Due Crew."), 0)):
-    sections.append(f"<h3 data-fl>3.12 (Labs): You › AI, {_h}</h3>" + board.render(
+    sections.append(f"<h3 data-fl>3.11.6 (Labs): You › AI, {_h}</h3>" + board.render(
         DATA, {"period": "today"}, now_ts - 60, plans=PLANS, due=_DV, you=_YOU("ai", ai_on=True, ai_n=_n, ai=_v)))
 # 3.9.5's last round, round three: You › Pip Party, after Insights (testers for now): the games
 # up top, the map to pick on (Systems, Tags, Decks), find, which of their cards, the picks at the foot, Host

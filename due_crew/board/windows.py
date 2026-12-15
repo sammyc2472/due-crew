@@ -379,7 +379,7 @@ MAGIC_HOWTO_JS = r"""
 (function () {
     var V = __VIEW__;
     function W(s) { return (V.w && V.w[s]) || s; }
-    if (document.getElementById('dc-magic') || window.dcMagicHowWaits) { return; }  // (3.12: one wait a page, one card)
+    if (document.getElementById('dc-magic') || window.dcMagicHowWaits) { return; }  // (3.11.6: one wait a page, one card)
     window.dcMagicHowWaits = true;
     var BUSY = __BUSY__;
     function clear() {

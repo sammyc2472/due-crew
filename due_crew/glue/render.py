@@ -232,7 +232,7 @@ def _on_render(deck_browser, content):
     if onigiri.asked(mw, content):
         return  # 3.10.2: a dashboard's grid asking for a cell's worth: the board goes under it, whole (_under)
     _state["hook_drew"] = True  # 3.10.2: the page asked for the board (a dashboard in the Decks screen's place doesn't)
-    _state["board_loading"] = False  # 3.12: this page holds the loading card (set below when it does)
+    _state["board_loading"] = False  # 3.11.6: this page holds the loading card (set below when it does)
     app.on_decks_render()
     content.stats += board.key_js()  # 3.9.1: the page's own scripts add the board's key to what they send
     content.stats += "<script>" + keys.WATCH_JS + "</script>"  # 3.10.3: says when a box of ours is typed in (Anki's letter keys wait)
@@ -260,7 +260,7 @@ def _on_render(deck_browser, content):
                                                    gone=client().deleted_quiet, sev=rooms.signed_out_sev())
         elif _state["entries"] is None:
             _state["board_shown"] = False
-            # 3.12 (the launch): everything the board's page has but the board, so the first refresh's answer is
+            # 3.11.6 (the launch): everything the board's page has but the board, so the first refresh's answer is
             # swapped into this page (refresh._commit) and Anki's Decks screen isn't built a second time: on the
             # maintainer's Mac that second build was a second of another add-on's work, the window held
             if magic_flow.on():
@@ -464,7 +464,7 @@ def _you(c, due, plans):
     you = {"tab": due_flow.you_tab(c), "folded": due_flow.folded(c, due), "plans": plans, "insights": None,
            "party_on": "party" not in hidden and gamenight_flow.shown()}  # 3.9.5: You › Pip Party, unless hidden in Settings
     from .. import ai_flow
-    you["ai_on"] = ai_flow.shown()  # 3.12 (Labs): You › AI
+    you["ai_on"] = ai_flow.shown()  # 3.11.6 (Labs): You › AI
     you["ai_n"] = ai_flow.n_waiting() if you["ai_on"] else 0
     if you["folded"]:
         return you
@@ -580,7 +580,7 @@ def _on_did_render(deck_browser):
     sheets.redraw()  # 3.9.1: a question that was open goes back up on the page drawn anew
     rooms.refresh_widgets()
     if not _run.closing and not _state.get("wrapped_open") and not _state.get("board_loading"):
-        # (3.12: over the loading card it isn't asked for: the swap that brings the board asks, once.
+        # (3.11.6: over the loading card it isn't asked for: the swap that brings the board asks, once.
         # Asked here too, the two came 20 ms apart, each waited out the cheer's show, and each drew it)
         from aqt.qt import QTimer
         QTimer.singleShot(900, _magic_howto)  # 3.9.7, round 2: Magic search's how-to, once a person
@@ -589,7 +589,7 @@ def _on_did_render(deck_browser):
 def _magic_howto():
     try:
         if not _run.closing and app.board_up() and not _state.get("board_loading"):
-            # (3.12: not over the loading card; the swap that brings the board asks again)
+            # (3.11.6: not over the loading card; the swap that brings the board asks again)
             errs_flow.use_ready()
             magic_flow.show_board_howto()
     except Exception:

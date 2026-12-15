@@ -117,7 +117,7 @@ INSIGHTS = {
     "two": str,
 }
 
-# 3.12, when I'd finish, for my AI app (finish_flow.view; its screen in Insights' place went before it left Labs)
+# 3.11.6, when I'd finish, for my AI app (finish_flow.view; its screen in Insights' place went before it left Labs)
 FINISH = {
     "_exam": str, "_mod": (int, float, type(None)),
     "blocks": (list, tuple), "cap": (int, float), "day": str, "days": (int, float, type(None)), "did": (int, float),

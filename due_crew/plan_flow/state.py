@@ -23,7 +23,7 @@ def _files():
     return app._profile_files()
 
 
-# ---- 3.12: what the plans' searches found, kept across launches (plan_searches.json) ----
+# ---- 3.11.6: what the plans' searches found, kept across launches (plan_searches.json) ----
 
 _kept_searches = {"profile": None, "data": None}
 

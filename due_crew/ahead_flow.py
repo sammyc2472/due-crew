@@ -492,7 +492,7 @@ def _line_kept(today, exam):
 def check():
     """Once per Anki day, after the board draws: my most reviewed deck's
     forecast, for the board's line (a plan on it: Insights' own, its
-    dates in it); a redraw only when there's a line. 3.12: the day's answer is kept
+    dates in it); a redraw only when there's a line. 3.11.6: the day's answer is kept
     (plans.json's `ahead_line_day`), so a second launch that day reads no log for it:
     on a big collection this held Anki's window for a second, two seconds into every launch."""
     if not mw.col or not _state.get("board_shown") or _state.get("entries") is None:
@@ -514,7 +514,7 @@ def check():
         return
     from . import team_flow
     if team_flow.warm_due():
-        # 3.12: Insights' warm-up (20 s after a profile opens, a step a turn of the screen) works this deck's
+        # 3.11.6: Insights' warm-up (20 s after a profile opens, a step a turn of the screen) works this deck's
         # Reviews ahead out anyway: the line waits for it instead of reading the same log here, in one go
         _state["ahead_line"] = None
         return

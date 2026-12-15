@@ -259,7 +259,7 @@ class Server:
             return _err(mid, -32603, "Something went wrong in Anki.")
 
     def _call(self, method, params):
-        more = self._more()  # 3.12 (Labs): the wider tools, when this host has them (mcp_tools.py)
+        more = self._more()  # 3.11.6 (Labs): the wider tools, when this host has them (mcp_tools.py)
         if method == "initialize":
             want = params.get("protocolVersion")
             caps = {"tools": {}, "prompts": {}} if more else {"tools": {}}
@@ -539,7 +539,7 @@ _ASKING = threading.local()
 
 
 def asker():
-    """3.12: which app this request is from, by the address Due Crew gave it (/mcp?app=gemini), or "": a question
+    """3.11.6: which app this request is from, by the address Due Crew gave it (/mcp?app=gemini), or "": a question
     doesn't say whose it is otherwise. Read in the thread that answers the request."""
     return getattr(_ASKING, "app", "")
 

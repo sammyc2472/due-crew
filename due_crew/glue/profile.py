@@ -64,7 +64,7 @@ def _on_profile_open():
     _run.last_attempt = 0.0
     _run.pushed = None
     client()                  # rebind to this profile's session
-    plan_flow.keep_searches_on()  # 3.12: what the plans' searches found is read back, not found again each launch
+    plan_flow.keep_searches_on()  # 3.11.6: what the plans' searches found is read back, not found again each launch
     try:  # 3.10.0: speak this profile's language (Settings' pick, or Anki's)
         speak()
     except Exception:

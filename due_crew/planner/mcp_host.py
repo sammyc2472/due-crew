@@ -45,7 +45,7 @@ def settings(c=None):
 
 def _keep(m):
     c = app.cfg()
-    old = c.get(KEY) if isinstance(c.get(KEY), dict) else {}  # 3.12: the AI tab's switches ride the same key
+    old = c.get(KEY) if isinstance(c.get(KEY), dict) else {}  # 3.11.6: the AI tab's switches ride the same key
     c[KEY] = dict(old, on=bool(m["on"]), port=int(m["port"]), token=str(m["token"]))
     app.save_cfg(c)
 
@@ -85,7 +85,7 @@ def _start(m):
                     ai_flow.resync_files()
             except Exception:
                 oops()
-        try:  # 3.12: an entry Due Crew wrote before an address said which app it's for gets one that does
+        try:  # 3.11.6: an entry Due Crew wrote before an address said which app it's for gets one that does
             from .. import ai_flow
             ai_flow.name_files()
         except Exception:
@@ -206,7 +206,7 @@ class Host:
         return box.get("value")
 
     def more_tools(self):
-        """3.12 (Labs): the wider tools (mcp_tools.py), [] off Labs."""
+        """3.11.6 (Labs): the wider tools (mcp_tools.py), [] off Labs."""
         from .. import ai_flow
         return ai_flow.tools()
 

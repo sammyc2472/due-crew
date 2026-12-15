@@ -637,12 +637,12 @@ WARM_WAIT = 90  # seconds from a profile's open that the board's Reviews ahead l
 def warm_soon():
     """At a profile's open: Insights worked out before it's asked for."""
     gen = app.generation
-    _state["ins_warm"] = {"gen": gen, "till": time.time() + WARM_WAIT}  # 3.12: the board's line rides it (warm_due)
+    _state["ins_warm"] = {"gen": gen, "till": time.time() + WARM_WAIT}  # 3.11.6: the board's line rides it (warm_due)
     _later(lambda: gen == app.generation and _warm_then_line(), WARM_AFTER)
 
 
 def warm_due():
-    """3.12: this profile's warm-up is still to come or under way: what it works out isn't read twice
+    """3.11.6: this profile's warm-up is still to come or under way: what it works out isn't read twice
     (ahead_flow.check waits for it, a while at most)."""
     w = _state.get("ins_warm")
     return bool(w) and w.get("gen") == app.generation and time.time() < float(w.get("till") or 0)
@@ -739,7 +739,7 @@ def _ins_step(job):
     _state["ins_job"] = None
     _state.setdefault("insights", {})[job["did"]] = {"at": time.time(), "view": view, "key": job["key"], "stamp": job["stamp"]}
     if job.get("quiet"):
-        _warm_over()  # 3.12: the board's line was waiting for this
+        _warm_over()  # 3.11.6: the board's line was waiting for this
         return  # warmed ahead: nothing on screen is waiting for it
     try:
         app.swap(cfg())
@@ -919,7 +919,7 @@ def _work_steps(did, pid=None, exam=""):
         out["pid"] = p["id"]
 
     yield
-    # 3.12: Reviews ahead's read of the log is a step of its own (it was half of the longest one): kept for
+    # 3.11.6: Reviews ahead's read of the log is a step of its own (it was half of the longest one): kept for
     # the day by deck (ahead_flow._day_part), so the view after it starts from it
     try:
         from . import ahead_flow

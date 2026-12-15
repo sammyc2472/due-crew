@@ -21,7 +21,7 @@ live in one holder, glue.refresh._run; here they read and set it.
 """
 
 from . import launch_log
-launch_log.start(__name__)  # 3.12 (Labs): what a launch costs here, from before anything else of ours loads
+launch_log.start(__name__)  # 3.11.6 (Labs): what a launch costs here, from before anything else of ours loads
 
 import datetime
 import html

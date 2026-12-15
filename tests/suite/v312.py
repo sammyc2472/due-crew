@@ -1,4 +1,4 @@
-"""The suite: 3.12 (Labs): Finish line, and the AI app's wider tools with You › AI."""
+"""The suite: 3.11.6 (Labs): Finish line, and the AI app's wider tools with You › AI."""
 
 from due_crew import board
 import datetime
@@ -103,7 +103,7 @@ def _finish_world():
 
 
 def test_finish_line_v312():
-    """3.12: Finish line's screen went before it left Labs (the maintainer's call, 15 Dec 2026); the forecast stays
+    """3.11.6: Finish line's screen went before it left Labs (the maintainer's call, 15 Dec 2026); the forecast stays
     for my AI app: worked out from my own log, the choice coming with each ask, nothing kept, and no command of
     the board's reaches it."""
     import due_crew as dc
@@ -273,7 +273,7 @@ def test_ai_app_v312():
           and all(t["annotations"]["readOnlyHint"] is (M.LEVEL[t["name"]] != "changes") and t["annotations"]["openWorldHint"] is False for t in M.TOOLS)
           and all(n.startswith("propose_") for n in M.NAMES if M.LEVEL[n] == "changes")
           and all(M.LEVEL[n] == "changes" for n in M.NAMES if n.startswith("propose_")))
-    sh = M.start_here({"numbers": True, "cards": False, "changes": False}, "3.12.0")
+    sh = M.start_here({"numbers": True, "cards": False, "changes": False}, "3.11.6")
     check("ai: start_here says what Due Crew is, what's on here, the tools by switch and the steps for the usual jobs",
           "Anki add-on" in sh["due_crew"] and sh["on_here"] == {"numbers": True, "cards": False, "changes": False}
           and "read_cards" in sh["tools"]["cards"] and len(sh["recipes"]) >= 5 and "list_plans" in sh["tools"]["plans"]
@@ -932,7 +932,7 @@ def test_ai_app_v312():
 
 
 def test_ahead_line_kept_for_the_day_v312():
-    """3.12, the launch: the board's Reviews ahead line read the log two seconds into every launch (a second
+    """3.11.6, the launch: the board's Reviews ahead line read the log two seconds into every launch (a second
     of Anki's window held, on a big collection). The day's answer is kept in plans.json, so only the day's first
     launch works it out; a pause, my exam moving, a new day or the deck gone work it out again."""
     from aqt import mw
@@ -988,7 +988,7 @@ def test_ahead_line_kept_for_the_day_v312():
 
 
 def test_launch_log_v312():
-    """3.12 (Labs): the launch timer runs only with this computer's labs on, says whose the main thread is
+    """3.11.6 (Labs): the launch timer runs only with this computer's labs on, says whose the main thread is
     (Due Crew's and where, another add-on's by folder, Anki's, or at rest), and its report holds times and
     function names alone."""
     from aqt import mw
@@ -1050,7 +1050,7 @@ def test_launch_log_v312():
 
 
 def test_ahead_line_waits_for_the_warm_up_v312():
-    """3.12, Anki first: with Insights' warm-up still to come, the board's line reads nothing itself (the read held
+    """3.11.6, Anki first: with Insights' warm-up still to come, the board's line reads nothing itself (the read held
     Anki's window two seconds into a launch); when the warm-up is through, the line comes from what's at hand."""
     from aqt import mw
     from due_crew import ahead_flow as AF, plan_flow as F, team_flow as TF
@@ -1099,7 +1099,7 @@ def test_ahead_line_waits_for_the_warm_up_v312():
 
 
 def test_plan_searches_kept_across_launches_v312():
-    """3.12, the launch: a plan's searches were all found again at every launch (2.3 s of a 5 s freeze on the
+    """3.11.6, the launch: a plan's searches were all found again at every launch (2.3 s of a 5 s freeze on the
     maintainer's deck). What they found is kept by deck while its notes are as they were, read back at the next
     launch; a search about my own reviews is never kept, and a deck whose notes changed finds them again."""
     from due_crew import plans as P
@@ -1139,7 +1139,7 @@ def test_plan_searches_kept_across_launches_v312():
 
 
 def test_plan_searches_warmed_in_steps_v312():
-    """3.12, Anki first: a launch after a note changed found every search of my plans in the turn that drew the
+    """3.11.6, Anki first: a launch after a note changed found every search of my plans in the turn that drew the
     board (5.2 s frozen on the maintainer's Mac, with a shared deck's own sync changing notes most days). They're
     found before the refresh's answer is committed, a step at a time with Anki's loop between; the commit follows,
     an answer that comes meanwhile waits behind it, and with nothing cold the commit runs at once."""
@@ -1204,7 +1204,7 @@ def test_plan_searches_warmed_in_steps_v312():
 
 
 def test_board_swapped_into_the_loading_page_v312():
-    """3.12, the launch: the first refresh's answer rebuilt Anki's whole Decks screen to put the board on it (on the
+    """3.11.6, the launch: the first refresh's answer rebuilt Anki's whole Decks screen to put the board on it (on the
     maintainer's Mac, a second of another add-on's work each time). The loading page now carries the rest of the
     board's page, the answer is swapped into it, and a redraw asked for while it loads waits for that answer."""
     from due_crew.glue import render as R, refresh as RF, commands as C
