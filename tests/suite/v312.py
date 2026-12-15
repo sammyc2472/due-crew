@@ -1012,14 +1012,19 @@ def test_launch_log_v312():
         check("launch log: without Labs nothing starts, and there's nothing to copy", LL._L.get("t0") is None and LL.report() == "")
         LL._L.update(folder="due_crew")
         a = "/p/addons21/"
-        check("launch log: at rest in Anki's loop is nobody's time", LL._where(frame(aqt_run)) == ("", "", ""))
+        check("launch log: at rest in Anki's loop is nobody's time", LL._where(frame(aqt_run)) == ("", "", "", ""))
         check("launch log: in Due Crew: the way in and the function it's in now",
               LL._where(frame(aqt_run, (a + "due_crew/glue/render.py", "_on_render"), (a + "due_crew/board/draw.py", "render")))
-              == ("due_crew", "glue/render:_on_render", "board/draw:render"))
+              == ("due_crew", "glue/render:_on_render", "board/draw:render", ""))
+        check("launch log: ...and what Due Crew's function was inside: Anki's own, or another add-on it called into",
+              LL._where(frame(aqt_run, (a + "due_crew/glue/render.py", "_rerender"), ("/x/aqt/deckbrowser.py", "_renderPage")))[3] == "aqt/deckbrowser:_renderPage"
+              and LL._where(frame(aqt_run, (a + "due_crew/glue/render.py", "_rerender"), (a + "1234567/main.py", "wrap"), ("/x/aqt/deckbrowser.py", "refresh")))[2:]
+              == ("glue/render:_rerender", "add-on 1234567"))
         check("launch log: another add-on's time is its folder's; Anki's own is Anki's",
               LL._where(frame(aqt_run, (a + "1234567/__init__.py", "go")))[0] == "1234567"
               and LL._where(frame(aqt_run, ("/x/anki/collection.py", "load")))[0] == "anki")
-        LL._L.update(t0=time.perf_counter() - 2, at={"deck_list": 0.4}, who={}, entry={}, inner={}, sec={}, stalls=[[1.5, 300, "team_flow:warm"]])
+        LL._L.update(t0=time.perf_counter() - 2, at={"deck_list": 0.4}, who={}, entry={}, inner={}, under={}, sec={}, stalls=[[1.5, 300, "team_flow:warm"]])
+        LL._L["under"] = __import__("collections").Counter()
         LL._L["who"], LL._L["entry"], LL._L["inner"] = (__import__("collections").Counter({"due_crew": 30, "1234567": 10}),
                                                        __import__("collections").Counter({"glue/render:_on_render": 30}),
                                                        __import__("collections").Counter({"board/draw:render": 30}))
@@ -1080,3 +1085,43 @@ def test_ahead_line_waits_for_the_warm_up_v312():
                 _state.pop(k, None)
             else:
                 _state[k] = x
+
+
+def test_plan_searches_kept_across_launches_v312():
+    """3.12, the launch: a plan's searches were all found again at every launch (2.3 s of a 5 s freeze on the
+    maintainer's deck). What they found is kept by deck while its notes are as they were, read back at the next
+    launch; a search about my own reviews is never kept, and a deck whose notes changed finds them again."""
+    from due_crew import plans as P
+    from .plans import _plan_col
+    was = dict(P.SEARCH_KEEP)
+    kept, runs = {}, []
+    col = _plan_col()
+    col.find_cards = lambda q: (runs.append(q), [5, 6, 999])[1]
+    try:
+        P.SEARCH_KEEP.update(load=lambda did, sig: kept.get((did, sig), {}), save=lambda did, sig, qs: kept.__setitem__((did, sig), qs))
+        P._STATIC.clear()
+        a = P.DeckIndex(col, 10)
+        first = set(a.search_cards("heart"))
+        a.search_cards("is:due")
+        P.keep_searches({10: a})
+        check("launch: a search's cards are kept by deck and fingerprint (only this deck's); one about my reviews isn't",
+              runs == ["heart", "is:due"] and first == {5, 6} and list(kept.values()) == [{"heart": [5, 6]}], (runs, kept))
+        P._STATIC.clear()  # the next launch
+        b = P.DeckIndex(col, 10)
+        check("launch: the next launch reads them back and runs nothing", b.search_cards("heart") == first and len(runs) == 2, runs)
+        P.keep_searches({10: b})
+        check("launch: nothing new, nothing written again", len(kept) == 1)
+        col.db.conn.execute("UPDATE notes SET mod = mod + 5 WHERE id = (SELECT nid FROM cards WHERE id = 5)")
+        P._STATIC.clear()
+        c = P.DeckIndex(col, 10)
+        c.search_cards("heart")
+        check("launch: a note changed since: the deck's searches are found again", runs[-1] == "heart" and len(runs) == 3, runs)
+        P.SEARCH_KEEP.update(load=None, save=None)
+        P._STATIC.clear()
+        d = P.DeckIndex(col, 10)
+        d.search_cards("heart")
+        P.keep_searches({10: d})
+        check("launch: with nothing set to keep them (the suite, a tool), as before: run, kept nowhere", len(runs) == 4 and len(kept) == 1, (runs, kept))
+    finally:
+        P.SEARCH_KEEP.update(was)
+        P._STATIC.clear()

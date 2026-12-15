@@ -21,9 +21,10 @@ _L = {"on": False}
 
 
 def _where(frame):
-    """(whose, entry, inner) for the main thread's stack: whose is "due_crew", another add-on's folder,
-    "anki" or "" (at rest in Anki's loop)."""
-    top, ours, other = frame, [], ""
+    """(whose, entry, inner, under) for the main thread's stack: whose is "due_crew", another add-on's folder,
+    "anki" or "" (at rest in Anki's loop); under is what Due Crew's innermost function was in at that moment:
+    "" (itself), another add-on's folder it called into, or Anki's own function (file:name)."""
+    top, ours, other, under = frame, [], "", ""
     f = frame
     while f is not None:
         fn = f.f_code.co_filename
@@ -34,12 +35,16 @@ def _where(frame):
                 ours.append(rest.replace("\\", "/").split("/", 1)[-1].replace(".py", "") + ":" + f.f_code.co_name)
             else:
                 other = folder
+                if not ours:
+                    under = "add-on " + folder
         f = f.f_back
     if top is not None and top.f_code.co_name in ("_run", "run", "exec") and os.sep + "aqt" + os.sep in top.f_code.co_filename:
-        return "", "", ""
+        return "", "", "", ""
     if ours and "launch_log" not in ours[0]:
-        return "due_crew", ours[-1], ours[0]
-    return (other or "anki"), "", ""
+        if not under and "addons21" not in top.f_code.co_filename:
+            under = "/".join(top.f_code.co_filename.replace("\\", "/").split("/")[-2:]).replace(".py", "") + ":" + top.f_code.co_name
+        return "due_crew", ours[-1], ours[0], under
+    return (other or "anki"), "", "", ""
 
 
 def _watch():
@@ -48,7 +53,7 @@ def _watch():
     while _L["on"] and time.perf_counter() - t0 < SECS:
         time.sleep(EVERY)
         try:
-            whose, entry, inner = _where(sys._current_frames().get(main))
+            whose, entry, inner, under = _where(sys._current_frames().get(main))
         except Exception:
             continue
         if not whose:
@@ -60,6 +65,8 @@ def _watch():
         if whose == "due_crew":
             _L["entry"][entry] += 1
             _L["inner"][inner] += 1
+            if under:
+                _L["under"][inner + " > " + under] += 1
     _L["on"] = False
 
 
@@ -77,12 +84,12 @@ def start(package):
         if c.get("labs") is not True:
             return
         _L.update(on=True, t0=time.perf_counter(), wall=time.time(), folder=package.split(".")[0], at={}, recent="",
-                  who=collections.Counter(), entry=collections.Counter(), inner=collections.Counter(),
+                  who=collections.Counter(), entry=collections.Counter(), inner=collections.Counter(), under=collections.Counter(), draws=0,
                   sec=collections.defaultdict(collections.Counter), stalls=[], beat=None)
         threading.Thread(target=_watch, daemon=True, name="due-crew-launch-log").start()
         gui_hooks.main_window_did_init.append(_window)
         gui_hooks.profile_did_open.append(lambda: mark("profile_open"))
-        gui_hooks.deck_browser_did_render.append(lambda *_a: mark("deck_list"))
+        gui_hooks.deck_browser_did_render.append(lambda *_a: (mark("deck_list"), _L.__setitem__("draws", _L["draws"] + 1)))
     except Exception:
         _L["on"] = False
 
@@ -129,7 +136,9 @@ def report():
            "by_second_ms": {str(s): {k: ms(v) for k, v in c.items()} for s, c in sorted(_L["sec"].items()) if sum(c.values()) >= 5},
            "window_froze": [f"{a:g}s: {b} ms in {c}" for a, b, c in _L["stalls"]],
            "due_crew_by_entry_ms": {k: ms(v) for k, v in _L["entry"].most_common(16)},
-           "due_crew_by_function_ms": {k: ms(v) for k, v in _L["inner"].most_common(24)}}
+           "due_crew_by_function_ms": {k: ms(v) for k, v in _L["inner"].most_common(24)},
+           "due_crew_inside_ms": {k: ms(v) for k, v in _L["under"].most_common(24)},
+           "decks_screen_draws": _L.get("draws", 0)}
     try:
         from aqt import mw
         from anki.buildinfo import version

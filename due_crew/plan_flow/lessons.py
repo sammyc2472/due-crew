@@ -419,6 +419,7 @@ def refresh_progress():
     except Exception:
         whole = False
         oops()
+    P.keep_searches(idxs)  # 3.12: what the plans' searches found, kept for the next launch (plan_searches.json)
     # a search about my own reviews (is:due, rated:…) is read at every refresh, as before
     if whole and key is not None and not any(idx._fresh for idx in idxs.values()):
         _last.update(key=key, got={k: dict(v) if isinstance(v, dict) else v for k, v in _state.items() if k in _WRITES})

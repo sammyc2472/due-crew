@@ -112,6 +112,7 @@ def main():
     ap.add_argument("--mcp", action="store_true", help="Your AI app's server on")
     ap.add_argument("--cfg", default="", help="config for the launch, as JSON")
     ap.add_argument("--plan", type=int, default=0, help="a plan of mine on the big deck with this many sets, half of them past")
+    ap.add_argument("--searches", action="store_true", help="with --plan: each set has two text searches too")
     ap.add_argument("--base", help="the Anki folder (kept); default a new one, removed")
     ap.add_argument("--rest", type=float, default=25.0, help="seconds watched from Anki's start")
     ap.add_argument("--mem", action="store_true", help="what Python holds and its peak, by the line that asked (slower: no times)")
@@ -173,8 +174,8 @@ def main():
                 due_crew.app.save_cfg(c)
             if first:
                 world.seed(anki_days(aqt.mw.col))
-                if args.plan:
-                    make_plan(world, due_crew, args.plan)
+            if args.plan:
+                make_plan(world, due_crew, args.plan)  # each launch: the stand-in server starts empty every time
 
     def make_plan(world, due_crew, n):
         """A plan I wrote on the big deck: n sets a day apart, each a lecture's tag, half already past."""
@@ -185,11 +186,25 @@ def main():
                 for s in systems for k in range(1, 8) for j in range(1, 16)]
         day0 = datetime.date.today() - datetime.timedelta(days=n // 2)
         units = [{"id": f"u{i}", "name": f"Lecture {i + 1}", "opens": (day0 + datetime.timedelta(days=i)).isoformat(),
-                  "tags": tags[i * 3 % len(tags):][:3]} for i in range(n)]
+                  "tags": tags[i * 3 % len(tags):][:3],
+                  **({"search": [f'"front {i}7*"', f'back:"back {i}3*"']} if args.searches else {})} for i in range(n)]
         st, made = world.call(ME, "POST", "/plans", {"name": "Big Step 1", "deck": "Big Step 1"})
         st, saved = world.call(ME, "PUT", f"/plans/{made['id']}", {"version": made["version"], "doc": {"deck": "Big Step 1", "units": units}})
         assert st == 200, saved
         at["plan_sets"] = n
+        # ...and it runs here, on the big deck: its dates already opened are this computer's (plans.json)
+        from due_crew import plan_flow
+        st, got = world.call(ME, "POST", "/plans/follow", {"code": saved.get("code")})
+        at["plan_follow"] = st
+        did = aqt.mw.col.decks.id_for_name("Big Step 1")
+        pc = plan_flow._pcfg()
+        from due_crew import plans as P
+        doc = {"deck": "Big Step 1", "units": units}
+        at["plan_known"] = made["id"] in (pc.get("plans") or {})
+        if not at["plan_known"]:
+            pc.setdefault("plans", {})[made["id"]] = {"deck_id": int(did), "swap": None, "applied": {}, "src": {},
+                                                      "seen_version": saved.get("version") or 0, "snapshot": P.snapshot(doc)}
+            plan_flow._psave(pc)
 
     def on_init():
         mark("window")
