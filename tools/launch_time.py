@@ -113,6 +113,7 @@ def main():
     ap.add_argument("--cfg", default="", help="config for the launch, as JSON")
     ap.add_argument("--plan", type=int, default=0, help="a plan of mine on the big deck with this many sets, half of them past")
     ap.add_argument("--searches", action="store_true", help="with --plan: each set has two text searches too")
+    ap.add_argument("--lag", type=float, default=0.0, help="seconds each request to the stand-in server takes")
     ap.add_argument("--base", help="the Anki folder (kept); default a new one, removed")
     ap.add_argument("--rest", type=float, default=25.0, help="seconds watched from Anki's start")
     ap.add_argument("--mem", action="store_true", help="what Python holds and its peak, by the line that asked (slower: no times)")
@@ -158,8 +159,26 @@ def main():
         at["addon_import_ms"] = round((time.perf_counter() - t) * 1000)
     aqt.addons.AddonManager.loadAddons = timed_load
 
+    asked = at.setdefault("decks_asked_by", [])
+
+    def watch_draws():
+        import aqt.deckbrowser
+        import traceback
+        whole = aqt.deckbrowser.DeckBrowser.refresh
+
+        def refresh(self):
+            """Who asked Anki to build the Decks screen: the nearest of Due Crew's functions, or Anki's own."""
+            st = traceback.extract_stack()[:-1]
+            ours = [f"{os.path.basename(f.filename)}:{f.name}" for f in st if "due_crew" in f.filename and "addons21" in f.filename]
+            asked.append((" < ".join(reversed(ours[-3:])) if ours else f"anki {st[-1].name}") + f" at {time.perf_counter() - t0:.2f}s")
+            return whole(self)
+        aqt.deckbrowser.DeckBrowser.refresh = refresh
+
     def on_profile():
         mark("profile_open")
+        if not asked and "draws_watched" not in at:
+            at["draws_watched"] = True
+            watch_draws()
         if world:
             import due_crew
             world.sign_in(due_crew)
@@ -176,6 +195,10 @@ def main():
                 world.seed(anki_days(aqt.mw.col))
             if args.plan:
                 make_plan(world, due_crew, args.plan)  # each launch: the stand-in server starts empty every time
+            if args.lag:
+                # the server as far away as a real one: each of the add-on's requests (its own threads) waits
+                handle = world.store.handle
+                world.store.handle = lambda *a_, **k_: (time.sleep(args.lag), handle(*a_, **k_))[1]
 
     def make_plan(world, due_crew, n):
         """A plan I wrote on the big deck: n sets a day apart, each a lecture's tag, half already past."""
@@ -272,7 +295,7 @@ def main():
 
     gui_hooks.profile_did_open.append(on_profile)
     gui_hooks.main_window_did_init.append(on_init)
-    gui_hooks.deck_browser_did_render.append(lambda *_a: mark("decks"))
+    gui_hooks.deck_browser_did_render.append(lambda *_a: (mark("decks"), at.__setitem__("decks_draws", at.get("decks_draws", 0) + 1)))
     sys.argv = ["anki", "-b", base, "-p", PROFILE]
     if args.mem:
         import tracemalloc

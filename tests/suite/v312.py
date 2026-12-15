@@ -1125,3 +1125,37 @@ def test_plan_searches_kept_across_launches_v312():
     finally:
         P.SEARCH_KEEP.update(was)
         P._STATIC.clear()
+
+
+def test_board_swapped_into_the_loading_page_v312():
+    """3.12, the launch: the first refresh's answer rebuilt Anki's whole Decks screen to put the board on it (on the
+    maintainer's Mac, a second of another add-on's work each time). The loading page now carries the rest of the
+    board's page, the answer is swapped into it, and a redraw asked for while it loads waits for that answer."""
+    from due_crew.glue import render as R, refresh as RF, commands as C
+    import inspect
+    r, f = inspect.getsource(R._on_render), inspect.getsource(RF._commit)
+    loading = r[r.index('elif _state["entries"] is None:'):r.index("else:", r.index('elif _state["entries"] is None:'))]
+    check("launch: the loading page has the Magic search field and the heat map around the loading card, and says it's loading",
+          "board.magic_field(c)" in loading and "heat_flow.panel(c)" in loading and "board.loading_card(c)" in loading
+          and '_state["board_loading"] = True' in loading and '_state["board_loading"] = False' in r, loading)
+    swap = f[f.index('_state.get("board_loading")'):f.index("_board_off(c) and mw.state", f.index('_state.get("board_loading")'))]
+    check("launch: the refresh's answer goes into that page (a swap, with what arrived played), never a rebuilt Decks screen; "
+          "a dashboard add-on's page, the board off or signed out keep the rebuild",
+          "_swap(cfg())" in swap and "_rerender()" not in swap and "_play_cheers()" in swap and '_state["board_shown"] = True' in swap
+          and "onigiri.PRESENT" in swap and "_board_off(c)" in swap and "signed_in" in swap, swap)
+    from due_crew import app
+    from due_crew.app import _state
+    asked = []
+    saved = (C._rerender, app.board_up, RF._run.fetching, {k: _state.get(k) for k in ("entries", "board_loading")})
+    C._rerender = lambda: asked.append(1)
+    try:
+        _state.update(entries=None, board_loading=True)
+        app.board_up, RF._run.fetching = (lambda: True), True
+        C._swap({})
+        check("launch: a redraw asked for while the loading card's refresh is out waits for its answer", not asked, asked)
+        RF._run.fetching = False
+        C._swap({})
+        check("launch: with no refresh out (or no loading card) it rebuilds, as before", asked == [1], asked)
+    finally:
+        C._rerender, app.board_up, RF._run.fetching, st = saved
+        _state.update(st)

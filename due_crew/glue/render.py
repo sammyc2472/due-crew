@@ -232,6 +232,7 @@ def _on_render(deck_browser, content):
     if onigiri.asked(mw, content):
         return  # 3.10.2: a dashboard's grid asking for a cell's worth: the board goes under it, whole (_under)
     _state["hook_drew"] = True  # 3.10.2: the page asked for the board (a dashboard in the Decks screen's place doesn't)
+    _state["board_loading"] = False  # 3.12: this page holds the loading card (set below when it does)
     app.on_decks_render()
     content.stats += board.key_js()  # 3.9.1: the page's own scripts add the board's key to what they send
     content.stats += "<script>" + keys.WATCH_JS + "</script>"  # 3.10.3: says when a box of ours is typed in (Anki's letter keys wait)
@@ -259,7 +260,14 @@ def _on_render(deck_browser, content):
                                                    gone=client().deleted_quiet, sev=rooms.signed_out_sev())
         elif _state["entries"] is None:
             _state["board_shown"] = False
+            # 3.12 (the launch): everything the board's page has but the board, so the first refresh's answer is
+            # swapped into this page (refresh._commit) and Anki's Decks screen isn't built a second time: on the
+            # maintainer's Mac that second build was a second of another add-on's work, the window held
+            if magic_flow.on():
+                content.stats = board.magic_field(c) + (content.stats or "")
+            content.stats += heat_flow.panel(c)
             content.stats += board.loading_card(c)
+            _state["board_loading"] = True
             refresh_board()
         else:
             _state["board_shown"] = True

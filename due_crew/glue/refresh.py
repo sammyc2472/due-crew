@@ -10,6 +10,7 @@ from aqt import mw
 from aqt.qt import QTimer
 from aqt.utils import tooltip
 
+from .. import onigiri
 from .. import account
 from .. import app
 from .. import due_flow
@@ -444,6 +445,16 @@ def _commit(data, c, labels, tomorrow, knocks=None, gone=(), failed=False):
         _play_cheers()
         _joy_show()  # 3.9.6: after the cheers that came with it (it waits for their show)
         together.show_luck_card()  # 3.9.9: a line that came with this refresh, on my exam morning (only a draw showed it)
+    elif (_state.get("board_loading") and app.board_up() and not _board_off(c) and client().signed_in
+          and not getattr(mw, onigiri.PRESENT, False)):
+        # 3.12 (the launch): the page holds the loading card with the rest of the board's page around it
+        # (render._on_render): the board goes into its place, and the Decks screen isn't built again
+        _state["board_loading"] = False
+        _state["board_shown"] = True
+        _swap(cfg())
+        _play_cheers()
+        _joy_show()
+        together.show_luck_card()
     elif _board_off(c) and mw.state == "deckBrowser":
         # 3.9.8 (the energy review): the board's off, so a refresh has nothing of ours to draw:
         # Anki's Decks screen isn't built again for it (it was, every refresh); its cheers play over it

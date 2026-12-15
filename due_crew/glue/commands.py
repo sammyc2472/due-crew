@@ -26,7 +26,7 @@ from ..wrap import _wrap_info
 from ..words import t as _t
 
 from .render import _SCRIPTS, _arrive_js, _board_html, _board_js, _dance_seen, _dd_tree, _rerender
-from .refresh import _fetch_decks
+from .refresh import _fetch_decks, _run
 from .sync import _on_sync_done
 
 
@@ -341,6 +341,8 @@ def _swap(c, focus=None, quiet=False):
     person has open stays), and only what arrives is played. A click's own draw is never skipped: it may
     be what closes something the page opened itself."""
     if _state["entries"] is None:
+        if _state.get("board_loading") and app.board_up() and _run.fetching:
+            return  # 3.12: the loading card is up and its refresh is out: its answer draws the board (refresh._commit)
         _rerender()
         return
     html_out = _board_html(c)
