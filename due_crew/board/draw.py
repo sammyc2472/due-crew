@@ -16,6 +16,7 @@ from .pip import HW_CSS, SEV_CSS, halloween_html, my_look, row_sev
 from .crew import _crew_picker, _decks_html, _head, _table_html
 from .insights import _you_insights, ahead_line
 from .plancards import _offer_banners, _you_plans
+from .aitab import AI_TAB, ai_html, ai_tab_label
 from .party import party_html
 from .due import DUE_CSS, _due_html
 from .dance import dance_html
@@ -415,13 +416,16 @@ def you_html(cfg, due=None, you=None, people=None):
     more = tuple((k, _t(lb)) for k, lb in tuple(t for t in YOU_MORE if t[0] not in hidden))
     if you.get("party_on"):
         more += ((PARTY_TAB[0], _t(PARTY_TAB[1])),)
+    if you.get("ai_on"):  # 3.11.6 (Labs): You › AI, after Party
+        more += ((AI_TAB[0], ai_tab_label(you.get("ai_n"))),)
     keys = (["today", "upcoming", "later"] if due else []) + [k for k, _l in more]
     if not keys:
         return ""
     tab = you.get("tab") if you.get("tab") in keys else keys[0]
     body = (_you_plans(you.get("plans"), None if due else you.get("opened"), people, cfg) if tab == "plans"
             else _you_insights(you.get("insights")) if tab == "insights"
-            else party_html(you.get("party")) if tab == "party" else "")
+            else party_html(you.get("party")) if tab == "party"
+            else ai_html(you.get("ai")) if tab == "ai" else "")
     return _due_html(due, more, tab if tab in dict(more) else None, body, folded=bool(you.get("folded")),
                      magic=cfg.get("magic_search", True) is not False)
 

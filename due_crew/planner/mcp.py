@@ -34,6 +34,7 @@ from . import ai
 from . import build as B
 from . import draft as D
 from . import edits as E
+from . import mcp_tools as M
 from . import ops as O
 from . import text as T
 from .. import plans as P
@@ -114,7 +115,8 @@ TOOLS = [
      "inputSchema": {"type": "object", "properties": {}}},
     {"name": "preview_changes",
      "description": "What these ops would change, in words, and who each change touches; or why one won't go on. "
-                    "Tried on the plan with the changes already waiting. Changes nothing.",
+                    "Tried on the plan with the changes already waiting. warnings: a tag or subdeck it would add "
+                    "that matches no card in this Anki. Changes nothing.",
      "inputSchema": {"type": "object", "required": ["plan", "ops"], "properties": {"plan": PLAN, "ops": OPS}}},
     {"name": "add_to_changes",
      "description": "Puts these ops under the plan as changes waiting, on this computer. Nothing is sent: the "
@@ -138,6 +140,29 @@ def _ops_arg(v):
     if len(v) > O.OPS_MAX:
         raise ToolError(f"At most {O.OPS_MAX:,} changes at once.")
     return v
+
+
+def empty_sources(doc, tree):
+    """[(date id, its name, "tag:PATH")]: a date's tags and subdecks that hold no card in this deck (a typo, or a
+    tag this copy of the deck doesn't have). The plan's own tags aren't the deck's: left out. [] without the deck."""
+    if tree is None:
+        return []
+    own = P.plan_tag_map(doc)
+    out = []
+    for u in P.units(doc):
+        for k in B.srcs(u):
+            if k.startswith("tag:") and own.get(B.path_of(k).lower()):
+                continue
+            if not tree.has(k) or not tree.n(k):
+                out.append((u["id"], str(u.get("name") or ""), k))
+    return out
+
+
+def _warnings(before, after, tree):
+    """What a change would put on a date that matches nothing here, in words."""
+    had = set(empty_sources(before, tree))
+    return [f"{k} on {name or uid} matches no card in this Anki. Check its spelling with deck_tags; leave it only "
+            "if followers' decks have it." for uid, name, k in empty_sources(after, tree) if (uid, name, k) not in had]
 
 
 def _words(x):
@@ -234,29 +259,49 @@ class Server:
             return _err(mid, -32603, "Something went wrong in Anki.")
 
     def _call(self, method, params):
+        more = self._more()  # 3.11.6 (Labs): the wider tools, when this host has them (mcp_tools.py)
         if method == "initialize":
             want = params.get("protocolVersion")
+            caps = {"tools": {}, "prompts": {}} if more else {"tools": {}}
             return {"protocolVersion": want if want in PROTOCOLS else PROTOCOLS[0],
-                    "capabilities": {"tools": {}}, "serverInfo": {"name": NAME, "version": version()},
-                    "instructions": INSTRUCTIONS}
+                    "capabilities": caps, "serverInfo": {"name": NAME, "version": version()},
+                    "instructions": M.instructions(INSTRUCTIONS) if more else INSTRUCTIONS}
         if method == "ping":
             return {}
         if method == "tools/list":
-            return {"tools": TOOLS}
+            return {"tools": [dict(t, annotations={"readOnlyHint": t["name"] != "add_to_changes", "openWorldHint": False,
+                                                   **({"destructiveHint": False} if t["name"] == "add_to_changes" else {})})
+                              for t in TOOLS] + more}
         if method == "tools/call":
             name = params.get("name")
-            if name not in self._tools:
-                raise _RpcError(-32602, f"There's no tool called {name}.")
             args = params.get("arguments") if isinstance(params.get("arguments"), dict) else {}
-            return self._tool(name, args)
+            if name in self._tools:
+                return self._tool(name, args)
+            if any(t["name"] == name for t in more):
+                return self._tool(name, args, lambda a: self.host.more(name, a))
+            raise _RpcError(-32602, f"There's no tool called {name}.")
+        if method == "prompts/list" and more:
+            return {"prompts": M.prompt_list()}
+        if method == "prompts/get" and more:
+            got = M.prompt(params.get("name"), params.get("arguments") if isinstance(params.get("arguments"), dict) else {})
+            if got is None:
+                raise _RpcError(-32602, "There's no prompt called that.")
+            return got
         raise _RpcError(-32601, f"There's no method called {method}.")
 
-    def _tool(self, name, args):
+    def _more(self):
+        fn = getattr(self.host, "more_tools", None)
+        try:
+            return list(fn() or []) if fn is not None else []
+        except Exception:  # noqa: BLE001
+            return []
+
+    def _tool(self, name, args, run=None):
         try:
             live = getattr(self.host, "live", None)
             if live is not None:
                 live()  # its profile and account still: nothing kept is shown past them
-            data = self._tools[name](args)
+            data = (run or self._tools[name])(args)
         except (ToolError, Unavailable, E.Refused) as e:
             return {"content": [{"type": "text", "text": str(e)}], "isError": True}
         except Exception as e:  # noqa: BLE001
@@ -265,7 +310,9 @@ class Server:
             if type(e).__name__ != "TransportError":
                 print(f"due crew: the AI app's {name}: {type(e).__name__}")
             return {"content": [{"type": "text", "text": words}], "isError": True}
-        return {"content": [{"type": "text", "text": json.dumps(data, ensure_ascii=False, indent=1)}],
+        # a card's pictures and sound (card_media) go as content of their own, never inside the JSON
+        media = data.pop("_media", None) if isinstance(data, dict) else None
+        return {"content": [{"type": "text", "text": json.dumps(data, ensure_ascii=False, indent=1)}] + list(media or []),
                 "structuredContent": data, "isError": False}
 
     # ---- what the host has, kept a moment ----
@@ -353,6 +400,9 @@ class Server:
         tree = ctx.tree
         placed = B.placed_keys(doc, tree) if tree is not None else None
         evs = {e["id"]: e for e in ai._events(doc)}
+        empty = {}
+        for uid, _name, k in empty_sources(doc, tree):
+            empty.setdefault(uid, []).append(k)
         dates = []
         for u in sorted(P.units(doc), key=lambda u: str(u.get("opens") or "")):
             ev = evs.get(u.get("for"))
@@ -363,13 +413,18 @@ class Server:
                 x["due"] = u["due"]
             if u.get("even"):
                 x["even"] = True
+            if empty.get(u["id"]):
+                x["matches_nothing_here"] = empty[u["id"]]
             dates.append(x)
         out = {"id": pid, "name": raw.get("name") or p.get("name") or "Plan", "role": raw.get("role") or p.get("role"),
                "version": raw.get("version"), "deck": doc.get("deck") or "",
                "deck_here": tree is not None, "text": T.to_text(doc), "dates": dates,
                "events": [{"id": e["id"], "day": e.get("day"), "name": e.get("name") or ""} for e in ai._events(doc)],
                "plan_tags": [{"id": t["id"], "name": t.get("name") or ""} for t in P.plan_tags(doc)],
-               "waiting": waiting}
+               "waiting": waiting,
+               "cards_means": "A date's cards is the sum of its sources in this deck, as the plan's builder counts "
+                              "it: a card under two of a date's tags, or on two dates, counts each time. "
+                              "plan_progress has each set's cards counted once and how many are new to the plan."}
         if dropped:
             out["dropped"] = dropped
         n = len(waiting)
@@ -417,9 +472,10 @@ class Server:
         ctx = self._ctx(pid, raw, doc)
         if author:
             doc = self._draft(pid, raw, doc).doc(ctx)
-        kept, refused, _after = ai.try_ops(ops_in, doc, ctx)
+        kept, refused, after = ai.try_ops(ops_in, doc, ctx)
         return {"changes": [{"op": o, "entries": [_words(x) for x in entries]} for o, entries in kept],
                 "refused": [{"op": o, "why": w} for o, w in refused],
+                "warnings": _warnings(doc, after, ctx.tree),
                 "note": "Nothing changed." + ("" if author else " You follow this plan: only its authors change it.")}
 
     def _add(self, args):
@@ -434,6 +490,7 @@ class Server:
         with self._plan_lock(pid):
             for _try in range(3):
                 d = self._draft(pid, raw, doc)
+                before = d.doc(ctx)
                 added, refused = [], []
                 for x in ops_in:
                     o, words = ai.clean_op(x)
@@ -462,6 +519,7 @@ class Server:
             else:
                 raise ToolError("The plan's changes kept changing in Anki meanwhile. Try again.")
         return {"added": added, "refused": refused, "waiting": len(d),
+                "warnings": _warnings(before, d.doc(ctx), ctx.tree) if added else [],
                 "note": (f"{len(added):,} change{'s' if len(added) != 1 else ''} waiting to be sent, "
                          f"{len(d):,} in all. {SEND}") if added else "Nothing was added."}
 
@@ -474,6 +532,26 @@ class _HTTPServer(http.server.ThreadingHTTPServer):
     def server_bind(self):
         socketserver.TCPServer.server_bind(self)  # never a reverse lookup of 127.0.0.1 (slow on some Macs)
         self.server_name, self.server_port = "127.0.0.1", self.server_address[1]
+
+
+ASK_APPS = ("claude", "gemini", "codex", "chatgpt")
+_ASKING = threading.local()
+
+
+def asker():
+    """3.11.6: which app this request is from, by the address Due Crew gave it (/mcp?app=gemini), or "": a question
+    doesn't say whose it is otherwise. Read in the thread that answers the request."""
+    return getattr(_ASKING, "app", "")
+
+
+def app_of(path):
+    """The app an address names: one of ASK_APPS, else ""."""
+    q = str(path or "").split("?", 1)
+    for part in (q[1].split("&") if len(q) > 1 else []):
+        k, _eq, v = part.partition("=")
+        if k == "app" and v in ASK_APPS:
+            return v
+    return ""
 
 
 class _Handler(http.server.BaseHTTPRequestHandler):
@@ -535,7 +613,11 @@ class _Handler(http.server.BaseHTTPRequestHandler):
             msg = json.loads(self.rfile.read(n).decode("utf-8"))
         except (ValueError, UnicodeDecodeError):
             return self._send(400, _err(None, -32700, "That isn't JSON."))
-        out = self.server.mcp.handle(msg)
+        _ASKING.app = app_of(self.path)
+        try:
+            out = self.server.mcp.handle(msg)
+        finally:
+            _ASKING.app = ""
         if out is None:
             return self._send(202)
         self._send(200, out)

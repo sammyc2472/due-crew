@@ -376,12 +376,12 @@ def exam_moved():
         except Exception:
             oops()
         _state["insights"] = {}
-        _state["ahead_line"] = None
+        _line_gone()
 
 
 def _forget(did):
     (_state.get("insights") or {}).pop(int(did), None)
-    _state["ahead_line"] = None  # the line again, with the pause in it
+    _line_gone()  # the line again, with the pause in it
     try:
         _pf().refresh_progress()  # 3.9.2's QoL pass: the plan card's line follows (stopped, or Raise)
     except Exception:
@@ -463,36 +463,86 @@ def board_line(c):
     return ln
 
 
+def _line_gone():
+    """The line is worked out again (a pause made or lifted, my exam moved): the one in mind and the day's kept one."""
+    _state["ahead_line"] = None
+    try:
+        pc = _pf()._pcfg()
+        if pc.get("ahead_line_day"):
+            pc.pop("ahead_line_day", None)
+            _pf()._psave(pc)
+    except Exception:
+        oops()
+
+
+def _line_kept(today, exam):
+    """Today's line as an earlier launch worked it out (plans.json's `ahead_line_day`), or None when there's none
+    kept for today and this exam. {"line": the line or None}."""
+    k = _pf()._pcfg().get("ahead_line_day")
+    if not isinstance(k, dict) or k.get("day") != today or str(k.get("exam") or "") != exam:
+        return None
+    ln = k.get("line")
+    if ln is not None and not (isinstance(ln, dict) and all(x in ln for x in ("did", "name", "day", "n", "week"))):
+        return None
+    if ln is not None and not mw.col.decks.get(int(ln["did"]), default=False):
+        return None  # its deck went since
+    return {"line": ln}
+
+
 def check():
     """Once per Anki day, after the board draws: my most reviewed deck's
     forecast, for the board's line (a plan on it: Insights' own, its
-    dates in it); a redraw only when there's a line."""
+    dates in it); a redraw only when there's a line. 3.11.6: the day's answer is kept
+    (plans.json's `ahead_line_day`), so a second launch that day reads no log for it:
+    on a big collection this held Anki's window for a second, two seconds into every launch."""
     if not mw.col or not _state.get("board_shown") or _state.get("entries") is None:
         return  # 3.9.2's QoL pass: no board drawn (signed out, or it's off), nothing to put a line on
     today = _today()
     if not today or (_state.get("ahead_line") or {}).get("day") == today:
         return
     _state["ahead_line"] = {"day": today, "line": None}
-    from . import team_flow
     exam = str(cfg().get("exam_date") or "")
     try:
+        kept = _line_kept(today, exam)
+    except Exception:
+        oops()
+        kept = None
+    if kept is not None:
+        if kept["line"]:
+            _state["ahead_line"]["line"] = kept["line"]
+            app.swap(cfg())
+        return
+    from . import team_flow
+    if team_flow.warm_due():
+        # 3.11.6: Insights' warm-up (20 s after a profile opens, a step a turn of the screen) works this deck's
+        # Reviews ahead out anyway: the line waits for it instead of reading the same log here, in one go
+        _state["ahead_line"] = None
+        return
+    line = None
+    try:
         decks = team_flow.you_decks()
-        if not decks:
-            return
-        d = decks[0]
-        if d.get("pid"):
-            v = team_flow.insights(d["did"], d["pid"], exam).get("ahead")
-        else:
-            v = deck_view(mw.col, d["did"], team_flow._deck_sql(mw.col, d["did"]), exam)
+        if decks:
+            d = decks[0]
+            if d.get("pid") or team_flow.insights_ready(d["did"], None, exam):
+                v = team_flow.insights(d["did"], d.get("pid"), exam).get("ahead")  # a plan's own, or at hand
+            else:
+                v = deck_view(mw.col, d["did"], team_flow._deck_sql(mw.col, d["did"]), exam)
+            if v and v.get("climb"):
+                day, n = v["climb"]
+                line = {"did": d["did"], "name": d["name"], "day": v["days"][7 + int(day)],
+                        "n": A.r(n), "week": A.r(sum(v["past"]) / 7.0), "cause": int(v.get("cause") or 0)}
     except Exception:
         oops()
         return
-    if not v or not v.get("climb"):
-        return
-    day, n = v["climb"]
-    _state["ahead_line"]["line"] = {"did": d["did"], "name": d["name"], "day": v["days"][7 + int(day)],
-                                    "n": A.r(n), "week": A.r(sum(v["past"]) / 7.0), "cause": int(v.get("cause") or 0)}
-    app.swap(cfg())
+    try:
+        pc = _pf()._pcfg()
+        pc["ahead_line_day"] = {"day": today, "exam": exam, "line": line}
+        _pf()._psave(pc)
+    except Exception:
+        oops()
+    if line:
+        _state["ahead_line"]["line"] = line
+        app.swap(cfg())
 
 
 def hide_line(did):

@@ -630,6 +630,32 @@ sections.append("<h3>3.8.0: You › Insights, the map opened on Cardio</h3>" + b
 sections.append("<h3>3.8.0: You › Insights, a deck with no plan (my exam date, its tags), Due off</h3>" + board.render(
     DATA, {"period": "today", "due_show": False}, now_ts - 60, plans=PLANS,
     you=_YOU("insights", insights={"decks": _DECKS, "did": 20, "exam": True, "plan": None, "view": _DECK_INS})))
+# 3.11.6 (Labs), You › AI: off; on with two changes waiting and what it did lately; on, not running (signed out)
+_AI = {"on": True, "running": True, "said": "", "heard": "2 min ago", "switches": {"numbers": True, "cards": True, "changes": True},
+       "waiting": [{"id": "4", "kind": "lecture", "title": "Renal 5 · Wed 16 Dec 2026: 38 cards you have and 6 new", "why": "Wednesday's slides",
+                    "lines": ["Your deck already covered 31 of its 37 ideas", "What makes the medulla salty?",
+                              "Which diuretic acts on the <macula densa>?"], "look": True}],
+       "lectures": [{"id": "2", "name": "Renal 4", "when": "Tue 15 Dec 2026", "n": 41, "new": 3},
+                    {"id": "3", "name": "Cardio: heart sounds", "when": "Thu 17 Dec 2026", "n": 26, "new": 0}],
+       "log": [{"when": "now", "what": "Waiting: 6 new cards in Big Step 1"}, {"when": "1 min ago", "what": "Read 24 cards"},
+               {"when": "2 min ago", "what": "Looked for a topic"}, {"when": "9 min ago", "what": "Worked out your finish line"}]}
+_APPS3 = [{"key": "claude", "name": "Claude", "state": "none", "file": False, "found": True},
+          {"key": "gemini", "name": "Gemini", "state": "none", "file": True, "found": True},
+          {"key": "chatgpt", "name": "ChatGPT", "state": "none", "file": False, "found": True}]
+_AI = dict(_AI, apps={"rows": _APPS3, "more": 1, "first": ""})
+_app_st = lambda **st: {"rows": [dict(r, state=st.get(r["key"], "none")) for r in _APPS3], "more": 1, "first": ""}  # noqa: E731
+for _h, _v, _n in (("off, one app found", {"on": False, "apps": {"rows": _APPS3[:1], "more": 3, "first": "claude"}}, 0),
+                   ("off, no app found", {"on": False, "apps": {"rows": [], "more": 4, "first": ""}}, 0),
+                   ("connect: Gemini added and waiting, Claude sent", dict(_AI, waiting=[], lectures=[], log=[], apps=_app_st(gemini="added", claude="added")), 0),
+                   ("connect: Gemini connected", dict(_AI, waiting=[], lectures=[], log=[], apps=_app_st(gemini="on", claude="on")), 0),
+                   ("on, a lecture waiting and two scheduled", _AI, 1),
+                   ("on, ChatGPT's fields open", dict(_AI, waiting=[], lectures=[], log=[], guide={"app": "chatgpt", "says": "In ChatGPT: Settings, MCP servers, Add", "rows": [
+                       {"label": "Type", "shows": "Streamable HTTP"}, {"label": "URL", "shows": "http://127.0.0.1:45123/mcp", "copy": "url"},
+                       {"label": "Header name", "shows": "Authorization", "copy": "name"}, {"label": "Header value", "shows": "Bearer and your key", "copy": "value"}]}), 0),
+                   ("on, nothing waiting, cards and changes off", dict(_AI, waiting=[], lectures=[], log=[], switches={"numbers": True, "cards": False, "changes": False}), 0),
+                   ("switched on but not running (signed out)", dict(_AI, running=False, waiting=[], lectures=[], log=[], said="It starts once you're signed in to Due Crew."), 0)):
+    sections.append(f"<h3 data-fl>3.11.6 (Labs): You › AI, {_h}</h3>" + board.render(
+        DATA, {"period": "today"}, now_ts - 60, plans=PLANS, due=_DV, you=_YOU("ai", ai_on=True, ai_n=_n, ai=_v)))
 # 3.9.5's last round, round three: You › Pip Party, after Insights (testers for now): the games
 # up top, the map to pick on (Systems, Tags, Decks), find, which of their cards, the picks at the foot, Host
 _PG = lambda t, i, l, a: [{"id": "trivia", "label": "Trivia", "n": t, "need": 10, "first": a == "trivia"},  # noqa: E731

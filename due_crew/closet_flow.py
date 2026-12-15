@@ -36,7 +36,7 @@ from .errs import oops
 
 LOOK_KEY, CLOSET_KEY = "sev_look", "sev_closet"
 _TALLIES = ("fifteens", "fifteen_go", "fifteen_am", "rooms", "big_cheer", "cheered_by", "own_cards",
-            "clear", "bingo_line", "bingo_card", "crew_day", "crew", "followed", "gave_day")
+            "clear", "bingo_line", "bingo_card", "crew_day", "crew", "followed", "gave_day", "ai_app")
 _LISTS = {"cheered": 40, "cheer_days": 40, "plans_done": 40}
 AM = 9  # a Fifteen begun before nine is a morning one
 YEAR_KEYS = ("fifteens", "rooms", "cheers_sent", "cheered_by", "crew_days")  # 3.8.22: a year's counts
@@ -214,6 +214,11 @@ def note_followed():
     """A plan I made has someone following it (the plan window's list of my
     plans says so): the Folded map."""
     _most("followed", 1)
+
+
+def note_ai_app():
+    """My AI app asked this Anki something and got its answer (ai_flow.tool), the first time: the Antenna."""
+    _most("ai_app", 1)
 
 
 def note_gave_day():

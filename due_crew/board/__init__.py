@@ -21,10 +21,10 @@ when the board was one file.
 
 import types as _types
 
-from . import (base, style, pip, crew, planweek, insights, plancards, party, due, page, windows, cheers,  # noqa: F401
+from . import (base, style, pip, crew, planweek, aitab, insights, plancards, party, due, page, windows, cheers,  # noqa: F401
                dance, fridge, squads, settings, closet, scrapbook, lobby, heatmap, draw)
 
-PARTS = (base, style, pip, crew, planweek, insights, plancards, party, due, page, windows, cheers,
+PARTS = (base, style, pip, crew, planweek, aitab, insights, plancards, party, due, page, windows, cheers,
          dance, fridge, squads, settings, closet, scrapbook, lobby, heatmap, draw)
 _NAMES = {}
 for _part in PARTS:

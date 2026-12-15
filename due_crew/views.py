@@ -117,6 +117,18 @@ INSIGHTS = {
     "two": str,
 }
 
+# 3.11.6, when I'd finish, for my AI app (finish_flow.view; its screen in Insights' place went before it left Labs)
+FINISH = {
+    "_exam": str, "_mod": (int, float, type(None)),
+    "blocks": (list, tuple), "cap": (int, float), "day": str, "days": (int, float, type(None)), "did": (int, float),
+    "end": (int, float, type(None)), "exam": str, "exam_in": (int, float, type(None)), "facts": dict, "few": bool,
+    "goal": str, "has_hy": bool, "has_susp": bool, "hy": bool, "kind": str, "lag": (int, float), "left": (int, float),
+    "mature": (int, float), "n_blocks": (int, float), "next": dict, "pace": (int, float), "peak": (int, float),
+    "ready": (int, float), "scope": str, "seen": (int, float), "shape": (list, tuple), "span": (int, float),
+    "study": (int, float), "today": str, "togo": (int, float), "total": (int, float),
+    "usual": (int, float, type(None)), "way": str, "ways": (list, tuple), "weeks": (list, tuple),
+}
+
 # the dance floor (board.dance_html)
 DANCE = {
     "_seen": dict,
@@ -184,6 +196,10 @@ def insights_wrong(view):
     return wrong(view, INSIGHTS)
 
 
+def finish_wrong(view):
+    return wrong(view, FINISH)
+
+
 def dance_wrong(view):
     """The dance floor against DANCE, each dancer against DANCER, and every song against SONG."""
     out = wrong(view, DANCE)
@@ -197,7 +213,8 @@ def dance_wrong(view):
     return out
 
 
-CHECKS = {"chip": chip_wrong, "plan": plan_wrong, "insights": insights_wrong, "dance": dance_wrong}
+CHECKS = {"chip": chip_wrong, "plan": plan_wrong, "insights": insights_wrong, "dance": dance_wrong,
+          "finish": finish_wrong}
 
 SLIPS = []
 

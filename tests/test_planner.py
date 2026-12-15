@@ -2218,6 +2218,14 @@ def test_mcp_server():
                   and data["changes"][0]["entries"][0]["who"] == "Not open for anyone yet"
                   and data["refused"] == [{"op": ops[1], "why": "No set on the plan is Nope."}]
                   and not any(host.drafts.values()) and not host.heard and not res["isError"], data)
+            typo = [{"op": "add_cards", "date": "u1", "tags": ["Cardio::Shcok"]}, {"op": "add_cards", "date": "u1", "tags": ["Cardio::Valves"]}]
+            data2 = _tool(port, "preview_changes", {"plan": "p1", "ops": typo})[2]
+            check("mcp: preview_changes warns of a tag that matches no card here (a typo goes on a plan as easily as a tag), and of no other",
+                  len(data2["changes"]) == 2 and len(data2["warnings"]) == 1 and data2["warnings"][0].startswith("tag:Cardio::Shcok on ")
+                  and data["warnings"] == [] and not any(host.drafts.values()), data2)
+            plain = _tool(port, "read_plan", {"plan": "p1"})[2]
+            check("mcp: read_plan says what a date's cards counts, and marks no date whose sources are all here",
+                  "counted once" in plain["cards_means"] and not any("matches_nothing_here" in d for d in plain["dates"]), plain["dates"])
             _s, res, data = _tool(port, "add_to_changes", {"plan": "p1", "ops": ops, "why": "Shock a day later"})
             kept = json.loads(host.drafts["p1"])
             check("mcp: add_to_changes: under the plan as changes waiting (its version, who asked, the line), an open Your plans told",
@@ -2279,6 +2287,17 @@ def test_mcp_server():
                       "command": "python3", "args": ["-I", "/x/mcp_shim.py", "--port", "4242"], "env": {"DUE_CREW_MCP_TOKEN": "tok"}}}}
                   and json.loads(mcp.setup(4242, "tok", "", http=True))["mcpServers"]["due-crew"] == {
                       "type": "http", "url": "http://127.0.0.1:4242/mcp", "headers": {"Authorization": "Bearer tok"}})
+            # 15 Dec: the address Due Crew gave an app names it, and the host hears which app asked
+            who = []
+            host.more_tools = lambda: [{"name": "whoami", "description": "x", "inputSchema": {"type": "object", "properties": {}}}]
+            host.more = lambda name, args: who.append(mcp.asker()) or {"ok": True}
+            call = {"jsonrpc": "2.0", "id": 9, "method": "tools/call", "params": {"name": "whoami", "arguments": {}}}
+            sts = [_mcp_post(port, call, path=pth)[0] for pth in ("/mcp?app=gemini", "/mcp", "/mcp?app=claude", "/mcp?app=nobody&x=1")]
+            del host.more_tools, host.more
+            check("mcp: an address that names its app (/mcp?app=gemini) is answered like /mcp, and the tool is told which app asked: "
+                  "one of ours or nobody, never the address's own words, and not the app before's",
+                  sts == [200] * 4 and who == ["gemini", "", "claude", ""] and mcp.asker() == ""
+                  and _mcp_post(port, call, path="/mcp?app=gemini", token="wrong")[0] == 401, (sts, who))
             host.gone = True  # signed out, or another profile: nothing kept is shown past it
             _s, res, _d = _tool(port, "list_plans", {})
             check("mcp: once its profile or account is gone, a tool says so", res["isError"]

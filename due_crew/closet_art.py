@@ -286,6 +286,15 @@ ART = {
          '<path d="M70.6 40.8 L68.2 39.4 L68.4 42 Z M70.6 40.8 L73 42.2 L72.8 39.6 Z" style="fill:#e0457b"/>'
          '</g></g>'),
         ""),
+    "antenna": (
+        ('<path d="M40 27.5 V14.5" stroke="#8a8f97" stroke-width="1.6" stroke-linecap="round"/>'
+         '<ellipse cx="40" cy="27.6" rx="4.2" ry="1.6" style="fill:#6d727a"/>'
+         '<circle class="cl-glow" cx="40" cy="12.6" r="2.6" style="fill:#f2b01e"/>'
+         '<path class="cl-blink" d="M34.6 9.6 C33.2 11.4 33.2 13.8 34.6 15.6 M45.4 9.6 C46.8 11.4 46.8 13.8 45.4 15.6" '
+         'stroke="#f2b01e" stroke-width="1.1" fill="none" stroke-linecap="round"/>'
+         '<path class="cl-blink" d="M31.6 7.6 C29.2 10.6 29.2 14.6 31.6 17.6 M48.4 7.6 C50.8 10.6 50.8 14.6 48.4 17.6" '
+         'stroke="#f2b01e" stroke-opacity=".6" stroke-width="1" fill="none" stroke-linecap="round"/>'),
+        ""),
     "umbrella": (
         ('<path d="M64 62 V24" stroke="#5b3a29" stroke-width="1.6"/>'
          '<path d="M64 62 C64 65.5 60.5 65.5 60.5 62.6" stroke="#5b3a29" stroke-width="1.6" fill="none" stroke-linecap="round"/>'

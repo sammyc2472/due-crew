@@ -17,6 +17,7 @@ from .. import errs
 from .. import errs_flow
 from .. import gamenight_flow
 from .. import magic_flow
+from .. import plan_flow
 from .. import rooms
 from ..app import _reset_runtime
 from ..app import _state
@@ -63,6 +64,7 @@ def _on_profile_open():
     _run.last_attempt = 0.0
     _run.pushed = None
     client()                  # rebind to this profile's session
+    plan_flow.keep_searches_on()  # 3.11.6: what the plans' searches found is read back, not found again each launch
     try:  # 3.10.0: speak this profile's language (Settings' pick, or Anki's)
         speak()
     except Exception:

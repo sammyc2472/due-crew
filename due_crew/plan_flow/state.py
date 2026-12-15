@@ -23,6 +23,46 @@ def _files():
     return app._profile_files()
 
 
+# ---- 3.11.6: what the plans' searches found, kept across launches (plan_searches.json) ----
+
+_kept_searches = {"profile": None, "data": None}
+
+
+def _searches_doc():
+    key = app._profile_key()
+    if _kept_searches["profile"] != key or _kept_searches["data"] is None:
+        from .. import store
+        got = store.read_json(os.path.join(_files(), "plan_searches.json"), {})[0]
+        got = got if isinstance(got, dict) and isinstance(got.get("decks"), dict) else {"decks": {}}
+        _kept_searches.update(profile=key, data=got)
+    return _kept_searches["data"]
+
+
+def _searches_load(did, sig):
+    d = _searches_doc()["decks"].get(str(int(did)))
+    return d.get("q") if isinstance(d, dict) and d.get("sig") == sig and isinstance(d.get("q"), dict) else {}
+
+
+def _searches_save(did, sig, qs):
+    from .. import errs, store
+    doc = _searches_doc()
+    if qs:
+        doc["decks"][str(int(did))] = {"sig": sig, "q": qs}
+    else:
+        doc["decks"].pop(str(int(did)), None)
+    live = {str(int(d.id)) for d in mw.col.decks.all_names_and_ids()} if mw.col else None
+    if live is not None:
+        doc["decks"] = {k: v for k, v in doc["decks"].items() if k in live}  # a deck that went takes its searches
+    if not store.write_json(os.path.join(_files(), "plan_searches.json"), doc):
+        errs.count("file:plan_searches")
+
+
+def keep_searches_on():
+    """At a profile's open (glue): a deck's searches are read back at launch and kept after a refresh. Card ids
+    by search, this profile's, never sent."""
+    P.SEARCH_KEEP.update(load=_searches_load, save=_searches_save)
+
+
 def _pcfg():
     """This profile's plan state (plans.json), loaded once per profile.
     Main thread. The first load after 3.1.1 takes the plans in the old

@@ -419,10 +419,94 @@ def refresh_progress():
     except Exception:
         whole = False
         oops()
+    P.keep_searches(idxs)  # 3.11.6: what the plans' searches found, kept for the next launch (plan_searches.json)
     # a search about my own reviews (is:due, rated:…) is read at every refresh, as before
     if whole and key is not None and not any(idx._fresh for idx in idxs.values()):
         _last.update(key=key, got={k: dict(v) if isinstance(v, dict) else v for k, v in _state.items() if k in _WRITES})
     return prog
+
+
+SEARCH_STEP = 0.03   # seconds of a plan's searches at a time, before Anki's loop gets a turn
+_warm = {"then": None}
+
+
+def _cold_searches(col):
+    """[(a deck's index, a search)]: the searches of my plans a refresh would run now, for the decks no index
+    was read for yet in this session (a launch; one kept from the last launch, plan_searches.json, isn't cold).
+    A search about my own reviews isn't one: it's run at every refresh anyway, and is quick."""
+    out, idxs, seen, state = [], {}, set(), _state_cfg()
+    for p in followed():
+        st = state.get(p["id"])
+        if not st or not st.get("deck_id"):
+            continue
+        try:
+            did = int(st["deck_id"])
+        except (TypeError, ValueError):
+            continue
+        qs = [q for u in P.units(p["doc"]) for q in u.get("search") or [] if not P._PERSONAL.search(str(q))]
+        if not qs or ((id(col), did) in P._STATIC and did not in idxs) or not _deck_ok(col, did):
+            continue
+        idx = _index(col, st, idxs)
+        for q in qs:
+            if q not in idx._searches and (did, q) not in seen:
+                seen.add((did, q))
+                out.append((idx, q))
+    return out
+
+
+def warm_searches(then):
+    """3.11.6, Anki first: before a refresh's answer is put on the board. A launch found each search of my plans
+    in the one turn that drew the board (2.3 s of a 5 s freeze on the maintainer's deck, again on any launch
+    after a note changed, which a shared deck's own sync does most days). They're found here first, SEARCH_STEP
+    at a time with Anki's loop between, into the same index the refresh then reads; then() is the refresh's
+    commit. An answer that comes while this runs waits its turn behind it. With nothing cold, then() runs now."""
+    if _warm["then"] is not None:
+        _warm["then"].append(then)
+        return
+    try:
+        todo = _cold_searches(mw.col) if mw.col else []
+    except Exception:
+        oops()
+        todo = []
+    if not todo:
+        then()
+        return
+    import time
+    from aqt.qt import QTimer
+    gen, col = app.generation, mw.col
+    _warm["then"] = [then]
+
+    def over():
+        waiting, _warm["then"] = _warm["then"] or [], None
+        for fn in waiting:
+            try:
+                fn()
+            except Exception:
+                oops()
+
+    def step():
+        if gen != app.generation or mw.col is not col:
+            _warm["then"] = None    # another profile: its own refresh is the one that counts
+            return
+        t = time.perf_counter()
+        try:
+            while todo:
+                idx, q = todo.pop()
+                idx.search_cards(q)
+                if time.perf_counter() - t >= SEARCH_STEP:
+                    break
+        except Exception:
+            oops()
+            del todo[:]
+        if todo:
+            QTimer.singleShot(5, step)
+        else:
+            over()
+    QTimer.singleShot(0, step)
+
+
+def warming():
+    return _warm["then"] is not None
 
 
 def _due_in(col, did):
