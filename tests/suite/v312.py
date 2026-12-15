@@ -1155,8 +1155,23 @@ def test_board_swapped_into_the_loading_page_v312():
           "a dashboard add-on's page, the board off or signed out keep the rebuild",
           "_swap(cfg())" in swap and "_rerender()" not in swap and "_play_cheers()" in swap and '_state["board_shown"] = True' in swap
           and "onigiri.PRESENT" in swap and "_board_off(c)" in swap and "signed_in" in swap, swap)
-    from due_crew import app
+    from due_crew import app, magic_flow as MF
     from due_crew.app import _state
+    check("launch: Magic search's how-to is asked for again once the board is swapped in", "_magic_howto" in swap, swap)
+    was = (MF.show_board_howto, app.board_up, R.errs_flow.use_ready, _state.get("board_loading"))
+    shown = []
+    try:
+        MF.show_board_howto, app.board_up, R.errs_flow.use_ready = (lambda: shown.append(1)), (lambda: True), (lambda: None)
+        _state["board_loading"] = True
+        R._magic_howto()
+        over_loading = list(shown)
+        _state["board_loading"] = False
+        R._magic_howto()
+        check("launch: ...and never comes over the loading card (it came, was lost in the swap, and came back over another window)",
+              over_loading == [] and shown == [1], (over_loading, shown))
+    finally:
+        MF.show_board_howto, app.board_up, R.errs_flow.use_ready = was[:3]
+        _state["board_loading"] = was[3]
     asked = []
     saved = (C._rerender, app.board_up, RF._run.fetching, {k: _state.get(k) for k in ("entries", "board_loading")})
     C._rerender = lambda: asked.append(1)

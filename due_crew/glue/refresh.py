@@ -455,6 +455,9 @@ def _commit(data, c, labels, tomorrow, knocks=None, gone=(), failed=False):
         _play_cheers()
         _joy_show()
         together.show_luck_card()
+        if not _run.closing and not _state.get("wrapped_open"):
+            from aqt.qt import QTimer
+            QTimer.singleShot(900, _magic_howto)  # the draw's own ask came while the loading card was up, and waited
     elif _board_off(c) and mw.state == "deckBrowser":
         # 3.9.8 (the energy review): the board's off, so a refresh has nothing of ours to draw:
         # Anki's Decks screen isn't built again for it (it was, every refresh); its cheers play over it
@@ -470,7 +473,7 @@ def _commit(data, c, labels, tomorrow, knocks=None, gone=(), failed=False):
 
 # Names of the parts after this one. The package sets them as each of those parts loads
 # (an import here would load a later part before the ones between).
-_LATER = ("_awaiting_phone", "_board_off", "_closet", "_closet_day", "_joy_show", "_on_sync_done",
+_LATER = ("_awaiting_phone", "_board_off", "_closet", "_closet_day", "_joy_show", "_magic_howto", "_on_sync_done",
           "_rerender", "_scrap", "_swap", "k")
 _awaiting_phone = _board_off = _closet = _closet_day = _joy_show = _on_sync_done = None
-_rerender = _scrap = _swap = k = None
+_magic_howto = _rerender = _scrap = _swap = k = None

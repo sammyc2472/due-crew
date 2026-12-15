@@ -586,7 +586,8 @@ def _on_did_render(deck_browser):
 
 def _magic_howto():
     try:
-        if not _run.closing and app.board_up():
+        if not _run.closing and app.board_up() and not _state.get("board_loading"):
+            # (3.12: not over the loading card; the swap that brings the board asks again)
             errs_flow.use_ready()
             magic_flow.show_board_howto()
     except Exception:
