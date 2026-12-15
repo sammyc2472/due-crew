@@ -2287,6 +2287,17 @@ def test_mcp_server():
                       "command": "python3", "args": ["-I", "/x/mcp_shim.py", "--port", "4242"], "env": {"DUE_CREW_MCP_TOKEN": "tok"}}}}
                   and json.loads(mcp.setup(4242, "tok", "", http=True))["mcpServers"]["due-crew"] == {
                       "type": "http", "url": "http://127.0.0.1:4242/mcp", "headers": {"Authorization": "Bearer tok"}})
+            # 15 Dec: the address Due Crew gave an app names it, and the host hears which app asked
+            who = []
+            host.more_tools = lambda: [{"name": "whoami", "description": "x", "inputSchema": {"type": "object", "properties": {}}}]
+            host.more = lambda name, args: who.append(mcp.asker()) or {"ok": True}
+            call = {"jsonrpc": "2.0", "id": 9, "method": "tools/call", "params": {"name": "whoami", "arguments": {}}}
+            sts = [_mcp_post(port, call, path=pth)[0] for pth in ("/mcp?app=gemini", "/mcp", "/mcp?app=claude", "/mcp?app=nobody&x=1")]
+            del host.more_tools, host.more
+            check("mcp: an address that names its app (/mcp?app=gemini) is answered like /mcp, and the tool is told which app asked: "
+                  "one of ours or nobody, never the address's own words, and not the app before's",
+                  sts == [200] * 4 and who == ["gemini", "", "claude", ""] and mcp.asker() == ""
+                  and _mcp_post(port, call, path="/mcp?app=gemini", token="wrong")[0] == 401, (sts, who))
             host.gone = True  # signed out, or another profile: nothing kept is shown past it
             _s, res, _d = _tool(port, "list_plans", {})
             check("mcp: once its profile or account is gone, a tool says so", res["isError"]

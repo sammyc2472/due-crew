@@ -534,6 +534,26 @@ class _HTTPServer(http.server.ThreadingHTTPServer):
         self.server_name, self.server_port = "127.0.0.1", self.server_address[1]
 
 
+ASK_APPS = ("claude", "gemini", "codex", "chatgpt")
+_ASKING = threading.local()
+
+
+def asker():
+    """3.12: which app this request is from, by the address Due Crew gave it (/mcp?app=gemini), or "": a question
+    doesn't say whose it is otherwise. Read in the thread that answers the request."""
+    return getattr(_ASKING, "app", "")
+
+
+def app_of(path):
+    """The app an address names: one of ASK_APPS, else ""."""
+    q = str(path or "").split("?", 1)
+    for part in (q[1].split("&") if len(q) > 1 else []):
+        k, _eq, v = part.partition("=")
+        if k == "app" and v in ASK_APPS:
+            return v
+    return ""
+
+
 class _Handler(http.server.BaseHTTPRequestHandler):
     protocol_version = "HTTP/1.1"
     server_version = "DueCrew"
@@ -593,7 +613,11 @@ class _Handler(http.server.BaseHTTPRequestHandler):
             msg = json.loads(self.rfile.read(n).decode("utf-8"))
         except (ValueError, UnicodeDecodeError):
             return self._send(400, _err(None, -32700, "That isn't JSON."))
-        out = self.server.mcp.handle(msg)
+        _ASKING.app = app_of(self.path)
+        try:
+            out = self.server.mcp.handle(msg)
+        finally:
+            _ASKING.app = ""
         if out is None:
             return self._send(202)
         self._send(200, out)

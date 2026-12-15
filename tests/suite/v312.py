@@ -812,16 +812,59 @@ def test_ai_app_v312():
               "row waits with what to do next; the key is never drawn",
               list(rows0) == ["claude", "gemini", "chatgpt"] and rows0["gemini"]["state"] == "none" and AF.tab_view()["apps"]["more"] == 1
               and "More apps" in html0 and html0.count(">Connect</a>") == 2 and asked[n_asked:] == ["Add Due Crew to Gemini?"]
-              and ginn == {"theme": "x", "mcpServers": {"due-crew": {"httpUrl": "http://127.0.0.1:45123/mcp", "headers": {"Authorization": "Bearer s3cret-token"}}}}
+              and ginn == {"theme": "x", "mcpServers": {"due-crew": {"httpUrl": "http://127.0.0.1:45123/mcp?app=gemini", "headers": {"Authorization": "Bearer s3cret-token"}}}}
               and open(gpath + AC.BACKUP).read() == '{"theme": "x"}' and "Open Gemini" in said[-1]
               and rows1["gemini"]["state"] in ("added", "on") and "duecrew:aiapp:dis:gemini" in html1 and "s3cret" not in html1, (rows0, rows1, said[-1]))
+        for k in ("heard_by", "heard_plain"):
+            AF._data().pop(k, None)
         AF._data()["heard"] = 0
         waits = board.ai_html(dict(AF.tab_view(), on=True, running=True))
-        AF._data()["heard"] = int(time.time()) + 5
+        AF._data()["heard"] = int(time.time()) + 5  # kept by a build before an address named its app
         on_v = AF.tab_view()
         check("ai: ...added and waiting till an app asks, then Connected with when it last asked",
               "Added. Open Gemini and ask it about your Anki." in waits and "ai-dot wait" in waits
-              and {r["key"]: r["state"] for r in on_v["apps"]["rows"]}["gemini"] == "on" and "Connected · last asked" in board.ai_html(dict(on_v, on=True, running=True)))
+              and {r["key"]: r["state"] for r in on_v["apps"]["rows"]}["gemini"] == "on" and "Connected" in board.ai_html(dict(on_v, on=True, running=True)))
+        # ---- 15 Dec: "last asked" is each app's own ----
+        from due_crew.planner import mcp as MCPM
+        kept = dict(AF._data())
+        legacy = board.ai_html(dict(on_v, on=True, running=True))
+        AF._data().pop("heard", None)
+        AF._data()["added"] = dict(AF._data().get("added") or {}, claude=int(time.time()) - 600)
+        AF.tool("decks", {}, "gemini")
+        by1 = dict(AF._data().get("heard_by") or {})
+        v1 = AF.tab_view()
+        r1 = {r["key"]: r for r in v1["apps"]["rows"]}
+        h1 = board.ai_html(dict(v1, on=True, running=True))
+        AF._data()["heard_by"]["gemini"] -= 7200
+        AF._data()["heard"] -= 7200
+        AF.tool("decks", {})
+        v2 = AF.tab_view()
+        r2 = {r["key"]: r for r in v2["apps"]["rows"]}
+        h2 = board.ai_html(dict(v2, on=True, running=True))
+        check("ai: last asked is each app's own: an address names its app (/mcp?app=gemini; nothing else is read from it), an ask through "
+              "it is that app's, and only its row says when; one kept from before says Connected with no time",
+              MCPM.app_of("/mcp?app=gemini") == "gemini" and MCPM.app_of("/mcp?x=1&app=claude") == "claude" and MCPM.app_of("/mcp") == ""
+              and MCPM.app_of("/mcp?app=<b>") == "" and MCPM.asker() == ""
+              and "Connected · last asked" not in legacy
+              and list(by1) == ["gemini"] and r1["gemini"]["state"] == "on" and r1["gemini"]["asked"] == "just now"
+              and r1["claude"]["state"] == "added" and not r1["claude"]["asked"] and h1.count("Connected · last asked just now") == 1,
+              (by1, r1))
+        check("ai: ...an ask that doesn't say whose (Claude's file from before, or one set up by hand) lights Claude's row with no time, "
+              "never one Due Crew wrote the address for; the top line is still the last ask of all",
+              r2["claude"]["state"] == "on" and not r2["claude"]["asked"] and r2["gemini"]["asked"] == "2 h ago"
+              and h2.count("Connected · last asked") == 1 and "Connected · last asked 2 h ago" in h2 and v2["heard"] == "just now"
+              and "/mcp?app=claude" in open(os.path.join(os.path.dirname(MCPM.__file__), "mcp_bridge.js")).read(), (r2, v2["heard"]))
+        gkept = open(gpath).read()
+        open(gpath, "w").write(json.dumps({"mcpServers": {"due-crew": {"httpUrl": "http://127.0.0.1:45123/mcp", "headers": {"Authorization": "Bearer old"}}}}))
+        AF.name_files()
+        named = json.load(open(gpath))["mcpServers"]["due-crew"]
+        AF.name_files()
+        check("ai: ...and an entry Due Crew wrote before addresses named their app gets one that does as the server starts, once",
+              named["httpUrl"] == "http://127.0.0.1:45123/mcp?app=gemini" and named["headers"] == {"Authorization": "Bearer s3cret-token"}
+              and json.load(open(gpath))["mcpServers"]["due-crew"] == named, named)
+        open(gpath, "w").write(gkept)
+        AF._data().clear()
+        AF._data().update(kept)
         n_asked = len(asked)
         dc._on_js(False, as_board("duecrew:aiapp:key"), DeckBrowser())
         new_tok = mcp_host.settings()["token"]
@@ -855,7 +898,7 @@ def test_ai_app_v312():
             dc._on_js(False, as_board(f"duecrew:aiapp:app:{k}"), DeckBrowser())
         check("ai: Another app copies mcpServers, this computer's address and the key; Gemini's own form is still there to copy by hand",
               len(copied) == 2 and "mcpServers" in copied[1]
-              and json.loads(AF.setup_for("gemini"))["mcpServers"]["due-crew"] == {"httpUrl": "http://127.0.0.1:45123/mcp", "headers": {"Authorization": "Bearer s3cret-token"}}, copied[1:])
+              and json.loads(AF.setup_for("gemini"))["mcpServers"]["due-crew"] == {"httpUrl": "http://127.0.0.1:45123/mcp?app=gemini", "headers": {"Authorization": "Bearer s3cret-token"}}, copied[1:])
         dc._on_js(False, as_board("duecrew:aiapp:first"), DeckBrowser())
         check("ai: Copy a first message: what to say to an app in a new chat so it says what it can do here",
               copied[-1] == M.FIRST_MESSAGE and "start_here" in copied[-1] and "duecrew:aiapp:first" in board.ai_html(dict(AF.tab_view(), on=True, running=True)))
@@ -867,7 +910,7 @@ def test_ai_app_v312():
         check("ai: ChatGPT's is a form, so its pill opens the fields, each with its own Copy; the key is copied, never drawn",
               "Streamable HTTP" in html and "http://127.0.0.1:45123/mcp" in html and "s3cret" not in html
               and all(f"duecrew:aiapp:cp:{c}" in html for c in ("url", "name", "value"))
-              and copied[2:] == ["http://127.0.0.1:45123/mcp", "Authorization", "Bearer s3cret-token"], copied[2:])
+              and copied[2:] == ["http://127.0.0.1:45123/mcp?app=chatgpt", "Authorization", "Bearer s3cret-token"], copied[2:])
         dc._on_js(False, as_board("duecrew:aiapp:app:chatgpt"), DeckBrowser())
         check("ai: ...and the pill again puts them away", AF.tab_view()["guide"] is None
               and "aiapp:cp:" not in board.ai_html(dict(AF.tab_view(), on=True, running=True)))

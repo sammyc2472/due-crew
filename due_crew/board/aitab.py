@@ -129,7 +129,6 @@ def ai_html(v):
            '<div class="ai-note">It never answers a review, deletes, or sends anything.</div></div>')
     g = v.get("guide") if isinstance(v.get("guide"), dict) else {}
     apps = v.get("apps") if isinstance(v.get("apps"), dict) else {}
-    heard = e(str(v.get("heard") or ""))
     arows = ""
     for r in apps.get("rows") or []:
         key, name, state = str(r.get("key") or ""), e(str(r.get("name") or "")), r.get("state")
@@ -138,7 +137,8 @@ def ai_html(v):
         if key == "chatgpt":
             sub, right, dot = _APP_SUB[key], f'<a href="#" onclick="{cmd("app", key)}">{"Hide" if g.get("app") == key else "Show me"}</a>', " no"
         elif state == "on":
-            sub, dot = "Connected" + (f" · last asked {heard}" if heard else ""), ""
+            asked = e(str(r.get("asked") or ""))  # 3.12: this app's own last ask (one time for all was on every row)
+            sub, dot = "Connected" + (f" · last asked {asked}" if asked else ""), ""
             right = (f'<a class="b2" href="#" onclick="{cmd("dis", key)}">Disconnect</a>' if r.get("file")
                      else f'<a class="b2" href="#" title="Sends the file to Claude again" onclick="{cmd("app", key)}">Again</a>')
         elif state == "added":

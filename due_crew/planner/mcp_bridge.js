@@ -28,7 +28,7 @@ function forward(line) {
     }
     const body = Buffer.from(line, 'utf8');
     const req = http.request({
-      host: '127.0.0.1', port, path: '/mcp', method: 'POST', timeout: TIMEOUT,
+      host: '127.0.0.1', port, path: '/mcp?app=claude', method: 'POST', timeout: TIMEOUT,
       headers: { 'Content-Type': 'application/json', Accept: 'application/json, text/event-stream',
         Authorization: 'Bearer ' + token, 'Content-Length': body.length },
     }, (res) => {

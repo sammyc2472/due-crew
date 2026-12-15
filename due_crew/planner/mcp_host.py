@@ -85,6 +85,11 @@ def _start(m):
                     ai_flow.resync_files()
             except Exception:
                 oops()
+        try:  # 3.12: an entry Due Crew wrote before an address said which app it's for gets one that does
+            from .. import ai_flow
+            ai_flow.name_files()
+        except Exception:
+            oops()
         return srv
     _said[0] = _later("It couldn't start: no port on this computer was free.")
     return None
@@ -209,9 +214,11 @@ class Host:
         """One of them, done on Anki's main thread (ai_flow.tool)."""
         from .. import ai_flow
 
+        who = mcp.asker()  # this thread answers the request: Anki's main one, where the tool runs, doesn't know
+
         def run():
             self._live()
-            return ai_flow.tool(name, args)
+            return ai_flow.tool(name, args, who)
         return self._main(run)
 
     def _client(self):
