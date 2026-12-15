@@ -930,3 +930,59 @@ def test_ai_app_v312():
             _state[k] = x
         mw.addonManager.getConfig, mw.addonManager.writeConfig = was
         AF.app._CFG["text"] = None
+
+
+def test_ahead_line_kept_for_the_day_v312():
+    """3.12, the launch: the board's Reviews ahead line read the log two seconds into every launch (a second
+    of Anki's window held, on a big collection). The day's answer is kept in plans.json, so only the day's first
+    launch works it out; a pause, my exam moving, a new day or the deck gone work it out again."""
+    from aqt import mw
+    from due_crew import ahead_flow as AF, plan_flow as F, team_flow as TF
+    from due_crew.app import _state
+    pc, saves, worked, swaps = {}, [], [], []
+    today, conf = ["2026-12-15"], {"exam_date": ""}
+    here = {10}
+    col = types.SimpleNamespace(decks=types.SimpleNamespace(get=lambda did, default=True: {"id": did} if did in here else default))
+    v = {"climb": (3, 330.2), "days": [f"d{k}" for k in range(40)], "past": [250] * 7, "cause": 1}
+    saved = (F._today, F._pcfg, F._psave, mw.col, AF.cfg, AF.app.swap, TF.you_decks, AF.deck_view, TF._deck_sql,
+             {k: _state.get(k) for k in ("ahead_line", "board_shown", "entries", "insights")})
+    F._today, F._pcfg, F._psave = (lambda: today[0]), (lambda: pc), (lambda d: saves.append(1))
+    mw.col, AF.cfg, AF.app.swap = col, (lambda: conf), (lambda c=None, **k: swaps.append(1))
+    TF.you_decks, TF._deck_sql = (lambda: [{"did": 10, "name": "Spanish"}]), (lambda c, did: "0")
+    AF.deck_view = lambda *a, **k: (worked.append(1), v)[1]
+    _state.update(ahead_line=None, board_shown=True, entries=[])
+
+    def launch():
+        _state["ahead_line"] = None  # as a profile opening leaves it (app._reset_runtime)
+        AF.check()
+        return (AF.board_line(conf) or {}).get("n")
+    try:
+        first = launch()
+        check("launch: the day's first launch works the line out, keeps it with its day, and draws it",
+              first == 330 and len(worked) == 1 and pc["ahead_line_day"]["day"] == today[0] and saves and swaps, (first, worked, pc))
+        again = launch()
+        check("launch: a second launch that day draws the kept line and reads nothing", again == 330 and len(worked) == 1, (again, worked))
+        AF.check()
+        check("launch: asked again in the same session, nothing at all", len(worked) == 1)
+        conf["exam_date"] = "2027-03-01"
+        check("launch: my exam set since: worked out again", launch() == 330 and len(worked) == 2, worked)
+        AF._forget(10)
+        check("launch: a pause made or lifted drops the kept line too", "ahead_line_day" not in pc and _state["ahead_line"] is None, pc)
+        check("launch: ...so the next look works it out", launch() == 330 and len(worked) == 3, worked)
+        today[0] = "2026-12-16"
+        check("launch: a new day: worked out again", launch() == 330 and len(worked) == 4, worked)
+        here.clear()
+        check("launch: a kept line whose deck has gone isn't drawn: worked out again", (launch(), len(worked))[1] == 5, worked)
+        here.add(10)
+        v["climb"] = None
+        today[0] = "2026-12-17"
+        none = launch()
+        check("launch: a day with no line keeps that too: the next launch reads nothing",
+              none is None and len(worked) == 6 and pc["ahead_line_day"]["line"] is None and (launch(), len(worked)) == (None, 6), (none, worked, pc))
+        AF.deck_view = lambda *a, **k: 1 / 0
+        today[0] = "2026-12-18"
+        launch()
+        check("launch: a read that failed keeps nothing: the next launch tries again", pc["ahead_line_day"]["day"] == "2026-12-17", pc)
+    finally:
+        (F._today, F._pcfg, F._psave, mw.col, AF.cfg, AF.app.swap, TF.you_decks, AF.deck_view, TF._deck_sql, st) = saved
+        _state.update(st)
