@@ -1,4 +1,4 @@
-"""3.12 (Labs), Your AI app, wider (planner/mcp_tools.py has the tools; the
+"""3.11.6 (Labs), Your AI app, wider (planner/mcp_tools.py has the tools; the
 server is planner/mcp.py, its switch planner/mcp_host.py): what each tool
 does in Anki, the changes that wait for my yes, and You › AI.
 
@@ -40,7 +40,7 @@ _SAID = {"start_here": "Asked what Due Crew does", "today": "Looked at today", "
 
 
 def labs():
-    """Out of Labs since 3.12's second round (the maintainer's call, 14 Dec 2026): for everyone. Kept as the one
+    """Out of Labs since 3.11.6's second round (the maintainer's call, 14 Dec 2026): for everyone. Kept as the one
     place that says so (the suite turns it off to see the server as it was)."""
     return True
 
@@ -1317,8 +1317,9 @@ def tools():
     return list(M.TOOLS) if labs() else []
 
 
-def tool(name, args):
-    """One tool, done. Its switch off: said, in words the app passes on."""
+def tool(name, args, who=""):
+    """One tool, done. Its switch off: said, in words the app passes on. who: the app that asked, when its
+    address says (mcp.asker)."""
     if not labs() or name not in _TOOLS:
         raise mcp.ToolError(f"There's no tool called {name}.")
     level = M.LEVEL[name]
@@ -1327,8 +1328,16 @@ def tool(name, args):
     out = _TOOLS[name](args if isinstance(args, dict) else {})
     d = _data()
     now = int(time.time())
-    if now - int(d.get("heard") or 0) >= 60:  # when an app last asked, kept to the minute: You \u203a AI says if it's connected
+    by = d.get("heard_by") if isinstance(d.get("heard_by"), dict) else {}
+    last = int(by.get(who) or 0) if who else int(d.get("heard_plain") or 0)
+    if now - int(d.get("heard") or 0) >= 60 or now - last >= 60:
+        # when an app last asked, kept to the minute: You \u203a AI says if it's connected. 3.11.6: and which app,
+        # by the address Due Crew gave it (one time for all of them said "last asked" on every app's row)
         d["heard"] = now
+        if who:
+            d["heard_by"] = dict(by, **{who: now})
+        else:
+            d["heard_plain"] = now
         _save()
     if not _state.get("ai_met"):  # the first answer an app got here: Pip's Antenna (once a session is enough to ask)
         _state["ai_met"] = True
@@ -1605,23 +1614,24 @@ def shown():
     return labs()
 
 
+def _ago(t):
+    """How long ago, for "last asked": just now, 5 min ago, 3 h ago, 2 days ago."""
+    m = int((time.time() - t) // 60)
+    return "just now" if m < 1 else f"{m} min ago" if m < 60 else f"{m // 60} h ago" if m < 2880 else f"{m // 1440} days ago"
+
+
 def tab_view():
     """What You › AI draws (board.ai_html)."""
     from .planner import mcp_host
     s = mcp_host.state()
-    now = time.time()
-
-    def ago(t):
-        m = int((now - t) // 60)
-        return "now" if m < 1 else f"{m} min ago" if m < 60 else f"{m // 60} h ago" if m < 2880 else f"{m // 1440} days ago"
     return {"on": bool(s["on"]), "running": bool(s["running"]), "said": str(s.get("said") or ""), "switches": switches(),
             "waiting": [{"id": w["id"], "kind": w["kind"], "title": w["title"], "why": w.get("why") or "",
                          "lines": list(w.get("lines") or []), "look": bool((w.get("data") or {}).get("cids") or (w.get("data") or {}).get("tips"))}
                         for w in waiting()],
-            "apps": apps_view(), "guide": guide(), "heard": (ago(_data()["heard"]).replace("now", "just now") if _data().get("heard") else ""),
+            "apps": apps_view(), "guide": guide(), "heard": (_ago(_data()["heard"]) if _data().get("heard") else ""),
             "lectures": [{"id": x["id"], "name": x["name"], "day": x["day"], "when": _when(x["day"]), "n": len(x.get("cids") or []), "new": int(x.get("new") or 0)}
                          for x in lectures()],
-            "log": [{"when": ago(x["at"]), "what": x["what"]} for x in (_state.get("ai_log") or [])[:6]]}
+            "log": [{"when": _ago(x["at"]).replace("just now", "now"), "what": x["what"]} for x in (_state.get("ai_log") or [])[:6]]}
 
 
 def n_waiting():
@@ -1651,16 +1661,20 @@ APP_NAMES = {"claude": "Claude", "gemini": "Gemini", "codex": "Codex", "chatgpt"
 FILE_APPS = ("gemini", "codex")  # the ones that read a settings file Due Crew can write (ai_connect.py)
 
 
-def _url_auth():
+def _url_auth(kind=""):
+    """The server's address and its key's header. kind: the app it's handed to, named in the address so its
+    questions say whose they are (mcp.app_of)."""
     from .planner import mcp_host
     s = mcp_host.state()
-    return f"http://127.0.0.1:{int(s['port'] or 0)}/mcp", f"Bearer {s['token']}"
+    return (f"http://127.0.0.1:{int(s['port'] or 0)}/mcp" + (f"?app={kind}" if kind in mcp.ASK_APPS else ""),
+            f"Bearer {s['token']}")
 
 
 def apps_view():
     """You › AI's Connect rows: the AI apps this computer has first (the rest behind More apps), each with where
-    it stands: none, added (our entry is in its settings, or its file went to Claude) or on (an app has asked
-    since). An app's questions don't say which app it is, so "on" is the last ask after this one was added."""
+    it stands: none, added (our entry is in its settings, or its file went to Claude) or on (it has asked). 3.11.6:
+    the address Due Crew gives an app names it, so a row says when that app last asked; an ask from an address
+    that doesn't (one set up by hand, or before this) counts for the rows added before it, with no time said."""
     from . import ai_connect
     try:
         found = ai_connect.found()
@@ -1669,7 +1683,9 @@ def apps_view():
         found = {}
     d = _data()
     added = d.get("added") if isinstance(d.get("added"), dict) else {}
-    heard = int(d.get("heard") or 0)
+    by = d.get("heard_by") if isinstance(d.get("heard_by"), dict) else {}
+    old = "heard_plain" not in d and not by  # nothing asked since addresses named their app: the one time kept before
+    heard = int((d.get("heard") if old else d.get("heard_plain")) or 0)  # asks that didn't say whose
     rows, hidden = [], 0
     for kind in ("claude", "gemini", "codex", "chatgpt"):
         inn = ai_connect.connected(kind, mcp.NAME) if kind in FILE_APPS else kind in added
@@ -1678,8 +1694,12 @@ def apps_view():
         if not ((found.get(kind) and kind != "codex") or inn or _state.get("ai_more")):
             hidden += 1
             continue
-        state = "none" if not inn else "on" if heard and heard >= int(added.get(kind) or 0) else "added"
-        rows.append({"key": kind, "name": APP_NAMES[kind], "state": state, "file": kind in FILE_APPS, "found": bool(found.get(kind))})
+        asked = int(by.get(kind) or 0)  # 3.11.6: this app's own asks, by the address it was given
+        # an ask that didn't say whose can't be from an app whose settings Due Crew wrote (name_files): Claude's, or one by hand
+        plain = heard and heard >= int(added.get(kind) or 0) and (old or kind not in FILE_APPS)
+        state = "none" if not inn else "on" if asked or plain else "added"
+        rows.append({"key": kind, "name": APP_NAMES[kind], "state": state, "file": kind in FILE_APPS, "found": bool(found.get(kind)),
+                     "asked": _ago(asked) if asked else ""})
     one = [k for k in ("claude", "gemini") if found.get(k)]
     return {"rows": rows, "more": hidden, "first": one[0] if len(one) == 1 else ""}
 
@@ -1701,7 +1721,7 @@ def file_connect(kind):
     from .planner import mcp_host
     if not mcp_host.state()["on"]:
         mcp_host.set_on(True)
-    url, auth = _url_auth()
+    url, auth = _url_auth(kind)
     try:
         ai_connect.connect(kind, mcp.NAME, url, auth)
     except ai_connect.Refused as e:
@@ -1734,18 +1754,32 @@ def resync_files():
     """A new key or a new port: the settings files Due Crew wrote get it, so those apps go on working. Names of the
     apps it reached."""
     from . import ai_connect
-    url, auth = _url_auth()
     done = []
     for kind in FILE_APPS:
         try:
             if ai_connect.connected(kind, mcp.NAME):
-                ai_connect.connect(kind, mcp.NAME, url, auth)
+                ai_connect.connect(kind, mcp.NAME, *_url_auth(kind))
                 done.append(APP_NAMES[kind])
         except ai_connect.Refused:
             pass
         except Exception:
             oops()
     return done
+
+
+def name_files():
+    """As the server starts: an entry Due Crew wrote in an app's settings before its address named the app
+    (3.11.6's first builds) is written again with one that does, so that app's row says when it last asked."""
+    from . import ai_connect
+    for kind in FILE_APPS:
+        try:
+            text = ai_connect._read(ai_connect.path_of(kind))
+            if text and ai_connect._HAS[kind](text, mcp.NAME) and f"/mcp?app={kind}" not in text:
+                ai_connect.connect(kind, mcp.NAME, *_url_auth(kind))
+        except ai_connect.Refused:
+            pass
+        except Exception:
+            oops()
 
 
 def _new_key():
@@ -1765,6 +1799,8 @@ def setup_for(kind):
     from .planner import mcp_host
     s = mcp_host.state()
     url, auth = f"http://127.0.0.1:{int(s['port'] or 0)}/mcp", f"Bearer {s['token']}"
+    if kind in ("chatgpt", "gemini"):
+        url += f"?app={kind}"
     if kind == "chatgpt":
         return f'[mcp_servers.{mcp.NAME}]\nurl = "{url}"\nhttp_headers = {{ Authorization = "{auth}" }}\n'
     if kind == "gemini":
@@ -1781,7 +1817,7 @@ def _fields():
     """What an app's Add-a-server form asks for, by name: {url, name, value, key}."""
     from .planner import mcp_host
     s = mcp_host.state()
-    return {"url": f"http://127.0.0.1:{int(s['port'] or 0)}/mcp", "name": "Authorization", "value": f"Bearer {s['token']}", "key": str(s["token"])}
+    return {"url": f"http://127.0.0.1:{int(s['port'] or 0)}/mcp?app=chatgpt", "name": "Authorization", "value": f"Bearer {s['token']}", "key": str(s["token"])}
 
 
 def guide():

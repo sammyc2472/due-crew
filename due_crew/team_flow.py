@@ -566,17 +566,6 @@ def you_view(c):
         ms = _since_ms(since, mw.col.sched.day_cutoff, _plans_flow()._today()) if since else None
         out["view"]["leech"] = leech_flow.current(mw.col, d["did"], _deck_sql(mw.col, d["did"]), ms)
     try:
-        # 3.12 (Labs): Finish line, its line atop Insights or its view in Insights' place
-        from . import finish_flow
-        fl = None if view.get("working") else finish_flow.line(d["did"])
-        if fl is not None:
-            out["view"]["finish_line"] = fl
-            if finish_flow.is_open(d["did"]) and mw.col:
-                out["view"]["finish"] = finish_flow.current(mw.col, d["did"], _deck_sql(mw.col, d["did"]),
-                                                            str(c.get("exam_date") or ""))
-    except Exception:
-        oops()
-    try:
         from . import habits_flow
         out["habits"] = habits_flow.board_view()  # 3.9.5: How you study, all decks, its line or its view
     except Exception:
@@ -642,10 +631,39 @@ WHOLE = "DUE_CREW_INSIGHTS_WHOLE"  # set in the environment (the suite's and the
 WARM_AFTER = 20000  # ms after a profile opens: the sync and the morning are usually through
 
 
+WARM_WAIT = 90  # seconds from a profile's open that the board's Reviews ahead line waits for the warm-up's answer
+
+
 def warm_soon():
     """At a profile's open: Insights worked out before it's asked for."""
     gen = app.generation
-    _later(lambda: gen == app.generation and warm(), WARM_AFTER)
+    _state["ins_warm"] = {"gen": gen, "till": time.time() + WARM_WAIT}  # 3.11.6: the board's line rides it (warm_due)
+    _later(lambda: gen == app.generation and _warm_then_line(), WARM_AFTER)
+
+
+def warm_due():
+    """3.11.6: this profile's warm-up is still to come or under way: what it works out isn't read twice
+    (ahead_flow.check waits for it, a while at most)."""
+    w = _state.get("ins_warm")
+    return bool(w) and w.get("gen") == app.generation and time.time() < float(w.get("till") or 0)
+
+
+def _warm_over():
+    """The warm-up is through (or isn't coming): the board's Reviews ahead line, from what's at hand now."""
+    if _state.pop("ins_warm", None) is None:
+        return
+    try:
+        from . import ahead_flow
+        ahead_flow.check()
+    except Exception:
+        oops()
+
+
+def _warm_then_line():
+    warm()
+    job = _state.get("ins_job")
+    if not (job and job.get("quiet") and job["gen"] == app.generation):
+        _warm_over()  # nothing was started (at hand already, the tab hidden, no deck): the line needn't wait
 
 
 def warm():
@@ -721,6 +739,7 @@ def _ins_step(job):
     _state["ins_job"] = None
     _state.setdefault("insights", {})[job["did"]] = {"at": time.time(), "view": view, "key": job["key"], "stamp": job["stamp"]}
     if job.get("quiet"):
+        _warm_over()  # 3.11.6: the board's line was waiting for this
         return  # warmed ahead: nothing on screen is waiting for it
     try:
         app.swap(cfg())
@@ -898,6 +917,16 @@ def _work_steps(did, pid=None, exam=""):
         out["behind"] = 0 if catch else sum(sum((ld.get(u["id"]) or [0, 0, 0])[1:]) for u in units
                                            if str(u.get("opens") or "") < today)
         out["pid"] = p["id"]
+
+    yield
+    # 3.11.6: Reviews ahead's read of the log is a step of its own (it was half of the longest one): kept for
+    # the day by deck (ahead_flow._day_part), so the view after it starts from it
+    try:
+        from . import ahead_flow
+        if today and sday:
+            ahead_flow._day_part(col, did, deck, today)
+    except Exception:
+        oops()
 
     yield
     # 3.9.2, Reviews ahead (Your week until now): the next six weeks in cards a day,
@@ -1543,9 +1572,6 @@ def on_message(cmd, parts):
         elif cmd == "insleech":
             from . import leech_flow
             return leech_flow.on_message(did, x, parts[4] if len(parts) > 4 else "")
-        elif cmd == "insfinish":
-            from . import finish_flow
-            return finish_flow.on_message(did, x, parts[4] if len(parts) > 4 else "")
         elif cmd == "insaheadoff" and x in ("now", "week"):
             from . import ahead_flow
             ahead_flow.stop_new(did, x)

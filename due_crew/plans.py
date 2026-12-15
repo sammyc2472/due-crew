@@ -218,6 +218,38 @@ _STATIC = {}  # (collection, deck id) -> (fingerprint, the parts that change onl
 _STATIC_KEYS = ("leech", "by_deck", "by_ref", "home", "by_tag", "tag_names", "tag_keys", "by_guid", "guid_of", "by_nid", "nid_of", "_searches")
 
 
+# 3.11.6 (the launch): what a deck's searches found, kept across launches while its notes are as they were. The
+# glue sets the two (plan_flow: this profile's plan_searches.json); without them nothing is kept, as before.
+SEARCH_KEEP = {"load": None, "save": None}
+SEARCH_KEEP_MAX = (400, 600000)  # searches and card ids a deck's kept file holds at most; past either, none are
+_SEARCH_NEW = set()  # (id(col), deck id): a search was run since the last keep
+
+
+def _sig_key(sig):
+    import hashlib
+    return hashlib.sha1(repr(sig).encode("utf-8")).hexdigest()[:20]
+
+
+def keep_searches(idxs):
+    """After a refresh: the searches run for the first time since the last keep go to the file, a deck at a
+    time. One about my own reviews (_fresh) never does."""
+    save = SEARCH_KEEP["save"]
+    for idx in list((idxs or {}).values()):
+        key = (id(idx.col), idx.did)
+        if key not in _SEARCH_NEW:
+            continue
+        _SEARCH_NEW.discard(key)
+        if save is None or not getattr(idx, "sig_key", ""):
+            continue
+        qs = {q: sorted(v) for q, v in idx._searches.items() if isinstance(q, str) and isinstance(v, (set, frozenset))}
+        if len(qs) > SEARCH_KEEP_MAX[0] or sum(len(v) for v in qs.values()) > SEARCH_KEEP_MAX[1]:
+            qs = {}
+        try:
+            save(idx.did, idx.sig_key, qs)
+        except Exception:  # noqa: BLE001 (a file not written: the searches are run again next launch)
+            pass
+
+
 class DeckIndex:
     """One deck and its subdecks, read in one query: every card's id, home
     deck, ord, queue and type, with its note's guid and tags. Cards in a
@@ -254,10 +286,22 @@ class DeckIndex:
                                   f"FROM cards c JOIN notes n ON n.id = c.nid {where}") or ()))
         key = (id(col), self.did)
         kept = _STATIC.get(key)
+        self.sig_key = _sig_key(sig)
         if kept and kept[2]() is col and kept[0] == sig:
             self.__dict__.update(kept[1])
         else:
             self._read_static(col, tree, where)
+            _SEARCH_NEW.discard(key)
+            if SEARCH_KEEP["load"] is not None:
+                # 3.11.6: a launch found every search of a plan again (2.3 s of a 5 s freeze on the maintainer's
+                # deck): what they found is read back while the deck's notes are as they were (the fingerprint)
+                try:
+                    home = self.home
+                    for q, cids in (SEARCH_KEEP["load"](self.did, self.sig_key) or {}).items():
+                        if isinstance(q, str) and isinstance(cids, list):
+                            self._searches[q] = {int(c) for c in cids if int(c) in home}
+                except Exception:  # noqa: BLE001 (a kept file that doesn't read: the searches are run, as before)
+                    self._searches = {}
             try:
                 ref = weakref.ref(col)  # never keeps a closed collection alive
             except TypeError:
@@ -378,6 +422,8 @@ class DeckIndex:
             except Exception:
                 found = set()  # a search this Anki can't read finds nothing
             kept[q] = {c for c in found if c in self.cards}
+            if kept is self._searches:
+                _SEARCH_NEW.add((id(self.col), self.did))
         return kept[q]
 
     def match(self, unit, swap=None, plan=""):

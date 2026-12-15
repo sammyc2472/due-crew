@@ -1,31 +1,23 @@
-"""3.12, Finish line (Labs): when I finish the cards I choose in a deck, as
-a view in Insights' place (finish.py is its counting; ahead_flow's habits
-and curve are what it counts with).
+"""3.11.6, when I finish the cards I choose in a deck, worked out for my AI app (ai_flow's finish_line and
+simulate; finish.py is its counting; ahead_flow's habits and curve are what it counts with).
 
-What I choose is kept per profile (plans.json's `finish`, by deck): which
-cards (the ones in my reviews or the whole deck, high yield only, some
-blocks only), what done means (seen once, or mature), and the pace (one of
-mine, the one my exam needs, the one a daily limit allows, or my own).
+It began as Finish line, a Labs view in Insights' place; the maintainer took the screen out before it left Labs
+(15 Dec 2026: a second and a half to open on a big deck, and not a feature to keep), and the forecast stayed for
+the app. What's chosen comes with each ask (which cards, what done means, the pace); nothing is kept.
 The date is worked out, never set.
 
-Mine alone: worked out here, never sent. Nothing here changes a card:
-Make it a plan opens New plan with the date, Study builds Due Crew's
-filtered deck, Browse opens Anki's browser. Main thread."""
+Mine alone: worked out here, read over 127.0.0.1 by the app I connected, never sent to Due Crew's server.
+Nothing here changes a card. Main thread."""
 
 import datetime
 import re
 
-from aqt import mw
-from aqt.utils import tooltip
-
 from . import ahead as A
-from . import app
 from . import finish as F
 from . import team as T
 from .app import _state, cfg
 from .errs import oops
 
-BROWSE_MAX = 2000   # the cards Browse opens, the next ones first
 BLOCKS_MAX = 40     # the blocks listed
 HY_MIN, HY_MAX = 0.05, 0.95  # "high yield" is a choice only when it tells cards apart
 SECS = 10.0         # seconds an answer, till my own are known
@@ -38,16 +30,6 @@ def _mine(key):
     if not isinstance(_state.get(key), dict):
         _state[key] = {}
     return _state[key]
-
-
-def _pf():
-    from . import plan_flow
-    return plan_flow
-
-
-def labs():
-    from . import planner
-    return planner.enabled()
 
 
 # ---- what I chose ----
@@ -72,21 +54,6 @@ def choice(raw):
             "goal": "mature" if raw.get("goal") == "mature" else "seen", "way": way, "pace": pace,
             "cap": int(raw.get("cap")) if raw.get("cap") in F.CAPS else F.CAP,
             "blocks": [str(b) for b in raw.get("blocks") or [] if isinstance(b, str)][:BLOCKS_MAX]}
-
-
-def _kept(did):
-    pc = _pf()._pcfg()
-    all_ = pc.get("finish") if isinstance(pc.get("finish"), dict) else {}
-    return all_.get(str(int(did))) if isinstance(all_.get(str(int(did))), dict) else {}
-
-
-def _keep(did, **change):
-    pc = _pf()._pcfg()
-    all_ = dict(pc.get("finish")) if isinstance(pc.get("finish"), dict) else {}
-    all_[str(int(did))] = dict(_kept(did), **change)
-    pc["finish"] = all_
-    _pf()._psave(pc)
-    _mine("finish_view")[int(did)] = None
 
 
 # ---- the deck, read once a change ----
@@ -229,7 +196,7 @@ def view(col, did, deck, exam="", over=None, raw=None):
     if day["part"]["n"] < ahead_flow.MIN_STARTED:
         return {"few": True}
     cards = _cards(col, did, deck)
-    ch = choice(dict(_kept(did), **(over or {})))
+    ch = choice(over or {})
     kinds, queue, ivl = cards["type"], cards["queue"], cards["ivl"]
     n_all = len(kinds)
     has_susp = any(q == -1 and kinds[c] == 0 for c, q in queue.items())
@@ -294,156 +261,3 @@ def view(col, did, deck, exam="", over=None, raw=None):
                     "usual": day["usual"], "studied": day["studied"], "week": [float(x) for x in rate],
                     "ivl_at": day["ivl_at"], "lag": day["lag"], "wd": day["wd"]})
     return v
-
-
-def _next_ids(col, did, n, ready_only=False):
-    """The next n cards not seen yet among the chosen, in the deck's own order."""
-    from .team_flow import _deck_sql
-    cards = _cards(col, did, _deck_sql(col, int(did)))
-    ch = choice(_kept(did))
-    _base, chosen = _chosen(cards, ch)
-    ids = [c for c in chosen if cards["type"][c] == 0 and (not ready_only or cards["queue"][c] != -1)]
-    ids.sort(key=lambda c: (cards["queue"][c] == -1, cards["pos"].get(c, 0), c))
-    return ids[:n]
-
-
-# ---- the view's place ----
-
-def open_view(did, on=True):
-    _mine("finish_open")[int(did)] = bool(on)
-    _mine("finish_view")[int(did)] = None
-    app.swap(cfg())
-
-
-def is_open(did):
-    return labs() and bool((_state.get("finish_open") or {}).get(int(did)))
-
-
-def current(col, did, deck, exam=""):
-    """The open view, worked out again when the collection, the day, my choice or my exam changed."""
-    have = (_state.get("finish_view") or {}).get(int(did))
-    try:
-        mod = int(col.mod)
-    except Exception:
-        mod = None
-    if have is None or have.get("_mod") != mod or have.get("_exam") != exam:
-        try:
-            have = view(col, did, deck, exam)
-        except Exception:
-            oops()
-            have = {"few": True}
-        have.update(_mod=mod, _exam=exam)
-        _mine("finish_view")[int(did)] = have
-        _remember(did, have)
-    return have
-
-
-def _remember(did, v):
-    """Insights' line says the last answer without working it out again."""
-    last = {"day": v.get("day") or "", "kind": v.get("kind") or "", "pace": int(v.get("pace") or 0)} if not v.get("few") else {}
-    if _kept(did).get("last") != last:
-        pc = _pf()._pcfg()
-        all_ = dict(pc.get("finish")) if isinstance(pc.get("finish"), dict) else {}
-        all_[str(int(did))] = dict(_kept(did), last=last)
-        pc["finish"] = all_
-        _pf()._psave(pc)
-
-
-def line(did):
-    """Insights' line: {day, kind, pace} of the last answer, {} before the first look; None off Labs."""
-    if not labs():
-        return None
-    last = _kept(did).get("last")
-    return dict(last) if isinstance(last, dict) else {}
-
-
-# ---- the commands ----
-
-def _view_now(did):
-    from .team_flow import _deck_sql
-    if not mw.col or not mw.col.decks.get(int(did), default=False):
-        return {}
-    return current(mw.col, did, _deck_sql(mw.col, int(did)), str(cfg().get("exam_date") or ""))
-
-
-def _set(did, **change):
-    _keep(did, **change)
-    app.swap(cfg())
-
-
-def plan(did):
-    """Make it a plan: New plan, finishing on the day worked out (the exam's name when it's my exam's pace)."""
-    v = _view_now(did)
-    if not v.get("day"):
-        tooltip("Pick a pace first.")
-        return
-    from .planner import flow
-    flow.open_new(finish_by=v["day"])
-
-
-def study(did):
-    """Today's new cards of the ones I chose, as Due Crew's filtered deck (in the deck's order)."""
-    col = mw.col
-    v = _view_now(did)
-    n = int(v.get("study") or 0)
-    if not col or not n:
-        tooltip("None of these are in your reviews yet. Make it a plan, or unsuspend them in Browse.")
-        return
-    cids = _next_ids(col, did, n, ready_only=True)
-    pf = _pf()
-    name = pf._deck_name("Finish line")
-    if not cids or not pf._filtered(col, name, cids, order=6):
-        return
-    pf._after_change()
-    fid = col.decks.id_for_name(name)
-    if fid:
-        col.decks.select(fid)
-        mw.moveToState("overview")
-
-
-def browse(did):
-    if not mw.col:
-        return
-    _pf()._browse(_next_ids(mw.col, did, BROWSE_MAX), empty="Nothing left here.")
-
-
-def on_message(did, act, arg):
-    """insfinish:<deck>:<act>:<arg>. True when handled. Off Labs, nothing."""
-    if not labs():
-        return True
-    if act == "open":
-        open_view(did)
-    elif act == "shut":
-        open_view(did, False)
-    elif act == "scope" and arg in ("open", "all"):
-        _set(did, scope=arg)
-    elif act == "hy" and arg in ("0", "1"):
-        _set(did, hy=arg == "1")
-    elif act == "goal" and arg in ("seen", "mature"):
-        _set(did, goal=arg)
-    elif act == "way" and arg in ("pace4", "pace12", "exam", "cap"):
-        _set(did, way=arg)
-    elif act == "pace" and arg.isdigit() and 1 <= int(arg) <= F.PACE_MAX:
-        _set(did, way="own", pace=int(arg))
-    elif act == "cap" and arg.isdigit() and int(arg) in F.CAPS:
-        _set(did, cap=int(arg), way="cap")
-    elif act == "block" and arg.isdigit():
-        from .team_flow import _deck_sql
-        if not mw.col or not mw.col.decks.get(int(did), default=False):
-            return True
-        all_ = _cards(mw.col, did, _deck_sql(mw.col, int(did)))["blocks"]
-        if int(arg) < len(all_):
-            key, on = all_[int(arg)]["key"], list(choice(_kept(did))["blocks"])
-            on = [k for k in on if k != key] if key in on else on + [key]
-            _set(did, blocks=on)
-    elif act == "blocks" and arg == "all":
-        _set(did, blocks=[])
-    elif act == "plan":
-        plan(did)
-    elif act == "study":
-        study(did)
-    elif act == "browse":
-        browse(did)
-    else:
-        return False
-    return True

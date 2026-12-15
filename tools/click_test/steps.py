@@ -27,6 +27,8 @@ from .probe import clean
 from .robot import BLOCKED, Robot, Timeout
 
 FIRST_CARD_MAX_S = 3.0
+HOWTO_MAX_S = 45.0  # Magic search's how-to at launch: behind the waiting cheer's show and its banner
+LAUNCH_PUSH_S = 9.5  # the launch's push (glue.profile: 8 s after the profile opens) has gone by then
 BOARD_MAX_S = 4.0  # the Decks screen to the board with its crew, on the fake server (a warning: not measured before 3.9.9)
 # CPU at rest, % of one core, from REST_FROM_S after the last input: the page rests at 12 s (sev.REST_JS) and
 # its loops play their round out by about 20. Measured on the code of 8 Nov 2026 (3.9.8, a 4-core container):
@@ -127,7 +129,7 @@ class Run:
     def scenario(self):
         yield from self.part("boot", self.boot)
         for name, fn in (("plans", self.plans), ("due", self.due_items), ("windows", self.dc_windows),
-                         ("views", self.sweep_views), ("bars", self.top_bar), ("study", self.study), ("pace", self.pace), ("quiet", self.quiet),
+                         ("views", self.sweep_views), ("bars", self.top_bar), ("study", self.study), ("own", self.own), ("pace", self.pace), ("quiet", self.quiet),
                          ("backdrop", self.backdrop), ("detail", self.detail), ("heat", self.heat), ("energy", self.energy)):
             if not self.only or name in self.only:
                 yield from self.part(name, fn)
@@ -310,7 +312,9 @@ class Run:
         # Magic search's how-to comes over the Decks screen once a person, a moment after it's drawn
         mf = __import__("due_crew.magic_flow", fromlist=["board_howto"])
         pop, t = "", time.perf_counter()
-        while mf.board_howto() is not None and time.perf_counter() - t < 15:
+        # (3.11.6: the cheer that waits for me plays its show at launch now, where a second build of the Decks
+        # screen used to throw it away; the how-to waits behind it, a show's twenty seconds at most, then its banner)
+        while mf.board_howto() is not None and time.perf_counter() - t < HOWTO_MAX_S:
             pop = yield self.js(pagejs.call("pop"))
             if pop:
                 break
@@ -322,6 +326,12 @@ class Run:
         if pop:
             yield from self.snap("00-howto")
             yield from self.esc_check(pop, None, "Magic search's how-to (shown by itself)")
+        # 3.11.6: the launch's own push goes 8 s after the profile opens and redraws my row when it lands: the parts
+        # after this one start once it has, so none of them opens a window in the turn the board is drawn under it
+        # (how long the how-to waited for the show decided which did)
+        yield self.r.until(lambda: time.perf_counter() - t_decks > LAUNCH_PUSH_S and not __import__("sys").modules["due_crew.glue.refresh"]._run.fetching,
+                           LAUNCH_PUSH_S + 15, "the launch's push")
+        yield self.r.pause(300)
         self.base_cfg = json.loads(json.dumps(dc.cfg()))
         self.base_state = {k: dc._state.get(k) for k in VIEW_STATE}
 
@@ -2203,6 +2213,95 @@ class Run:
             out.append(round((time.perf_counter() - t) * 1000))
             yield self.r.pause(150)
         return statistics.median(out)
+
+    def own(self):
+        """3.11.6: a plan at my own pace, on real cards: a set's Filtered deck (unsuspend, a deck of just these, Anki's
+        Study screen on it) and, once started, its Study; with Today's set in decks of their own too."""
+        import datetime
+        from due_crew import app, plan_flow
+        from due_crew import plans as P
+        yield from self.to_base()
+        mw, probe, st = self.mw, self.probe, self.world.store
+        tags = ["#Course::01_Cardio::01_Basics", "#Course::01_Cardio::02_Signs", "#Course::01_Cardio::03_Drugs",
+                "#Course::01_Cardio::04_Cases", "#Course::02_Renal::01_Basics"]
+        day = lambda n: (datetime.date.today() + datetime.timedelta(days=n)).isoformat()  # noqa: E731
+        status, made = self.world.call("dre", "POST", "/plans", {"name": "Own pace plan", "deck": "Course"})
+        pid = (made or {}).get("id")
+        doc = {"deck": "Course", "units": [{"id": f"o{i}", "name": f"Own set {i}", "opens": day(i * 3), "tags": [t], "decks": []}
+                                           for i, t in enumerate(tags, 1)]}
+        s2, got = self.world.call("dre", "PUT", f"/plans/{pid}", {"doc": doc, "version": (made or {}).get("version", 1)})
+        self.check("own: Dre's plan, five sets of the course's tags", status in (200, 201) and s2 == 200, (status, made, s2, got))
+        code = st.plans[pid].get("code")
+        for t in tags:  # as a big shared deck's cards are: suspended till their set opens
+            mw.col.sched.suspend_cards(mw.col.find_cards(f'tag:"{t}"'))
+        cl = app.client()
+        box = {}
+        plan_flow._bg(lambda: cl.follow_plan(code, own="ready"), lambda res: box.update(res=res))
+        yield self.r.until(lambda: "res" in box, 15, "the follow")
+        plan = box.get("res")
+        plan = plan[0] if isinstance(plan, tuple) else plan
+        self.check("own: followed at my own pace", isinstance(plan, dict) and P.own_pace(plan), str(plan)[:300])
+        if not isinstance(plan, dict):
+            return
+        for lesson in (False, True):
+            uid = "o2" if lesson else "o1"
+            plan_flow.on_followed(plan, self.built["decks"]["Course"], None, "open", lesson=lesson)
+            yield self.r.until(lambda: probe.settled(mw), 15, "the follow to settle")
+            mw.moveToState("deckBrowser")
+            yield self.r.pause(400)
+            how = "a deck each" if lesson else "the plan's deck"
+            self.probe.step = f"own: Filtered deck on a set not started ({how})"
+            yield self.r.do(lambda: plan_flow.open_next(pid, study=True, uid=uid))
+            yield self.r.pause(800)
+            cur = mw.col.decks.current()
+            n = mw.col.db.scalar("SELECT count() FROM cards WHERE did = ?", int(cur["id"]))
+            new = mw.col.db.scalar("SELECT count() FROM cards WHERE did = ? AND type = 0 AND queue = 0", int(cur["id"]))
+            self.check(f"own: Filtered deck on a set not started lands on Anki's Study screen, on a filtered deck of its new cards ({how})",
+                       mw.state == "overview" and bool(cur.get("dyn")) and n == new > 0, (mw.state, cur.get("name"), cur.get("dyn"), n, new))
+            mw.moveToState("deckBrowser")
+            yield self.r.pause(400)
+            self.probe.step = f"own: Study on a set I started ({how})"
+            yield self.r.do(lambda: plan_flow.study_date(pid, uid))
+            yield self.r.pause(800)
+            cur = mw.col.decks.current()
+            n = mw.col.db.scalar("SELECT count() FROM cards WHERE did = ?", int(cur["id"]))
+            self.check(f"own: Study on a started set lands there too ({how})",
+                       mw.state == "overview" and bool(cur.get("dyn")) and n >= new > 0, (mw.state, cur.get("name"), cur.get("dyn"), n, new))
+            mw.moveToState("deckBrowser")
+            yield self.r.pause(400)
+        # a set whose cards I've all seen already (a deck studied before the plan): due today, none new
+        plan_flow.on_followed(plan, self.built["decks"]["Course"], None, "open", lesson=False)
+        cids = list(mw.col.find_cards(f'tag:"{tags[2]}"'))
+        mw.col.sched.unsuspend_cards(cids)
+        mw.col.sched.set_due_date(cids, "0")
+        yield self.r.until(lambda: probe.settled(mw), 15, "the follow to settle")
+        self.probe.step = "own: Filtered deck on a set with nothing new"
+        yield self.r.do(lambda: plan_flow.open_next(pid, study=True, uid="o3"))
+        yield self.r.pause(800)
+        cur = mw.col.decks.current()
+        n = mw.col.db.scalar("SELECT count() FROM cards WHERE did = ?", int(cur["id"]))
+        self.check("own: Filtered deck on a set with nothing new is a deck of its cards due today, not nothing at all",
+                   mw.state == "overview" and bool(cur.get("dyn")) and n == len(cids), (mw.state, cur.get("name"), cur.get("dyn"), n))
+        mw.moveToState("deckBrowser")
+        yield self.r.pause(400)
+        # Study on a set nothing has opened (at my own pace nothing does but me): it opens, then its deck
+        for lesson, uid in ((False, "o4"), (True, "o5")):
+            plan_flow.on_followed(plan, self.built["decks"]["Course"], None, "open", lesson=lesson)
+            yield self.r.until(lambda: probe.settled(mw), 15, "the follow to settle")
+            how = "a deck each" if lesson else "the plan's deck"
+            self.probe.step = f"own: Study on a set still shut ({how})"
+            shut = mw.col.db.scalar("SELECT count() FROM cards WHERE queue = -1")
+            yield self.r.do(lambda: plan_flow.study_date(pid, uid))
+            yield self.r.pause(800)
+            cur = mw.col.decks.current()
+            n = mw.col.db.scalar("SELECT count() FROM cards WHERE did = ?", int(cur["id"]))
+            opened = shut - mw.col.db.scalar("SELECT count() FROM cards WHERE queue = -1")
+            self.check(f"own: Study on a set still shut unsuspends it and lands on a filtered deck of its new cards ({how})",
+                       mw.state == "overview" and bool(cur.get("dyn")) and n > 0 and opened == 12,
+                       (mw.state, cur.get("name"), cur.get("dyn"), n, opened))
+            mw.moveToState("deckBrowser")
+            yield self.r.pause(400)
+        yield from self.to_base()
 
     def pace(self):
         """3.11.5: the Decks screen drawn again, as it comes and with the heat map and deck progress on; with

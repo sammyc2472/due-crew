@@ -1,7 +1,7 @@
-"""3.12 (Labs), Your AI app, wider: what the local MCP server (mcp.py) offers
+"""3.11.6 (Labs), Your AI app, wider: what the local MCP server (mcp.py) offers
 past plans. Three switches, this computer's own (You › AI):
 
-  numbers  my counts: today, the weeks ahead, Finish line, blocks, Insights,
+  numbers  my counts: today, the weeks ahead, when I'd finish, blocks, Insights,
            the cards I keep missing (ids and counts, never a card's words)
   cards    my cards' own words, read from this Anki when my AI app asks
   changes  things set up for me, each waiting in Anki for my yes
@@ -234,7 +234,7 @@ WAITS = "Not done yet: it waits in Anki for their yes (You › AI). Tell them it
 
 ABOUT = (
     "Due Crew is an Anki add-on: a friends board, study plans, and each person's own numbers (Insights, Reviews "
-    "ahead, Finish line). This is their Anki, on their computer. You read it and set things up; they study. "
+    "ahead, when they would finish). This is their Anki, on their computer. You read it and set things up; they study. "
     "Words Due Crew uses: a plan (cards opened on dates), a set (a plan's date), a block (a part of a deck, by its "
     "tags), a tip (their own line on a card they keep missing), unsuspended (never unlocked), their crew (friends; "
     "nothing about them is here). Say numbers plainly and give the date first. Never answer reviews for them, never "

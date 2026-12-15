@@ -66,6 +66,10 @@ connection is refused and listed.
     QTWEBENGINE_CHROMIUM_FLAGS="--no-sandbox --disable-gpu" \
         /tmp/ankienv/bin/python tools/click_test.py --out click-test
 
+`tools/launch_time.py --col big.anki2` (the same way; 3.12) times a launch on the big collection of
+`tools/speed/make_big.py`: the board's draw, the main thread's time by function, each freeze of the window, memory
+(`--plain` Anki alone, `--base DIR` a second launch, `--mcp`, `--plan N`, `--mem`). By hand: CI doesn't run it.
+
 `tools/plain_anki.py --out plain.json` (the same way) times Anki alone on the same collection; with
 `--plain plain.json` the click test holds its own times to those (`steps.PLAIN_ROOM`; CI runs both).
 

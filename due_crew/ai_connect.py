@@ -1,4 +1,4 @@
-"""3.12, connecting an AI app in one press: which AI apps this computer has, and Due Crew's own entry put into (and
+"""3.11.6, connecting an AI app in one press: which AI apps this computer has, and Due Crew's own entry put into (and
 taken out of) the settings file of the ones that read one.
 
 Two apps read a file: Gemini's command line app (~/.gemini/settings.json, JSON: mcpServers.<name>.httpUrl and

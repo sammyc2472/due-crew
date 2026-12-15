@@ -630,53 +630,7 @@ sections.append("<h3>3.8.0: You › Insights, the map opened on Cardio</h3>" + b
 sections.append("<h3>3.8.0: You › Insights, a deck with no plan (my exam date, its tags), Due off</h3>" + board.render(
     DATA, {"period": "today", "due_show": False}, now_ts - 60, plans=PLANS,
     you=_YOU("insights", insights={"decks": _DECKS, "did": 20, "exam": True, "plan": None, "view": _DECK_INS})))
-# 3.12 (Labs), Finish line: its line atop Insights, then its view in Insights' place: a big deck part-way, at my
-# own pace with my exam set; mature, a daily limit, two blocks picked; and a deck with too little log
-def _finish(goal="seen", way="pace4", pace=47, cap=120, exam_in=203, on=()):
-    import random as _r
-    from due_crew import ahead as _A, finish as _F
-    _r.seed(3)
-    hab = {k: (0.16, (1.8, 2.5, 3.4), 1) for k in range(len(_A.BUCKETS))}
-    _kc, ka = _F.unit(_A.GENERIC, hab, 1.0, _F.H_MAX)
-    ec, ea = _A.existing([(_r.randint(0, 60), _r.choice([1, 3, 7, 15, 30, 60, 120])) for _ in range(7700)], hab, 1.0, _F.H_MAX)
-    names = [("Cardio", 2104, 1870, "done"), ("Renal", 1630, 1502, "done"), ("Pulm", 1422, 1120, "now"), ("GI", 1980, 40, "ahead"),
-             ("Neuro", 2760, 12, "ahead"), ("Heme", 1508, 610, "now"), ("Endo", 1190, 0, "ahead"), ("Repro", 1404, 0, "ahead"),
-             ("MSK", 1310, 935, "done"), ("Psych", 890, 0, "ahead")]
-    blocks = [{"i": i, "name": n, "total": t, "seen": sn, "left": t - sn, "state": st, "weeks": [0] * 18,
-               "hours": (t - sn) * _F.card_secs(ka, 9.7) / 3600.0, "on": n in on} for i, (n, t, sn, st) in enumerate(names)]
-    order = {"now": 0, "ahead": 1, "done": 2}
-    blocks.sort(key=lambda x: (order[x["state"]], -x["left"]))
-    total, seen, mature = (20756, 6089, 4415) if not on else (sum(x["total"] for x in blocks if x["on"]), sum(x["seen"] for x in blocks if x["on"]), 300)
-    left = total - seen
-    rate = [42, 62, 53, 30, 33, 53, 56]
-    args = dict(left=left, togo=left if goal == "seen" else total - mature, total=total, seen=seen, mature=mature, goal=goal, rate=rate, on=None,
-                wd0=1, ex_a=ea, ka=ka, secs=9.7, exam_in=exam_in, cap=cap, usual=99.0, lag=38, paces={"4": 47, "12": 71}, due_next=625)
-    v = _F.view(pace=47, **args)
-    by = {w["key"]: w for w in v["ways"]}
-    pace = int(by[way]["pace"]) if way != "own" and (by.get(way) or {}).get("pace") else pace
-    v = _F.view(pace=pace, **args)
-    day = lambda k: (TODAY + datetime.timedelta(days=int(k))).isoformat()  # noqa: E731
-    for w in v["ways"]:
-        w["on"] = w["key"] == way
-        w["day"] = day(w["end"]) if w.get("end") is not None else ""
-    v.update(did=10, today=TODAY.isoformat(), day=day(v["end"]) if v.get("end") is not None else "", exam=day(exam_in) if exam_in else "",
-             way=way, goal=goal, scope="all", hy=True, has_hy=True, has_susp=True, n_blocks=len(on), blocks=blocks, ready=51, study=47,
-             facts={"p4": 47.0, "p12": 71.0, "secs": 9.7, "own_secs": True, "usual": 99.0, "studied": 28, "week": [float(x) for x in rate],
-                    "ivl_at": 24, "lag": 38, "wd": 1})
-    return v
-
-
-_FL_LINE = {"day": (TODAY + datetime.timedelta(days=312)).isoformat(), "kind": "seen", "pace": 47}
-for _h, _v in (("its line atop Insights (the last answer)", dict(_PLAN_INS["view"], finish_line=_FL_LINE)),
-               ("its line before the first look", dict(_PLAN_INS["view"], finish_line={})),
-               ("the view: my last 4 weeks, my exam set", dict(_PLAN_INS["view"], finish_line=_FL_LINE, finish=_finish())),
-               ("mature, under 2 h a day, two blocks picked, no exam",
-                dict(_PLAN_INS["view"], finish_line=_FL_LINE, finish=_finish("mature", "cap", exam_in=None, on=("GI", "Neuro")))),
-               ("my own pace, a daily limit my reviews already pass", dict(_PLAN_INS["view"], finish_line=_FL_LINE, finish=_finish(way="own", pace=120, cap=90))),
-               ("a deck with too little log", dict(_PLAN_INS["view"], finish_line={}, finish={"few": True}))):
-    sections.append(f"<h3 data-fl>3.12 (Labs): Finish line, {_h}</h3>" + board.render(
-        DATA, {"period": "today"}, now_ts - 60, plans=PLANS, due=_DV, you=_YOU("insights", insights=dict(_PLAN_INS, view=_v))))
-# 3.12 (Labs), You › AI: off; on with two changes waiting and what it did lately; on, not running (signed out)
+# 3.11.6 (Labs), You › AI: off; on with two changes waiting and what it did lately; on, not running (signed out)
 _AI = {"on": True, "running": True, "said": "", "heard": "2 min ago", "switches": {"numbers": True, "cards": True, "changes": True},
        "waiting": [{"id": "4", "kind": "lecture", "title": "Renal 5 · Wed 16 Dec 2026: 38 cards you have and 6 new", "why": "Wednesday's slides",
                     "lines": ["Your deck already covered 31 of its 37 ideas", "What makes the medulla salty?",
@@ -700,7 +654,7 @@ for _h, _v, _n in (("off, one app found", {"on": False, "apps": {"rows": _APPS3[
                        {"label": "Header name", "shows": "Authorization", "copy": "name"}, {"label": "Header value", "shows": "Bearer and your key", "copy": "value"}]}), 0),
                    ("on, nothing waiting, cards and changes off", dict(_AI, waiting=[], lectures=[], log=[], switches={"numbers": True, "cards": False, "changes": False}), 0),
                    ("switched on but not running (signed out)", dict(_AI, running=False, waiting=[], lectures=[], log=[], said="It starts once you're signed in to Due Crew."), 0)):
-    sections.append(f"<h3 data-fl>3.12 (Labs): You › AI, {_h}</h3>" + board.render(
+    sections.append(f"<h3 data-fl>3.11.6 (Labs): You › AI, {_h}</h3>" + board.render(
         DATA, {"period": "today"}, now_ts - 60, plans=PLANS, due=_DV, you=_YOU("ai", ai_on=True, ai_n=_n, ai=_v)))
 # 3.9.5's last round, round three: You › Pip Party, after Insights (testers for now): the games
 # up top, the map to pick on (Systems, Tags, Decks), find, which of their cards, the picks at the foot, Host

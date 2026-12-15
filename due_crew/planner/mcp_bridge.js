@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Due Crew's AI app bridge (3.12, Labs): mcp_shim.py's job for an app that brings Node (Claude's desktop
+// Due Crew's AI app bridge (3.11.6, Labs): mcp_shim.py's job for an app that brings Node (Claude's desktop
 // app does): each JSON-RPC line on stdin goes to the add-on's local server in Anki, each answer comes back
 // as one line on stdout. Node's own modules only; it logs nothing, the token least of all.
 //   node index.js PORT      (the token in DUE_CREW_MCP_TOKEN)
@@ -28,7 +28,7 @@ function forward(line) {
     }
     const body = Buffer.from(line, 'utf8');
     const req = http.request({
-      host: '127.0.0.1', port, path: '/mcp', method: 'POST', timeout: TIMEOUT,
+      host: '127.0.0.1', port, path: '/mcp?app=claude', method: 'POST', timeout: TIMEOUT,
       headers: { 'Content-Type': 'application/json', Accept: 'application/json, text/event-stream',
         Authorization: 'Bearer ' + token, 'Content-Length': body.length },
     }, (res) => {

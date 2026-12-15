@@ -1,4 +1,4 @@
-"""3.12 (Labs), You › AI: my AI app's switch on this computer, what it may do (my numbers, my cards, changes
+"""3.11.6 (Labs), You › AI: my AI app's switch on this computer, what it may do (my numbers, my cards, changes
 with my yes), the changes waiting for that yes, how to connect an app, and what it did lately
 (ai_flow.tab_view; planner/mcp_tools.py has what an app is offered).
 
@@ -46,7 +46,7 @@ AI_CSS = """
 """.replace("__TG__", button_reset("#due-crew .ai-tg", "width: 30px; height: 17px; border-radius: 99px; border: 0; padding: 0; "
                                                         "background: var(--dc-line); position: relative; flex: none; cursor: pointer;"))
 
-_SWITCHES = (("numbers", "My numbers", "Today, the weeks ahead, Finish line, what you keep missing. Never a card's words."),
+_SWITCHES = (("numbers", "My numbers", "Today, the weeks ahead, when you'd finish, what you keep missing. Never a card's words."),
              ("cards", "My cards", "It reads the cards you ask it about, from this Anki."),
              ("changes", "Changes, each with my yes", "Unsuspend, tag, study decks, tips, new cards, lectures, an exam date, a plan. Each waits here first."))
 _APP_SUB = {"claude": "", "gemini": "The command line app", "codex": "The command line app", "chatgpt": "It takes a short form"}
@@ -129,7 +129,6 @@ def ai_html(v):
            '<div class="ai-note">It never answers a review, deletes, or sends anything.</div></div>')
     g = v.get("guide") if isinstance(v.get("guide"), dict) else {}
     apps = v.get("apps") if isinstance(v.get("apps"), dict) else {}
-    heard = e(str(v.get("heard") or ""))
     arows = ""
     for r in apps.get("rows") or []:
         key, name, state = str(r.get("key") or ""), e(str(r.get("name") or "")), r.get("state")
@@ -138,7 +137,8 @@ def ai_html(v):
         if key == "chatgpt":
             sub, right, dot = _APP_SUB[key], f'<a href="#" onclick="{cmd("app", key)}">{"Hide" if g.get("app") == key else "Show me"}</a>', " no"
         elif state == "on":
-            sub, dot = "Connected" + (f" · last asked {heard}" if heard else ""), ""
+            asked = e(str(r.get("asked") or ""))  # 3.11.6: this app's own last ask (one time for all was on every row)
+            sub, dot = "Connected" + (f" · last asked {asked}" if asked else ""), ""
             right = (f'<a class="b2" href="#" onclick="{cmd("dis", key)}">Disconnect</a>' if r.get("file")
                      else f'<a class="b2" href="#" title="Sends the file to Claude again" onclick="{cmd("app", key)}">Again</a>')
         elif state == "added":

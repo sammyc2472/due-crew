@@ -16,7 +16,7 @@ from ..app import cfg
 from ..app import client
 from ..errs import oops
 
-from .morning import NEW_ORDER, _after_change, _deck_name, _filtered, _hold_yes, _open_now, _state_cfg, offer_hold
+from .morning import NEW_ORDER, _after_change, _deck_name, _filtered, _hold_yes, _open_now, _state_cfg, offer_hold, study_date
 from .state import _deck_ok, _pcfg, _plan_doc, _psave, _swap, _today, followed, mine
 from .lessons import _go_deck, _lesson_did, _lesson_drop, _lesson_prune, _undo_ok, lesson_deck_on, lesson_sync, refresh_progress
 from .days import _raw
@@ -102,6 +102,12 @@ def open_next(pid, study=False, uid=None):
                 mw.col.decks.select(did)
                 mw.moveToState("overview")
                 return
+        if not new:
+            # 3.11.6: a set with nothing new here (its cards seen already, as in a deck studied before the plan) did
+            # nothing at all on Filtered deck. As a started set's Study: its cards due today, or it says there are none
+            app.swap(cfg())
+            study_date(pid, u["id"])
+            return
     app.swap(cfg())
 
 

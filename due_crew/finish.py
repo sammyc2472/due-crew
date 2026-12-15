@@ -1,4 +1,4 @@
-"""3.12, Finish line: when I finish the cards I choose, and what each day
+"""3.11.6, Finish line: when I finish the cards I choose, and what each day
 costs until then. Mine alone: worked out in my Anki, never sent.
 
 Reviews ahead (ahead.py) counts the next six weeks from my own log. This

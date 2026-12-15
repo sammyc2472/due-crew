@@ -45,7 +45,7 @@ def settings(c=None):
 
 def _keep(m):
     c = app.cfg()
-    old = c.get(KEY) if isinstance(c.get(KEY), dict) else {}  # 3.12: the AI tab's switches ride the same key
+    old = c.get(KEY) if isinstance(c.get(KEY), dict) else {}  # 3.11.6: the AI tab's switches ride the same key
     c[KEY] = dict(old, on=bool(m["on"]), port=int(m["port"]), token=str(m["token"]))
     app.save_cfg(c)
 
@@ -85,6 +85,11 @@ def _start(m):
                     ai_flow.resync_files()
             except Exception:
                 oops()
+        try:  # 3.11.6: an entry Due Crew wrote before an address said which app it's for gets one that does
+            from .. import ai_flow
+            ai_flow.name_files()
+        except Exception:
+            oops()
         return srv
     _said[0] = _later("It couldn't start: no port on this computer was free.")
     return None
@@ -201,7 +206,7 @@ class Host:
         return box.get("value")
 
     def more_tools(self):
-        """3.12 (Labs): the wider tools (mcp_tools.py), [] off Labs."""
+        """3.11.6 (Labs): the wider tools (mcp_tools.py), [] off Labs."""
         from .. import ai_flow
         return ai_flow.tools()
 
@@ -209,9 +214,11 @@ class Host:
         """One of them, done on Anki's main thread (ai_flow.tool)."""
         from .. import ai_flow
 
+        who = mcp.asker()  # this thread answers the request: Anki's main one, where the tool runs, doesn't know
+
         def run():
             self._live()
-            return ai_flow.tool(name, args)
+            return ai_flow.tool(name, args, who)
         return self._main(run)
 
     def _client(self):

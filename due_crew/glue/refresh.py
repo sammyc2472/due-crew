@@ -10,6 +10,7 @@ from aqt import mw
 from aqt.qt import QTimer
 from aqt.utils import tooltip
 
+from .. import onigiri
 from .. import account
 from .. import app
 from .. import due_flow
@@ -158,8 +159,8 @@ def refresh_board(upload_stats=None, backfill=None, shared_decks=None,
     uploading = (upload_stats is not None or shared_decks is not None
                  or backfill is not None)
     with _lock:
-        if _run.fetching and not uploading:
-            return
+        if (_run.fetching or plan_flow.warming()) and not uploading:
+            return  # (3.11.6: an answer that's in, waiting on the plans' searches, is still this refresh)
         _run.fetching = True
     try:
         c = cfg()
@@ -214,7 +215,8 @@ def refresh_board(upload_stats=None, backfill=None, shared_decks=None,
             knocks = data["knocks"]
             failed = not pushed
             mw.taskman.run_on_main(
-                lambda: _current(gen) and _commit(data, c, labels, tomorrow, knocks, gone, failed))
+                lambda: _current(gen) and plan_flow.warm_searches(  # 3.11.6: the plans' searches first, in steps
+                    lambda: _current(gen) and _commit(data, c, labels, tomorrow, knocks, gone, failed)))
         except TransportError:
             # expected when offline or flaky — stderr raises Anki's error
             # dialog, so this stays off that channel; the cache is untouched
@@ -444,6 +446,19 @@ def _commit(data, c, labels, tomorrow, knocks=None, gone=(), failed=False):
         _play_cheers()
         _joy_show()  # 3.9.6: after the cheers that came with it (it waits for their show)
         together.show_luck_card()  # 3.9.9: a line that came with this refresh, on my exam morning (only a draw showed it)
+    elif (_state.get("board_loading") and app.board_up() and not _board_off(c) and client().signed_in
+          and not getattr(mw, onigiri.PRESENT, False)):
+        # 3.11.6 (the launch): the page holds the loading card with the rest of the board's page around it
+        # (render._on_render): the board goes into its place, and the Decks screen isn't built again
+        _state["board_loading"] = False
+        _state["board_shown"] = True
+        _swap(cfg())
+        _play_cheers()
+        _joy_show()
+        together.show_luck_card()
+        if not _run.closing and not _state.get("wrapped_open"):
+            from aqt.qt import QTimer
+            QTimer.singleShot(900, _magic_howto)  # the draw's own ask came while the loading card was up, and waited
     elif _board_off(c) and mw.state == "deckBrowser":
         # 3.9.8 (the energy review): the board's off, so a refresh has nothing of ours to draw:
         # Anki's Decks screen isn't built again for it (it was, every refresh); its cheers play over it
@@ -459,7 +474,7 @@ def _commit(data, c, labels, tomorrow, knocks=None, gone=(), failed=False):
 
 # Names of the parts after this one. The package sets them as each of those parts loads
 # (an import here would load a later part before the ones between).
-_LATER = ("_awaiting_phone", "_board_off", "_closet", "_closet_day", "_joy_show", "_on_sync_done",
+_LATER = ("_awaiting_phone", "_board_off", "_closet", "_closet_day", "_joy_show", "_magic_howto", "_on_sync_done",
           "_rerender", "_scrap", "_swap", "k")
 _awaiting_phone = _board_off = _closet = _closet_day = _joy_show = _on_sync_done = None
-_rerender = _scrap = _swap = k = None
+_magic_howto = _rerender = _scrap = _swap = k = None
