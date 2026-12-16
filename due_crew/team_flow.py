@@ -863,6 +863,7 @@ def _work_steps(did, pid=None, exam=""):
             got = _first_since(col, deck, _since_ms(first_day, cutoff, today))
             aimed = _in(got)
             out["aim"]["since_n"] = len(got)
+    mem_of = None
     if _fsrs(col) and aimed and sday:
         out["aim"]["checked"] = True
         last = dict(col.db.all(f"SELECT cid, max(id) FROM revlog WHERE cid IN ({aimed}) GROUP BY cid"))
@@ -880,6 +881,27 @@ def _work_steps(did, pid=None, exam=""):
             shown = queue in (1, 3, 4) or (queue == 2 and int(due) - sday < k)
             mem_of[cid] = (T.recall(ago + k, s_, mem.get("decay")), shown)
         out["hero"] = T.hero(mem_of, target)
+    if name and aimed:
+        # 3.11.8, exam readiness (ready.py): the aim's cards as on track, slipping (the hero's) and not seen;
+        # only with a date to aim at. My own exam: the deck's new cards waiting; a plan's event: its sets' new cards
+        try:
+            from . import ready as R
+            started = set(mem_of) if mem_of is not None else set(col.db.list(
+                f"SELECT id FROM cards WHERE id IN ({aimed}) AND type != 0 AND queue != -1"))
+            unseen = set(col.db.list(f"SELECT id FROM cards WHERE id IN ({deck}) AND type = 0 AND queue != -1" if eid == MY_EXAM
+                                     else f"SELECT id FROM cards WHERE id IN ({aimed}) AND type = 0"))
+            slip = set(out.get("hero") or ())
+            rd = R.counts(len(started), len(slip), len(unseen), mem_of is not None)
+            if unseen:
+                rd["by"] = R.seen_by(len(unseen), len(_first_since(col, deck, since(R.PACE_DAYS))), today, day)
+            if slip:
+                rd["mins"] = R.minutes(len(slip), col.db.scalar(
+                    f"SELECT avg(time) FROM revlog WHERE id >= ? AND type = 1 AND ease > 0 AND cid IN ({deck})", since(T.DAYS)))
+            if rd["of"]:
+                out["ready"] = rd
+                out["_ready"] = {"solid": started - slip, "slip": slip, "unseen": unseen}
+        except Exception:
+            oops()
 
     yield
     # not sticking yet: this window's reviews, never right yet, or forgotten after being right
@@ -908,6 +930,11 @@ def _work_steps(did, pid=None, exam=""):
         out["map"], out["map_by"], out["_map_know"], out["map_ways"] = _map(col, did, deck, cutoff)
         out["_map_missed"] = _missed(col, deck, cutoff) if out["map"] else set()  # 3.9.5: the map's Study
         _map_week(out, did, today)
+        if out.get("_ready"):  # 3.11.8: the exam's cards by the map's own tiles, the weakest first
+            from . import ready as R
+            rs = out["_ready"]
+            out["ready"]["topics"] = R.topics([{"name": t.get("name"), "cids": T.tile_cards(t)} for t in out["map"] or []],
+                                              rs["solid"], rs["slip"], rs["unseen"])
     except Exception:
         oops()
 
@@ -1310,6 +1337,12 @@ def _pick(did, key):
                 title = f"Before {d:%a} {d.day}"
             except ValueError:
                 title = "This week"
+    elif str(key)[:1] == "r":
+        # 3.11.8: a topic's slipping cards, from the exam box
+        rows = (view.get("ready") or {}).get("topics") or []
+        i = str(key)[1:]
+        r = rows[int(i)] if i.isdigit() and int(i) < len(rows) else None
+        cids, title = (r["cids"], r["name"]) if r else ([], "")
     else:
         rows = view.get("rows") or []
         r = rows[int(key)] if str(key).isdigit() and int(key) < len(rows) else None
@@ -1542,7 +1575,7 @@ def on_message(cmd, parts):
             pick_deck(did)
         elif cmd == "youins":
             go_insights(did)
-        elif cmd == "insstudy" and (x.isdigit() or x == "h"):
+        elif cmd == "insstudy" and (x.isdigit() or x == "h" or (x[:1] == "r" and x[1:].isdigit())):  # 3.11.8: r<i>, a topic of the exam box
             study(did, x)
         elif cmd == "insbrowse" and (x.isdigit() or x == "h"):
             browse(did, x)

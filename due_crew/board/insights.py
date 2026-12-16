@@ -589,6 +589,82 @@ def _ins_scope(aim):
     return f'<div class="isc">{said} &middot; {pick}{(" &middot; " + other) if other else ""}</div>'
 
 
+def _ins_ready(did, v, aim):
+    """3.11.8, exam readiness (ready.py; mock "Due Crew next four"): the exam box as three counts of the cards the
+    exam covers: solid, slipping (the cards the box always listed, with its Study) and not seen, a bar of them,
+    what to do about each, and the weakest topics of the map. Without FSRS: seen and not seen, and why. Names
+    are mine (decks, tags) or an author's (a plan's event): escaped."""
+    e = _html.escape
+    r = v["ready"]
+    of, solid, slip, unseen = (max(0, int(r.get(k) or 0)) for k in ("of", "solid", "slip", "unseen"))
+    checked = bool(r.get("checked"))
+    k = int(aim.get("in") or 0)
+    when, dn = _ins_day(aim.get("day"))
+    on = _t("{wd} {day}", wd=when, day=dn)
+    days = _tn("{n} day", "{n} days", k, n=k)
+    scoped = bool(aim.get("scoped") and aim.get("name"))
+    mine = aim.get("kind") == "exam"
+    lab = f'{_t("Your exam") if mine else e(str(aim["name"]))} &middot; {on} &middot; {days}'
+    target = int(v.get("target") or 90)
+    n = lambda x: f"{int(x):,}"  # noqa: E731
+    pc = lambda x: f"{100.0 * x / max(1, of):.1f}%"  # noqa: E731
+    if checked:
+        tip = _t("Solid: started, and Anki shows them again before then or has them at your {pct}% or better by then (FSRS)", pct=target)
+        head = _t("{n} of {of} solid", n=f"<b>{n(solid)}</b>", of=n(of))
+        key = (f'<span class="a">{_t("{n} solid", n=f"<b>{n(solid)}</b>")}</span>'
+               + (f'<span class="b">{_t("{n} slipping", n=f"<b>{n(slip)}</b>")}</span>' if slip else ""))
+    else:
+        tip = _t("Started: answered at least once")
+        head = _t("{n} of {of} seen", n=f"<b>{n(solid)}</b>", of=n(of))
+        key = f'<span class="a">{_t("{n} seen", n=f"<b>{n(solid)}</b>")}</span>'
+    key += f'<span class="c">{_t("{n} not seen", n=f"<b>{n(unseen)}</b>")}</span>' if unseen else ""
+    bar = (f'<div class="rb" role="img" aria-label="{_html.escape(_re.sub("<[^>]+>", "", head))}">'
+           f'<i class="a" style="width:{pc(solid)}"></i><i class="b" style="width:{pc(slip)}"></i>'
+           f'<i class="c" style="width:{pc(unseen)}"></i></div>')
+    rows = ""
+    if slip:
+        mins = int(r.get("mins") or 0)
+        why = (_t("Anki won&rsquo;t show them before {day}. About {n} min.", day=when, n=mins) if mins
+               else _t("Anki won&rsquo;t show them before {day}.", day=when))
+        whose = (_t("Started cards of the plan&rsquo;s prep sets for it that Anki won&rsquo;t show you before then, "
+                    "under your {pct}% by then (FSRS)", pct=target) if scoped
+                 else _t("Started cards of this deck that Anki won&rsquo;t show you before then, under your {pct}% by then (FSRS)", pct=target))
+        cards = (f'<a class="tp" href="#" title="{_t("Browse them")}" onclick="{_pycmd(f"insbrowse:{did}:h")}">'
+                 + _t("{n} slipping", n=n(slip)) + '</a>')
+        rows += (f'<div class="rr"><span title="{whose}"><b>{cards}</b><small>{why}</small></span>'
+                 f'<a class="bt" href="#" title="{_t("A filtered deck of them, the most missed first")}" '
+                 f'onclick="{_pycmd(f"insstudy:{did}:h")}">{_t("Study")}</a></div>')
+    if unseen:
+        by = r.get("by") if isinstance(r.get("by"), dict) else {}
+        late = int(by.get("late") or 0)
+        said = ("" if not by.get("by")
+                else _t("At your pace, {n} still not seen on the day.", n=n(late)) if late
+                else _t("At your pace, all seen by {day}.", day=_ins_dname(by["by"], long=True)))
+        pace_tip = _t("{n} new cards a day, your last 4 weeks", n=by.get("pace")) if by.get("pace") else ""
+        rows += (f'<div class="rr"><span title="{pace_tip}"><b>{_t("{n} not seen", n=n(unseen))}</b>'
+                 f'{("<small" + (' class="w"' if late else "") + ">" + said + "</small>") if said else ""}</span></div>')
+    if not checked:
+        rows += f'<div class="isc">{_t("With FSRS on in Anki, this also says which cards will slip by then.")}</div>'
+    tops = ""
+    for i, x in enumerate(r.get("topics") or []):
+        tn_, ts, tl, tu = (max(0, int(x.get(q) or 0)) for q in ("n", "solid", "slip", "unseen"))
+        bits = [_tn("{n} card", "{n} cards", tn_, n=n(tn_))]
+        if tl:
+            bits.append(_t("{n} slipping", n=n(tl)))
+        if tu:
+            bits.append(_t("{n} not seen", n=n(tu)))
+        tp = lambda q: f"{100.0 * q / max(1, tn_):.1f}%"  # noqa: E731
+        tops += (f'<div class="rt"><span class="n"><b>{e(str(x.get("name") or ""))}</b><span>{" &middot; ".join(bits)}</span></span>'
+                 f'<div class="rb"><i class="a" style="width:{tp(ts)}"></i><i class="b" style="width:{tp(tl)}"></i>'
+                 f'<i class="c" style="width:{tp(tu)}"></i></div>'
+                 + (f'<a href="#" title="{_t("A filtered deck of them, the most missed first")}" '
+                    f'onclick="{_pycmd(f"insstudy:{did}:r{i}")}">{_t("Study {n}", n=tl)}</a>' if tl else "<span></span>") + '</div>')
+    if tops:
+        tops = f'<div class="rth">{_t("Weakest first")}</div>' + tops
+    return (f'<div class="ihero irdy"><div class="k">{lab}</div><div class="t" title="{tip}">{head}</div>{bar}'
+            f'<div class="rk">{key}</div>{rows}{_ins_scope(aim) if mine else ""}{tops}</div>')
+
+
 def _insights_html(did, v):
     """3.7.9 (mock "Insights"): mine alone, worked out in my Anki. The
     header's right, the cards Anki won't show me before the next exam (a
@@ -620,7 +696,9 @@ def _insights_html(did, v):
                     f'&middot; {_t("{pct}% on the rest", pct=sp[1])}</div>')
     aim = v.get("aim") or {}
     hero = v.get("hero") or []
-    if hero:
+    if isinstance(v.get("ready"), dict) and aim.get("name") and int(v["ready"].get("of") or 0):
+        out += _ins_ready(did, v, aim)  # 3.11.8: with a date to aim at, the exam box says how its cards stand
+    elif hero:
         k = int(aim.get("in") or 7)
         when, dn = _ins_day(aim.get("day"))
         days = _tn("{n} day", "{n} days", k, n=k)

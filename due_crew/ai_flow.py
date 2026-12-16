@@ -36,7 +36,7 @@ MARKS = "#^$!"      # a shared deck's own tags start with one: never taken off
 NEW_TAG = "from-ai"
 
 _SAID = {"start_here": "Asked what Due Crew does", "today": "Looked at today", "week_ahead": "Looked at the weeks ahead",
-         "finish_line": "Worked out your finish line", "simulate": "Tried a calendar for your finish line", "decks": "Looked at your decks", "blocks": "Looked at your blocks", "insights": "Looked at Insights",
+         "finish_line": "Worked out your finish line", "simulate": "Tried a calendar for your finish line", "decks": "Looked at your decks", "blocks": "Looked at your blocks", "insights": "Looked at Insights", "readiness": "Checked how ready you are for your exam",
          "stuck_cards": "Listed the cards you miss most", "find_topics": "Looked for a topic", "show_in_anki": "Opened cards in Browse",
          "find_cards": "Searched your cards", "read_cards": "Read cards", "card_history": "Read a card's reviews",
          "note_types": "Looked at your note types", "on_track": "Checked if you're on track", "plan_brief": "Read how to plan on your deck", "study_history": "Looked at your studying over time", "plan_progress": "Looked at your plans, set by set", "scheduled": "Looked at what's scheduled"}
@@ -717,6 +717,42 @@ def _t_insights(args):
     return out
 
 
+def _t_readiness(args):
+    """3.11.8: Insights' exam box, as counts (ready.py): the same view the board draws, a plan on the deck or not."""
+    from . import team_flow
+    did, name = _deck(args)
+    p = None
+    try:
+        d = next((x for x in team_flow.you_decks() if int(x.get("did") or 0) == int(did)), None)
+        p = d.get("pid") if d else None
+    except Exception:
+        oops()
+    v = team_flow.insights(did, p, _exam())
+    aim, r = v.get("aim") or {}, v.get("ready") if isinstance(v.get("ready"), dict) else None
+    if not (aim.get("name") and r):
+        return {"deck": name, "no_exam_soon": "No exam date of theirs, or event of a plan on this deck, in the next three weeks. "
+                                              "They set their exam on You › Insights (Add exam date); propose_exam can ask for it."}
+    out = {"deck": name, "exam": {"day": str(aim.get("day") or ""), "in_days": int(aim.get("in") or 0),
+                                  "is": "their own exam date" if aim.get("kind") == "exam" else str(aim.get("name") or "")[:60]},
+           "cards": int(r.get("of") or 0), "not_seen": int(r.get("unseen") or 0)}
+    if r.get("checked"):
+        out.update(solid=int(r.get("solid") or 0), slipping=int(r.get("slip") or 0), anki_aims_for_pct=int(v.get("target") or 90))
+        if r.get("mins"):
+            out["slipping_minutes"] = int(r["mins"])
+    else:
+        out.update(seen=int(r.get("solid") or 0), fsrs_off="FSRS is off in this Anki: nothing says which cards will slip by then.")
+    by = r.get("by") if isinstance(r.get("by"), dict) else {}
+    if by.get("by"):
+        out["not_seen_at_their_pace"] = {"new_a_day_last_4_weeks": by.get("pace"), "all_seen_by": by["by"],
+                                         "still_not_seen_on_the_day": int(by.get("late") or 0)}
+    if aim.get("since"):
+        out["covers"] = f"cards started since {aim['since']}, and the deck's new cards waiting"
+    out["weakest_topics"] = [{"topic": str(x.get("name") or "")[:60], "cards": int(x.get("n") or 0), "solid": int(x.get("solid") or 0),
+                              "slipping": int(x.get("slip") or 0), "not_seen": int(x.get("unseen") or 0)} for x in r.get("topics") or []]
+    out["means"] = "Counts of cards, not a predicted score. Their Anki has Study on the slipping ones: You › Insights."
+    return out
+
+
 def _t_stuck_cards(args):
     from .leech_flow import topic
     did, name = _deck(args)
@@ -1309,15 +1345,61 @@ def _t_propose_lecture(args):
         raise mcp.ToolError("A lecture needs cards the deck has (cards) or new notes (deck, note_type, notes).")
     if any(lec.get("name", "").lower() == name.lower() for lec in lectures()):
         raise mcp.ToolError(f"{name} is scheduled already (scheduled lists it). They cancel it in Anki first, or give this one another name.")
-    said = " and ".join(x for x in (f"{_n(len(cids), 'card')} you have" if cids else "", f"{len(notes):,} new" if notes else "") if x)
+    ideas = _ideas_arg(args.get("ideas"), cids, len(notes))
     cov = args.get("covers") if isinstance(args.get("covers"), dict) else {}
-    lines = []
-    if isinstance(cov.get("have"), int) and isinstance(cov.get("of"), int) and 0 <= cov["have"] <= cov["of"] and cov["of"] > 0:
-        lines.append(f"Your deck already covered {cov['have']} of its {cov['of']} ideas")
-    lines += [_note_line(n, first) for n in notes]
-    when = "today" if day == today else _day_words(day)
-    return _propose("lecture", f"{name} · {when}: {said}", args.get("why"), lines=lines, name=name, day=day.isoformat(),
-                    cids=cids, deck=deck, note_type=nt, notes=notes)
+    said = ""
+    if not ideas and isinstance(cov.get("have"), int) and isinstance(cov.get("of"), int) and 0 <= cov["have"] <= cov["of"] and cov["of"] > 0:
+        said = f"Your deck already covered {cov['have']} of its {cov['of']} ideas"
+    d = {"name": name, "day": day.isoformat(), "cids": cids, "deck": deck, "note_type": nt, "notes": notes, "first": first,
+         "ideas": ideas, "covered": said}
+    return _propose("lecture", _lecture_title(d), args.get("why"), lines=_lecture_lines(d), **d)
+
+
+IDEAS_MAX = 60  # a lecture's ideas an app may list (3.11.8)
+IDEA_MAX = 80
+
+
+def _ideas_arg(raw, cids, n_notes):
+    """3.11.8, lecture coverage: the lecture's ideas as its AI app read them, each a few words with the cards of the
+    lecture that test it (cards the deck has) or the new note written for it (its place in notes). Kept with the
+    change on this computer till it's answered; an app's words, escaped where drawn."""
+    have = {int(c) for c in cids}
+    out = []
+    for x in (raw if isinstance(raw, list) else [])[:IDEAS_MAX]:
+        if not isinstance(x, dict):
+            continue
+        idea = " ".join(str(x.get("idea") or "").split())[:IDEA_MAX]
+        if not idea:
+            continue
+        mine = [c for c in _ids(x.get("cards")) if c in have] if x.get("cards") else []
+        note = x.get("note")
+        note = int(note) if isinstance(note, int) and not isinstance(note, bool) and 0 <= note < n_notes else None
+        out.append({"idea": idea, "cids": mine[:200], "note": note})
+    return out
+
+
+def coverage(d):
+    """A waiting lecture's ideas, counted: {of, have, gaps} (have: an idea with cards of the deck's and no new note;
+    a gap: one a new note was written for, or one with neither); None when its app listed none."""
+    ideas = d.get("ideas") or []
+    if not ideas:
+        return None
+    have = sum(1 for x in ideas if x.get("cids") and x.get("note") is None)
+    return {"of": len(ideas), "have": have, "gaps": len(ideas) - have}
+
+
+def _lecture_title(d):
+    cids, notes = d.get("cids") or [], d.get("notes") or []
+    said = " and ".join(x for x in (f"{_n(len(cids), 'card')} you have" if cids else "", f"{len(notes):,} new" if notes else "") if x)
+    day = datetime.date.fromisoformat(str(d["day"]))
+    when = "today" if day.isoformat() == _today() else _day_words(day)
+    return f"{d['name']} · {when}: {said}"
+
+
+def _lecture_lines(d):
+    cov = coverage(d)
+    first = [f"Your deck has {cov['have']} of this lecture's {cov['of']} ideas"] if cov else [d["covered"]] if d.get("covered") else []
+    return first + [_note_line(n, str(d.get("first") or "")) for n in d.get("notes") or []]
 
 
 def _t_scheduled(args):
@@ -1762,14 +1844,30 @@ def _detail(w):
         return {"kind": "occlusion", "files": _file_rows(w, d.get("media"), 720),
                 "boxes": [dict(b, i=i) for i, b in enumerate(d.get("boxes") or [])]}
     first = str(d.get("first") or "")
-    return {"kind": "cards", "note_type": str(d.get("note_type") or ""), "x": kind == "cards",
-            "items": [{"i": i, "text": _note_line(n, first), "files": _file_rows(w, n.get("media"), 264)} for i, n in enumerate(d.get("notes") or [])]}
+    out = {"kind": "cards", "note_type": str(d.get("note_type") or ""), "x": kind in ("cards", "lecture"),
+           "items": [{"i": i, "text": _note_line(n, first), "files": _file_rows(w, n.get("media"), 264)} for i, n in enumerate(d.get("notes") or [])]}
+    cov = coverage(d) if kind == "lecture" else None
+    if cov:
+        # 3.11.8, lecture coverage: the gaps first, each with the new card written for it; what the deck has, folded
+        ideas = d.get("ideas") or []
+        for x in ideas:
+            if x.get("note") is not None and 0 <= int(x["note"]) < len(out["items"]):
+                out["items"][int(x["note"])].setdefault("idea", x["idea"])
+        seen = _state.get("ai_ideas") == w["id"]
+        out["cover"] = dict(cov, cards=len(d.get("cids") or []), new=len(out["items"]), when=_when(d.get("day")) if str(d.get("day")) > _today() else "",
+                            open=[x["idea"] for x in ideas if x.get("note") is None and not x.get("cids")], seen=seen,
+                            ideas=[{"k": k, "idea": x["idea"], "n": len(x["cids"])} for k, x in enumerate(ideas)
+                                   if x.get("cids") and x.get("note") is None] if seen else [])
+    return out
 
 
 def drop(wid, i, what="note"):
     """× on one new card (or one box) of a change that's waiting: it goes, the rest stays. The last one is a No."""
     w = _find(wid)
     d = (w or {}).get("data") or {}
+    if w and w["kind"] == "lecture" and what == "note":
+        _lecture_less(w, [i])  # 3.11.8: a lecture's new card, left out: the lecture stays
+        return
     key = {"note": ("cards", "notes"), "box": ("occlusion", "boxes")}.get(what)
     if not w or not key or w["kind"] != key[0] or not 0 <= i < len(d.get(key[1]) or []):
         return
@@ -1785,6 +1883,54 @@ def drop(wid, i, what="note"):
         w["lines"] = [b["label"] for b in d["boxes"] if b.get("label")][:3]
     _save()
     app.swap(cfg())
+
+
+def _lecture_less(w, gone):
+    """A waiting lecture without these new cards (their places in its notes): its ideas keep pointing at the right
+    ones, an idea whose card went is a gap with no card. With no card left at all, it's a No."""
+    d = w.get("data") or {}
+    notes = d.get("notes") or []
+    gone = {int(i) for i in gone if 0 <= int(i) < len(notes)}
+    if not gone:
+        return
+    keep = [i for i in range(len(notes)) if i not in gone]
+    if not keep and not d.get("cids"):
+        no(w["id"])
+        return
+    at = {old: new for new, old in enumerate(keep)}
+    d["notes"] = [notes[i] for i in keep]
+    for x in d.get("ideas") or []:
+        if x.get("note") is not None:
+            x["note"] = at.get(int(x["note"]))
+    w["title"] = _lecture_title(d)[:160]
+    w["lines"] = _lecture_lines(d)[:3]
+    if not d["notes"] and not coverage(d) and _state.get("ai_open") == w["id"]:
+        _state["ai_open"] = None
+    _save()
+    app.swap(cfg())
+
+
+def no_new(wid):
+    """3.11.8, Leave out new cards: a waiting lecture with only the cards the deck has."""
+    w = _find(wid)
+    if w and w["kind"] == "lecture":
+        _lecture_less(w, range(len((w.get("data") or {}).get("notes") or [])))
+
+
+def see_ideas(wid):
+    """The ideas the deck has, listed under an open lecture, or folded again."""
+    w = _find(wid)
+    if w and w["kind"] == "lecture":
+        _state["ai_ideas"] = None if _state.get("ai_ideas") == w["id"] else w["id"]
+        app.swap(cfg())
+
+
+def browse_idea(wid, k):
+    """One idea's cards, in Browse."""
+    w = _find(wid)
+    ideas = ((w or {}).get("data") or {}).get("ideas") or []
+    if w and w["kind"] == "lecture" and 0 <= k < len(ideas) and ideas[k].get("cids"):
+        _pf()._browse(_real([int(c) for c in ideas[k]["cids"]]), empty="Those cards aren't here any more.")
 
 
 def play(wid, k):
@@ -1967,7 +2113,7 @@ def no(wid):
 def look(wid):
     w = _find(wid)
     d = (w or {}).get("data") or {}
-    if w and w["kind"] in OPENS and (d.get("notes") or d.get("boxes")):  # new cards: opened in place, every one as it will be
+    if w and w["kind"] in OPENS and (d.get("notes") or d.get("boxes") or d.get("ideas")):  # new cards (3.11.8: or a lecture's ideas): opened in place
         _state["ai_open"] = None if _state.get("ai_open") == w["id"] else w["id"]
         app.swap(cfg())
         return
@@ -2004,7 +2150,7 @@ def tab_view():
 
 def _wait_row(w):
     d = w.get("data") or {}
-    opens = w["kind"] in OPENS and bool(d.get("notes") or d.get("boxes"))
+    opens = w["kind"] in OPENS and bool(d.get("notes") or d.get("boxes") or d.get("ideas"))
     row = {"id": w["id"], "kind": w["kind"], "title": w["title"], "why": w.get("why") or "", "lines": list(w.get("lines") or []),
            "look": bool(d.get("cids") or d.get("tips") or opens), "own": w["kind"] in OWN_YES}
     files = _files(w)
@@ -2297,6 +2443,10 @@ def on_message(parts):
         no(arg)
     elif act == "look" and arg.isdigit():
         look(arg)
+    elif act in ("nonew", "ideas") and arg.isdigit():  # 3.11.8, an open lecture: leave out its new cards; the ideas the deck has
+        (no_new if act == "nonew" else see_ideas)(arg)
+    elif act == "idea" and arg.isdigit() and x.isdigit():
+        browse_idea(arg, int(x))
     elif act in ("drop", "dropbox", "play") and arg.isdigit() and x.isdigit():
         if act == "play":
             play(arg, int(x))

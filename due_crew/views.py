@@ -88,6 +88,8 @@ PLAN_CARD = {
 INSIGHTS = {
     "_map_know": dict,     # what each tile's cards are known as (team_flow._map): the map's level, never drawn
     "_map_missed": (set, frozenset, list, tuple),
+    "_ready": dict,        # 3.11.8, exam readiness: the three sets its topics are counted from, never drawn
+    "ready": dict,         # and what's drawn: {of, solid, slip, unseen, checked, by, mins, topics}
     "map_prev": dict,      # the map a week ago, for the map's picture (team_flow's map card), kept on the view once it's made
     "map_since": str,      # and its day
     "ahead": dict,

@@ -418,6 +418,25 @@ def test_ai_app_v312():
               "that asks before each call asks once", not _e and ot["today"]["day"] == TODAY.isoformat() and ot["finish_line"]["finish"]
               and len(ot["blocks"]["blocks"]) == 2 and [c["card"] for c in ot["stuck_cards"]["cards"]] == [1003, 1004]
               and "week_ahead" in ot and "front" not in json.dumps(ot), list(ot))
+        # 3.11.8: am I ready for my exam, as counts (Insights' exam box; ready.py)
+        was_ins = _state.get("insights")
+        _state["insights"] = {}
+        _e, r0 = call("readiness", {"deck": "10"})
+        real_exam = AF._exam
+        AF._exam = lambda: (TODAY + datetime.timedelta(days=5)).isoformat()
+        _state["insights"] = {}
+        try:
+            _e1, r1 = call("readiness", {"deck": "10"})
+        finally:
+            AF._exam = real_exam
+            _state["insights"] = was_ins
+        check("ai: readiness: with no exam in three weeks it says so and where the date is set; with one, the exam's cards as counts "
+              "(solid and slipping with FSRS, else seen; not seen), the day, never a card's words or a score",
+              not _e and "no_exam_soon" in r0 and "Insights" in r0["no_exam_soon"]
+              and not _e1 and r1["exam"] == {"day": (TODAY + datetime.timedelta(days=5)).isoformat(), "in_days": 5, "is": "their own exam date"}
+              and r1["cards"] == r1["not_seen"] + r1.get("solid", r1.get("seen", 0)) + r1.get("slipping", 0) and r1["cards"] > 0
+              and isinstance(r1["weakest_topics"], list) and "front" not in json.dumps(r1) and "score" in r1["means"]
+              and M.LEVEL["readiness"] == "numbers", (r0, r1))
         real_pl = (F.followed, F.refresh_progress)
         F.followed = lambda: [{"id": "pCV", "name": "CV <b>2</b>", "doc": {"units": [
             {"id": "u1", "name": "Heart sounds", "opens": (TODAY - datetime.timedelta(days=3)).isoformat()},
@@ -637,6 +656,71 @@ def test_ai_app_v312():
         check("ai: Open now opens it early; a lecture for today opens on the yes and is never scheduled",
               AF.lectures() == [] and conn.execute("SELECT count() FROM cards WHERE queue = -1 AND id IN (1212, 1213, 1214)").fetchone()[0] == 0
               and w9["what"] == "Today's · today: 1 card you have" and "1 card ready" in said[-1], (w9, said[-1]))
+        # 3.11.8, lecture coverage (mock "Due Crew next four"): the lecture's ideas, each with the deck's cards or the new note for it
+        n_added, seen_cids = len(notes_added), []
+        real_browse = F._browse
+        F._browse = lambda cids, q=None, empty="": seen_cids.append(sorted(cids))
+        try:
+            _e, wc = call("propose_lecture", {"name": "Valves", "date": two, "cards": [1000, 1210, 1211], "deck": "Other", "note_type": "Basic",
+                                              "notes": [{"fields": {"Front": "Pulse pressure in AS?"}}, {"fields": {"Front": "Referral rule?"}}],
+                                              "ideas": [{"idea": "Murmurs <b>of</b> each lesion", "cards": [1000, 1210, 99999]}, {"idea": "Syncope", "cards": [1211]},
+                                                        {"idea": "Pulse pressure", "note": 0}, {"idea": "Referral <rule>", "note": 1, "cards": [1211]},
+                                                        {"idea": "Echo signs"}, {"idea": ""}, "x", {"idea": "Bad note", "note": 7}]})
+            cw = wc["waiting"] if not _e else "0"
+            row0 = AF.tab_view()["waiting"][-1]
+            shut = board.ai_html(dict(AF.tab_view(), on=True, running=True))
+            press_c = lambda c: dc._on_js(False, as_board(f"duecrew:aiapp:{c}"), DeckBrowser())  # noqa: E731
+            press_c(f"look:{cw}")
+            op = AF.tab_view()["waiting"][-1]["open"]
+            html_c = board.ai_html(dict(AF.tab_view(), on=True, running=True))
+            check("ai: lecture coverage: an app lists the lecture's ideas, each with the deck's cards for it or the new note written for it; "
+                  "an idea with cards and no new note is covered, the rest are gaps; only the lecture's own cards count, a note that "
+                  "isn't there is no note, an idea with no words is dropped; nothing changed yet",
+                  not _e and row0["lines"][0] == "Your deck has 2 of this lecture's 6 ideas" and row0["look"] and "open" not in row0
+                  and op["cover"] == {"of": 6, "have": 2, "gaps": 4, "cards": 3, "new": 2, "when": op["cover"]["when"],
+                                      "open": ["Echo signs", "Bad note"], "seen": False, "ideas": []}
+                  and op["cover"]["when"].startswith("Thu 3 Sep") and [i.get("idea") for i in op["items"]] == ["Pulse pressure", "Referral <rule>"]
+                  and op["x"] and len(notes_added) == n_added, (row0, op))
+            check("board: Look opens a lecture on what the deck has of its ideas, then only the gaps, each named with its new card and a ×; "
+                  "an idea with no card says so; the covered ones are folded behind See; Leave out new cards; an app's words escaped; "
+                  "shut, none of it is drawn",
+                  "Your deck has 2 of this lecture's 6 ideas</b>" in html_c and "4 gaps · 2 new cards" in html_c and "Referral &lt;rule&gt;" in html_c
+                  and "<rule>" not in html_c and "No card written" in html_c and f"duecrew:aiapp:ideas:{cw}" in html_c
+                  and f"duecrew:aiapp:nonew:{cw}" in html_c and f"duecrew:aiapp:drop:{cw}:0" in html_c and f"aiapp:idea:{cw}:" not in html_c
+                  and "<b>2 covered</b>" in html_c and "One yes tags all 5. They open Thu 3 Sep 2026." in html_c
+                  and "ai-cv" not in shut.split("</style>")[-1], html_c[html_c.find("ai-open"):][:900])
+            press_c(f"ideas:{cw}")
+            html_s = board.ai_html(dict(AF.tab_view(), on=True, running=True))
+            press_c(f"idea:{cw}:0")
+            press_c(f"idea:{cw}:2")  # a gap: no cards of the deck's to browse
+            press_c(f"idea:{cw}:99")
+            check("board: See lists each idea the deck has with its cards, and an idea's cards open in Browse (a gap's, or a row that isn't there, nothing)",
+                  f"duecrew:aiapp:idea:{cw}:0" in html_s and f"duecrew:aiapp:idea:{cw}:1" in html_s and f"aiapp:idea:{cw}:2" not in html_s
+                  and "Murmurs &lt;b&gt;of&lt;/b&gt; each lesion" in html_s and "<b>of</b>" not in html_s and ">2 cards</a>" in html_s and ">Hide</a>" in html_s and seen_cids == [[1000, 1210]], seen_cids)
+            press_c(f"drop:{cw}:0")
+            after1 = AF.tab_view()["waiting"][-1]
+            press_c(f"nonew:{cw}")
+            after2 = AF.tab_view()["waiting"][-1]
+            check("ai: × on a lecture's new card leaves that card out and the lecture stays: its idea is a gap with no card, the other "
+                  "idea still names its own card; Leave out new cards keeps only the cards I have (an idea that had both is covered now); "
+                  "the title and the count follow",
+                  after1["title"] == "Valves · Thu 3 Sep 2026: 3 cards you have and 1 new" and after1["lines"][0] == "Your deck has 2 of this lecture's 6 ideas"
+                  and [i.get("idea") for i in after1["open"]["items"]] == ["Referral <rule>"]
+                  and after1["open"]["cover"]["open"] == ["Pulse pressure", "Echo signs", "Bad note"]
+                  and after2["title"] == "Valves · Thu 3 Sep 2026: 3 cards you have" and after2["lines"] == ["Your deck has 3 of this lecture's 6 ideas"]
+                  and after2["open"]["items"] == [] and after2["open"]["cover"]["new"] == 0 and AF.n_waiting() == 1, (after1, after2))
+            press_c(f"yes:{cw}")
+            lec_c = AF.lectures()[-1] if AF.lectures() else {}
+            _e2, wn = call("propose_lecture", {"name": "Only new", "date": two, "deck": "Other", "note_type": "Basic",
+                                               "notes": [{"fields": {"Front": "A gap?"}}], "ideas": [{"idea": "A gap", "note": 0}]})
+            press_c(f"nonew:{wn['waiting']}")
+            check("ai: the yes schedules it as any lecture (its cards, nothing of the ideas kept); a lecture of new cards alone, all left out, is a No",
+                  lec_c.get("name") == "Valves" and sorted(lec_c.get("cids") or []) == [1000, 1210, 1211] and "ideas" not in lec_c
+                  and len(notes_added) == n_added and AF.n_waiting() == 0, lec_c)
+            AF._lecture_drop(lec_c.get("id"))
+        finally:
+            F._browse = real_browse
+            _state["ai_open"] = _state["ai_ideas"] = None
         searched = []
         real_find = col.find_cards
         col.find_cards = lambda q: searched.append(q) or [1000, 1001]
@@ -1504,3 +1588,63 @@ def test_ai_media_v3117():
             _state[k] = x
         mw.addonManager.getConfig, mw.addonManager.writeConfig = was
         AF.app._CFG["text"] = None
+
+
+def test_exam_readiness_v3118():
+    """3.11.8 (mock "Due Crew next four"): Insights' exam box as three counts of the cards the exam covers: solid,
+    slipping, not seen; what to do about each; the weakest topics. Pure in ready.py, drawn by board._ins_ready.
+    Mine alone, never sent; never a score."""
+    from due_crew import ready as R, views
+    check("ready: started cards are solid or slipping, the rest not seen; without FSRS nothing is called slipping",
+          R.counts(2140, 310, 387) == {"of": 2527, "solid": 1830, "slip": 310, "unseen": 387, "checked": True}
+          and R.counts(2140, 310, 387, checked=False) == {"of": 2527, "solid": 2140, "slip": 0, "unseen": 387, "checked": False}
+          and R.counts(5, 9, 0)["slip"] == 5)
+    check("ready: at my pace (the cards I started in 28 days), the day the not-seen ones are all seen, and how many are left on "
+          "the exam's day; nothing said with no pace or nothing left",
+          R.seen_by(387, 672, "2026-12-16", "2027-01-08") == {"pace": 24.0, "by": "2027-01-02", "late": 0}
+          and R.seen_by(387, 280, "2026-12-16", "2027-01-08") == {"pace": 10.0, "by": "2027-01-24", "late": 157}
+          and R.seen_by(387, 0, "2026-12-16", "2027-01-08") == {} and R.seen_by(0, 50, "2026-12-16", "2027-01-08") == {}
+          and R.seen_by(5, 50, "x", "y") == {})
+    check("ready: about how long the slipping ones take, from my seconds a card", R.minutes(310, 8700) == 45 and R.minutes(310, None) == 0)
+    tiles = [{"name": "Heart failure", "cids": range(0, 100)}, {"name": "Arrhythmias", "cids": range(100, 200)},
+             {"name": "Tiny", "cids": range(200, 210)}, {"name": "All solid", "cids": range(300, 400)}, {"name": "Valves", "cids": range(400, 500)},
+             {"name": "Shunts", "cids": range(500, 600)}]
+    solid = set(range(0, 90)) | set(range(100, 160)) | set(range(300, 400)) | set(range(400, 450)) | set(range(500, 595))
+    slip = set(range(90, 100)) | set(range(160, 190)) | set(range(200, 210)) | set(range(595, 600))
+    unseen = set(range(190, 200)) | set(range(450, 500))
+    tp = R.topics(tiles, solid, slip, unseen)
+    check("ready: the weakest topics first, three at most; none with nothing to do or too few cards; a topic's Study is its slipping cards",
+          [(t["name"], t["n"], t["solid"], t["slip"], t["unseen"]) for t in tp]
+          == [("Valves", 100, 50, 0, 50), ("Arrhythmias", 100, 60, 30, 10), ("Heart failure", 100, 90, 10, 0)]
+          and tp[1]["cids"] == list(range(160, 190)), tp)
+    bad = '<img src=x onerror=1>"'
+    v = {"target": 90, "did": 20, "aim": {"day": "2027-01-08", "name": "Your exam", "in": 23, "scoped": False, "kind": "exam", "checked": True},
+         "hero": list(range(310)),
+         "ready": {"of": 2527, "solid": 1830, "slip": 310, "unseen": 387, "checked": True, "mins": 45,
+                   "by": {"pace": 24.0, "by": "2027-01-02", "late": 0},
+                   "topics": [{"name": bad, "n": 412, "solid": 292, "slip": 96, "unseen": 24, "cids": [1]},
+                              {"name": "Valves", "n": 236, "solid": 146, "slip": 0, "unseen": 90, "cids": []}]}}
+    html = board._insights_html(20, v)
+    check("board: the exam box says the three counts, a bar of them, Study for the slipping ones (the box's own deck) and when the "
+          "not-seen ones are seen at my pace; a topic with slipping cards has its Study, one without has none; names escaped",
+          "<b>1,830</b> of 2,527 solid" in html and "<b>310</b> slipping" in html and "<b>387</b> not seen" in html
+          and "duecrew:insstudy:20:h" in html and "duecrew:insbrowse:20:h" in html and "About 45 min." in html
+          and "At your pace, all seen by" in html and "2 Jan" in html and "duecrew:insstudy:20:r0" in html
+          and "duecrew:insstudy:20:r1" not in html and bad not in html and "&lt;img" in html and "Study 96" in html
+          and 'class="ihero irdy"' in html and "Study 310 early" not in html, html[:1500])
+    late = dict(v, hero=[], ready={"of": 900, "solid": 610, "slip": 0, "unseen": 290, "checked": True,
+                                   "by": {"pace": 12.0, "by": "2027-02-01", "late": 206}})
+    h2 = board._insights_html(20, late)
+    off = dict(v, hero=[], fsrs_on=False, aim=dict(v["aim"], checked=False),
+               ready={"of": 900, "solid": 610, "slip": 0, "unseen": 290, "checked": False})
+    h3 = board._insights_html(20, off)
+    check("board: nothing slipping, no Study and no empty count; behind my pace, it says how many are still not seen on the day; "
+          "without FSRS it says seen and not seen, and why there's no more",
+          "insstudy:20:h" not in h2 and "slipping" not in h2 and "At your pace, 206 still not seen on the day." in h2
+          and "<b>610</b> of 900 seen" in h3 and "solid" not in h3 and "With FSRS on in Anki" in h3, (h2[:600], h3[:600]))
+    old = board._insights_html(20, dict(v, ready=None))
+    week = board._insights_html(20, dict(v, aim={"day": "2026-12-23", "name": "", "in": 7}))
+    check("board: with no date to aim at the box is as it was (the week's cards, Browse), and a view with no counts draws the old box; "
+          "the view's shape has both keys; no word of a score, a grade or a rank anywhere in it",
+          "irdy" not in old and "Study 310 early" in old and "irdy" not in week and "ready" in views.INSIGHTS and "_ready" in views.INSIGHTS
+          and not any(w in (html + h2 + h3).lower() for w in ("score", "grade", "rank", "predict")), old[:400])

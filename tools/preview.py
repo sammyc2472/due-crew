@@ -1103,6 +1103,48 @@ def _framed(markup, dark):
             "srcdoc=\"%s\"></iframe>" % ("dark" if dark else "light", html.escape(page, quote=True)))
 
 
+# 3.11.8, exam readiness: the exam box as three counts (solid, slipping, not seen), what to do, the weakest topics
+_RDY = {"of": 2527, "solid": 1830, "slip": 310, "unseen": 387, "checked": True, "mins": 45,
+        "by": {"pace": 24.0, "by": "2026-10-10", "late": 0},
+        "topics": [{"name": "Arrhythmias", "n": 412, "solid": 292, "slip": 96, "unseen": 24, "cids": [1]},
+                   {"name": "Valve <disease>", "n": 236, "solid": 122, "slip": 24, "unseen": 90, "cids": [1]},
+                   {"name": "Heart failure", "n": 388, "solid": 341, "slip": 31, "unseen": 16, "cids": [1]}]}
+for _h, _rv in (("solid, slipping, not seen; the weakest topics", dict(_DECK_INS, hero=list(range(310)), ready=_RDY)),
+                ("nothing slipping; at my pace some still not seen on the day",
+                 dict(_DECK_INS, hero=[], ready={"of": 900, "solid": 610, "slip": 0, "unseen": 290, "checked": True,
+                                                 "by": {"pace": 12.0, "by": "2026-11-01", "late": 206}})),
+                ("FSRS off: seen and not seen", dict(_DECK_INS, hero=[], fsrs_on=False,
+                                                     ready={"of": 900, "solid": 610, "slip": 0, "unseen": 290, "checked": False,
+                                                            "by": {"pace": 60.0, "by": "2026-10-12", "late": 0}})),
+                ("a plan's event, its prep sets", dict(_INS, did=20, hero=list(range(53)),
+                                                       ready={"of": 480, "solid": 427, "slip": 53, "unseen": 0, "checked": True, "mins": 8}))):
+    sections.append(f"<h3>3.11.8: exam readiness, {_h}</h3><div class='pv-ready' style='display:flex;flex-wrap:wrap'>" + "".join(
+        _framed(board.render(DATA, {"period": "today", "due_show": False, "theme": _th}, now_ts - 60, plans=PLANS,
+                             you=_YOU("insights", insights={"decks": _DECKS, "did": 20, "exam": "2026-10-14", "plan": None,
+                                                            "view": dict(_rv, map=[], ahead=None)})), _th == "dark").replace("height:430px", "height:560px")
+        for _th in ("light", "dark")) + "</div>")
+# 3.11.8, lecture coverage: Look on a lecture whose app listed its ideas: what the deck has, the gaps, the rest folded
+_CV_ITEMS = [{"i": 0, "idea": "Pulse pressure in aortic stenosis", "text": "Aortic stenosis gives a {{c1::narrow}} pulse pressure.", "files": []},
+             {"i": 1, "idea": "When to replace a valve with no <symptoms>", "text": "Replace it once the ejection fraction falls under {{c1::50%}}.", "files": []},
+             {"i": 2, "idea": "Your school's referral rule", "text": "Refer to valve clinic at a gradient over {{c1::40 mmHg}}.", "files": []}]
+_CV = {"of": 30, "have": 26, "gaps": 4, "cards": 62, "new": 3, "when": "Thu 17 Dec 2026", "open": ["Echo signs that mean surgery"], "seen": False, "ideas": []}
+_CV_W = {"id": "7", "kind": "lecture", "title": "Valve disease · Thu 17 Dec 2026: 62 cards you have and 3 new", "why": "Thursday's slides",
+         "lines": ["Your deck has 26 of this lecture's 30 ideas", "Aortic stenosis gives a {{c1::narrow}} pulse pressure."], "look": True}
+for _h, _w in (("the row", _CV_W),
+               ("Look: the gaps with their new cards, the rest folded",
+                dict(_CV_W, open={"kind": "cards", "x": True, "items": _CV_ITEMS, "cover": _CV})),
+               ("Look: See, the ideas the deck has",
+                dict(_CV_W, open={"kind": "cards", "x": True, "items": _CV_ITEMS[:1], "cover": dict(
+                    _CV, new=1, seen=True, open=[], gaps=1, of=27, ideas=[{"k": 0, "idea": "The murmur of each valve lesion", "n": 14},
+                                                         {"k": 1, "idea": "Why aortic stenosis causes <syncope>", "n": 6},
+                                                         {"k": 2, "idea": "Rheumatic fever's criteria", "n": 2}])})),
+               ("Look: nothing new, every idea covered",
+                dict(_CV_W, title="Valve disease · today: 62 cards you have", open={"kind": "cards", "x": True, "items": [], "cover": dict(
+                    _CV, new=0, gaps=0, have=30, when="", open=[])}))):
+    sections.append(f"<h3>3.11.8: lecture coverage, {_h}</h3><div class='pv-cover' style='display:flex;flex-wrap:wrap'>" + "".join(
+        _framed(board.render(DATA, {"period": "today", "due_show": False, "theme": _th}, now_ts - 60, plans=PLANS,
+                             you=_YOU("ai", ai_on=True, ai_n=1, ai=dict(_AI, waiting=[_w], lectures=[], log=[], apps={}))), _th == "dark")
+        .replace("height:430px", "height:640px") for _th in ("light", "dark")) + "</div>")
 for accent in board.ACCENTS:
     frames = "".join(
         _framed(board.render(DATA, {"period": "today", "accent": accent, "theme": theme},

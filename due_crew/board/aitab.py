@@ -56,6 +56,15 @@ AI_CSS = """
     #due-crew .ai-tx { display: grid; gap: 4px; min-width: 0; overflow-wrap: anywhere; }
     #due-crew .ai-tx small { color: var(--dc-muted); font-size: 11.5px; }
     #due-crew .dc-ai a.ai-x { color: var(--dc-muted); font-size: 15px; line-height: 1; padding: 2px 4px; }
+    /* 3.11.8, lecture coverage: what the deck has of the lecture's ideas, the gaps, the rest folded */
+    #due-crew .ai-cv { display: grid; gap: 7px; padding: 11px 11px 4px; }
+    #due-crew .ai-cv b { font-size: 14px; }
+    #due-crew .ai-cvb { display: block; height: 9px; border-radius: 5px; overflow: hidden; background: var(--dc-hours); }
+    #due-crew .ai-cvb i { display: block; height: 100%; background: var(--dc-accent); }
+    #due-crew .ai-cvh { font-size: 11px; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; color: var(--dc-muted); padding: 8px 11px 6px; }
+    #due-crew .ai-open .ai-cvh + .ai-nc, #due-crew .ai-open .ai-cvh + .ai-row, #due-crew .ai-open .ai-nc + .ai-row,
+    #due-crew .ai-open .ai-cv + .ai-row { border-top: 1px solid var(--dc-line); }
+    #due-crew .ai-cvi { padding-left: 24px; }
     #due-crew .ai-ba { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 6px; }
     #due-crew .ai-ba > span { display: grid; gap: 3px; align-content: start; border: 1px solid var(--dc-line); border-radius: 7px; padding: 7px 9px; min-width: 0;
         overflow-wrap: anywhere; white-space: pre-line; }
@@ -116,10 +125,48 @@ def _ai_named(files):
     return " · ".join(f'{e(str(f.get("name") or ""))} · {e(str(f.get("size") or ""))}' for f in files or [])
 
 
+def _ai_cover(op, wid, cmd):
+    """3.11.8, lecture coverage (mock "Due Crew next four"): what my deck has of the lecture's ideas, then only the
+    gaps, each with the new card written for it; (below the cards) the ideas the deck has, folded, an idea a row
+    with its cards in Browse. The ideas are my AI app's words: escaped."""
+    e = _html.escape
+    c = op["cover"]
+    of, have, gaps = (max(0, int(c.get(k) or 0)) for k in ("of", "have", "gaps"))
+    new = int(c.get("new") or 0)
+    head = (f'<div class="ai-cv"><b>Your deck has {have:,} of this lecture\'s {of:,} ideas</b>'
+            f'<span class="ai-cvb" role="img" aria-label="{have} of {of}"><i style="width:{100.0 * have / max(1, of):.1f}%"></i></span></div>')
+    sub = ("" if not gaps else f'{gaps:,} gap{"" if gaps == 1 else "s"} · a new card for each' if new >= gaps
+           else f'{gaps:,} gap{"" if gaps == 1 else "s"} · {new:,} new card{"" if new == 1 else "s"}')
+    bare = "".join(f'<div class="ai-row"><span class="ai-l"><span>{e(str(x))}</span><small>No card written</small></span></div>'
+                   for x in c.get("open") or [])
+    return head + (f'<div class="ai-cvh">{sub}</div>' if sub else ""), bare
+
+
+def _ai_cover_foot(op, wid, cmd):
+    e = _html.escape
+    c = op["cover"]
+    have, cards, new = int(c.get("have") or 0), int(c.get("cards") or 0), int(c.get("new") or 0)
+    out = ""
+    if have:
+        out += (f'<div class="ai-row"><span class="ai-l"><b>{have:,} covered</b><small>{cards:,} card{"" if cards == 1 else "s"} you have, by idea</small></span>'
+                f'<span class="ai-r"><a href="#" onclick="{cmd("ideas", wid)}">{"Hide" if c.get("seen") else "See"}</a></span></div>')
+        out += "".join(f'<div class="ai-row ai-cvi"><span class="ai-l"><span>{e(str(x.get("idea") or ""))}</span></span><span class="ai-r">'
+                       f'<a href="#" title="Browse them" onclick="{cmd("idea", wid, int(x.get("k", -1)))}">{int(x.get("n") or 0):,} card{"" if int(x.get("n") or 0) == 1 else "s"}</a></span></div>'
+                       for x in c.get("ideas") or [])
+    said = f'One yes tags all {cards + new:,}. ' + (f'They open {e(str(c["when"]))}.' if c.get("when") else "They open now.")
+    out += (f'<div class="ai-row"><span class="ai-l"><small>{said}</small></span><span class="ai-r">'
+            + (f'<a href="#" onclick="{cmd("nonew", wid)}">Leave out new cards</a>' if new else "") + '</span></div>')
+    return out
+
+
 def _ai_cards(op, wid, cmd):
-    """Look, opened: every new card as it will be, its picture, its sounds, its files, and × to leave it out."""
+    """Look, opened: every new card as it will be, its picture, its sounds, its files, and × to leave it out.
+    3.11.8: a lecture whose app listed its ideas opens on what the deck has of them, the gaps, then the rest folded."""
     e = _html.escape
     out = ""
+    cover = isinstance(op.get("cover"), dict)
+    if cover:
+        out, bare = _ai_cover(op, wid, cmd)
     for it in op.get("items") or []:
         files = it.get("files") or []
         pic = next((f for f in files if str(f.get("pic") or "").startswith("data:image/")), None)
@@ -128,8 +175,11 @@ def _ai_cards(op, wid, cmd):
         rest = [f for f in files if f is not pic]
         x = (f'<a class="ai-x" href="#" title="Leave this card out" aria-label="Leave this card out" onclick="{cmd("drop", wid, int(it.get("i", -1)))}">×</a>'
              if op.get("x") else "<span></span>")
-        out += (f'<div class="ai-nc">{box}<span class="ai-tx"><span>{e(str(it.get("text") or ""))}</span>{_ai_strip(rest, wid, cmd)}'
+        idea = f'<b>{e(str(it["idea"]))}</b>' if it.get("idea") else ""
+        out += (f'<div class="ai-nc">{box}<span class="ai-tx">{idea}<span>{e(str(it.get("text") or ""))}</span>{_ai_strip(rest, wid, cmd)}'
                 f'<small>{_ai_named(files) or "Text only"}</small></span>{x}</div>')
+    if cover:
+        out += bare + _ai_cover_foot(op, wid, cmd)
     return out
 
 
