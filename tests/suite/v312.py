@@ -1648,3 +1648,160 @@ def test_exam_readiness_v3118():
           "the view's shape has both keys; no word of a score, a grade or a rank anywhere in it",
           "irdy" not in old and "Study 310 early" in old and "irdy" not in week and "ready" in views.INSIGHTS and "_ready" in views.INSIGHTS
           and not any(w in (html + h2 + h3).lower() for w in ("score", "grade", "rank", "predict")), old[:400])
+
+
+def test_start_here_v3118():
+    """3.11.8 (mock "Due Crew next four"): a new person's board says Start here for their first two weeks: add a
+    friend, a plan, connect an AI app, a row each with its way in (commands the board had), a tick once done; gone
+    when all are done, on its ×, or when the two weeks are up. Nobody who had the board before gets it. Tools ›
+    Due Crew › Your AI app… opens the tab."""
+    import sys
+    import due_crew as dc
+    from aqt.deckbrowser import DeckBrowser
+    from due_crew import ai_flow as AF, calm, views
+    if "aqt.reviewer" not in sys.modules:
+        sys.modules["aqt.reviewer"] = types.SimpleNamespace(Reviewer=type("Reviewer", (), {}))
+    c = {"start": "2026-12-16"}
+    none = {"friend": False, "plan": False, "ai": False}
+    check("start: off unless a new account turned it on; a row a thing, done or not; a thing this Anki hasn't is no row",
+          calm.start_view({}, none, "2026-12-16") is None and calm.start_view({"start": ""}, none, "2026-12-16") is None
+          and calm.start_view(c, none, "2026-12-16") == {"rows": [{"key": "friend", "done": False}, {"key": "plan", "done": False}, {"key": "ai", "done": False}]}
+          and calm.start_view(c, {"friend": 1, "plan": 0}, "2026-12-20") == {"rows": [{"key": "friend", "done": True}, {"key": "plan", "done": False}]})
+    check("start: over once every row is done, after two weeks, or with a day that isn't one",
+          calm.start_view(c, {"friend": 1, "plan": 1, "ai": 1}, "2026-12-17") is None and calm.start_view(c, none, "2026-12-29") is not None
+          and calm.start_view(c, none, "2026-12-30") is None and calm.start_view({"start": "soon"}, none, "2026-12-16") is None
+          and calm.start_view(c, {}, "2026-12-16") is None)
+    card = board.draw._start_card({"rows": [{"key": "friend", "done": True}, {"key": "plan", "done": False}, {"key": "ai", "done": False}]})
+    check("board: Start here draws a row a thing in Settings' look: a tick and no link on what's done, its way in on what isn't "
+          "(Friends, You › Plans, You › AI: commands the board had), and × to put it away; nothing to draw, nothing drawn",
+          "Start here" in card and card.count('class="sh-row') == 3 and card.count("sh-t on") == 1 and "duecrew:friends" not in card
+          and "duecrew:duetab:plans" in card and "duecrew:duetab:ai" in card and "duecrew:startx" in card
+          and board.draw._start_card({"rows": []}) == "" and board.draw._start_card(None) == ""
+          and "start" in views.CHECKS and views.start_wrong({"rows": "x"}), card)
+    data = {"entries": [], "labels": [(TODAY - datetime.timedelta(days=i)).isoformat() for i in range(8)],
+            "tomorrow": (TODAY + datetime.timedelta(days=1)).isoformat(), "pending": [], "decks": {}, "my_friends": []}
+    whole = board.render(data, {"period": "today"}, 0, start={"rows": [{"key": "friend", "done": False}]})
+    plain = board.render(data, {"period": "today"}, 0)
+    check("board: the card sits in the board's sheet, above the crew; without a view the board is as it was",
+          'class="dc-start"' in whole and "duecrew:friends" in whole.split('class="dc-start"')[1][:900] and 'class="dc-start"' not in plain)
+    conf = {"start": "2026-12-16"}
+    saved = (dc.cfg, dc.save_cfg, dc._swap)
+    went = []
+    try:
+        dc.cfg = lambda: conf
+        dc.save_cfg = lambda x, **k: went.append("save")
+        dc._swap = lambda *a, **k: went.append("swap")
+        dc._on_js(False, as_board("duecrew:startx"), DeckBrowser())
+        check("start: × puts it away for good (saved, the board drawn again)", conf["start"] == "" and went == ["save", "swap"], (conf, went))
+    finally:
+        dc.cfg, dc.save_cfg, dc._swap = saved
+    src = __import__("srcs").due_src("__init__.py")
+    check("start: a new account's board starts with it, beside the calm board; someone signing back in gets neither; the Tools "
+          "menu has Your AI app…, which opens the You bubble on AI",
+          'c["start"] = errs.today()' in src.split("if dlg.joined:")[1].split("else:")[0]
+          and '(_later("Your AI app…"), open_ai)' in src and callable(AF.open_tab) and 'c["due_tab"] = "ai"' in __import__("srcs").due_src("ai_flow.py"))
+
+
+def test_warm_only_where_used_v3118():
+    """3.11.8, Lighter startup (the maintainer's pick, option A): Insights is worked out ahead only where it was
+    opened in the last two weeks (this computer's `ins_seen`). Anywhere else only the board's Reviews ahead line
+    is worked out, in quiet steps, and only on the day's first launch; a plan on the line's deck keeps the
+    warm-up it had (its forecast is Insights' own)."""
+    from aqt import mw
+    from due_crew import ahead_flow as AF, plan_flow as F, team_flow as TF
+    from due_crew import app
+    from due_crew.app import _state
+    check("warm: used lately is Insights on screen here in the last 14 days; never, long ago or a day that isn't one is not",
+          TF.used_lately({"ins_seen": "2026-12-16"}, "2026-12-16") and TF.used_lately({"ins_seen": "2026-12-03"}, "2026-12-16")
+          and not TF.used_lately({"ins_seen": "2026-12-02"}, "2026-12-16") and not TF.used_lately({}, "2026-12-16")
+          and not TF.used_lately({"ins_seen": "x"}, "2026-12-16") and TF.WARM_DAYS == 14)
+    conf, pc, soon, lined, later, parts, viewed, hidden = {}, {}, [], [], [], [], [], [set()]
+    v = {"climb": (3, 330.2), "days": [f"d{k}" for k in range(40)], "past": [250] * 7, "cause": 1}
+    decks = [{"did": 10, "name": "Spanish", "pid": None}, {"did": 20, "name": "French", "pid": None}]
+    col = types.SimpleNamespace(decks=types.SimpleNamespace(get=lambda did, default=True: {"id": did}))
+    from due_crew import board as B
+    saved = (F._today, F._pcfg, F._psave, mw.col, AF.cfg, TF.cfg, TF.save_cfg, AF.app.swap, TF.you_decks, AF.deck_view, AF._day_part, TF._deck_sql,
+             TF.insights_soon, TF._later, TF.ASYNC, TF._plan, B.hidden_tabs, getattr(mw, "state", None),
+             {k: _state.get(k) for k in ("ahead_line", "board_shown", "entries", "ins_warm", "ins_job", "line_job", "ahead_warm")})
+    F._today, F._pcfg, F._psave = (lambda: "2026-12-16"), (lambda: pc), (lambda d: None)
+    mw.col = col
+    AF.cfg = TF.cfg = lambda: conf
+    TF.save_cfg = lambda c, **k: None
+    AF.app.swap = lambda c=None, **k: None
+    TF.you_decks, TF._deck_sql = (lambda: decks), (lambda c, did: "0")
+    AF._day_part = lambda c, did, deck, today: parts.append(did)
+    AF.deck_view = lambda *a, **k: (viewed.append(a[1]), v)[1]
+    TF.insights_soon = lambda did, pid=None, exam="", quiet=False: soon.append((did, pid, quiet)) or {}
+    TF._later = lambda fn, ms=0: later.append((fn, ms))
+    TF._plan = lambda pid: {"id": pid}
+    B.hidden_tabs = lambda c: hidden[0]
+    TF.ASYNC = True
+    whole = os.environ.pop(TF.WHOLE, None)  # the suite's stand-in for Anki works Insights out whole: here, as Anki does
+    real_line = TF.warm_line
+
+    def run():
+        n = 0
+        while later and n < 20:
+            fn, _ms = later.pop(0)
+            fn()
+            n += 1
+    try:
+        _state.update(ahead_line=None, board_shown=True, entries=[], ins_job=None, line_job=None, ahead_warm=None)
+        TF.warm_line = lambda d: lined.append(d["did"])
+        conf.update(ins_seen="2026-12-10", ins_deck=20)
+        TF.warm()
+        conf["ins_seen"] = "2026-11-01"
+        TF.warm()
+        conf.pop("ins_seen")
+        TF.warm()
+        conf["ins_seen"] = "2026-12-16"
+        hidden[0] = {"insights"}
+        TF.warm()
+        check("warm: opened lately, Insights is worked out ahead as before (the deck picked, quietly); not lately, never, or with the "
+              "tab hidden, only the line's deck's forecast is",
+              soon == [(20, None, True)] and lined == [10, 10, 10], (soon, lined))
+        hidden[0] = set()
+        conf["ins_seen"] = "2026-11-01"
+        decks[0]["pid"] = "pI"
+        TF.warm()
+        decks[0]["pid"] = None
+        check("warm: a plan on the line's deck: its Insights, with the plan, as before (its forecast has the plan's dates)",
+              soon[-1] == (10, "pI", True) and len(lined) == 3, soon)
+        TF.warm_line = real_line
+        # the line alone, in steps
+        _state["ins_warm"] = {"gen": app.generation, "till": time.time() + 60}
+        AF.check()
+        TF.warm()
+        waiting = (len(later), list(parts), list(viewed), _state["ahead_line"])
+        mw.state = "review"
+        later.pop(0)[0]()
+        held = (list(parts), later[0][1] if later else None)
+        mw.state = "deckBrowser"
+        run()
+        line = AF.board_line({}) or {}
+        check("warm: the line alone: nothing read till its turn, never while a card is on screen (it asks again in 3 s); then the "
+              "log, a turn of the screen, the forecast, and the line that was waiting for it, kept for the day, the forecast read once",
+              waiting == (1, [], [], None) and held == ([], 3000) and parts == [10] and viewed == [10] and line.get("n") == 330
+              and pc["ahead_line_day"]["line"]["n"] == 330 and "ins_warm" not in _state and _state.get("line_job") is None
+              and not _state.get("ahead_warm"), (waiting, held, parts, viewed, line))
+        _state["ahead_line"] = None
+        TF.warm()
+        check("warm: later launches that day: the line is kept, so nothing is started and nothing read",
+              later == [] and parts == [10] and viewed == [10] and _state.get("line_job") is None, (later, parts))
+        saw = []
+        TF.save_cfg = lambda c, **k: saw.append(c.get("ins_seen"))
+        TF.you_view(conf)
+        TF.you_view(conf)
+        check("warm: Insights drawn marks the day on this computer, once a day", saw == ["2026-12-16"] and conf["ins_seen"] == "2026-12-16", saw)
+    finally:
+        TF.warm_line = real_line
+        if whole is not None:
+            os.environ[TF.WHOLE] = whole
+        (F._today, F._pcfg, F._psave, mw.col, AF.cfg, TF.cfg, TF.save_cfg, AF.app.swap, TF.you_decks, AF.deck_view, AF._day_part, TF._deck_sql,
+         TF.insights_soon, TF._later, TF.ASYNC, TF._plan, B.hidden_tabs, st_mw, st) = saved
+        mw.state = st_mw
+        for k, x in st.items():
+            if x is None and k in ("ins_warm", "line_job", "ahead_warm"):
+                _state.pop(k, None)
+            else:
+                _state[k] = x

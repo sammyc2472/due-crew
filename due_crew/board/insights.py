@@ -633,7 +633,7 @@ def _ins_ready(did, v, aim):
                  + _t("{n} slipping", n=n(slip)) + '</a>')
         rows += (f'<div class="rr"><span title="{whose}"><b>{cards}</b><small>{why}</small></span>'
                  f'<a class="bt" href="#" title="{_t("A filtered deck of them, the most missed first")}" '
-                 f'onclick="{_pycmd(f"insstudy:{did}:h")}">{_t("Study")}</a></div>')
+                 f'onclick="{_pycmd(f"insstudy:{did}:h")}">{_t("Study {n}", n=n(slip))}</a></div>')
     if unseen:
         by = r.get("by") if isinstance(r.get("by"), dict) else {}
         late = int(by.get("late") or 0)

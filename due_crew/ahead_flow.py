@@ -489,6 +489,15 @@ def _line_kept(today, exam):
     return {"line": ln}
 
 
+def kept_today(today, exam):
+    """Today's line is kept already (worked out by an earlier launch): nothing to read for it."""
+    try:
+        return _line_kept(today, exam) is not None
+    except Exception:
+        oops()
+        return False
+
+
 def check():
     """Once per Anki day, after the board draws: my most reviewed deck's
     forecast, for the board's line (a plan on it: Insights' own, its
@@ -523,8 +532,11 @@ def check():
         decks = team_flow.you_decks()
         if decks:
             d = decks[0]
+            w = _state.pop("ahead_warm", None)  # 3.11.8: worked out in quiet steps for this (team_flow.warm_line)
             if d.get("pid") or team_flow.insights_ready(d["did"], None, exam):
                 v = team_flow.insights(d["did"], d.get("pid"), exam).get("ahead")  # a plan's own, or at hand
+            elif w and (w.get("did"), w.get("day"), w.get("exam")) == (int(d["did"]), today, exam):
+                v = w.get("view")
             else:
                 v = deck_view(mw.col, d["did"], team_flow._deck_sql(mw.col, d["did"]), exam)
             if v and v.get("climb"):

@@ -41,7 +41,7 @@ from ..squads import _share_squad
 from ..squads import _toggle_squad_lock
 from ..squads import open_squads
 
-from .render import _bingo_cmd, _calm_cmd, _closet
+from .render import _bingo_cmd, _calm_cmd, _closet, _start_off
 from .settings import _browse_day, _pick_exam_day, open_settings
 from .windows import _closet_cmd, _scrap_cmd, _share_menu, open_auth, open_decks, open_friends
 from .commands import _detail_cmd, _cmd_addcode, _cmd_cheer_back, _cmd_cheer_send, _cmd_css, _cmd_emoji_picker, _cmd_emoji_picker_off, _cmd_notice_open, _cmd_period, _cmd_privacy, _cmd_refresh, _cmd_sort, _cmd_wrap_copy, _fridge_spot, _settings_family, _song, _swap, _swapping, _team, _team_squad, _wrap_put
@@ -73,6 +73,7 @@ BOARD_CMDS = {
     "sharetold": (0, None, lambda c, p: (plan_share_flow.told(), _swap(cfg()))),  # 3.10.2: a plan's deck was shared, Got it
     "sharesee": (0, None, lambda c, p: (plan_share_flow.told(), _swap(cfg()), open_decks())),  # and where to untick it
     "calmall": (0, None, _calm_cmd), "calmx": (0, None, _calm_cmd),  # 3.9.9: the calm board (calm.py)
+    "startx": (0, None, _start_off),  # 3.11.8: Start here, put away
     "calmopen": (1, lambda p: p[2] in ("decks", "squads", "plans", "insights"), _calm_cmd),
     "party": (0, None, lambda c, p: gamenight_flow.on_message(p)),  # 3.9.5's last round: You › Pip Party
     "aiapp": (1, None, lambda c, p: ai_flow.on_message(p)),  # 3.11.6 (Labs): You › AI

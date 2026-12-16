@@ -1145,6 +1145,20 @@ for _h, _w in (("the row", _CV_W),
         _framed(board.render(DATA, {"period": "today", "due_show": False, "theme": _th}, now_ts - 60, plans=PLANS,
                              you=_YOU("ai", ai_on=True, ai_n=1, ai=dict(_AI, waiting=[_w], lectures=[], log=[], apps={}))), _th == "dark")
         .replace("height:430px", "height:640px") for _th in ("light", "dark")) + "</div>")
+# 3.11.8, the README's picture of You › AI (tools/readme_shots.js cuts it): a lecture waiting with what the deck has of it, one scheduled, two apps
+_AI_RM = dict(_AI, heard="2 min ago", log=[],
+              waiting=[dict(_CV_W, lines=["Your deck has 26 of this lecture's 30 ideas"])],
+              lectures=[{"id": "3", "name": "Cardio: heart sounds", "when": "Fri 18 Dec 2026", "n": 26, "new": 0}],
+              apps={"rows": [dict(_APPS3[0], state="on", asked="2 min ago"), dict(_APPS3[1], state="none"), _APPS3[2]], "more": 1, "first": ""})
+sections.append("<h3>3.11.8: You › AI for the README</h3>" + board.render(
+    DATA, {"period": "today", "due_show": False}, now_ts - 60, plans=PLANS, you=_YOU("ai", ai_on=True, ai_n=1, ai=_AI_RM)))
+# 3.11.8, Start here: a new person's board, three things to do; one done; narrow
+for _h, _sv in (("nothing done yet", {"rows": [{"key": "friend", "done": False}, {"key": "plan", "done": False}, {"key": "ai", "done": False}]}),
+                ("a friend added", {"rows": [{"key": "friend", "done": True}, {"key": "plan", "done": False}, {"key": "ai", "done": False}]})):
+    sections.append(f"<h3>3.11.8: Start here, {_h}</h3><div class='pv-start' style='display:flex;flex-wrap:wrap'>" + "".join(
+        _framed(board.render(dict(DATA, entries=[x for x in DATA["entries"] if x.get("me")] if not _sv["rows"][0]["done"] else DATA["entries"][:2]),
+                             {"period": "today", "theme": _th, "calm": True, "calm_open": []}, now_ts - 60, start=_sv), _th == "dark")
+        for _th in ("light", "dark")) + "</div>")
 for accent in board.ACCENTS:
     frames = "".join(
         _framed(board.render(DATA, {"period": "today", "accent": accent, "theme": theme},

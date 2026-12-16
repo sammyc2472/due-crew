@@ -374,7 +374,7 @@ def _board_html(c):
                         milestones=None if show_up else _state["milestones"],
                         milestone_sev=None if show_up else rooms.milestone_sevs(_state["milestones"][:2]),
                         room=rooms.board_view(), plans=plans,
-                        due=due, you=_you(c, due, plans), sticking=_sticking(c),
+                        due=due, you=_you(c, due, plans), sticking=_sticking(c), start=_start_view(c, plans),
                         sev=rooms.board_sev(c, due), closet=_state.get("closet_new"),
                         halloween=closet_flow.halloween_view(_state["labels"][0] if _state["labels"] else "",
                                                              _state["entries"], c),
@@ -432,6 +432,36 @@ def _calm_check(c, plans):
             save_cfg(c)
     except Exception:
         oops()
+
+
+def _start_view(c, plans):
+    """3.11.8, Start here (calm.start_view): a new person's three things to do, from what's at hand; once they're
+    done (or its two weeks are up) it's put away for good. Never raises."""
+    from .. import calm
+    if not c.get("start"):
+        return None
+    try:
+        facts = {"friend": any(not e.get("me") for e in (_state.get("entries") or [])) or bool((_board_data() or {}).get("pending")),
+                 "plan": bool((plans or {}).get("cards")) if isinstance(plans, dict) else bool(plans)}
+        from .. import ai_flow
+        if ai_flow.shown():
+            from ..planner import mcp_host
+            facts["ai"] = bool(mcp_host.state().get("on"))
+        v = calm.start_view(c, facts, errs.today())
+        if v is None:
+            c["start"] = ""
+            save_cfg(c)
+        return v
+    except Exception:
+        oops()
+        return None
+
+
+def _start_off(c, parts):
+    """Start here's ×."""
+    c["start"] = ""
+    save_cfg(c)
+    _swap(c)
 
 
 def _calm_cmd(c, parts):

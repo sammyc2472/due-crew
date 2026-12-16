@@ -545,6 +545,13 @@ def you_view(c):
     if not decks:
         return {"decks": []}
     d, p, exam = _ins_ask(c, decks)
+    try:  # 3.11.8: the day Insights was last on screen here (this computer's): the warm-up is for people who open it
+        today = _plans_flow()._today()
+        if today and c.get("ins_seen") != today:
+            c["ins_seen"] = today
+            save_cfg(c)
+    except Exception:
+        oops()
     view = insights_soon(d["did"], p["id"] if p else None, exam)
     at = (_state.get("map_at") or {}).get(d["did"]) or []
     if view.get("map"):
@@ -662,31 +669,97 @@ def _warm_over():
 def _warm_then_line():
     warm()
     job = _state.get("ins_job")
-    if not (job and job.get("quiet") and job["gen"] == app.generation):
-        _warm_over()  # nothing was started (at hand already, the tab hidden, no deck): the line needn't wait
+    line = _state.get("line_job")  # 3.11.8: or only the line is being worked out (warm_line)
+    if not (job and job.get("quiet") and job["gen"] == app.generation) and not (line and line["gen"] == app.generation):
+        _warm_over()  # nothing was started (at hand already, no deck): the line needn't wait
+
+
+WARM_DAYS = 14  # 3.11.8: Insights is worked out ahead only where it was opened this lately
+
+
+def used_lately(c, today=None):
+    """Insights was on screen on this computer in the last WARM_DAYS (cfg `ins_seen`, set as it's drawn)."""
+    try:
+        seen = datetime.date.fromisoformat(str(c.get("ins_seen") or ""))
+        return (datetime.date.fromisoformat(str(today or _plans_flow()._today())) - seen).days < WARM_DAYS
+    except ValueError:
+        return False
 
 
 def warm():
     """3.9.9: You › Insights' deck worked out ahead, quietly: a part a turn
     as insights_soon does, waiting while a card is on screen, and no redraw
-    at its end (the tab opens on a view that's at hand). Nothing when the
-    tab is hidden (Settings, or the calm board hasn't shown it yet), when
-    it's at hand already, or outside Anki's own run."""
+    at its end (the tab opens on a view that's at hand). Nothing when
+    it's at hand already, or outside Anki's own run.
+    3.11.8 (the maintainer's pick, "Lighter startup"): only where Insights was opened in the last two weeks.
+    Anywhere else (never opened lately, hidden in Settings, the calm board hasn't shown it yet) only the board's
+    Reviews ahead line is worked out, in the same quiet steps, and only on the day's first launch (warm_line):
+    the tab's first open then reads the log itself, Anki live meanwhile (insights_soon)."""
     import os
     if not ASYNC or os.environ.get(WHOLE) or not mw.col:
         return
     try:
         from . import board
         c = cfg()
-        if "insights" in board.hidden_tabs(c):
-            return
         decks = you_decks()
         if not decks:
             return
-        d, p, exam = _ins_ask(c, decks)
+        if "insights" in board.hidden_tabs(c) or not used_lately(c):
+            if not decks[0].get("pid"):
+                warm_line(decks[0])
+                return
+            # a plan on the line's deck: its forecast is Insights' own (the plan's dates in it), worked out as before
+            d = decks[0]
+            p, exam = _plan(d["pid"]), str(c.get("exam_date") or "")
+        else:
+            d, p, exam = _ins_ask(c, decks)
         insights_soon(d["did"], p["id"] if p else None, exam, quiet=True)
     except Exception:
         oops()
+
+
+def warm_line(d):
+    """3.11.8: the board's Reviews ahead line alone, for a deck with no plan on it: the log's read, then the
+    forecast, a step a turn of the screen, standing back while a card is on screen; nothing when today's line is
+    kept already (ahead_flow). What it works out is handed to ahead_flow.check (`ahead_warm`), which was waiting."""
+    from . import ahead_flow
+    col = mw.col
+    today, exam = ahead_flow._today(), str(cfg().get("exam_date") or "")
+    if not col or not today or ahead_flow.kept_today(today, exam):
+        return
+    did = int(d["did"])
+
+    def steps():
+        deck = _deck_sql(col, did)
+        ahead_flow._day_part(col, did, deck, today)
+        yield
+        return ahead_flow.deck_view(col, did, deck, exam)
+    job = _state["line_job"] = {"gen": app.generation, "g": steps(), "did": did, "day": today, "exam": exam}
+    _later(lambda: _line_step(job))
+
+
+def _line_step(job):
+    if _state.get("line_job") is not job:
+        return
+    if job["gen"] != app.generation or not mw.col:
+        _state["line_job"] = None
+        return
+    if getattr(mw, "state", "") == "review":
+        _later(lambda: _line_step(job), 3000)  # as the warm-up: never a card's turn
+        return
+    try:
+        next(job["g"])
+    except StopIteration as e:
+        _state["line_job"] = None
+        _state["ahead_warm"] = {"did": job["did"], "day": job["day"], "exam": job["exam"], "view": e.value}
+        _warm_over()
+        return
+    except Exception:
+        oops()
+        _state["line_job"] = None
+        _warm_over()
+        return
+    _later(lambda: _line_step(job), 1)
 
 
 def insights_soon(did, pid=None, exam="", quiet=False):

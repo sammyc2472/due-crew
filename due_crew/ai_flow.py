@@ -2130,6 +2130,27 @@ def shown():
     return labs()
 
 
+def open_tab():
+    """3.11.8, Tools › Due Crew › Your AI app…: the You bubble open on AI, on the Decks screen, Anki in front
+    (as Pip Party's item does: gamenight_flow.open_tab)."""
+    if not mw.col or not shown():
+        return
+    from . import team_flow
+    from .app import save_cfg
+    c = cfg()
+    c["due_tab"] = "ai"
+    c["due_fold"] = {"day": team_flow._today(), "folded": False}
+    save_cfg(c)
+    try:
+        if mw.state != "deckBrowser":
+            mw.moveToState("deckBrowser")
+        mw.activateWindow()
+        mw.raise_()
+    except Exception:
+        oops()
+    app.swap(c)
+
+
 def _ago(t):
     """How long ago, for "last asked": just now, 5 min ago, 3 h ago, 2 days ago."""
     m = int((time.time() - t) // 60)

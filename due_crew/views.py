@@ -215,8 +215,16 @@ def dance_wrong(view):
     return out
 
 
+# 3.11.8, Start here: a new person's three things to do (calm.start_view; board._start_card)
+START = {"rows": (list, tuple)}
+
+
+def start_wrong(view):
+    return wrong(view, START)
+
+
 CHECKS = {"chip": chip_wrong, "plan": plan_wrong, "insights": insights_wrong, "dance": dance_wrong,
-          "finish": finish_wrong}
+          "finish": finish_wrong, "start": start_wrong}
 
 SLIPS = []
 

@@ -213,12 +213,34 @@ def _calm_line(cfg):
     return ""
 
 
+def _start_card(start):
+    """3.11.8, Start here (calm.start_view): a new person's three things to do, a row each in Settings' look, a
+    tick on what's done and a way in on what isn't; × puts it away for good."""
+    from .. import calm
+    from .. import views as _views
+    _views.seen("start", start)
+    rows = {r.get("key"): r for r in (start or {}).get("rows") or [] if isinstance(r, dict)}
+    out = ""
+    for key, label, go, cmd in calm.START:
+        r = rows.get(key)
+        if r is None:
+            continue
+        done = bool(r.get("done"))
+        out += (f'<div class="sh-row{" done" if done else ""}"><span><i class="sh-t{" on" if done else ""}"></i>{_t(label)}</span>'
+                + ("" if done else f'<a href="#" onclick="{_pycmd(cmd)}">{_t(go)}</a>') + '</div>')
+    if not out:
+        return ""
+    return (f'<div class="dc-start"><div class="sh-h"><span>{_t("Start here")}</span>'
+            f'<a href="#" class="x" title="{_t("Put this away")}" aria-label="{_t("Put this away")}" onclick="{_pycmd("startx")}">&times;</a></div>'
+            f'<div class="sh-box">{out}</div></div>')
+
+
 def render(data, cfg, fetched_at, wrap=None, deltas=None, exam_eve=None,
            rules_stale=False, squad_view=None, knocks=None, reviews=None,
            sync_error=False, live=False, tricky=None, milestones=None, room=None, plans=None,
            notice=None, asks=None, due=None, you=None, sticking=None, sev=None, milestone_sev=None, closet=None,
            halloween=None, wrapped=None, fridge=None, fridge_gone=None, ahead=None, dance=None, offline=False, asked=None,
-           again=None, thanked=None, helped=None):
+           again=None, thanked=None, helped=None, start=None):
     """3.8.0: two parts, apart. On top the You bubble (you_html): due,
     Due's view (due_flow.view, None when Due is off), and you, its Plans and
     Insights ({tab, folded, plans, insights}; None draws Due alone). Under it
@@ -399,7 +421,7 @@ def render(data, cfg, fetched_at, wrap=None, deltas=None, exam_eve=None,
     people = {x.get("user_id"): x for x in data.get("entries") or []}  # 3.8.22: a plan's squad line, mine too
     return (f'<div id="due-crew" class="dc-frame dc-split">{_css(cfg)}<style>{DUE_CSS}</style>{sheet}'
             f'{you_html(cfg, due, you, people)}<div class="dc-sheet">'
-            f'{_head(period, show_up, hidden, cfg.get("crew_view") or period, sev)}{halloween_html(halloween, cfg)}{body}{foot}</div>'
+            f'{_head(period, show_up, hidden, cfg.get("crew_view") or period, sev)}{halloween_html(halloween, cfg)}{_start_card(start) if start else ""}{body}{foot}</div>'
             f'{fridge_html(fridge, people, cfg, fridge_gone)}'  # 3.9.1: the doodles, pinned around the Decks screen
             f'{dance_html(dance, cfg)}</div>')  # 3.9.6: the dance floor, in its corner (dance_js puts it there)
 
