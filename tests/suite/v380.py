@@ -2476,6 +2476,12 @@ def test_insights_379():
         _state["insights"], _state["you_decks"] = {}, None
         # the plan's deck: its exam, its topics
         v = TF.insights(10, "pI")
+        rd = v.get("ready") or {}
+        check("glue, 3.11.8, exam readiness: the quiz's cards as solid, slipping (the hero's) and not seen (the plan's sets still shut "
+              "count); at my pace, how many are still not seen on the day; about how long the slipping ones take",
+              (rd.get("of"), rd.get("solid"), rd.get("slip"), rd.get("unseen"), rd.get("checked")) == (50, 20, 10, 20, True)
+              and rd.get("by") == {"pace": 3.2, "by": _day(7), "late": 11} and rd.get("mins") == 2
+              and v["_ready"]["slip"] == set(v["hero"]), rd)
         check("glue: the hero is the weak cards Anki won't show before the quiz", v.get("hero") == list(range(210, 220)), v.get("hero"))
         check("glue: Renal not sticking: 8 never right, 3 forgot, of 30", [(r["name"], r["of"], r["stuck"], r["forgot"])
               for r in v.get("rows") or []] == [("Renal", 30, 8, 3)], v.get("rows"))
@@ -2520,6 +2526,14 @@ def test_insights_379():
         col.decks.config_dict_for_deck_id = lambda did: {"new": {"perDay": 5}, "desiredRetention": 0.9}
         w0 = TF.insights(10, None, _day(3))
         hero = set(w0.get("hero") or [])
+        rd0 = w0.get("ready") or {}
+        n_built = len(built)
+        dc._on_js(False, as_board("duecrew:insstudy:10:r0"), DeckBrowser())
+        check("glue, 3.11.8, exam readiness with no plan: my exam's cards, the deck's new cards waiting as not seen (not the suspended); "
+              "no topics of its own, and a topic's Study from it is no command",
+              (rd0.get("of"), rd0.get("solid"), rd0.get("slip"), rd0.get("unseen")) == (102, 20, 70, 12)
+              and "topics" not in rd0 and built[n_built:] == [], (rd0, built[n_built:]))
+        del built[n_built:]
         check("glue, no plan: my exam date aims the box over the whole deck",
               {k: x for k, x in w0["aim"].items() if k != "today"} == {"day": _day(3), "name": "Your exam", "in": 3, "scoped": False,
                                                                        "kind": "exam", "since": "", "since_why": "", "since_pick": "",

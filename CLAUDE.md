@@ -190,11 +190,12 @@ version (`docs/history.md` is its index). Read a feature's entry there before ch
   3.9.2: Reviews ahead, its track record and the pause it asks for, and
   the leeches view (plans.json: `new_off`, `ahead_trust`, `ahead_line_x`,
   `leech_out`); my exam's scope rides my settings (`exam_last`, `exam_since`).
-  3.9.5: How you study; Pip Party's kept picks (`game_night.json`).
+  3.9.5: How you study's findings (the Fifteen at 35, the slow cards; its view left Insights in 3.11.8); Pip Party's kept picks (`game_night.json`).
   3.11.5: the heat map's days (`heat_days.json`: my answers by day, so the log isn't read whole at a launch) and the cards due ahead.
   3.11.6: `plan_searches.json` (what a plan's searches found here, card ids by deck, so a launch doesn't find them again).
   3.11.6 (Labs): `user_files/launch.json`, a launch's timings by function (`launch_log.py`), copied only by me.
   3.11.6: what my AI app proposed, the lectures it scheduled and when it last asked (`ai.json`).
+  3.11.8: exam readiness (Insights' exam box: solid, slipping, not seen; `ready.py`), and a waiting lecture's ideas as my AI app read them (`ai.json`, gone at the yes or the no).
   3.9.9: `errs.json` (beside `wrap.json`) is the exception: what went wrong
   in this install by code (`errs.py`: `save:`, `py:`, `cmd:`, `req:`; never a
   message, card text, a name or an id), sent to the maintainer as counts behind

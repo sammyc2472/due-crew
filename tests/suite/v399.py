@@ -974,13 +974,17 @@ def test_insights_a_part_at_a_time_v399():
         html = board.insights._you_insights({"decks": [{"did": 7, "name": "Deck"}], "did": 7, "view": {"working": True}})
         check("soon: the board's line while it works", "Reading your reviews" in html, html[-120:])
         # warming ahead: quietly, standing back from a card on screen, no redraw at its end
-        had = (TF.you_decks, board.hidden_tabs, getattr(dc.mw, "state", None))
+        had = (TF.you_decks, board.hidden_tabs, getattr(dc.mw, "state", None), TF.used_lately, TF.warm_line)
+        lined = []
         try:
             TF.you_decks = lambda: [{"did": 9, "name": "Deck", "pid": None}]
             board.hidden_tabs = lambda c=None: {"insights"}
+            TF.used_lately = lambda c, today=None: True  # 3.11.8: the warm-up is for where Insights was opened lately (test_warm_only_where_used_v3118)
+            TF.warm_line = lambda d: lined.append(d["did"])
             _state["insights"], seen[:], later[:], swaps[:] = {}, [], [], []
             TF.warm()
-            check("warm: Insights hidden (Settings, or the calm board): nothing worked out", later == [] and _state["ins_job"] is None)
+            check("warm: Insights hidden (Settings, or the calm board): Insights isn't worked out (3.11.8: only the board's line is)",
+                  later == [] and _state["ins_job"] is None and lined == [9])
             board.hidden_tabs = lambda c=None: set()
             TF.warm()
             dc.mw.state = "review"
@@ -1006,7 +1010,7 @@ def test_insights_a_part_at_a_time_v399():
             check("warm: off outside Anki's own run", later == [])
             os.environ.pop(TF.WHOLE)
         finally:
-            TF.you_decks, board.hidden_tabs = had[0], had[1]
+            TF.you_decks, board.hidden_tabs, TF.used_lately, TF.warm_line = had[0], had[1], had[3], had[4]
             dc.mw.state = had[2]
     finally:
         (TF.cfg, TF._work_steps, TF._later, TF.ASYNC, dc.mw.col, _state["insights"], _state["ins_job"], A.swap, TF._stamp) = saved

@@ -418,6 +418,25 @@ def test_ai_app_v312():
               "that asks before each call asks once", not _e and ot["today"]["day"] == TODAY.isoformat() and ot["finish_line"]["finish"]
               and len(ot["blocks"]["blocks"]) == 2 and [c["card"] for c in ot["stuck_cards"]["cards"]] == [1003, 1004]
               and "week_ahead" in ot and "front" not in json.dumps(ot), list(ot))
+        # 3.11.8: am I ready for my exam, as counts (Insights' exam box; ready.py)
+        was_ins = _state.get("insights")
+        _state["insights"] = {}
+        _e, r0 = call("readiness", {"deck": "10"})
+        real_exam = AF._exam
+        AF._exam = lambda: (TODAY + datetime.timedelta(days=5)).isoformat()
+        _state["insights"] = {}
+        try:
+            _e1, r1 = call("readiness", {"deck": "10"})
+        finally:
+            AF._exam = real_exam
+            _state["insights"] = was_ins
+        check("ai: readiness: with no exam in three weeks it says so and where the date is set; with one, the exam's cards as counts "
+              "(solid and slipping with FSRS, else seen; not seen), the day, never a card's words or a score",
+              not _e and "no_exam_soon" in r0 and "Insights" in r0["no_exam_soon"]
+              and not _e1 and r1["exam"] == {"day": (TODAY + datetime.timedelta(days=5)).isoformat(), "in_days": 5, "is": "their own exam date"}
+              and r1["cards"] == r1["not_seen"] + r1.get("solid", r1.get("seen", 0)) + r1.get("slipping", 0) and r1["cards"] > 0
+              and "weakest_topics" not in r1 and "front" not in json.dumps(r1) and "score" in r1["means"]
+              and M.LEVEL["readiness"] == "numbers", (r0, r1))
         real_pl = (F.followed, F.refresh_progress)
         F.followed = lambda: [{"id": "pCV", "name": "CV <b>2</b>", "doc": {"units": [
             {"id": "u1", "name": "Heart sounds", "opens": (TODAY - datetime.timedelta(days=3)).isoformat()},
@@ -637,6 +656,71 @@ def test_ai_app_v312():
         check("ai: Open now opens it early; a lecture for today opens on the yes and is never scheduled",
               AF.lectures() == [] and conn.execute("SELECT count() FROM cards WHERE queue = -1 AND id IN (1212, 1213, 1214)").fetchone()[0] == 0
               and w9["what"] == "Today's · today: 1 card you have" and "1 card ready" in said[-1], (w9, said[-1]))
+        # 3.11.8, lecture coverage (mock "Due Crew next four"): the lecture's ideas, each with the deck's cards or the new note for it
+        n_added, seen_cids = len(notes_added), []
+        real_browse = F._browse
+        F._browse = lambda cids, q=None, empty="": seen_cids.append(sorted(cids))
+        try:
+            _e, wc = call("propose_lecture", {"name": "Valves", "date": two, "cards": [1000, 1210, 1211], "deck": "Other", "note_type": "Basic",
+                                              "notes": [{"fields": {"Front": "Pulse pressure in AS?"}}, {"fields": {"Front": "Referral rule?"}}],
+                                              "ideas": [{"idea": "Murmurs <b>of</b> each lesion", "cards": [1000, 1210, 99999]}, {"idea": "Syncope", "cards": [1211]},
+                                                        {"idea": "Pulse pressure", "note": 0}, {"idea": "Referral <rule>", "note": 1, "cards": [1211]},
+                                                        {"idea": "Echo signs"}, {"idea": ""}, "x", {"idea": "Bad note", "note": 7}]})
+            cw = wc["waiting"] if not _e else "0"
+            row0 = AF.tab_view()["waiting"][-1]
+            shut = board.ai_html(dict(AF.tab_view(), on=True, running=True))
+            press_c = lambda c: dc._on_js(False, as_board(f"duecrew:aiapp:{c}"), DeckBrowser())  # noqa: E731
+            press_c(f"look:{cw}")
+            op = AF.tab_view()["waiting"][-1]["open"]
+            html_c = board.ai_html(dict(AF.tab_view(), on=True, running=True))
+            check("ai: lecture coverage: an app lists the lecture's ideas, each with the deck's cards for it or the new note written for it; "
+                  "an idea with cards and no new note is covered, the rest are gaps; only the lecture's own cards count, a note that "
+                  "isn't there is no note, an idea with no words is dropped; nothing changed yet",
+                  not _e and row0["lines"][0] == "Your deck has 2 of this lecture's 6 ideas" and row0["look"] and "open" not in row0
+                  and op["cover"] == {"of": 6, "have": 2, "gaps": 4, "cards": 3, "new": 2, "when": op["cover"]["when"],
+                                      "open": ["Echo signs", "Bad note"], "seen": False, "ideas": []}
+                  and op["cover"]["when"].startswith("Thu 3 Sep") and [i.get("idea") for i in op["items"]] == ["Pulse pressure", "Referral <rule>"]
+                  and op["x"] and len(notes_added) == n_added, (row0, op))
+            check("board: Look opens a lecture on what the deck has of its ideas, then only the gaps, each named with its new card and a ×; "
+                  "an idea with no card says so; the covered ones are folded behind See; Leave out new cards; an app's words escaped; "
+                  "shut, none of it is drawn",
+                  "Your deck has 2 of this lecture's 6 ideas</b>" in html_c and "4 gaps · 2 new cards" in html_c and "Referral &lt;rule&gt;" in html_c
+                  and "<rule>" not in html_c and "No card written" in html_c and f"duecrew:aiapp:ideas:{cw}" in html_c
+                  and f"duecrew:aiapp:nonew:{cw}" in html_c and f"duecrew:aiapp:drop:{cw}:0" in html_c and f"aiapp:idea:{cw}:" not in html_c
+                  and "<b>2 covered</b>" in html_c and "One yes tags all 5. They open Thu 3 Sep 2026." in html_c
+                  and "ai-cv" not in shut.split("</style>")[-1], html_c[html_c.find("ai-open"):][:900])
+            press_c(f"ideas:{cw}")
+            html_s = board.ai_html(dict(AF.tab_view(), on=True, running=True))
+            press_c(f"idea:{cw}:0")
+            press_c(f"idea:{cw}:2")  # a gap: no cards of the deck's to browse
+            press_c(f"idea:{cw}:99")
+            check("board: See lists each idea the deck has with its cards, and an idea's cards open in Browse (a gap's, or a row that isn't there, nothing)",
+                  f"duecrew:aiapp:idea:{cw}:0" in html_s and f"duecrew:aiapp:idea:{cw}:1" in html_s and f"aiapp:idea:{cw}:2" not in html_s
+                  and "Murmurs &lt;b&gt;of&lt;/b&gt; each lesion" in html_s and "<b>of</b>" not in html_s and ">2 cards</a>" in html_s and ">Hide</a>" in html_s and seen_cids == [[1000, 1210]], seen_cids)
+            press_c(f"drop:{cw}:0")
+            after1 = AF.tab_view()["waiting"][-1]
+            press_c(f"nonew:{cw}")
+            after2 = AF.tab_view()["waiting"][-1]
+            check("ai: × on a lecture's new card leaves that card out and the lecture stays: its idea is a gap with no card, the other "
+                  "idea still names its own card; Leave out new cards keeps only the cards I have (an idea that had both is covered now); "
+                  "the title and the count follow",
+                  after1["title"] == "Valves · Thu 3 Sep 2026: 3 cards you have and 1 new" and after1["lines"][0] == "Your deck has 2 of this lecture's 6 ideas"
+                  and [i.get("idea") for i in after1["open"]["items"]] == ["Referral <rule>"]
+                  and after1["open"]["cover"]["open"] == ["Pulse pressure", "Echo signs", "Bad note"]
+                  and after2["title"] == "Valves · Thu 3 Sep 2026: 3 cards you have" and after2["lines"] == ["Your deck has 3 of this lecture's 6 ideas"]
+                  and after2["open"]["items"] == [] and after2["open"]["cover"]["new"] == 0 and AF.n_waiting() == 1, (after1, after2))
+            press_c(f"yes:{cw}")
+            lec_c = AF.lectures()[-1] if AF.lectures() else {}
+            _e2, wn = call("propose_lecture", {"name": "Only new", "date": two, "deck": "Other", "note_type": "Basic",
+                                               "notes": [{"fields": {"Front": "A gap?"}}], "ideas": [{"idea": "A gap", "note": 0}]})
+            press_c(f"nonew:{wn['waiting']}")
+            check("ai: the yes schedules it as any lecture (its cards, nothing of the ideas kept); a lecture of new cards alone, all left out, is a No",
+                  lec_c.get("name") == "Valves" and sorted(lec_c.get("cids") or []) == [1000, 1210, 1211] and "ideas" not in lec_c
+                  and len(notes_added) == n_added and AF.n_waiting() == 0, lec_c)
+            AF._lecture_drop(lec_c.get("id"))
+        finally:
+            F._browse = real_browse
+            _state["ai_open"] = _state["ai_ideas"] = None
         searched = []
         real_find = col.find_cards
         col.find_cards = lambda q: searched.append(q) or [1000, 1001]
@@ -1504,3 +1588,210 @@ def test_ai_media_v3117():
             _state[k] = x
         mw.addonManager.getConfig, mw.addonManager.writeConfig = was
         AF.app._CFG["text"] = None
+
+
+def test_exam_readiness_v3118():
+    """3.11.8 (mock "Due Crew next four"): Insights' exam box as three counts of the cards the exam covers: solid,
+    slipping, not seen; what to do about each (its weakest topics went the same week:
+    Not sticking yet says that). Pure in ready.py, drawn by board._ins_ready.
+    Mine alone, never sent; never a score."""
+    from due_crew import ready as R, views
+    check("ready: started cards are solid or slipping, the rest not seen; without FSRS nothing is called slipping",
+          R.counts(2140, 310, 387) == {"of": 2527, "solid": 1830, "slip": 310, "unseen": 387, "checked": True}
+          and R.counts(2140, 310, 387, checked=False) == {"of": 2527, "solid": 2140, "slip": 0, "unseen": 387, "checked": False}
+          and R.counts(5, 9, 0)["slip"] == 5)
+    check("ready: at my pace (the cards I started in 28 days), the day the not-seen ones are all seen, and how many are left on "
+          "the exam's day; nothing said with no pace or nothing left",
+          R.seen_by(387, 672, "2026-12-16", "2027-01-08") == {"pace": 24.0, "by": "2027-01-02", "late": 0}
+          and R.seen_by(387, 280, "2026-12-16", "2027-01-08") == {"pace": 10.0, "by": "2027-01-24", "late": 157}
+          and R.seen_by(387, 0, "2026-12-16", "2027-01-08") == {} and R.seen_by(0, 50, "2026-12-16", "2027-01-08") == {}
+          and R.seen_by(5, 50, "x", "y") == {})
+    check("ready: about how long the slipping ones take, from my seconds a card", R.minutes(310, 8700) == 45 and R.minutes(310, None) == 0)
+    check("ready: no topics of its own (Not sticking yet names them)", not hasattr(R, "topics"))
+    bad = '<img src=x onerror=1>"'
+    v = {"target": 90, "did": 20, "aim": {"day": "2027-01-08", "name": "Your exam", "in": 23, "scoped": False, "kind": "exam", "checked": True},
+         "hero": list(range(310)),
+         "ready": {"of": 2527, "solid": 1830, "slip": 310, "unseen": 387, "checked": True, "mins": 45,
+                   "by": {"pace": 24.0, "by": "2027-01-02", "late": 0},
+                   "topics": [{"name": bad, "n": 412, "solid": 292, "slip": 96, "unseen": 24, "cids": [1]}]}}
+    html = board._insights_html(20, v)
+    check("board: the exam box says the three counts, a bar of them, Study for the slipping ones (the box's own deck) and when the "
+          "not-seen ones are seen at my pace; no topics under it, whatever the view carries",
+          "<b>1,830</b> of 2,527 solid" in html and "<b>310</b> slipping" in html and "<b>387</b> not seen" in html
+          and "duecrew:insstudy:20:h" in html and "duecrew:insbrowse:20:h" in html and "About 45 min." in html
+          and "At your pace, all seen by" in html and "2 Jan" in html and "duecrew:insstudy:20:r" not in html
+          and "&lt;img" not in html and "onerror" not in html and "Weakest" not in html and "Study 96" not in html
+          and 'class="ihero irdy"' in html and "Study 310 early" not in html, html[:1500])
+    late = dict(v, hero=[], ready={"of": 900, "solid": 610, "slip": 0, "unseen": 290, "checked": True,
+                                   "by": {"pace": 12.0, "by": "2027-02-01", "late": 206}})
+    h2 = board._insights_html(20, late)
+    off = dict(v, hero=[], fsrs_on=False, aim=dict(v["aim"], checked=False),
+               ready={"of": 900, "solid": 610, "slip": 0, "unseen": 290, "checked": False})
+    h3 = board._insights_html(20, off)
+    check("board: nothing slipping, no Study and no empty count; behind my pace, it says how many are still not seen on the day; "
+          "without FSRS it says seen and not seen, and why there's no more",
+          "insstudy:20:h" not in h2 and "slipping" not in h2 and "At your pace, 206 still not seen on the day." in h2
+          and "<b>610</b> of 900 seen" in h3 and "solid" not in h3 and "With FSRS on in Anki" in h3, (h2[:600], h3[:600]))
+    old = board._insights_html(20, dict(v, ready=None))
+    week = board._insights_html(20, dict(v, aim={"day": "2026-12-23", "name": "", "in": 7}))
+    check("board: with no date to aim at the box is as it was (the week's cards, Browse), and a view with no counts draws the old box; "
+          "the view's shape has both keys; no word of a score, a grade or a rank anywhere in it",
+          "irdy" not in old and "Study 310 early" in old and "irdy" not in week and "ready" in views.INSIGHTS and "_ready" in views.INSIGHTS
+          and not any(w in (html + h2 + h3).lower() for w in ("score", "grade", "rank", "predict")), old[:400])
+
+
+def test_start_here_v3118():
+    """3.11.8 (mock "Due Crew next four"): a new person's board says Start here for their first two weeks: add a
+    friend, a plan, connect an AI app, a row each with its way in (commands the board had), a tick once done; gone
+    when all are done, on its ×, or when the two weeks are up. Nobody who had the board before gets it. Tools ›
+    Due Crew › Your AI app… opens the tab."""
+    import sys
+    import due_crew as dc
+    from aqt.deckbrowser import DeckBrowser
+    from due_crew import ai_flow as AF, calm, views
+    if "aqt.reviewer" not in sys.modules:
+        sys.modules["aqt.reviewer"] = types.SimpleNamespace(Reviewer=type("Reviewer", (), {}))
+    c = {"start": "2026-12-16"}
+    none = {"friend": False, "plan": False, "ai": False}
+    check("start: off unless a new account turned it on; a row a thing, done or not; a thing this Anki hasn't is no row",
+          calm.start_view({}, none, "2026-12-16") is None and calm.start_view({"start": ""}, none, "2026-12-16") is None
+          and calm.start_view(c, none, "2026-12-16") == {"rows": [{"key": "friend", "done": False}, {"key": "plan", "done": False}, {"key": "ai", "done": False}]}
+          and calm.start_view(c, {"friend": 1, "plan": 0}, "2026-12-20") == {"rows": [{"key": "friend", "done": True}, {"key": "plan", "done": False}]})
+    check("start: over once every row is done, after two weeks, or with a day that isn't one",
+          calm.start_view(c, {"friend": 1, "plan": 1, "ai": 1}, "2026-12-17") is None and calm.start_view(c, none, "2026-12-29") is not None
+          and calm.start_view(c, none, "2026-12-30") is None and calm.start_view({"start": "soon"}, none, "2026-12-16") is None
+          and calm.start_view(c, {}, "2026-12-16") is None)
+    card = board.draw._start_card({"rows": [{"key": "friend", "done": True}, {"key": "plan", "done": False}, {"key": "ai", "done": False}]})
+    check("board: Start here draws a row a thing in Settings' look: a tick and no link on what's done, its way in on what isn't "
+          "(Friends, You › Plans, You › AI: commands the board had), and × to put it away; nothing to draw, nothing drawn",
+          "Start here" in card and card.count('class="sh-row') == 3 and card.count("sh-t on") == 1 and "duecrew:friends" not in card
+          and "duecrew:duetab:plans" in card and "duecrew:duetab:ai" in card and "duecrew:startx" in card
+          and board.draw._start_card({"rows": []}) == "" and board.draw._start_card(None) == ""
+          and "start" in views.CHECKS and views.start_wrong({"rows": "x"}), card)
+    data = {"entries": [], "labels": [(TODAY - datetime.timedelta(days=i)).isoformat() for i in range(8)],
+            "tomorrow": (TODAY + datetime.timedelta(days=1)).isoformat(), "pending": [], "decks": {}, "my_friends": []}
+    whole = board.render(data, {"period": "today"}, 0, start={"rows": [{"key": "friend", "done": False}]})
+    plain = board.render(data, {"period": "today"}, 0)
+    check("board: the card sits in the board's sheet, above the crew; without a view the board is as it was",
+          'class="dc-start"' in whole and "duecrew:friends" in whole.split('class="dc-start"')[1][:900] and 'class="dc-start"' not in plain)
+    conf = {"start": "2026-12-16"}
+    saved = (dc.cfg, dc.save_cfg, dc._swap)
+    went = []
+    try:
+        dc.cfg = lambda: conf
+        dc.save_cfg = lambda x, **k: went.append("save")
+        dc._swap = lambda *a, **k: went.append("swap")
+        dc._on_js(False, as_board("duecrew:startx"), DeckBrowser())
+        check("start: × puts it away for good (saved, the board drawn again)", conf["start"] == "" and went == ["save", "swap"], (conf, went))
+    finally:
+        dc.cfg, dc.save_cfg, dc._swap = saved
+    src = __import__("srcs").due_src("__init__.py")
+    check("start: a new account's board starts with it, beside the calm board; someone signing back in gets neither; the Tools "
+          "menu has Your AI app…, which opens the You bubble on AI",
+          'c["start"] = errs.today()' in src.split("if dlg.joined:")[1].split("else:")[0]
+          and '(_later("Your AI app…"), open_ai)' in src and callable(AF.open_tab) and 'c["due_tab"] = "ai"' in __import__("srcs").due_src("ai_flow.py"))
+
+
+def test_warm_only_where_used_v3118():
+    """3.11.8, Lighter startup (the maintainer's pick, option A): Insights is worked out ahead only where it was
+    opened in the last two weeks (this computer's `ins_seen`). Anywhere else only the board's Reviews ahead line
+    is worked out, in quiet steps, and only on the day's first launch; a plan on the line's deck keeps the
+    warm-up it had (its forecast is Insights' own)."""
+    from aqt import mw
+    from due_crew import ahead_flow as AF, plan_flow as F, team_flow as TF
+    from due_crew import app
+    from due_crew.app import _state
+    check("warm: used lately is Insights on screen here in the last 14 days; never, long ago or a day that isn't one is not",
+          TF.used_lately({"ins_seen": "2026-12-16"}, "2026-12-16") and TF.used_lately({"ins_seen": "2026-12-03"}, "2026-12-16")
+          and not TF.used_lately({"ins_seen": "2026-12-02"}, "2026-12-16") and not TF.used_lately({}, "2026-12-16")
+          and not TF.used_lately({"ins_seen": "x"}, "2026-12-16") and TF.WARM_DAYS == 14)
+    conf, pc, soon, lined, later, parts, viewed, hidden = {}, {}, [], [], [], [], [], [set()]
+    v = {"climb": (3, 330.2), "days": [f"d{k}" for k in range(40)], "past": [250] * 7, "cause": 1}
+    decks = [{"did": 10, "name": "Spanish", "pid": None}, {"did": 20, "name": "French", "pid": None}]
+    col = types.SimpleNamespace(decks=types.SimpleNamespace(get=lambda did, default=True: {"id": did}))
+    from due_crew import board as B
+    saved = (F._today, F._pcfg, F._psave, mw.col, AF.cfg, TF.cfg, TF.save_cfg, AF.app.swap, TF.you_decks, AF.deck_view, AF._day_part, TF._deck_sql,
+             TF.insights_soon, TF._later, TF.ASYNC, TF._plan, B.hidden_tabs, getattr(mw, "state", None),
+             {k: _state.get(k) for k in ("ahead_line", "board_shown", "entries", "ins_warm", "ins_job", "line_job", "ahead_warm")})
+    F._today, F._pcfg, F._psave = (lambda: "2026-12-16"), (lambda: pc), (lambda d: None)
+    mw.col = col
+    AF.cfg = TF.cfg = lambda: conf
+    TF.save_cfg = lambda c, **k: None
+    AF.app.swap = lambda c=None, **k: None
+    TF.you_decks, TF._deck_sql = (lambda: decks), (lambda c, did: "0")
+    AF._day_part = lambda c, did, deck, today: parts.append(did)
+    AF.deck_view = lambda *a, **k: (viewed.append(a[1]), v)[1]
+    TF.insights_soon = lambda did, pid=None, exam="", quiet=False: soon.append((did, pid, quiet)) or {}
+    TF._later = lambda fn, ms=0: later.append((fn, ms))
+    TF._plan = lambda pid: {"id": pid}
+    B.hidden_tabs = lambda c: hidden[0]
+    TF.ASYNC = True
+    whole = os.environ.pop(TF.WHOLE, None)  # the suite's stand-in for Anki works Insights out whole: here, as Anki does
+    real_line = TF.warm_line
+
+    def run():
+        n = 0
+        while later and n < 20:
+            fn, _ms = later.pop(0)
+            fn()
+            n += 1
+    try:
+        _state.update(ahead_line=None, board_shown=True, entries=[], ins_job=None, line_job=None, ahead_warm=None)
+        TF.warm_line = lambda d: lined.append(d["did"])
+        conf.update(ins_seen="2026-12-10", ins_deck=20)
+        TF.warm()
+        conf["ins_seen"] = "2026-11-01"
+        TF.warm()
+        conf.pop("ins_seen")
+        TF.warm()
+        conf["ins_seen"] = "2026-12-16"
+        hidden[0] = {"insights"}
+        TF.warm()
+        check("warm: opened lately, Insights is worked out ahead as before (the deck picked, quietly); not lately, never, or with the "
+              "tab hidden, only the line's deck's forecast is",
+              soon == [(20, None, True)] and lined == [10, 10, 10], (soon, lined))
+        hidden[0] = set()
+        conf["ins_seen"] = "2026-11-01"
+        decks[0]["pid"] = "pI"
+        TF.warm()
+        decks[0]["pid"] = None
+        check("warm: a plan on the line's deck: its Insights, with the plan, as before (its forecast has the plan's dates)",
+              soon[-1] == (10, "pI", True) and len(lined) == 3, soon)
+        TF.warm_line = real_line
+        # the line alone, in steps
+        _state["ins_warm"] = {"gen": app.generation, "till": time.time() + 60}
+        AF.check()
+        TF.warm()
+        waiting = (len(later), list(parts), list(viewed), _state["ahead_line"])
+        mw.state = "review"
+        later.pop(0)[0]()
+        held = (list(parts), later[0][1] if later else None)
+        mw.state = "deckBrowser"
+        run()
+        line = AF.board_line({}) or {}
+        check("warm: the line alone: nothing read till its turn, never while a card is on screen (it asks again in 3 s); then the "
+              "log, a turn of the screen, the forecast, and the line that was waiting for it, kept for the day, the forecast read once",
+              waiting == (1, [], [], None) and held == ([], 3000) and parts == [10] and viewed == [10] and line.get("n") == 330
+              and pc["ahead_line_day"]["line"]["n"] == 330 and "ins_warm" not in _state and _state.get("line_job") is None
+              and not _state.get("ahead_warm"), (waiting, held, parts, viewed, line))
+        _state["ahead_line"] = None
+        TF.warm()
+        check("warm: later launches that day: the line is kept, so nothing is started and nothing read",
+              later == [] and parts == [10] and viewed == [10] and _state.get("line_job") is None, (later, parts))
+        saw = []
+        TF.save_cfg = lambda c, **k: saw.append(c.get("ins_seen"))
+        TF.you_view(conf)
+        TF.you_view(conf)
+        check("warm: Insights drawn marks the day on this computer, once a day", saw == ["2026-12-16"] and conf["ins_seen"] == "2026-12-16", saw)
+    finally:
+        TF.warm_line = real_line
+        if whole is not None:
+            os.environ[TF.WHOLE] = whole
+        (F._today, F._pcfg, F._psave, mw.col, AF.cfg, TF.cfg, TF.save_cfg, AF.app.swap, TF.you_decks, AF.deck_view, AF._day_part, TF._deck_sql,
+         TF.insights_soon, TF._later, TF.ASYNC, TF._plan, B.hidden_tabs, st_mw, st) = saved
+        mw.state = st_mw
+        for k, x in st.items():
+            if x is None and k in ("ins_warm", "line_job", "ahead_warm"):
+                _state.pop(k, None)
+            else:
+                _state[k] = x

@@ -153,6 +153,21 @@ def _css(cfg):
     #due-crew .dc-calm .sp {{ flex: 1; }}
     #due-crew .dc-calm a {{ color: var(--dc-accent); text-decoration: none; font-weight: 600; white-space: nowrap; }}
     #due-crew .dc-calm a.x {{ color: var(--dc-muted); font-weight: 400; }}
+    /* 3.11.8, Start here: a new person's three things to do, in Settings' rows */
+    #due-crew .dc-start {{ text-align: left; margin: 2px 0 12px; font-size: 12.5px; }}
+    #due-crew .dc-start .sh-h {{ display: flex; justify-content: space-between; align-items: baseline; font-size: 11px; font-weight: 700;
+        letter-spacing: .05em; text-transform: uppercase; color: var(--dc-muted); margin-bottom: 5px; }}
+    #due-crew .dc-start .sh-h a.x {{ color: var(--dc-muted); font-weight: 400; font-size: 15px; line-height: 1; text-decoration: none; padding: 0 4px; }}
+    #due-crew .dc-start .sh-box {{ border: 1px solid var(--dc-line); border-radius: 9px; overflow: hidden; }}
+    #due-crew .dc-start .sh-row {{ display: flex; align-items: center; justify-content: space-between; gap: 6px 14px; padding: 7px 11px; color: var(--dc-ink); }}
+    #due-crew .dc-start .sh-row + .sh-row {{ border-top: 1px solid var(--dc-line); }}
+    #due-crew .dc-start .sh-row.done {{ color: var(--dc-muted); }}
+    #due-crew .dc-start .sh-row a {{ color: var(--dc-accent); font-weight: 700; text-decoration: none; white-space: nowrap; }}
+    #due-crew .dc-start .sh-t {{ display: inline-block; width: 15px; height: 15px; border-radius: 50%; border: 1.5px solid var(--dc-faded);
+        margin-right: 9px; vertical-align: -3px; box-sizing: border-box; position: relative; }}
+    #due-crew .dc-start .sh-t.on {{ background: var(--dc-accent); border-color: var(--dc-accent); }}
+    #due-crew .dc-start .sh-t.on::after {{ content: ""; position: absolute; left: 4px; top: 1px; width: 3px; height: 7px;
+        border: solid var(--dc-accent-ink); border-width: 0 1.8px 1.8px 0; transform: rotate(45deg); }}
     #due-crew .dc-foot {{ display: flex; gap: 10px; font-size: 10.5px; color: var(--dc-muted); padding: 8px 4px 0; }}
     #due-crew .dc-foot .sp {{ flex: 1; }}
     #due-crew .dc-foot .fl, #due-crew .dc-foot .fr {{ display: inline-flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; }}
@@ -655,6 +670,25 @@ def _css(cfg):
     #due-crew .ihero .t {{ font-size: 14px; font-weight: 650; color: var(--dc-ink); }}
     #due-crew .ihero .isc, #due-crew .iline .isc {{ font-size: 11.5px; color: var(--dc-muted); }}
     #due-crew .iline .isc {{ display: inline; }}
+    /* 3.11.8, exam readiness: the exam box as three counts, a bar of them, what to do */
+    #due-crew .irdy {{ justify-items: stretch; gap: 7px; }}
+    #due-crew .irdy .t {{ font-weight: 500; }}
+    #due-crew .irdy .t b {{ font-weight: 700; font-variant-numeric: tabular-nums; }}
+    #due-crew .irdy .rb {{ display: flex; height: 9px; border-radius: 5px; overflow: hidden; background: var(--dc-bg); }}
+    #due-crew .irdy .rb i {{ display: block; height: 100%; }}
+    #due-crew .irdy .rb .a, #due-crew .irdy .rk .a::before {{ background: var(--dc-accent); }}
+    #due-crew .irdy .rb .b, #due-crew .irdy .rk .b::before {{ background: var(--dc-hours); }}
+    #due-crew .irdy .rb .c, #due-crew .irdy .rk .c::before {{ background: var(--dc-faded); }}
+    #due-crew .irdy .rk {{ display: flex; flex-wrap: wrap; gap: 2px 16px; font-size: 11.5px; color: var(--dc-muted); }}
+    #due-crew .irdy .rk b {{ color: var(--dc-ink); font-variant-numeric: tabular-nums; }}
+    #due-crew .irdy .rk span::before {{ content: ""; display: inline-block; width: 8px; height: 8px; border-radius: 2px; margin-right: 5px; }}
+    #due-crew .irdy .rr {{ display: flex; align-items: center; justify-content: space-between; gap: 6px 14px;
+      border-top: 1px solid var(--dc-line); padding-top: 7px; }}
+    #due-crew .irdy .rr > span {{ display: grid; gap: 1px; min-width: 0; }}
+    #due-crew .irdy .rr b {{ color: var(--dc-ink); font-variant-numeric: tabular-nums; }}
+    #due-crew .irdy .rr small {{ font-size: 11.5px; color: var(--dc-muted); }}
+    #due-crew .irdy .rr small.w {{ color: var(--dc-hours); }}
+    #due-crew .irdy a.bt {{ margin-top: 0; border-radius: 99px; padding: 4px 16px; flex: none; }}
     #due-crew .isc a.q {{ margin-left: 2px; }}
     #due-crew .dc-ins a.bt {{ margin-top: 4px; background: var(--dc-accent); color: var(--dc-accent-ink); border-radius: 7px; padding: 5px 13px; font-size: 12px; }}
     #due-crew .isec {{ display: grid; gap: 2px; border-top: 1px solid var(--dc-line); padding-top: 10px; }}

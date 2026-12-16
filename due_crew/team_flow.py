@@ -545,6 +545,13 @@ def you_view(c):
     if not decks:
         return {"decks": []}
     d, p, exam = _ins_ask(c, decks)
+    try:  # 3.11.8: the day Insights was last on screen here (this computer's): the warm-up is for people who open it
+        today = _plans_flow()._today()
+        if today and c.get("ins_seen") != today:
+            c["ins_seen"] = today
+            save_cfg(c)
+    except Exception:
+        oops()
     view = insights_soon(d["did"], p["id"] if p else None, exam)
     at = (_state.get("map_at") or {}).get(d["did"]) or []
     if view.get("map"):
@@ -565,11 +572,6 @@ def you_view(c):
         since = (view.get("aim") or {}).get("since") if (view.get("aim") or {}).get("kind") == "exam" else ""
         ms = _since_ms(since, mw.col.sched.day_cutoff, _plans_flow()._today()) if since else None
         out["view"]["leech"] = leech_flow.current(mw.col, d["did"], _deck_sql(mw.col, d["did"]), ms)
-    try:
-        from . import habits_flow
-        out["habits"] = habits_flow.board_view()  # 3.9.5: How you study, all decks, its line or its view
-    except Exception:
-        oops()
     return out
 
 
@@ -662,31 +664,97 @@ def _warm_over():
 def _warm_then_line():
     warm()
     job = _state.get("ins_job")
-    if not (job and job.get("quiet") and job["gen"] == app.generation):
-        _warm_over()  # nothing was started (at hand already, the tab hidden, no deck): the line needn't wait
+    line = _state.get("line_job")  # 3.11.8: or only the line is being worked out (warm_line)
+    if not (job and job.get("quiet") and job["gen"] == app.generation) and not (line and line["gen"] == app.generation):
+        _warm_over()  # nothing was started (at hand already, no deck): the line needn't wait
+
+
+WARM_DAYS = 14  # 3.11.8: Insights is worked out ahead only where it was opened this lately
+
+
+def used_lately(c, today=None):
+    """Insights was on screen on this computer in the last WARM_DAYS (cfg `ins_seen`, set as it's drawn)."""
+    try:
+        seen = datetime.date.fromisoformat(str(c.get("ins_seen") or ""))
+        return (datetime.date.fromisoformat(str(today or _plans_flow()._today())) - seen).days < WARM_DAYS
+    except ValueError:
+        return False
 
 
 def warm():
     """3.9.9: You › Insights' deck worked out ahead, quietly: a part a turn
     as insights_soon does, waiting while a card is on screen, and no redraw
-    at its end (the tab opens on a view that's at hand). Nothing when the
-    tab is hidden (Settings, or the calm board hasn't shown it yet), when
-    it's at hand already, or outside Anki's own run."""
+    at its end (the tab opens on a view that's at hand). Nothing when
+    it's at hand already, or outside Anki's own run.
+    3.11.8 (the maintainer's pick, "Lighter startup"): only where Insights was opened in the last two weeks.
+    Anywhere else (never opened lately, hidden in Settings, the calm board hasn't shown it yet) only the board's
+    Reviews ahead line is worked out, in the same quiet steps, and only on the day's first launch (warm_line):
+    the tab's first open then reads the log itself, Anki live meanwhile (insights_soon)."""
     import os
     if not ASYNC or os.environ.get(WHOLE) or not mw.col:
         return
     try:
         from . import board
         c = cfg()
-        if "insights" in board.hidden_tabs(c):
-            return
         decks = you_decks()
         if not decks:
             return
-        d, p, exam = _ins_ask(c, decks)
+        if "insights" in board.hidden_tabs(c) or not used_lately(c):
+            if not decks[0].get("pid"):
+                warm_line(decks[0])
+                return
+            # a plan on the line's deck: its forecast is Insights' own (the plan's dates in it), worked out as before
+            d = decks[0]
+            p, exam = _plan(d["pid"]), str(c.get("exam_date") or "")
+        else:
+            d, p, exam = _ins_ask(c, decks)
         insights_soon(d["did"], p["id"] if p else None, exam, quiet=True)
     except Exception:
         oops()
+
+
+def warm_line(d):
+    """3.11.8: the board's Reviews ahead line alone, for a deck with no plan on it: the log's read, then the
+    forecast, a step a turn of the screen, standing back while a card is on screen; nothing when today's line is
+    kept already (ahead_flow). What it works out is handed to ahead_flow.check (`ahead_warm`), which was waiting."""
+    from . import ahead_flow
+    col = mw.col
+    today, exam = ahead_flow._today(), str(cfg().get("exam_date") or "")
+    if not col or not today or ahead_flow.kept_today(today, exam):
+        return
+    did = int(d["did"])
+
+    def steps():
+        deck = _deck_sql(col, did)
+        ahead_flow._day_part(col, did, deck, today)
+        yield
+        return ahead_flow.deck_view(col, did, deck, exam)
+    job = _state["line_job"] = {"gen": app.generation, "g": steps(), "did": did, "day": today, "exam": exam}
+    _later(lambda: _line_step(job))
+
+
+def _line_step(job):
+    if _state.get("line_job") is not job:
+        return
+    if job["gen"] != app.generation or not mw.col:
+        _state["line_job"] = None
+        return
+    if getattr(mw, "state", "") == "review":
+        _later(lambda: _line_step(job), 3000)  # as the warm-up: never a card's turn
+        return
+    try:
+        next(job["g"])
+    except StopIteration as e:
+        _state["line_job"] = None
+        _state["ahead_warm"] = {"did": job["did"], "day": job["day"], "exam": job["exam"], "view": e.value}
+        _warm_over()
+        return
+    except Exception:
+        oops()
+        _state["line_job"] = None
+        _warm_over()
+        return
+    _later(lambda: _line_step(job), 1)
 
 
 def insights_soon(did, pid=None, exam="", quiet=False):
@@ -863,6 +931,7 @@ def _work_steps(did, pid=None, exam=""):
             got = _first_since(col, deck, _since_ms(first_day, cutoff, today))
             aimed = _in(got)
             out["aim"]["since_n"] = len(got)
+    mem_of = None
     if _fsrs(col) and aimed and sday:
         out["aim"]["checked"] = True
         last = dict(col.db.all(f"SELECT cid, max(id) FROM revlog WHERE cid IN ({aimed}) GROUP BY cid"))
@@ -880,6 +949,27 @@ def _work_steps(did, pid=None, exam=""):
             shown = queue in (1, 3, 4) or (queue == 2 and int(due) - sday < k)
             mem_of[cid] = (T.recall(ago + k, s_, mem.get("decay")), shown)
         out["hero"] = T.hero(mem_of, target)
+    if name and aimed:
+        # 3.11.8, exam readiness (ready.py): the aim's cards as on track, slipping (the hero's) and not seen;
+        # only with a date to aim at. My own exam: the deck's new cards waiting; a plan's event: its sets' new cards
+        try:
+            from . import ready as R
+            started = set(mem_of) if mem_of is not None else set(col.db.list(
+                f"SELECT id FROM cards WHERE id IN ({aimed}) AND type != 0 AND queue != -1"))
+            unseen = set(col.db.list(f"SELECT id FROM cards WHERE id IN ({deck}) AND type = 0 AND queue != -1" if eid == MY_EXAM
+                                     else f"SELECT id FROM cards WHERE id IN ({aimed}) AND type = 0"))
+            slip = set(out.get("hero") or ())
+            rd = R.counts(len(started), len(slip), len(unseen), mem_of is not None)
+            if unseen:
+                rd["by"] = R.seen_by(len(unseen), len(_first_since(col, deck, since(R.PACE_DAYS))), today, day)
+            if slip:
+                rd["mins"] = R.minutes(len(slip), col.db.scalar(
+                    f"SELECT avg(time) FROM revlog WHERE id >= ? AND type = 1 AND ease > 0 AND cid IN ({deck})", since(T.DAYS)))
+            if rd["of"]:
+                out["ready"] = rd
+                out["_ready"] = {"solid": started - slip, "slip": slip, "unseen": unseen}
+        except Exception:
+            oops()
 
     yield
     # not sticking yet: this window's reviews, never right yet, or forgotten after being right
@@ -1432,19 +1522,10 @@ def pick_deck(did):
     """Insights' picker: a deck of mine, remembered on this computer."""
     if not any(d["did"] == did for d in you_decks()):
         return
-    _habits_shut()  # 3.9.5: a deck picked is that deck's Insights, not How you study
     c = cfg()
     c["ins_deck"] = did
     save_cfg(c)
     app.swap(c)
-
-
-def _habits_shut():
-    try:
-        from . import habits_flow
-        habits_flow.shut()
-    except Exception:
-        oops()
 
 
 def go_insights(did):
@@ -1454,7 +1535,6 @@ def go_insights(did):
     c["due_tab"] = "insights"
     c["due_fold"] = {"day": _today(), "folded": False}
     (_state.get("leech_open") or {}).pop(int(did), None)  # 3.9.2's QoL pass: Insights itself, not a leeches view left open
-    _habits_shut()  # 3.9.5: nor How you study
     if "insights" in (c.get("hidden_tabs") or []):
         c["hidden_tabs"] = [k for k in c["hidden_tabs"] if k != "insights"]
     from . import calm
@@ -1581,9 +1661,6 @@ def on_message(cmd, parts):
         elif cmd == "insaheadx":
             from . import ahead_flow
             ahead_flow.hide_line(did)
-        elif cmd == "inshabits":
-            from . import habits_flow
-            return habits_flow.on_message(x)  # 3.9.5: How you study (open, shut, see, slow)
         else:
             return False
         return True

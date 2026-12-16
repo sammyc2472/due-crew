@@ -802,28 +802,6 @@ sections.append("<h3>3.9.2: Leeches, in Insights' place (one button a card)</h3>
     DATA, {"period": "today", "due_show": False}, now_ts - 60, plans=PLANS,
     you=_YOU("insights", insights={"decks": _DECKS, "did": 20, "exam": "2026-10-14", "plan": None,
                                    "view": dict(_DECK_INS, leech=_LEECH)})))
-# 3.9.5: How you study (habits.summary's shape, as habits_flow.board_view hands it over)
-_HV = {"open": True, "mins": 113.0, "secs": 9.2, "span": 56, "study": 46, "track": None,
-       "matured": {"n": 38, "weeks": [12, 18, 15, 22, 26, 24, 31, 38],
-                   "from": [(datetime.date(2026, 10, 20) - datetime.timedelta(days=7 * k)).isoformat() for k in reversed(range(8))]},
-       "speed": {"slow": 0.221, "quick": 0.131, "gap": 0.081, "lo": 0.042, "hi": 0.118, "n_slow": 310, "n_quick": 2400},
-       "sit": {"curve": [[0, 15, 84.1, 900], [15, 30, 83.4, 800], [30, 45, 78.9, 700], [45, 60, 79.9, 500],
-                         [60, 90, 75.5, 300], [90, None, 73.7, 90]], "from": 84.1, "to": 79.9, "gap": -0.05, "lo": -0.08,
-               "hi": -0.02, "n": 26}}
-_HV_INS = {"decks": _DECKS, "did": 10, "exam": "", "plan": None, "view": dict(_INS, ahead=None)}
-sections.append("<h3>3.9.5: Insights, How you study's line on top</h3>" + board.render(
-    DATA, {"period": "today", "due_show": False}, now_ts - 60, plans=PLANS,
-    you=_YOU("insights", insights=dict(_HV_INS, habits=dict(_HV, open=False)))))
-sections.append("<h3>3.9.5: How you study, both findings pass</h3>" + board.render(
-    DATA, {"period": "today", "due_show": False}, now_ts - 60, plans=PLANS,
-    you=_YOU("insights", insights=dict(_HV_INS, habits=_HV))))
-sections.append("<h3>3.9.5: How you study, Slow but right's track record (and its Study)</h3>" + board.render(
-    DATA, {"period": "today", "due_show": False}, now_ts - 60, plans=PLANS,
-    you=_YOU("insights", insights=dict(_HV_INS, habits=dict(_HV, sit=None, track={"studied": 0.14, "rest": 0.22, "n": 34})))))
-sections.append("<h3>3.9.5: How you study, nothing passed yet</h3>" + board.render(
-    DATA, {"period": "today", "due_show": False}, now_ts - 60, plans=PLANS,
-    you=_YOU("insights", insights=dict(_HV_INS, habits=dict(_HV, speed=None, sit=None, study=0, mins=48.0, secs=7.4,
-                                                              matured=dict(_HV["matured"], n=9, weeks=[0, 0, 2, 3, 5, 4, 7, 9]))))))
 sections.append("<h3>3.9.2: the board's line when reviews climb</h3>" + board.render(
     DATA, {"period": "today"}, now_ts - 60, ahead={"did": 10, "name": "Big Step 1", "day": "2026-10-12", "n": 420, "week": 310,
                                                    "cause": 1180}))
@@ -1103,6 +1081,59 @@ def _framed(markup, dark):
             "srcdoc=\"%s\"></iframe>" % ("dark" if dark else "light", html.escape(page, quote=True)))
 
 
+# 3.11.8, exam readiness: the exam box as three counts (solid, slipping, not seen), what to do
+_RDY = {"of": 2527, "solid": 1830, "slip": 310, "unseen": 387, "checked": True, "mins": 45,
+        "by": {"pace": 24.0, "by": "2026-10-10", "late": 0}}
+for _h, _rv in (("solid, slipping, not seen", dict(_DECK_INS, hero=list(range(310)), ready=_RDY)),
+                ("nothing slipping; at my pace some still not seen on the day",
+                 dict(_DECK_INS, hero=[], ready={"of": 900, "solid": 610, "slip": 0, "unseen": 290, "checked": True,
+                                                 "by": {"pace": 12.0, "by": "2026-11-01", "late": 206}})),
+                ("FSRS off: seen and not seen", dict(_DECK_INS, hero=[], fsrs_on=False,
+                                                     ready={"of": 900, "solid": 610, "slip": 0, "unseen": 290, "checked": False,
+                                                            "by": {"pace": 60.0, "by": "2026-10-12", "late": 0}})),
+                ("a plan's event, its prep sets", dict(_INS, did=20, hero=list(range(53)),
+                                                       ready={"of": 480, "solid": 427, "slip": 53, "unseen": 0, "checked": True, "mins": 8}))):
+    sections.append(f"<h3>3.11.8: exam readiness, {_h}</h3><div class='pv-ready' style='display:flex;flex-wrap:wrap'>" + "".join(
+        _framed(board.render(DATA, {"period": "today", "due_show": False, "theme": _th}, now_ts - 60, plans=PLANS,
+                             you=_YOU("insights", insights={"decks": _DECKS, "did": 20, "exam": "2026-10-14", "plan": None,
+                                                            "view": dict(_rv, map=[], ahead=None)})), _th == "dark").replace("height:430px", "height:560px")
+        for _th in ("light", "dark")) + "</div>")
+# 3.11.8, lecture coverage: Look on a lecture whose app listed its ideas: what the deck has, the gaps, the rest folded
+_CV_ITEMS = [{"i": 0, "idea": "Pulse pressure in aortic stenosis", "text": "Aortic stenosis gives a {{c1::narrow}} pulse pressure.", "files": []},
+             {"i": 1, "idea": "When to replace a valve with no <symptoms>", "text": "Replace it once the ejection fraction falls under {{c1::50%}}.", "files": []},
+             {"i": 2, "idea": "Your school's referral rule", "text": "Refer to valve clinic at a gradient over {{c1::40 mmHg}}.", "files": []}]
+_CV = {"of": 30, "have": 26, "gaps": 4, "cards": 62, "new": 3, "when": "Thu 17 Dec 2026", "open": ["Echo signs that mean surgery"], "seen": False, "ideas": []}
+_CV_W = {"id": "7", "kind": "lecture", "title": "Valve disease · Thu 17 Dec 2026: 62 cards you have and 3 new", "why": "Thursday's slides",
+         "lines": ["Your deck has 26 of this lecture's 30 ideas", "Aortic stenosis gives a {{c1::narrow}} pulse pressure."], "look": True}
+for _h, _w in (("the row", _CV_W),
+               ("Look: the gaps with their new cards, the rest folded",
+                dict(_CV_W, open={"kind": "cards", "x": True, "items": _CV_ITEMS, "cover": _CV})),
+               ("Look: See, the ideas the deck has",
+                dict(_CV_W, open={"kind": "cards", "x": True, "items": _CV_ITEMS[:1], "cover": dict(
+                    _CV, new=1, seen=True, open=[], gaps=1, of=27, ideas=[{"k": 0, "idea": "The murmur of each valve lesion", "n": 14},
+                                                         {"k": 1, "idea": "Why aortic stenosis causes <syncope>", "n": 6},
+                                                         {"k": 2, "idea": "Rheumatic fever's criteria", "n": 2}])})),
+               ("Look: nothing new, every idea covered",
+                dict(_CV_W, title="Valve disease · today: 62 cards you have", open={"kind": "cards", "x": True, "items": [], "cover": dict(
+                    _CV, new=0, gaps=0, have=30, when="", open=[])}))):
+    sections.append(f"<h3>3.11.8: lecture coverage, {_h}</h3><div class='pv-cover' style='display:flex;flex-wrap:wrap'>" + "".join(
+        _framed(board.render(DATA, {"period": "today", "due_show": False, "theme": _th}, now_ts - 60, plans=PLANS,
+                             you=_YOU("ai", ai_on=True, ai_n=1, ai=dict(_AI, waiting=[_w], lectures=[], log=[], apps={}))), _th == "dark")
+        .replace("height:430px", "height:640px") for _th in ("light", "dark")) + "</div>")
+# 3.11.8, the README's picture of You › AI (tools/readme_shots.js cuts it): a lecture waiting with what the deck has of it, one scheduled, two apps
+_AI_RM = dict(_AI, heard="2 min ago", log=[],
+              waiting=[dict(_CV_W, lines=["Your deck has 26 of this lecture's 30 ideas"])],
+              lectures=[{"id": "3", "name": "Cardio: heart sounds", "when": "Fri 18 Dec 2026", "n": 26, "new": 0}],
+              apps={"rows": [dict(_APPS3[0], state="on", asked="2 min ago"), dict(_APPS3[1], state="none"), _APPS3[2]], "more": 1, "first": ""})
+sections.append("<h3>3.11.8: You › AI for the README</h3>" + board.render(
+    DATA, {"period": "today", "due_show": False}, now_ts - 60, plans=PLANS, you=_YOU("ai", ai_on=True, ai_n=1, ai=_AI_RM)))
+# 3.11.8, Start here: a new person's board, three things to do; one done; narrow
+for _h, _sv in (("nothing done yet", {"rows": [{"key": "friend", "done": False}, {"key": "plan", "done": False}, {"key": "ai", "done": False}]}),
+                ("a friend added", {"rows": [{"key": "friend", "done": True}, {"key": "plan", "done": False}, {"key": "ai", "done": False}]})):
+    sections.append(f"<h3>3.11.8: Start here, {_h}</h3><div class='pv-start' style='display:flex;flex-wrap:wrap'>" + "".join(
+        _framed(board.render(dict(DATA, entries=[x for x in DATA["entries"] if x.get("me")] if not _sv["rows"][0]["done"] else DATA["entries"][:2]),
+                             {"period": "today", "theme": _th, "calm": True, "calm_open": []}, now_ts - 60, start=_sv), _th == "dark")
+        for _th in ("light", "dark")) + "</div>")
 for accent in board.ACCENTS:
     frames = "".join(
         _framed(board.render(DATA, {"period": "today", "accent": accent, "theme": theme},

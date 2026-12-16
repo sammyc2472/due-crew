@@ -10,7 +10,6 @@ Run: python3 tests/test_habits.py
 import datetime
 import os
 import random
-import re
 import sqlite3
 import sys
 import time
@@ -241,54 +240,12 @@ def _ins(habits, view=None):
 
 
 def test_board():
-    line = board._you_insights(_ins(_hv(open=False)))
-    check("Insights: the line on top, How you study › and the week's matured, opening the view",
-          "How you study &rsaquo;" in line and "<b>38</b> matured this week" in line
-          and f"duecrew:inshabits:7:open|{board.BOARD_KEY}" in line, line[:600])
-    check("…under two weeks of log, no line at all (board_view gives none)",
-          "How you study" not in board._you_insights(_ins(None)))
-    check("…not over the leeches view", "How you study" not in board._you_insights(_ins(_hv(open=False), {"leech": {}})))
-    v = board._you_insights(_ins(_hv()))
-    check("the view in Insights' place: ‹ Insights back, its name, my time in its head",
-          "&lsaquo; Insights" in v and "duecrew:inshabits:7:shut" in v and "<b>How you study</b>" in v
-          and "<b>1h 53m</b> a day &middot; <b>9 s</b> a card" in v and "Not sticking" not in v)
-    check("…the win: matured, Anki's word, its hover, eight bars (each its title), See them",
-          'title="Next review 3 weeks or more away">38<small>matured this week</small>' in v
-          and v.count("matured</title>") == 8 and "This week: 38 matured</title>" in v
-          and "duecrew:inshabits:7:see" in v)
-    check("…Slow but right: this week's slow ones, the raw rates "
-          "as two bars, quick and slow, missed next time, the range in their titles, See them (a finding, not a deck)",
-          ">46<small>right, but slow, this week</small>" in v and ">quick</text>" in v and ">slow</text>" in v
-          and '<div class="hs-cap">missed next time</div>' in v and ">13%</text>" in v and ">22%</text>" in v
-          and v.count("At the same intervals: +8 points, could be 4 to 12</title>") == 2
-          and "Study 46" not in v and ">See them</a>" in v and "duecrew:inshabits:7:slow" in v)
-    check("…long sittings: the first band to the 45-60 one, where the finding starts (the second review), 35 marked, "
-          "a point a band with its title, Start a Fifteen",
-          ">35 min<small>then you start missing more</small>" in v and 'title="84% right in your first 15 minutes, 80% at 45 to 60"' in v
-          and '<div class="hs-cap">right, by minutes in one go</div>' in v and ">35</text>" in v
-          and v.count('class="t-dot"') == 6 and "0&ndash;15 min in: 84% right (900 answers)</title>" in v
-          and f"duecrew:room15|{board.BOARD_KEY}" in v and "Start a Fifteen" in v)
-    check("…charts on the board's tokens (dark works): no colour of their own",
-          not re.search(r"#[0-9a-fA-F]{3}(?:[0-9a-fA-F]{3})?\b", board.HABITS_CSS)
-          and "color-mix(in srgb, var(--dc-accent) 34%" in board.HABITS_CSS and "fill=" not in v)
-    none = board._you_insights(_ins(_hv(speed=False, sit=False)))
-    check("nothing passed: the win, and one line", "More as you study." in none and "inshabits:7:slow" not in none
-          and "Start a Fifteen" not in none and "missed next time" not in none and "matured this week" in none)
-    only = board._you_insights(_ins(_hv(sit=False)))
-    check("…a finding that doesn't pass has no tile", "Start a Fifteen" not in only and "inshabits:7:slow" in only
-          and "More as you study." not in only)
-    gone = board._you_insights(_ins(_hv(slow=0)))
-    check("…none slow right now: the tile stays, no See them", "inshabits:7:slow" not in gone and ">0<small>right, but slow" in gone)
-    zero = board._you_insights(_ins(_hv(n=0, speed=False, sit=False)))
-    check("…none matured this week: no See them", "inshabits:7:see" not in zero and ">0<small>" in zero)
-    hv = _hv()
-    hv["matured"]["from"][0] = '<img src=x onerror="alert(1)">'
-    hv["mins"] = None
-    bad = board._you_insights(_ins(hv))
-    check("…what isn't a day draws nothing; no time, no head numbers", "<img" not in bad and "onerror" not in bad
-          and "Week of : 12 matured" in bad and "a day &middot;" not in bad)
-    narrow = board.HABITS_CSS
-    check("…tiles wrap to one a row when narrow", "repeat(auto-fit, minmax(160px, 1fr))" in narrow and "min-width: 0" in narrow)
+    """3.11.8: How you study left Insights (its line and its view). The log is still worked out, for the Fifteen
+    at 35 and the slow cards the exam box's Study takes."""
+    line = board._you_insights(_ins(_hv(open=True)))
+    check("Insights: no How you study, line or view, whatever the view carries",
+          "How you study" not in line and "inshabits" not in line and "matured" not in line
+          and not hasattr(board, "_habits_html") and not hasattr(board, "_habits_line") and not hasattr(board, "HABITS_CSS"), line[:600])
     for src in ("habits.py", "habits_flow.py"):
         text = open(os.path.join(REPO, "due_crew", src)).read()
         check(f"never sent: {src} makes no request and keeps no account key",
@@ -356,34 +313,20 @@ def test_flow():
     F = rig.F
     try:
         check("flow: nothing worked out yet, then once a day: one read, the sums (off the main thread in Anki)",
-              F.result() is None and F.board_view() is not None and F.result()["day"] == CUT and rig.swaps == [1])
+              F.result() is None and F.check() is None and F.result()["day"] == CUT and rig.swaps == [1])
         F.check()
         check("…asked again the same day, nothing new is read or drawn", len(rig.swaps) == 1)
         live = F.slow_now()
         check("…Slow but right as the collection is now: not suspended, buried or in a filtered deck",
               live == [c for c in cand if c not in shut] and len(live) >= 10, (len(cand), len(live)))
-        n = len(live)
-        bv = F.board_view()
-        check("…and the view: the finding, this week's slow ones, closed", bv["speed"] and bv["slow"] == n and bv["open"] is False)
-        F.see_slow()
-        check("See them: the slow ones in the browser, no deck built",
-              rig.browsed == [live] and rig.built == [] and "slow_studied" not in rig.pc, rig.browsed)
-        rig.browsed.clear()
         F._mine()["res"]["speed"]["pass"] = False
         F._mine()["live"] = None
         check("…the finding not passing: none", F.slow_now() == [])
         F._mine()["res"]["speed"]["pass"] = True
-        F.see_matured()
-        check("See them: this week's matured, in the browser", rig.browsed == [res["matured"]["cids"]])
         gen = rig.A.generation
         rig.A.generation += 1
         check("another profile or account: nothing of the last one's", F.result() is None)
         rig.A.generation = gen
-    finally:
-        rig.close()
-    rig = Rig(_col(speed_log(1, days=10)))
-    try:
-        check("under two weeks of log: no How you study", rig.F.board_view() is None and rig.F.result()["span"] <= 10)
     finally:
         rig.close()
     rig = Rig(_col(speed_log(5)))
@@ -422,44 +365,16 @@ def test_commands():
     from due_crew import rooms as R, room_model as rm, habits_flow as F
     rows = speed_log(4)
     rig = Rig(_col(rows))
-    got = []
-    saved = (F.see_slow,)
     try:
         send = lambda m: dc._on_js(False, as_board("duecrew:" + m), DeckBrowser())  # noqa: E731
         F.check()
-        n0 = len(rig.swaps)
+        n0, was = len(rig.swaps), dict(F._mine())
         send("inshabits:7:open")
-        check("inshabits:<deck>:open: How you study in Insights' place", F._mine().get("open") is True and len(rig.swaps) == n0 + 1)
-        check("…the view it draws comes with it (all decks)", F.board_view()["open"] is True)
-        send("inshabits:7:shut")
-        check("…:shut, back to Insights", F._mine().get("open") is False and len(rig.swaps) == n0 + 2, (n0, rig.swaps))
-        send("inshabits:7:see")
-        check("…:see, this week's matured in the browser", rig.browsed == [F.result()["matured"]["cids"]])
-        F.see_slow = lambda: got.append("slow")
         send("inshabits:7:slow")
-        check("…:slow, See them", got == ["slow"])
-        send("inshabits:x:slow")
-        send("inshabits:7:nope")
-        dc._on_js(False, "duecrew:inshabits:7:slow", DeckBrowser())  # no board key: a page before's, not the board's
-        check("…a deck that isn't one, an act that isn't one, a message without the board's key: nothing", got == ["slow"])
-        F._mine()["open"] = True
-        from due_crew import team_flow as T
-        saved_t = (T.you_decks, T.cfg, T.save_cfg)
-        T.you_decks, T.cfg, T.save_cfg = (lambda: [{"did": 7}]), (lambda: {}), (lambda c: None)
-        try:
-            send("insdeck:7")
-        finally:
-            T.you_decks, T.cfg, T.save_cfg = saved_t
-        check("…a deck picked above it: that deck's Insights", F._mine().get("open") is False)
-        # every duecrew: command the line and the view put on the board has its handler
-        h = H.summary(_res(), 46)
-        html_ = board._habits_html(7, h) + board._habits_line(7, h)
-        cmds = set(re.findall(r"duecrew:([a-z0-9]+)", html_))
-        src = open(os.path.join(REPO, "due_crew", "team_flow.py")).read() + open(os.path.join(REPO, "due_crew", "rooms.py")).read()
-        check("…the board's commands here are inshabits and room15, each handled",
-              cmds == {"inshabits", "room15"} and all(f'cmd == "{c}"' in src for c in cmds), cmds)
+        check("3.11.8: inshabits is no command now: nothing opens, draws or browses",
+              len(rig.swaps) == n0 and rig.browsed == [] and "open" not in F._mine() and F._mine().keys() == was.keys()
+              and not hasattr(F, "on_message") and not hasattr(F, "board_view"))
     finally:
-        F.see_slow = saved[0]
         rig.close()
     # the top bar's chip: Take five and ×, keyed, from the top bar only
     tb = types.ModuleType("aqt.toolbar")

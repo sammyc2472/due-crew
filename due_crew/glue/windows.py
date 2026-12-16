@@ -47,6 +47,8 @@ def open_auth():
         if dlg.joined:
             c = cfg()
             c["calm"], c["calm_open"], c["calm_news"] = True, [], []  # 3.9.9: a new person's board starts calm (calm.py)
+            from .. import errs
+            c["start"] = errs.today()  # 3.11.8: and with Start here, its three things to do (calm.start_view)
             save_cfg(c)
             _welcome()
         else:

@@ -149,6 +149,7 @@ def _tools_menu():
                  (_later("Friends…"), open_friends),
                  (_later("Squads…"), open_squads),
                  ("Pip Party…", open_game_night),  # 3.9.5: the You bubble on it; shown when it is (gamenight_flow.shown)
+                 (_later("Your AI app…"), open_ai),  # 3.11.8: the You bubble on AI (ai_flow.open_tab), so the tab can be found
                  "plans", None,  # 3.9.3: Plans ▸, the plan windows among its entries
                  (_later("Settings…"), open_settings),
                  (_later("Pip’s closet…"), lambda: open_closet()),
@@ -194,6 +195,12 @@ def open_magic(text=""):
         tooltip(_t("Magic search is off: Settings › Study turns it on."))
         return
     magic_flow.open_search(text)
+
+
+def open_ai():
+    """3.11.8: Tools › Due Crew › Your AI app…: the You bubble open on AI."""
+    from .. import ai_flow
+    ai_flow.open_tab()
 
 
 def open_game_night():
