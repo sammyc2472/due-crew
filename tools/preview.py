@@ -802,28 +802,6 @@ sections.append("<h3>3.9.2: Leeches, in Insights' place (one button a card)</h3>
     DATA, {"period": "today", "due_show": False}, now_ts - 60, plans=PLANS,
     you=_YOU("insights", insights={"decks": _DECKS, "did": 20, "exam": "2026-10-14", "plan": None,
                                    "view": dict(_DECK_INS, leech=_LEECH)})))
-# 3.9.5: How you study (habits.summary's shape, as habits_flow.board_view hands it over)
-_HV = {"open": True, "mins": 113.0, "secs": 9.2, "span": 56, "study": 46, "track": None,
-       "matured": {"n": 38, "weeks": [12, 18, 15, 22, 26, 24, 31, 38],
-                   "from": [(datetime.date(2026, 10, 20) - datetime.timedelta(days=7 * k)).isoformat() for k in reversed(range(8))]},
-       "speed": {"slow": 0.221, "quick": 0.131, "gap": 0.081, "lo": 0.042, "hi": 0.118, "n_slow": 310, "n_quick": 2400},
-       "sit": {"curve": [[0, 15, 84.1, 900], [15, 30, 83.4, 800], [30, 45, 78.9, 700], [45, 60, 79.9, 500],
-                         [60, 90, 75.5, 300], [90, None, 73.7, 90]], "from": 84.1, "to": 79.9, "gap": -0.05, "lo": -0.08,
-               "hi": -0.02, "n": 26}}
-_HV_INS = {"decks": _DECKS, "did": 10, "exam": "", "plan": None, "view": dict(_INS, ahead=None)}
-sections.append("<h3>3.9.5: Insights, How you study's line on top</h3>" + board.render(
-    DATA, {"period": "today", "due_show": False}, now_ts - 60, plans=PLANS,
-    you=_YOU("insights", insights=dict(_HV_INS, habits=dict(_HV, open=False)))))
-sections.append("<h3>3.9.5: How you study, both findings pass</h3>" + board.render(
-    DATA, {"period": "today", "due_show": False}, now_ts - 60, plans=PLANS,
-    you=_YOU("insights", insights=dict(_HV_INS, habits=_HV))))
-sections.append("<h3>3.9.5: How you study, Slow but right's track record (and its Study)</h3>" + board.render(
-    DATA, {"period": "today", "due_show": False}, now_ts - 60, plans=PLANS,
-    you=_YOU("insights", insights=dict(_HV_INS, habits=dict(_HV, sit=None, track={"studied": 0.14, "rest": 0.22, "n": 34})))))
-sections.append("<h3>3.9.5: How you study, nothing passed yet</h3>" + board.render(
-    DATA, {"period": "today", "due_show": False}, now_ts - 60, plans=PLANS,
-    you=_YOU("insights", insights=dict(_HV_INS, habits=dict(_HV, speed=None, sit=None, study=0, mins=48.0, secs=7.4,
-                                                              matured=dict(_HV["matured"], n=9, weeks=[0, 0, 2, 3, 5, 4, 7, 9]))))))
 sections.append("<h3>3.9.2: the board's line when reviews climb</h3>" + board.render(
     DATA, {"period": "today"}, now_ts - 60, ahead={"did": 10, "name": "Big Step 1", "day": "2026-10-12", "n": 420, "week": 310,
                                                    "cause": 1180}))
@@ -1103,13 +1081,10 @@ def _framed(markup, dark):
             "srcdoc=\"%s\"></iframe>" % ("dark" if dark else "light", html.escape(page, quote=True)))
 
 
-# 3.11.8, exam readiness: the exam box as three counts (solid, slipping, not seen), what to do, the weakest topics
+# 3.11.8, exam readiness: the exam box as three counts (solid, slipping, not seen), what to do
 _RDY = {"of": 2527, "solid": 1830, "slip": 310, "unseen": 387, "checked": True, "mins": 45,
-        "by": {"pace": 24.0, "by": "2026-10-10", "late": 0},
-        "topics": [{"name": "Arrhythmias", "n": 412, "solid": 292, "slip": 96, "unseen": 24, "cids": [1]},
-                   {"name": "Valve <disease>", "n": 236, "solid": 122, "slip": 24, "unseen": 90, "cids": [1]},
-                   {"name": "Heart failure", "n": 388, "solid": 341, "slip": 31, "unseen": 16, "cids": [1]}]}
-for _h, _rv in (("solid, slipping, not seen; the weakest topics", dict(_DECK_INS, hero=list(range(310)), ready=_RDY)),
+        "by": {"pace": 24.0, "by": "2026-10-10", "late": 0}}
+for _h, _rv in (("solid, slipping, not seen", dict(_DECK_INS, hero=list(range(310)), ready=_RDY)),
                 ("nothing slipping; at my pace some still not seen on the day",
                  dict(_DECK_INS, hero=[], ready={"of": 900, "solid": 610, "slip": 0, "unseen": 290, "checked": True,
                                                  "by": {"pace": 12.0, "by": "2026-11-01", "late": 206}})),

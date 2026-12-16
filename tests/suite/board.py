@@ -3148,13 +3148,13 @@ def check_every_board_click_is_taken():
     for anywhere in the suite (BOARD_DREW, as _pycmd leaves it), sent down
     the board's own route: _on_js's room and knows families, BOARD_CMDS'
     count and check, and a family's own chain (plan_flow, team_flow,
-    due_flow, song_flow, leech_flow, habits_flow, the closet's, Wrapped's,
+    due_flow, song_flow, leech_flow, the closet's, Wrapped's,
     Settings' and Pip Party's). A name having a handler isn't enough: a
     plan family's chain that falls through, or values its check refuses,
     is a control that does nothing.
     A family's own steps are stood in for, so nothing runs but the choice."""
     import due_crew as dc
-    from due_crew import (closet, gamenight_flow, habits_flow, leech_flow, plan_flow, team_flow, due_flow, song_flow, rooms,
+    from due_crew import (closet, gamenight_flow, leech_flow, plan_flow, team_flow, due_flow, song_flow, rooms,
                           settings_model, cards as crew_cards)
     takes = _takes
     party_src = open(gamenight_flow.__file__, encoding="utf-8").read()  # party:<what>: the names its chain reads
@@ -3182,8 +3182,6 @@ def check_every_board_click_is_taken():
                 return False  # team_flow says True to a deck that isn't a number, and does nothing
             if cmd == "insleech":
                 return takes(leech_flow, leech_flow.on_message, int(arg), x, p[4] if len(p) > 4 else "")
-            if cmd == "inshabits":
-                return takes(habits_flow, habits_flow.on_message, x)
             return takes(team_flow, team_flow.on_message, cmd, p)
         if cmd.startswith(("song", "dance")):
             return takes(song_flow, song_flow.on_message, cmd, p)

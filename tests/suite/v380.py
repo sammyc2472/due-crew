@@ -2529,13 +2529,10 @@ def test_insights_379():
         rd0 = w0.get("ready") or {}
         n_built = len(built)
         dc._on_js(False, as_board("duecrew:insstudy:10:r0"), DeckBrowser())
-        dc._on_js(False, as_board("duecrew:insstudy:10:r7"), DeckBrowser())
-        dc._on_js(False, as_board("duecrew:insstudy:10:rx"), DeckBrowser())
         check("glue, 3.11.8, exam readiness with no plan: my exam's cards, the deck's new cards waiting as not seen (not the suspended); "
-              "the weakest topics from the map's own tiles, and a topic's Study is a deck of its slipping cards (a row that isn't there, nothing)",
+              "no topics of its own, and a topic's Study from it is no command",
               (rd0.get("of"), rd0.get("solid"), rd0.get("slip"), rd0.get("unseen")) == (102, 20, 70, 12)
-              and [(t["name"], t["n"], t["solid"], t["slip"], t["unseen"]) for t in rd0.get("topics") or []] == [("Started", 50, 0, 50, 0)]
-              and built[n_built:] == [("Due Crew::Started", list(range(400, 450)))], (rd0, built[n_built:]))
+              and "topics" not in rd0 and built[n_built:] == [], (rd0, built[n_built:]))
         del built[n_built:]
         check("glue, no plan: my exam date aims the box over the whole deck",
               {k: x for k, x in w0["aim"].items() if k != "today"} == {"day": _day(3), "name": "Your exam", "in": 3, "scoped": False,

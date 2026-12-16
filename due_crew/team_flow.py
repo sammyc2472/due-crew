@@ -572,11 +572,6 @@ def you_view(c):
         since = (view.get("aim") or {}).get("since") if (view.get("aim") or {}).get("kind") == "exam" else ""
         ms = _since_ms(since, mw.col.sched.day_cutoff, _plans_flow()._today()) if since else None
         out["view"]["leech"] = leech_flow.current(mw.col, d["did"], _deck_sql(mw.col, d["did"]), ms)
-    try:
-        from . import habits_flow
-        out["habits"] = habits_flow.board_view()  # 3.9.5: How you study, all decks, its line or its view
-    except Exception:
-        oops()
     return out
 
 
@@ -1003,11 +998,6 @@ def _work_steps(did, pid=None, exam=""):
         out["map"], out["map_by"], out["_map_know"], out["map_ways"] = _map(col, did, deck, cutoff)
         out["_map_missed"] = _missed(col, deck, cutoff) if out["map"] else set()  # 3.9.5: the map's Study
         _map_week(out, did, today)
-        if out.get("_ready"):  # 3.11.8: the exam's cards by the map's own tiles, the weakest first
-            from . import ready as R
-            rs = out["_ready"]
-            out["ready"]["topics"] = R.topics([{"name": t.get("name"), "cids": T.tile_cards(t)} for t in out["map"] or []],
-                                              rs["solid"], rs["slip"], rs["unseen"])
     except Exception:
         oops()
 
@@ -1410,12 +1400,6 @@ def _pick(did, key):
                 title = f"Before {d:%a} {d.day}"
             except ValueError:
                 title = "This week"
-    elif str(key)[:1] == "r":
-        # 3.11.8: a topic's slipping cards, from the exam box
-        rows = (view.get("ready") or {}).get("topics") or []
-        i = str(key)[1:]
-        r = rows[int(i)] if i.isdigit() and int(i) < len(rows) else None
-        cids, title = (r["cids"], r["name"]) if r else ([], "")
     else:
         rows = view.get("rows") or []
         r = rows[int(key)] if str(key).isdigit() and int(key) < len(rows) else None
@@ -1538,19 +1522,10 @@ def pick_deck(did):
     """Insights' picker: a deck of mine, remembered on this computer."""
     if not any(d["did"] == did for d in you_decks()):
         return
-    _habits_shut()  # 3.9.5: a deck picked is that deck's Insights, not How you study
     c = cfg()
     c["ins_deck"] = did
     save_cfg(c)
     app.swap(c)
-
-
-def _habits_shut():
-    try:
-        from . import habits_flow
-        habits_flow.shut()
-    except Exception:
-        oops()
 
 
 def go_insights(did):
@@ -1560,7 +1535,6 @@ def go_insights(did):
     c["due_tab"] = "insights"
     c["due_fold"] = {"day": _today(), "folded": False}
     (_state.get("leech_open") or {}).pop(int(did), None)  # 3.9.2's QoL pass: Insights itself, not a leeches view left open
-    _habits_shut()  # 3.9.5: nor How you study
     if "insights" in (c.get("hidden_tabs") or []):
         c["hidden_tabs"] = [k for k in c["hidden_tabs"] if k != "insights"]
     from . import calm
@@ -1648,7 +1622,7 @@ def on_message(cmd, parts):
             pick_deck(did)
         elif cmd == "youins":
             go_insights(did)
-        elif cmd == "insstudy" and (x.isdigit() or x == "h" or (x[:1] == "r" and x[1:].isdigit())):  # 3.11.8: r<i>, a topic of the exam box
+        elif cmd == "insstudy" and (x.isdigit() or x == "h"):
             study(did, x)
         elif cmd == "insbrowse" and (x.isdigit() or x == "h"):
             browse(did, x)
@@ -1687,9 +1661,6 @@ def on_message(cmd, parts):
         elif cmd == "insaheadx":
             from . import ahead_flow
             ahead_flow.hide_line(did)
-        elif cmd == "inshabits":
-            from . import habits_flow
-            return habits_flow.on_message(x)  # 3.9.5: How you study (open, shut, see, slow)
         else:
             return False
         return True

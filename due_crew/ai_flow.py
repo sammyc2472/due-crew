@@ -747,8 +747,6 @@ def _t_readiness(args):
                                          "still_not_seen_on_the_day": int(by.get("late") or 0)}
     if aim.get("since"):
         out["covers"] = f"cards started since {aim['since']}, and the deck's new cards waiting"
-    out["weakest_topics"] = [{"topic": str(x.get("name") or "")[:60], "cards": int(x.get("n") or 0), "solid": int(x.get("solid") or 0),
-                              "slipping": int(x.get("slip") or 0), "not_seen": int(x.get("unseen") or 0)} for x in r.get("topics") or []]
     out["means"] = "Counts of cards, not a predicted score. Their Anki has Study on the slipping ones: You › Insights."
     return out
 

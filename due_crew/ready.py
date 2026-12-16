@@ -14,8 +14,6 @@ the view says so (`checked` False). It never works out a score.
 import datetime
 import math
 
-TOPICS = 3       # rows under the box, the weakest first
-TOPIC_MIN = 20   # a topic shows with this many of the exam's cards in it
 PACE_DAYS = 28   # new cards a day, from this many days of my own log
 
 
@@ -48,20 +46,3 @@ def seen_by(unseen, started_lately, today, day, days=PACE_DAYS):
 def minutes(n, ms):
     """About how long n cards take at my seconds a card (ms an answer, from my log); 0 when unknown."""
     return int(round(int(n) * float(ms or 0) / 60000.0))
-
-
-def topics(tiles, solid, slip, unseen, rows=TOPICS, min_n=TOPIC_MIN):
-    """The exam's cards by the map's own tiles, the weakest first: [{name, n, solid, slip, unseen, cids}], cids
-    the slipping ones (their Study). tiles: [{"name", "cids"}]. A topic with nothing slipping or unseen isn't
-    listed, nor one with fewer than min_n of the exam's cards."""
-    solid, slip, unseen = set(solid), set(slip), set(unseen)
-    out = []
-    for t in tiles or []:
-        cids = set(t.get("cids") or ())
-        a, b, c = len(cids & solid), cids & slip, len(cids & unseen)
-        n = a + len(b) + c
-        if n < min_n or not (b or c):
-            continue
-        out.append({"name": str(t.get("name") or ""), "n": n, "solid": a, "slip": len(b), "unseen": c, "cids": sorted(b)})
-    out.sort(key=lambda r: (r["solid"] / float(r["n"]), -r["n"], r["name"].lower()))
-    return out[:max(0, int(rows))]

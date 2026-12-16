@@ -670,7 +670,7 @@ def _css(cfg):
     #due-crew .ihero .t {{ font-size: 14px; font-weight: 650; color: var(--dc-ink); }}
     #due-crew .ihero .isc, #due-crew .iline .isc {{ font-size: 11.5px; color: var(--dc-muted); }}
     #due-crew .iline .isc {{ display: inline; }}
-    /* 3.11.8, exam readiness: the exam box as three counts, a bar of them, what to do, the weakest topics */
+    /* 3.11.8, exam readiness: the exam box as three counts, a bar of them, what to do */
     #due-crew .irdy {{ justify-items: stretch; gap: 7px; }}
     #due-crew .irdy .t {{ font-weight: 500; }}
     #due-crew .irdy .t b {{ font-weight: 700; font-variant-numeric: tabular-nums; }}
@@ -689,14 +689,6 @@ def _css(cfg):
     #due-crew .irdy .rr small {{ font-size: 11.5px; color: var(--dc-muted); }}
     #due-crew .irdy .rr small.w {{ color: var(--dc-hours); }}
     #due-crew .irdy a.bt {{ margin-top: 0; border-radius: 99px; padding: 4px 16px; flex: none; }}
-    #due-crew .irdy .rth {{ font-size: 10.5px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--dc-muted);
-      border-top: 1px solid var(--dc-line); padding-top: 8px; }}
-    #due-crew .irdy .rt {{ display: grid; grid-template-columns: minmax(0, 1fr) 120px 64px; gap: 10px; align-items: center; }}
-    #due-crew .irdy .rt .n {{ display: grid; min-width: 0; }}
-    #due-crew .irdy .rt .n b {{ font-weight: 500; color: var(--dc-ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }}
-    #due-crew .irdy .rt .n span {{ font-size: 10.5px; color: var(--dc-muted); font-variant-numeric: tabular-nums; }}
-    #due-crew .irdy .rt .rb {{ height: 6px; }}
-    #due-crew .irdy .rt a {{ text-align: right; }}
     #due-crew .isc a.q {{ margin-left: 2px; }}
     #due-crew .dc-ins a.bt {{ margin-top: 4px; background: var(--dc-accent); color: var(--dc-accent-ink); border-radius: 7px; padding: 5px 13px; font-size: 12px; }}
     #due-crew .isec {{ display: grid; gap: 2px; border-top: 1px solid var(--dc-line); padding-top: 10px; }}
@@ -778,7 +770,6 @@ def _css(cfg):
     #due-crew .iline {{ border-top: 1px solid var(--dc-line); padding-top: 10px; color: var(--dc-ink); }}
     @media (max-width: 560px) {{ #due-crew .irow {{ grid-template-columns: minmax(0, 1fr) auto auto; row-gap: 4px; }}
       #due-crew .irow .ib {{ grid-column: 1 / -1; grid-row: 2; }} }}
-    @media (max-width: 560px) {{ #due-crew .irdy .rt {{ grid-template-columns: minmax(0, 1fr) 64px auto; }} }}
     /* plans, end to end (frame 1): a plan's code or link with Follow, my exam, a plan of my own */
     #due-crew .dc-pways {{ display: grid; gap: 8px; margin: 4px 0 4px; font-size: 12.5px; }}
     #due-crew .dc-pways .pfw {{ display: flex; gap: 8px; align-items: center; }}

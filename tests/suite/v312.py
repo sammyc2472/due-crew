@@ -435,7 +435,7 @@ def test_ai_app_v312():
               not _e and "no_exam_soon" in r0 and "Insights" in r0["no_exam_soon"]
               and not _e1 and r1["exam"] == {"day": (TODAY + datetime.timedelta(days=5)).isoformat(), "in_days": 5, "is": "their own exam date"}
               and r1["cards"] == r1["not_seen"] + r1.get("solid", r1.get("seen", 0)) + r1.get("slipping", 0) and r1["cards"] > 0
-              and isinstance(r1["weakest_topics"], list) and "front" not in json.dumps(r1) and "score" in r1["means"]
+              and "weakest_topics" not in r1 and "front" not in json.dumps(r1) and "score" in r1["means"]
               and M.LEVEL["readiness"] == "numbers", (r0, r1))
         real_pl = (F.followed, F.refresh_progress)
         F.followed = lambda: [{"id": "pCV", "name": "CV <b>2</b>", "doc": {"units": [
@@ -1592,7 +1592,8 @@ def test_ai_media_v3117():
 
 def test_exam_readiness_v3118():
     """3.11.8 (mock "Due Crew next four"): Insights' exam box as three counts of the cards the exam covers: solid,
-    slipping, not seen; what to do about each; the weakest topics. Pure in ready.py, drawn by board._ins_ready.
+    slipping, not seen; what to do about each (its weakest topics went the same week:
+    Not sticking yet says that). Pure in ready.py, drawn by board._ins_ready.
     Mine alone, never sent; never a score."""
     from due_crew import ready as R, views
     check("ready: started cards are solid or slipping, the rest not seen; without FSRS nothing is called slipping",
@@ -1606,31 +1607,20 @@ def test_exam_readiness_v3118():
           and R.seen_by(387, 0, "2026-12-16", "2027-01-08") == {} and R.seen_by(0, 50, "2026-12-16", "2027-01-08") == {}
           and R.seen_by(5, 50, "x", "y") == {})
     check("ready: about how long the slipping ones take, from my seconds a card", R.minutes(310, 8700) == 45 and R.minutes(310, None) == 0)
-    tiles = [{"name": "Heart failure", "cids": range(0, 100)}, {"name": "Arrhythmias", "cids": range(100, 200)},
-             {"name": "Tiny", "cids": range(200, 210)}, {"name": "All solid", "cids": range(300, 400)}, {"name": "Valves", "cids": range(400, 500)},
-             {"name": "Shunts", "cids": range(500, 600)}]
-    solid = set(range(0, 90)) | set(range(100, 160)) | set(range(300, 400)) | set(range(400, 450)) | set(range(500, 595))
-    slip = set(range(90, 100)) | set(range(160, 190)) | set(range(200, 210)) | set(range(595, 600))
-    unseen = set(range(190, 200)) | set(range(450, 500))
-    tp = R.topics(tiles, solid, slip, unseen)
-    check("ready: the weakest topics first, three at most; none with nothing to do or too few cards; a topic's Study is its slipping cards",
-          [(t["name"], t["n"], t["solid"], t["slip"], t["unseen"]) for t in tp]
-          == [("Valves", 100, 50, 0, 50), ("Arrhythmias", 100, 60, 30, 10), ("Heart failure", 100, 90, 10, 0)]
-          and tp[1]["cids"] == list(range(160, 190)), tp)
+    check("ready: no topics of its own (Not sticking yet names them)", not hasattr(R, "topics"))
     bad = '<img src=x onerror=1>"'
     v = {"target": 90, "did": 20, "aim": {"day": "2027-01-08", "name": "Your exam", "in": 23, "scoped": False, "kind": "exam", "checked": True},
          "hero": list(range(310)),
          "ready": {"of": 2527, "solid": 1830, "slip": 310, "unseen": 387, "checked": True, "mins": 45,
                    "by": {"pace": 24.0, "by": "2027-01-02", "late": 0},
-                   "topics": [{"name": bad, "n": 412, "solid": 292, "slip": 96, "unseen": 24, "cids": [1]},
-                              {"name": "Valves", "n": 236, "solid": 146, "slip": 0, "unseen": 90, "cids": []}]}}
+                   "topics": [{"name": bad, "n": 412, "solid": 292, "slip": 96, "unseen": 24, "cids": [1]}]}}
     html = board._insights_html(20, v)
     check("board: the exam box says the three counts, a bar of them, Study for the slipping ones (the box's own deck) and when the "
-          "not-seen ones are seen at my pace; a topic with slipping cards has its Study, one without has none; names escaped",
+          "not-seen ones are seen at my pace; no topics under it, whatever the view carries",
           "<b>1,830</b> of 2,527 solid" in html and "<b>310</b> slipping" in html and "<b>387</b> not seen" in html
           and "duecrew:insstudy:20:h" in html and "duecrew:insbrowse:20:h" in html and "About 45 min." in html
-          and "At your pace, all seen by" in html and "2 Jan" in html and "duecrew:insstudy:20:r0" in html
-          and "duecrew:insstudy:20:r1" not in html and bad not in html and "&lt;img" in html and "Study 96" in html
+          and "At your pace, all seen by" in html and "2 Jan" in html and "duecrew:insstudy:20:r" not in html
+          and "&lt;img" not in html and "onerror" not in html and "Weakest" not in html and "Study 96" not in html
           and 'class="ihero irdy"' in html and "Study 310 early" not in html, html[:1500])
     late = dict(v, hero=[], ready={"of": 900, "solid": 610, "slip": 0, "unseen": 290, "checked": True,
                                    "by": {"pace": 12.0, "by": "2027-02-01", "late": 206}})

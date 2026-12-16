@@ -158,7 +158,7 @@ TOOLS = [
           "Am I ready for my exam? The cards their next exam covers (their own exam date, or a plan's event, within "
           "three weeks), counted in this Anki: solid (started, and Anki shows them again before the day or has them "
           "at their target or better by then), slipping (started, not shown again before the day, and under their "
-          "target by then: these are worth studying early), not seen (never answered), with the weakest topics and, "
+          "target by then: these are worth studying early), not seen (never answered), and, "
           "at their own pace, when the not-seen ones are all seen. Counts only, never a score: say cards, not a grade. "
           "Without FSRS it can only say seen and not seen.",
           {"deck": DECK}),
@@ -327,9 +327,9 @@ RECIPES = [
                "say the date, what a day costs, and the one change that helps most",
                "propose_plan or propose_exam if they want it set up"]},
     {"job": "Am I ready for my exam?",
-     "steps": ["readiness once: solid, slipping and not seen, the weakest topics",
-               "say the counts and the day first, then the one thing to do: the slipping cards, or the weakest topic",
-               "propose_filtered_deck of a weak topic if they want it lined up; never call it a score or a grade"]},
+     "steps": ["readiness once: solid, slipping and not seen",
+               "say the counts and the day first, then the one thing to do: the slipping cards first",
+               "insights for the topics not sticking; propose_filtered_deck of one if they want it lined up; never call it a score or a grade"]},
     {"job": "Tomorrow's lecture (or any lecture ahead): slides or notes in, cards ready that morning",
      "steps": ["match_cards once, with every idea in the slides: a big deck usually has the card already",
                "keep only the cards that really test each idea",

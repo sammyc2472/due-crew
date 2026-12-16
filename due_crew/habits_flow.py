@@ -146,58 +146,6 @@ def slow_now():
     return list(out)
 
 
-def see_slow():
-    """See them: Slow but right's cards, in Anki's browser."""
-    _pf()._browse(slow_now(), empty="None right now.")
-
-
-def see_matured():
-    """See them: this week's matured cards, in Anki's browser."""
-    res = result()
-    _pf()._browse((res or {}).get("matured", {}).get("cids") or [], empty="None matured this week yet.")
-
-
-# ---- the board ----
-
-def board_view():
-    """What Insights draws (board._habits_html, its line): habits.summary
-    and whether the view is open; None under two weeks of log, or before
-    it's worked out."""
-    check(insights=True)
-    res = result()
-    if not res or int(res.get("span") or 0) < H.VIEW_DAYS:
-        return None
-    out = H.summary(res, len(slow_now()))
-    out["open"] = bool(_mine().get("open"))
-    return out
-
-
-def open_view(on=True):
-    _mine()["open"] = bool(on)
-    if app.swap:
-        app.swap(cfg())
-
-
-def shut():
-    """Insights itself (a deck picked, or Insights opened from elsewhere)."""
-    _mine()["open"] = False
-
-
-def on_message(act):
-    """inshabits:<deck>:<act>: open, shut, see, slow (See them). True when handled."""
-    if act == "open":
-        open_view(True)
-    elif act == "shut":
-        open_view(False)
-    elif act == "see":
-        see_matured()
-    elif act == "slow":
-        see_slow()
-    else:
-        return False
-    return True
-
-
 # ---- the Fifteen at 35 ----
 
 def _sitting():
