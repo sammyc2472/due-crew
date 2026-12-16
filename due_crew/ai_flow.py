@@ -8,8 +8,10 @@ A change an app proposes is kept in this profile's ai.json and listed in
 You › AI; nothing happens till I press Yes there, and a change to my
 collection is one undo step.
 
-Never here: an answer to a review, a note deleted, a note's fields
-rewritten, anything of my crew's, anything sent. Card text goes only to the
+Never here: an answer to a review, a note deleted, anything of my crew's,
+anything sent. 3.11.7: a card I have changes only through propose_edit, one
+card and its own yes at a time, its words only when I asked (ai_media.py has
+how a picture or a sound gets onto a card). Card text goes only to the
 app that asked this computer for it (the cards switch); Due Crew's server
 never sees it. Main thread (the server's threads come through
 mcp_host.Host._main)."""
@@ -26,6 +28,7 @@ from aqt.utils import tooltip
 from . import app
 from .app import _state, cfg
 from .errs import oops
+from . import ai_media as AM
 from .planner import mcp, mcp_tools as M
 
 LOG_MAX = 30
@@ -1110,39 +1113,174 @@ def _t_propose_tips(args):
                     lines=[t["text"] for t in tips], tips=tips)
 
 
-def _notes_arg(args):
-    """(deck, note type, its first field, notes) of a tool's new notes, each checked against the note type."""
+def _media_dir():
+    try:
+        return str(_col().media.dir())
+    except Exception:
+        return ""
+
+
+def _media_of(v, names, left, field=None):
+    """The files a note names ([{file, field}]), each checked for what it is (ai_media.check): [{src, name, kind,
+    bytes, sha, have, field}]. left: [how many more this change may carry]. field: the one they all go in."""
+    out = []
+    for m in (v if isinstance(v, list) else []):
+        if not isinstance(m, dict):
+            continue
+        f = field or str(m.get("field") or "").strip()
+        if f not in names:
+            raise mcp.ToolError(f"Each media item says which field it goes at the end of. The fields: {', '.join(names)}.")
+        if left[0] <= 0:
+            raise mcp.ToolError(f"{AM.FILES_MAX} files a change at most. Propose the rest as another.")
+        try:
+            got = AM.check(m.get("file"), _media_dir())
+        except AM.Refused as e:
+            raise mcp.ToolError(str(e)) from None
+        left[0] -= 1
+        out.append(dict(got, field=f))
+    return out
+
+
+def _deck_arg(deck):
     col = _col()
-    deck, nt = str(args.get("deck") or "").strip(), str(args.get("note_type") or "").strip()
     did = col.decks.id_for_name(deck) if deck else None
     if not did or col.decks.is_filtered(did):
         tops = sorted(str(d.name) for d in col.decks.all_names_and_ids() if "::" not in str(d.name))[:15]
         raise mcp.ToolError(f"No deck here is called {deck}. The top ones: {', '.join(tops)}.")
+    return did
+
+
+def _notes_arg(args):
+    """(deck, note type, its first field, notes) of a tool's new notes, each checked against the note type."""
+    col = _col()
+    deck, nt = str(args.get("deck") or "").strip(), str(args.get("note_type") or "").strip()
+    _deck_arg(deck)
     model = col.models.by_name(nt) if nt else None
     if not model:
         raise mcp.ToolError(f"No note type here is called {nt}. note_types lists them.")
     names = [str(f["name"]) for f in model["flds"]]
-    notes = []
+    notes, left = [], [AM.FILES_MAX]
     for x in (args.get("notes") if isinstance(args.get("notes"), list) else [])[:M.NOTES_MAX]:
         fields = x.get("fields") if isinstance(x, dict) and isinstance(x.get("fields"), dict) else {}
         odd = [k for k in fields if k not in names]
         if odd:
             raise mcp.ToolError(f"{nt} has no field called {odd[0]}. Its fields: {', '.join(names)}.")
         got = {k: safe_field(str(fields[k])[:M.FIELD_MAX]) for k in names if str(fields.get(k) or "").strip()}
-        if not got.get(names[0]):
+        media = _media_of(x.get("media") if isinstance(x, dict) else None, names, left)
+        if not got.get(names[0]) and not any(m["field"] == names[0] for m in media):
             raise mcp.ToolError(f"Each note needs its first field, {names[0]}.")
-        if int(model.get("type") or 0) == 1 and not re.search(r"\{\{c\d+::", got[names[0]]):
+        if int(model.get("type") or 0) == 1 and not re.search(r"\{\{c\d+::", got.get(names[0]) or ""):
             raise mcp.ToolError(f"{nt} is a cloze type: its {names[0]} needs a {{{{c1::…}}}}.")
-        notes.append({"fields": got, "tags": [t for t in _tag_list(x.get("tags")) if t != NEW_TAG]})
+        note = {"fields": got, "tags": [t for t in _tag_list(x.get("tags")) if t != NEW_TAG]}
+        if media:
+            note["media"] = media
+        notes.append(note)
     if not notes:
         raise mcp.ToolError("notes is a list of {fields: {name: text}}.")
     return deck, nt, names[0], notes
 
 
+def _files_said(files):
+    """5 pictures, 2 sounds."""
+    p, a = sum(1 for m in files if m["kind"] == "image"), sum(1 for m in files if m["kind"] == "audio")
+    return ", ".join(x for x in (_n(p, "picture") if p else "", _n(a, "sound") if a else "") if x)
+
+
+def _note_line(n, first):
+    return plain(n["fields"].get(first) or next(iter(n["fields"].values()), ""), 140) or "(a picture)"
+
+
+def _cards_title(deck, notes):
+    said = _files_said([m for n in notes for m in n.get("media") or []])
+    return f"{_n(len(notes), 'new card')} in {deck.split('::')[-1]}" + (f" · {said}" if said else "")
+
+
 def _t_propose_cards(args):
     deck, nt, first, notes = _notes_arg(args)
-    return _propose("cards", f"{_n(len(notes), 'new card')} in {deck.split('::')[-1]}", args.get("why"),
-                    lines=[plain(n["fields"][first], 140) for n in notes], deck=deck, note_type=nt, notes=notes)
+    return _propose("cards", _cards_title(deck, notes), args.get("why"),
+                    lines=[_note_line(n, first) for n in notes], deck=deck, note_type=nt, first=first, notes=notes)
+
+
+def _sha(text):
+    import hashlib
+    return hashlib.sha256(str(text).encode("utf-8", "replace")).hexdigest()
+
+
+ASKED_MIN = 8  # their words asking for a reword: at least a few
+
+
+def _t_propose_edit(args):
+    """A change to one card the person has: a stretch of a field reworded (only when they asked: they_asked), or
+    pictures and sound put at a field's end. Waits by itself, with before and after; never in Yes to all."""
+    col = _col()
+    cids = _real(_ids([args.get("card")], 1))
+    if not cids:
+        raise mcp.ToolError("That card isn't in this Anki.")
+    note = col.get_card(cids[0]).note()
+    names = [str(k) for k, _v in note.items()]
+    field = str(args.get("field") or "").strip()
+    if field not in names:
+        raise mcp.ToolError(f"field is the one that changes. This card's fields: {', '.join(names)}.")
+    before = str(dict(note.items()).get(field) or "")
+    after, hit, rep, asked = before, "", "", ""
+    if args.get("find") is not None or args.get("replace") is not None:
+        asked = " ".join(str(args.get("they_asked") or "").split())[:200]
+        if len(asked) < ASKED_MIN:
+            raise mcp.ToolError("A card's words change only when the person asked for that change. they_asked is their own words "
+                                "asking for it; they see it beside the change. If they didn't ask, ask them first, or propose_tips instead.")
+        find = str(args.get("find") or "")
+        rep = safe_field(str(args.get("replace") or "")[:M.FIELD_MAX])
+        if not find.strip():
+            raise mcp.ToolError("find is the words on the card now that change, as read_cards shows them. replace is what goes there.")
+        hits = [f for f in dict.fromkeys((find, html.escape(find, quote=False))) if f in before]
+        if not hits:
+            raise mcp.ToolError(f"Those words aren't in {field} as written. A stretch with bold, a picture or a line break inside "
+                                "can't be matched: find a shorter stretch.")
+        hit = hits[0]
+        if before.count(hit) > 1:
+            raise mcp.ToolError(f"Those words are in {field} more than once. find a longer stretch, so it's the one.")
+        after = before.replace(hit, rep, 1)
+        if after == before:
+            raise mcp.ToolError("replace is the same as find: nothing would change.")
+        if names[0] == field and "{{c" in before and not re.search(r"\{\{c\d+::", after):
+            raise mcp.ToolError("That would take the card's last cloze out: its cards would go. Keep a {{c1::…}}.")
+        if names[0] == field and not plain(after) and not _IMG.search(after):
+            raise mcp.ToolError(f"A card needs its first field, {field}.")
+    media = _media_of(args.get("media"), names, [AM.FILES_MAX], field=field)
+    if after == before and not media:
+        raise mcp.ToolError("What changes? media (files put at the field's end), or find and replace with they_asked.")
+    added = _files_said(media).replace("1 picture", "a picture").replace("1 sound", "a sound")
+    title = (f"Reword {field} on a card you have" + (f", and add {added}" if added else "")) if hit else f"Add {added} to a card you have"
+    shared = any(seg[:1] in MARKS for t in getattr(note, "tags", []) or [] for seg in str(t).split("::"))
+    return _propose("edit", title, args.get("why"), cid=cids[0], nid=int(getattr(note, "id", 0) or 0), field=field, was=_sha(before),
+                    find=hit, replace=rep, media=media, asked=asked, shared=shared,
+                    before=plain(before, 400), after=plain(AM.add_to(after, []), 400))
+
+
+def _t_propose_occlusion(args):
+    """An image occlusion note of Anki's own kind: one picture, a card a box."""
+    deck = str(args.get("deck") or "").strip()
+    _deck_arg(deck)
+    try:
+        m = AM.check(args.get("file"), _media_dir())
+    except AM.Refused as e:
+        raise mcp.ToolError(str(e)) from None
+    if m["kind"] != "image":
+        raise mcp.ToolError("An image occlusion's file is a picture.")
+    raw = args.get("boxes") if isinstance(args.get("boxes"), list) else []
+    boxes = [AM.box(b) for b in raw[:AM.BOXES_MAX]]
+    if not boxes or None in boxes:
+        raise mcp.ToolError("boxes is a list of {left, top, width, height, label}: each a fraction of the picture from 0 to 1 "
+                            "(left and top are the box's top left corner), inside the picture. left 0.25 is a quarter of the way across.")
+    header = " ".join(str(args.get("header") or "").split())[:120]
+    extra = safe_field(str(args.get("extra") or "")[:M.FIELD_MAX])
+    tags = [t for t in _tag_list(args.get("tags")) if t != NEW_TAG]
+    return _propose("occlusion", _io_title(header or m["name"], boxes), args.get("why"), lines=[b["label"] for b in boxes if b["label"]],
+                    deck=deck, media=[m], boxes=boxes, header=header, extra=extra, tags=tags, name=header or m["name"])
+
+
+def _io_title(name, boxes):
+    return f"{name} · {_n(len(boxes), 'box', 'boxes')}, {_n(len(boxes), 'card')} in image occlusion"
 
 
 def lecture_tag(name):
@@ -1176,7 +1314,7 @@ def _t_propose_lecture(args):
     lines = []
     if isinstance(cov.get("have"), int) and isinstance(cov.get("of"), int) and 0 <= cov["have"] <= cov["of"] and cov["of"] > 0:
         lines.append(f"Your deck already covered {cov['have']} of its {cov['of']} ideas")
-    lines += [plain(n["fields"][first], 140) for n in notes]
+    lines += [_note_line(n, first) for n in notes]
     when = "today" if day == today else _day_words(day)
     return _propose("lecture", f"{name} · {when}: {said}", args.get("why"), lines=lines, name=name, day=day.isoformat(),
                     cids=cids, deck=deck, note_type=nt, notes=notes)
@@ -1304,9 +1442,10 @@ def _make_plan(w):
 
 
 def yes_all():
-    """Every change waiting, said yes to, oldest first."""
+    """Every change waiting, said yes to, oldest first; but one to a card I have, which takes its own yes."""
     for w in list(waiting()):
-        yes(w["id"])
+        if w["kind"] not in OWN_YES:
+            yes(w["id"])
 
 
 _TOOLS = {n: globals()["_t_" + n] for n in M.NAMES}
@@ -1408,21 +1547,18 @@ def _apply(w):
         model = col.models.by_name(str(d.get("note_type") or ""))
         if not did or not model:
             raise RuntimeError("deck or note type gone")
+        names = _put_all(col, [m for x in d.get("notes") or [] for m in x.get("media") or []])
         pos = _undo(col, "Due Crew: cards from your AI app")
-        n = 0
-        for x in d.get("notes") or []:
-            note = col.new_note(model)
-            for k, v in (x.get("fields") or {}).items():
-                if k in note:
-                    note[k] = str(v)
-            note.tags = list(x.get("tags") or []) + [NEW_TAG]
-            col.add_note(note, did)
-            n += 1
+        n = len(_new_notes(col, model, did, d.get("notes") or [], names))
         _merge(col, pos)
         _pf()._after_change()
         return f"{_n(n, 'card')} added, tagged {NEW_TAG}. Edit › Undo takes them back."
     if kind == "lecture":
         return _lecture_yes(col, d)
+    if kind == "edit":
+        return _edit_yes(col, d)
+    if kind == "occlusion":
+        return _occlusion_yes(col, d)
     if kind == "fdeck":
         return _fdeck_yes(col, d)
     if kind == "exam":
@@ -1437,6 +1573,234 @@ def _apply(w):
         flow.open_new(finish_by=str(d.get("day")), exam=str(d.get("exam") or "") or None)
         return ""
     raise RuntimeError("unknown")
+
+
+class Gone(Exception):
+    """A change that can't be done any more (its file or its card changed since): said, and dropped."""
+
+
+def _smaller(data, name):
+    """A picture wider than ai_media.WIDE, made that wide (PNG and JPEG; any other, or without Qt, as it is)."""
+    ext = name.rsplit(".", 1)[-1].lower()
+    if ext not in ("png", "jpg"):
+        return data
+    try:
+        from aqt.qt import QBuffer, QByteArray, QImage, QIODevice, Qt
+        img = QImage.fromData(data)
+        if img.isNull() or img.width() <= AM.WIDE:
+            return data
+        img = img.scaledToWidth(AM.WIDE, Qt.TransformationMode.SmoothTransformation)
+        arr = QByteArray()
+        buf = QBuffer(arr)
+        buf.open(QIODevice.OpenModeFlag.WriteOnly)
+        ok = img.save(buf, "PNG" if ext == "png" else "JPEG", -1 if ext == "png" else 88)
+        buf.close()
+        out = bytes(arr.data())
+        return out if ok and out and len(out) < len(data) else data
+    except Exception:
+        oops(quiet=True)
+        return data
+
+
+def _put_all(col, files):
+    """A change's files into Anki's media, each the one that was looked at or none of them: {sha: its name there}.
+    One Anki has already is named as it is. Raises Gone before anything is copied."""
+    ready = []
+    for m in files:
+        if m.get("have"):
+            if not os.path.isfile(str(m.get("src") or "")):
+                raise Gone(f"{m.get('name')} isn't in your Anki's media any more. Ask your AI app again.")
+            continue
+        data = AM.same(m)
+        if data is None:
+            raise Gone(f"{os.path.basename(str(m.get('src') or 'A file'))} changed or went since this was proposed. Ask your AI app again.")
+        ready.append((m, data))
+    names = {m["sha"]: m["name"] for m in files if m.get("have")}
+    for m, data in ready:
+        if m["sha"] not in names:
+            names[m["sha"]] = str(col.media.write_data(m["name"], _smaller(data, m["name"])))
+    return names
+
+
+def _bits(media, names, field=None):
+    return [AM.markup(names[m["sha"]], m["kind"]) for m in media or [] if field is None or m.get("field") == field]
+
+
+def _new_notes(col, model, did, notes, names):
+    """A change's new notes added (inside the caller's undo step), each field with its pictures and sound at its end."""
+    made = []
+    for x in notes:
+        note = col.new_note(model)
+        fields = dict(x.get("fields") or {})
+        for m in x.get("media") or []:
+            fields.setdefault(m["field"], "")
+        for k, v in fields.items():
+            if k in note:
+                note[k] = AM.add_to(v, _bits(x.get("media"), names, k))
+        note.tags = list(x.get("tags") or []) + [NEW_TAG]
+        col.add_note(note, did)
+        made.append(note)
+    return made
+
+
+def _edit_yes(col, d):
+    """Yes to a change to a card I have: only if the field is still as it was when the change was shown."""
+    try:
+        note = col.get_note(int(d.get("nid") or 0))
+        field = str(d.get("field") or "")
+        cur = str(note[field])
+    except Exception:
+        raise Gone("That card isn't here any more.") from None
+    if _sha(cur) != d.get("was"):
+        raise Gone("That card changed since this was proposed, so it's left as it is. Ask your AI app again.")
+    names = _put_all(col, d.get("media") or [])
+    new = cur.replace(str(d["find"]), str(d.get("replace") or ""), 1) if d.get("find") else cur
+    pos = _undo(col, "Due Crew: a card changed from your AI app")
+    note[field] = AM.add_to(new, _bits(d.get("media"), names))
+    col.update_note(note)
+    _merge(col, pos)
+    return "Card changed. Edit › Undo puts it back."
+
+
+IO_KIND = 6  # Anki's own image occlusion note type (its stock kind)
+
+
+def _io_model(col):
+    def find():
+        return next((m for m in col.models.all() if int(m.get("originalStockKind") or 0) == IO_KIND and len(m.get("flds") or []) >= 4), None)
+    got = find()
+    if not got:
+        col.add_image_occlusion_notetype()
+        got = find()
+    return got
+
+
+def _occlusion_yes(col, d):
+    did = col.decks.id_for_name(str(d.get("deck") or ""))
+    boxes = [b for b in d.get("boxes") or [] if isinstance(b, dict)]
+    model = _io_model(col) if did and boxes else None
+    if not model:
+        raise RuntimeError("deck, boxes or note type gone")
+    names = _put_all(col, d.get("media") or [])
+    f = [str(x["name"]) for x in model["flds"]]  # Occlusion, Image, Header, Back Extra (by place: their names follow Anki's language)
+    labels = [f"{i}. {html.escape(b['label'], quote=False)}" for i, b in enumerate(boxes, 1) if b.get("label")]
+    pos = _undo(col, "Due Crew: image occlusion from your AI app")
+    note = col.new_note(model)
+    note[f[0]] = AM.occlusion(boxes)
+    note[f[1]] = "".join(_bits(d.get("media"), names))
+    note[f[2]] = html.escape(str(d.get("header") or ""), quote=False)
+    note[f[3]] = "<br>".join(x for x in (str(d.get("extra") or ""), "<br>".join(labels)) if x)
+    note.tags = list(d.get("tags") or []) + [NEW_TAG]
+    col.add_note(note, did)
+    _merge(col, pos)
+    _pf()._after_change()
+    return f"{_n(len(boxes), 'card')} added, tagged {NEW_TAG}. A box in the wrong place: Browse, then the note's own editor. Edit › Undo takes them back."
+
+
+# ---- a change's pictures and sound, before the yes ----
+
+OWN_YES = ("edit",)                              # a change to a card I have: its own yes, never Yes to all's
+OPENS = ("cards", "lecture", "occlusion")        # Look opens these in place: every card as it will be
+
+
+def _files(w):
+    d = w.get("data") or {}
+    return [m for n in d.get("notes") or [] for m in n.get("media") or []] + list(d.get("media") or [])
+
+
+def _thumb(m, px):
+    """A picture as a small data: address for the board (kept a session; '' without Qt or when it can't be read)."""
+    keep = _state.get("ai_thumbs")
+    if not isinstance(keep, dict):
+        keep = _state["ai_thumbs"] = {}
+    key = (m.get("sha"), px)
+    if key in keep:
+        return keep[key]
+    out = ""
+    try:
+        import base64
+        from aqt.qt import QBuffer, QByteArray, QImage, QIODevice, Qt
+        data = AM.same(m)
+        img = QImage.fromData(data) if data else QImage()
+        if not img.isNull():
+            if img.width() > px:
+                img = img.scaledToWidth(px, Qt.TransformationMode.SmoothTransformation)
+            alpha = img.hasAlphaChannel()
+            arr = QByteArray()
+            buf = QBuffer(arr)
+            buf.open(QIODevice.OpenModeFlag.WriteOnly)
+            if img.save(buf, "PNG" if alpha else "JPEG", -1 if alpha else 80):
+                out = f"data:image/{'png' if alpha else 'jpeg'};base64," + base64.b64encode(bytes(arr.data())).decode("ascii")
+            buf.close()
+    except Exception:
+        oops(quiet=True)
+    if len(keep) > 200:
+        keep.clear()
+    keep[key] = out
+    return out
+
+
+def _file_rows(w, media, px):
+    """A change's files as the board draws them: [{k (its place among the change's files, what Play names), kind,
+    name, size, pic}]."""
+    every = _files(w)
+    out = []
+    for m in media or []:
+        k = next((i for i, x in enumerate(every) if x is m), -1)
+        out.append({"k": k, "kind": m["kind"], "name": str(m["name"]), "size": AM.size_said(m.get("bytes")),
+                    "pic": _thumb(m, px) if m["kind"] == "image" else ""})
+    return out
+
+
+def _detail(w):
+    """What an opened change shows: every new card with its files, a card's before and after, or a picture's boxes."""
+    d, kind = w.get("data") or {}, w["kind"]
+    if kind == "edit":
+        return {"kind": "edit", "field": str(d.get("field") or ""), "before": str(d.get("before") or ""), "after": str(d.get("after") or ""),
+                "files": _file_rows(w, d.get("media"), 240), "asked": str(d.get("asked") or ""), "shared": bool(d.get("shared"))}
+    if kind == "occlusion":
+        return {"kind": "occlusion", "files": _file_rows(w, d.get("media"), 720),
+                "boxes": [dict(b, i=i) for i, b in enumerate(d.get("boxes") or [])]}
+    first = str(d.get("first") or "")
+    return {"kind": "cards", "note_type": str(d.get("note_type") or ""), "x": kind == "cards",
+            "items": [{"i": i, "text": _note_line(n, first), "files": _file_rows(w, n.get("media"), 264)} for i, n in enumerate(d.get("notes") or [])]}
+
+
+def drop(wid, i, what="note"):
+    """× on one new card (or one box) of a change that's waiting: it goes, the rest stays. The last one is a No."""
+    w = _find(wid)
+    d = (w or {}).get("data") or {}
+    key = {"note": ("cards", "notes"), "box": ("occlusion", "boxes")}.get(what)
+    if not w or not key or w["kind"] != key[0] or not 0 <= i < len(d.get(key[1]) or []):
+        return
+    if len(d[key[1]]) == 1:
+        no(wid)
+        return
+    del d[key[1]][i]
+    if what == "note":
+        w["title"] = _cards_title(str(d.get("deck") or ""), d["notes"])[:160]
+        w["lines"] = [_note_line(n, str(d.get("first") or "")) for n in d["notes"]][:3]
+    else:
+        w["title"] = _io_title(str(d.get("name") or "Picture"), d["boxes"])[:160]
+        w["lines"] = [b["label"] for b in d["boxes"] if b.get("label")][:3]
+    _save()
+    app.swap(cfg())
+
+
+def play(wid, k):
+    """A waiting change's sound, played: the file that was looked at, or nothing."""
+    w = _find(wid)
+    files = _files(w) if w else []
+    if not 0 <= k < len(files) or files[k]["kind"] != "audio":
+        return
+    if AM.same(files[k]) is None:
+        _tip("That file changed or went since this was proposed.")
+        return
+    try:
+        from aqt.sound import av_player
+        av_player.play_file(files[k]["src"])
+    except Exception:
+        oops()
 
 
 # ---- a lecture, scheduled ahead ----
@@ -1456,6 +1820,7 @@ def _lecture_yes(col, d):
     name, day = str(d.get("name") or "Lecture"), str(d.get("day") or "")
     tag = lecture_tag(name)
     cids = _real([int(c) for c in d.get("cids") or []])
+    names = _put_all(col, [m for x in d.get("notes") or [] for m in x.get("media") or []])
     pos = _undo(col, "Due Crew: a lecture from your AI app")
     made = []
     if d.get("notes"):
@@ -1463,13 +1828,7 @@ def _lecture_yes(col, d):
         model = col.models.by_name(str(d.get("note_type") or ""))
         if not did or not model:
             raise RuntimeError("deck or note type gone")
-        for x in d["notes"]:
-            note = col.new_note(model)
-            for k, v in (x.get("fields") or {}).items():
-                if k in note:
-                    note[k] = str(v)
-            note.tags = list(x.get("tags") or []) + [NEW_TAG]
-            col.add_note(note, did)
+        for note in _new_notes(col, model, did, d["notes"], names):
             made += [int(c) for c in col.db.list("SELECT id FROM cards WHERE nid = ?", int(getattr(note, "id", 0) or 0))]
     every = cids + made
     if every:
@@ -1577,6 +1936,13 @@ def yes(wid):
         return
     try:
         said = _apply(w)
+    except Gone as e:
+        _answered(w, "couldn't be done: it changed since")
+        _drop(wid)
+        _log("Couldn't do: " + w["title"])
+        _tip(str(e))
+        app.swap(cfg())
+        return
     except Exception:
         oops()
         _tip("That didn't work. It's still waiting.")
@@ -1601,6 +1967,10 @@ def no(wid):
 def look(wid):
     w = _find(wid)
     d = (w or {}).get("data") or {}
+    if w and w["kind"] in OPENS and (d.get("notes") or d.get("boxes")):  # new cards: opened in place, every one as it will be
+        _state["ai_open"] = None if _state.get("ai_open") == w["id"] else w["id"]
+        app.swap(cfg())
+        return
     cids = [int(c) for c in d.get("cids") or []] or [int(t["cid"]) for t in d.get("tips") or []]
     if d.get("fdid"):  # a filtered deck's change: what's in it now (and in the one merging in)
         cids = [int(c) for c in _col().db.list("SELECT id FROM cards WHERE did IN (?, ?)", int(d["fdid"]), int(d.get("other") or 0))]
@@ -1625,13 +1995,26 @@ def tab_view():
     from .planner import mcp_host
     s = mcp_host.state()
     return {"on": bool(s["on"]), "running": bool(s["running"]), "said": str(s.get("said") or ""), "switches": switches(),
-            "waiting": [{"id": w["id"], "kind": w["kind"], "title": w["title"], "why": w.get("why") or "",
-                         "lines": list(w.get("lines") or []), "look": bool((w.get("data") or {}).get("cids") or (w.get("data") or {}).get("tips"))}
-                        for w in waiting()],
+            "waiting": [_wait_row(w) for w in waiting()],
             "apps": apps_view(), "guide": guide(), "heard": (_ago(_data()["heard"]) if _data().get("heard") else ""),
             "lectures": [{"id": x["id"], "name": x["name"], "day": x["day"], "when": _when(x["day"]), "n": len(x.get("cids") or []), "new": int(x.get("new") or 0)}
                          for x in lectures()],
             "log": [{"when": _ago(x["at"]).replace("just now", "now"), "what": x["what"]} for x in (_state.get("ai_log") or [])[:6]]}
+
+
+def _wait_row(w):
+    d = w.get("data") or {}
+    opens = w["kind"] in OPENS and bool(d.get("notes") or d.get("boxes"))
+    row = {"id": w["id"], "kind": w["kind"], "title": w["title"], "why": w.get("why") or "", "lines": list(w.get("lines") or []),
+           "look": bool(d.get("cids") or d.get("tips") or opens), "own": w["kind"] in OWN_YES}
+    files = _files(w)
+    if w["kind"] in OWN_YES or (opens and _state.get("ai_open") == w["id"]):
+        row["open"] = _detail(w)
+    elif files:
+        pics = [m for m in files if m["kind"] == "image"]
+        row["strip"] = _file_rows(w, pics[:4] + [m for m in files if m["kind"] == "audio"][:3], 96)
+        row["more"] = max(0, len(pics) - 4)
+    return row
 
 
 def n_waiting():
@@ -1914,6 +2297,11 @@ def on_message(parts):
         no(arg)
     elif act == "look" and arg.isdigit():
         look(arg)
+    elif act in ("drop", "dropbox", "play") and arg.isdigit() and x.isdigit():
+        if act == "play":
+            play(arg, int(x))
+        else:
+            drop(arg, int(x), "note" if act == "drop" else "box")
     elif act == "lec" and arg in ("open", "look", "x") and x.isdigit() and _lecture(x):
         lec = _lecture(x)
         if arg == "open":
@@ -1941,9 +2329,10 @@ def on_message(parts):
         _state["ai_more"] = not _state.get("ai_more")
         app.swap(cfg())
     elif act == "yesall":
-        n = len(waiting())
+        n = sum(1 for w in waiting() if w["kind"] not in OWN_YES)
         if n > 1:
-            sheets.confirm(f"Yes to all {n}?", "Each is done as if you'd said yes to it. Edit \u203a Undo takes back the last.",
+            sheets.confirm(f"Yes to all {n}?", "Each is done as if you'd said yes to it. Edit \u203a Undo takes back the last."
+                           + (" A change to a card you have waits for its own yes." if n < len(waiting()) else ""),
                            "Yes to all", yes_all)
     elif act == "first":
         if _copy(M.FIRST_MESSAGE):

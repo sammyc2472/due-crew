@@ -256,7 +256,7 @@ def test_ai_connect_v312():
 
 def test_ai_app_v312():
     """Your AI app, wider (Labs): the tools by switch, start_here and the prompts on the server; cards read only
-    with the cards switch; a change waits in You › AI for my yes and is one undo step; never a rewrite or a
+    with the cards switch; a change waits in You › AI for my yes and is one undo step; (till 3.11.7) never a rewrite, or a
     shared deck's tag off; the one-click file; every control on the tab a command with its handler."""
     import due_crew as dc
     from aqt import mw
@@ -267,7 +267,9 @@ def test_ai_app_v312():
     check("ai: every tool has its switch, a name of its own, its words and a JSON Schema; never one that answers or deletes",
           len(set(M.NAMES)) == len(M.TOOLS) and all(M.LEVEL[t["name"]] in ("", "numbers", "cards", "changes") and t["description"]
                                                      and t["inputSchema"]["type"] == "object" for t in M.TOOLS)
-          and not any(w in n for n in M.NAMES for w in ("answer", "delete", "send", "crew", "friend", "edit")), M.NAMES)
+          # 3.11.7: propose_edit is the one that changes a card I have (the maintainer's call, 15 Dec 2026): one card, its own yes
+          and not any(w in n for n in M.NAMES for w in ("answer", "delete", "send", "crew", "friend"))
+          and [n for n in M.NAMES if "edit" in n] == ["propose_edit"], M.NAMES)
     check("ai: what reads a card's words needs the cards switch; what changes anything is a propose_ and needs changes",
           {n for n in M.NAMES if M.LEVEL[n] == "cards"} == {"match_cards", "find_cards", "read_cards", "card_media", "card_history", "note_types"}
           and all(t["annotations"]["readOnlyHint"] is (M.LEVEL[t["name"]] != "changes") and t["annotations"]["openWorldHint"] is False for t in M.TOOLS)
@@ -1254,3 +1256,251 @@ def test_board_swapped_into_the_loading_page_v312():
     finally:
         C._rerender, app.board_up, RF._run.fetching, st = saved
         _state.update(st)
+
+
+def test_ai_media_v3117():
+    """3.11.7: an AI app's cards with pictures and sound, a change to a card I have, image occlusion. A file is one
+    on this computer (or Anki's media's), taken for what's in it, copied at the yes and only if it's still the
+    file that was looked at; a card I have changes one at a time with its own yes, its words only when I asked;
+    an occlusion's boxes are drawn before the yes. The AI is told how, in the tools and in start_here."""
+    import sys
+    import due_crew as dc
+    from aqt import mw
+    from aqt.deckbrowser import DeckBrowser
+    from due_crew import ai_flow as AF, ai_media as AM, plan_flow as F, sheets
+    from due_crew.app import _state
+    from due_crew.planner import mcp, mcp_tools as M
+    PNG = b"\x89PNG\r\n\x1a\n" + b"p" * 40
+    tmp = tempfile.mkdtemp()
+    mdir = os.path.join(tmp, "collection.media")
+    out = os.path.join(tmp, "Downloads")
+    os.mkdir(mdir)
+    os.mkdir(out)
+
+    def put(name, data, where=out):
+        with open(os.path.join(where, name), "wb") as f:
+            f.write(data)
+        return os.path.join(where, name)
+    loop, murmur = put("pv loop<1>.jpeg", PNG), put("murmur.mp3", b"ID3" + b"\x00" * 30)
+    put("ecg.png", PNG + b"another", mdir)
+    # ---- pure: what a file is ----
+    check("media: a file is taken for what's in it (a PNG named .jpeg is a PNG), named plainly, with its size and hash; a sound likewise",
+          AM.check(loop, mdir) == dict(AM.check(loop, mdir), src=os.path.realpath(loop), name="pv loop_1.png", kind="image", have=False, bytes=48)
+          and AM.check(murmur, mdir)["kind"] == "audio" and AM.check(murmur, mdir)["name"] == "murmur.mp3" and len(AM.check(loop, mdir)["sha"]) == 64)
+    check("media: one Anki's media has is named by its bare name and isn't copied", AM.check("ecg.png", mdir)["have"] is True
+          and AM.check("ecg.png", mdir)["src"] == os.path.realpath(os.path.join(mdir, "ecg.png")))
+
+    def why(file):
+        try:
+            AM.check(file, mdir)
+        except AM.Refused as e:
+            return str(e)
+        return ""
+    big = put("big.png", PNG + b"x" * AM.FILE_BYTES)
+    check("media: refused, each with why: a web address, a relative path, nothing there, too big, empty, a script or a page or an SVG "
+          "or a film whatever its name, a folder",
+          "not an address" in why("https://x.test/a.png") and "whole path" in why("notes/a.png") and "no file is there" in why(os.path.join(out, "gone.png"))
+          and "5 MB at most" in why(big) and "is empty" in why(put("empty.png", b""))
+          and all("isn't a picture or sound" in why(put(n, d)) for n, d in (("a.png", b"<script>alert(1)</script>"), ("b.svg", b"<svg onload=x>"),
+                                                                             ("c.mp4", b"\x00\x00\x00\x18ftypmp42"), ("d.jpg", b"MZ\x90\x00")))
+          and "no file is there" in why(out) and "path on this computer" in why(""), [why(x) for x in ("notes/a.png", big, out)])
+    check("media: the kinds by their first bytes", [AM.sniff(b) for b in (b"\xff\xd8\xff\xe0", b"GIF89a", b"RIFF\x00\x00\x00\x00WEBPVP8 ", b"RIFF\x00\x00\x00\x00WAVEfmt ",
+                                                                      b"OggS\x00", b"\xff\xfb\x90\x00", b"\xff\xf9\x90\x00", b"hello")]
+          == ["jpeg", "gif", "webp", "wav", "ogg", "mp3", None, None] and AM.sniff(b"\x00\x00\x00\x18ftypM4A ", "a.m4a") == "m4a")
+    check("media: how a field names one (a name escaped), put at the field's end; an occlusion's field as Anki writes it; a box inside the picture or none",
+          AM.markup('a"b.png', "image") == '<img src="a&quot;b.png">' and AM.markup("m].mp3", "audio") == "[sound:m.mp3]"
+          and AM.add_to("Text", ["<img src=\"a.png\">", "[sound:b.mp3]"]) == 'Text<br><img src="a.png">[sound:b.mp3]' and AM.add_to("", ["x"]) == "x"
+          and AM.occlusion([AM.box({"left": 0.1, "top": "0.25", "width": 0.3, "height": 0.2, "label": " SVC "})])
+          == "{{c1::image-occlusion:rect:left=.1:top=.25:width=.3:height=.2:oi=1}}<br>"
+          and AM.box({"left": 0.9, "top": 0, "width": 0.3, "height": 0.1}) is None and AM.box({"left": "x"}) is None and AM.box([]) is None
+          and AM.box({"left": 0, "top": 0, "width": 1, "height": 1})["label"] == "")
+    # ---- in Anki ----
+    conn, col = _finish_world()
+    basic = {"name": "Basic", "type": 0, "flds": [{"name": "Front"}, {"name": "Back"}]}
+    io = {"name": "Image Occlusion", "type": 1, "originalStockKind": 6, "flds": [{"name": n} for n in ("Occlusion", "Image", "Header", "Back Extra", "Comments")]}
+    col.models = types.SimpleNamespace(by_name=lambda n: basic if n == "Basic" else None, all=lambda: [basic, io])
+    col.decks.is_filtered = lambda did: False
+    wrote, added, updated = [], [], []
+    col.media = types.SimpleNamespace(dir=lambda: mdir, write_data=lambda name, data: wrote.append((name, len(data))) or "in-" + name)
+
+    class Note(dict):
+        tags = ()
+        id = 0
+    col.new_note = lambda m: Note({f["name"]: "" for f in m["flds"]})
+    col.add_note = lambda note, did: added.append((dict(note), list(note.tags), did))
+    mine = Note({"Front": "Preload &amp; the <b>loop</b>", "Back": "It shifts right. It shifts right."})
+    mine.id, mine.tags = 1005, ["mine"]
+    shared = Note({"Front": "x", "Back": ""})
+    shared.id, shared.tags = 1006, ["Big::^Systems::Cardio"]
+    col.get_card = lambda cid: types.SimpleNamespace(id=cid, ord=0, note=lambda: mine if cid == 1000 else shared)
+    col.get_note = lambda nid: mine if nid == 1005 else shared
+    col.update_note = lambda note: updated.append(dict(note))
+    said, asked, swaps = [], [], []
+    keys = ("ai_log", "ai_store", "ai_open", "ai_thumbs", "ai_met")
+    saved = (F._after_change, mw.col, AF.tooltip, AF.app.swap, AF._path, sheets.confirm, {k: _state.get(k) for k in keys},
+             (mw.addonManager.getConfig, mw.addonManager.writeConfig))
+    try:
+        box = {"mcp": {"cards": True, "changes": True}}
+        mw.addonManager.getConfig = lambda name: json.loads(json.dumps(box))
+        mw.addonManager.writeConfig = lambda name, c: (box.clear(), box.update(json.loads(json.dumps(c))))
+        AF.app._CFG["text"] = None
+        F._after_change = lambda: None
+        mw.col = col
+        AF.tooltip = lambda m, **k: said.append(m)
+        AF.app.swap = lambda c=None: swaps.append(1)
+        AF._path = lambda: os.path.join(tmp, "ai.json")
+        sheets.confirm = lambda title, text, yes, then, **k: asked.append((title, text)) or then()
+        for k in keys:
+            _state[k] = None
+
+        def call(name, args):
+            try:
+                return False, AF.tool(name, args)
+            except mcp.ToolError as e:
+                return True, str(e)
+
+        def press(c):
+            dc._on_js(False, as_board("duecrew:aiapp:" + c), DeckBrowser())
+        # ---- new cards with pictures and sound ----
+        e1, w1 = call("propose_cards", {"deck": "Other", "note_type": "Basic", "why": "Tuesday's lecture", "notes": [
+            {"fields": {"Front": "What shifts the loop right?", "Back": 'More preload <img src="https://x.test/t.gif">'},
+             "media": [{"file": loop, "field": "Back"}, {"file": murmur, "field": "Back"}, {"file": "ecg.png", "field": "Front"}]},
+            {"fields": {"Front": "Text only"}},
+            {"fields": {}, "media": [{"file": loop, "field": "Front"}]}]})
+        e2, nofield = call("propose_cards", {"deck": "Other", "note_type": "Basic", "notes": [{"fields": {"Front": "x"}, "media": [{"file": loop, "field": "Extra"}]}]})
+        e3, web = call("propose_cards", {"deck": "Other", "note_type": "Basic", "notes": [{"fields": {"Front": "x"}, "media": [{"file": "http://x.test/a.png", "field": "Back"}]}]})
+        e4, many = call("propose_cards", {"deck": "Other", "note_type": "Basic", "notes": [
+            {"fields": {"Front": "x"}, "media": [{"file": loop, "field": "Back"}] * (AM.FILES_MAX + 1)}]})
+        check("ai media: propose_cards takes each note's files by path or by Anki's own name, says how many in its title, and copies nothing yet; "
+              "a field the type hasn't, a web address and too many files are each said; a note may be a picture alone",
+              not e1 and w1["what"] == "3 new cards in Other · 3 pictures, 1 sound" and wrote == [] and added == []
+              and e2 and "which field" in nofield and e3 and "not an address" in web and e4 and "20 files a change" in many and AF.n_waiting() == 1, (w1, nofield, web, many))
+        view = AF.tab_view()["waiting"][0]
+        html = board.ai_html(dict(AF.tab_view(), on=True, running=True))
+        check("board: the change waiting shows its sounds as pills that play, with Look; an app's file name is escaped",
+              view["look"] and [f["kind"] for f in view["strip"]] == ["image", "image", "image", "audio"] and view["strip"][3]["k"] == 1
+              and "duecrew:aiapp:play:1:1" in html and "duecrew:aiapp:look:1" in html and "ai-snd" in html and "murmur.mp3" in html, view)
+        played = []
+        real_snd = sys.modules.get("aqt.sound")
+        sys.modules["aqt.sound"] = types.SimpleNamespace(av_player=types.SimpleNamespace(play_file=played.append))
+        try:
+            press("play:1:1")
+            press("play:1:0")   # a picture isn't played
+            press("play:1:99")
+        finally:
+            if real_snd is None:
+                del sys.modules["aqt.sound"]
+            else:
+                sys.modules["aqt.sound"] = real_snd
+        check("ai media: a sound's pill plays that file, the one looked at; nothing else is played", played == [os.path.realpath(murmur)], played)
+        press("look:1")
+        opened = AF.tab_view()["waiting"][0]
+        html = board.ai_html(dict(AF.tab_view(), on=True, running=True))
+        check("board: Look opens it in place: every new card with its files' names and sizes and a × to leave it out; Look again closes it",
+              opened["open"]["kind"] == "cards" and [it["text"] for it in opened["open"]["items"]] == ["What shifts the loop right?", "Text only", "(a picture)"]
+              and "pv loop_1.png · 1 KB" in html and "Text only" in html and all(f"duecrew:aiapp:drop:1:{i}" in html for i in (0, 1, 2)) and ">Close<" in html
+              and "x.test" not in html, html[html.find("ai-open"):][:700])
+        press("drop:1:1")
+        check("ai media: × leaves that one card out and the rest waits, its title said again",
+              AF.waiting()[0]["title"] == "2 new cards in Other · 3 pictures, 1 sound" and len(AF.waiting()[0]["data"]["notes"]) == 2)
+        press("yes:1")
+        check("ai media: Yes copies each file once into Anki's media (never one Anki has) and puts it at its field's end by the name Anki gave it; "
+              "what the app wrote into a field that reaches out is gone; one undo step",
+              wrote == [("pv loop_1.png", 48), ("murmur.mp3", 33)]
+              and added[0][0] == {"Front": 'What shifts the loop right?<br><img src="ecg.png">', "Back": 'More preload <img><br><img src="in-pv loop_1.png">[sound:in-murmur.mp3]'}
+              and added[1][0]["Front"] == '<img src="in-pv loop_1.png">' and added[0][1] == ["from-ai"]
+              and col.undo_steps[-1][0] == "Due Crew: cards from your AI app" and AF.waiting() == [], (wrote, added))
+        # ---- a file that changed between the look and the yes ----
+        call("propose_cards", {"deck": "Other", "note_type": "Basic", "notes": [{"fields": {"Front": "y"}, "media": [{"file": loop, "field": "Back"}]}]})
+        put("pv loop<1>.jpeg", PNG + b"another picture")
+        del wrote[:], added[:]
+        press("yes:2")
+        check("ai media: a file that changed since it was looked at: nothing is copied or added, it's said, and the change goes",
+              wrote == [] and added == [] and AF.waiting() == [] and "changed or went" in said[-1] and AF._data()["answered"][0]["answer"].startswith("couldn't"), said[-1])
+        put("pv loop<1>.jpeg", PNG)
+        # ---- a card I have ----
+        e5, noask = call("propose_edit", {"card": 1000, "field": "Back", "find": "It shifts right. It shifts right.", "replace": "It shifts right."})
+        e6, twice = call("propose_edit", {"card": 1000, "field": "Back", "find": "It shifts right.", "replace": "Right.", "they_asked": "fix the back of this card"})
+        e7, nothere = call("propose_edit", {"card": 1000, "field": "Back", "find": "leftward", "replace": "x", "they_asked": "fix the back of this card"})
+        e8, nofld = call("propose_edit", {"card": 1000, "field": "Extra", "media": [{"file": loop}]})
+        e9, nothing = call("propose_edit", {"card": 1000, "field": "Back"})
+        check("ai edit: a card's words change only with the person's own words asking (they_asked); the stretch must be there once; a field the card has; something to change",
+              e5 and "only when the person asked" in noask and e6 and "more than once" in twice and e7 and "aren't in Back" in nothere
+              and e8 and "This card's fields: Front, Back" in nofld and e9 and "What changes?" in nothing and AF.waiting() == [], (noask, twice, nothere))
+        _e, w3 = call("propose_edit", {"card": 1000, "field": "Front", "find": "Preload & the", "replace": "Preload and <script>x</script>the",
+                                       "they_asked": "change the & on this card to <b>and</b>", "why": "as you asked"})
+        _e2, w4 = call("propose_edit", {"card": 1000, "field": "Back", "media": [{"file": loop}], "why": "the loop shows it"})
+        _e3, w5 = call("propose_edit", {"card": 1001, "field": "Back", "media": [{"file": murmur}]})
+        _e4, w6 = call("propose_tags", {"cards": [1000], "add": ["a"]})
+        call("propose_tags", {"cards": [1000], "add": ["b"]})
+        rows = AF.tab_view()["waiting"]
+        html = board.ai_html(dict(AF.tab_view(), on=True, running=True))
+        check("ai edit: a reword and an added picture each wait as one card's change, before and after shown without a Look, what I asked beside it (escaped); "
+              "a shared deck's card says its update may undo it",
+              not _e and w3["what"] == "Reword Front on a card you have" and not _e2 and w4["what"] == "Add a picture to a card you have"
+              and w5["what"] == "Add a sound to a card you have" and [r["own"] for r in rows] == [True, True, True, False, False]
+              and rows[0]["open"]["before"] == "Preload & the loop" and rows[0]["open"]["after"] == "Preload and the loop"
+              and "You asked: “change the &amp; on this card to &lt;b&gt;and&lt;/b&gt;”" in html and "Now · Front" in html and "After · Back" in html
+              and rows[2]["open"]["shared"] and not rows[1]["open"]["shared"] and html.count("its next update may undo this") == 1 and updated == [], (w3, w4, rows[0]))
+        check("board: Yes to all counts only the others", "Yes to all 2<" in html)
+        press("yesall")
+        check("ai edit: Yes to all does the others and leaves every change to a card I have waiting for its own yes, and says so",
+              [w["kind"] for w in AF.waiting()] == ["edit", "edit", "edit"] and updated == [] and asked[-1][0] == "Yes to all 2?"
+              and "its own yes" in asked[-1][1], asked[-1])
+        del wrote[:]
+        press(f"yes:{w3['waiting']}")
+        check("ai edit: Yes rewords that stretch alone (markup around it kept, nothing that runs let in) in one undo step",
+              updated == [{"Front": "Preload and the <b>loop</b>", "Back": "It shifts right. It shifts right."}] and wrote == []
+              and col.undo_steps[-1][0] == "Due Crew: a card changed from your AI app" and "Undo" in said[-1], updated)
+        mine["Front"] = updated[-1]["Front"]
+        press(f"yes:{w4['waiting']}")
+        check("ai edit: Yes puts the picture at the field's end and changes nothing else",
+              updated[-1] == {"Front": "Preload and the <b>loop</b>", "Back": 'It shifts right. It shifts right.<br><img src="in-pv loop_1.png">'}, updated[-1])
+        shared["Back"] = "edited by me meanwhile"
+        press(f"yes:{w5['waiting']}")
+        check("ai edit: a card that changed since the change was shown is left as it is, said, and the change goes",
+              len(updated) == 2 and AF.waiting() == [] and "changed since" in said[-1], said[-1])
+        # ---- image occlusion ----
+        boxes = [{"left": 0.05, "top": 0.1, "width": 0.25, "height": 0.08, "label": "Superior <b>vena</b> cava"},
+                 {"left": 0.7, "top": 0.1, "width": 0.25, "height": 0.08, "label": "Pulmonary trunk"}, {"left": 0.1, "top": 0.5, "width": 0.2, "height": 0.1}]
+        e10, badbox = call("propose_occlusion", {"deck": "Other", "file": loop, "boxes": boxes + [{"left": 0.9, "top": 0.9, "width": 0.5, "height": 0.5}]})
+        e11, notpic = call("propose_occlusion", {"deck": "Other", "file": murmur, "boxes": boxes})
+        _e, w7 = call("propose_occlusion", {"deck": "Other", "file": loop, "header": "Heart, anterior", "boxes": boxes, "tags": ["anat"], "extra": "<i>From lab 3</i>"})
+        check("ai occlusion: a picture and its boxes as fractions inside it; a box that leaves the picture, or a sound, is said; it waits with Look",
+              e10 and "fraction of the picture" in badbox and e11 and "is a picture" in notpic and not _e
+              and w7["what"] == "Heart, anterior · 3 boxes, 3 cards in image occlusion" and AF.tab_view()["waiting"][0]["look"], (badbox, w7))
+        wid = w7["waiting"]
+        press(f"look:{wid}")
+        html = board.ai_html(dict(AF.tab_view(), on=True, running=True))
+        check("board: opened, every box is drawn on the picture where it would sit, numbered, each label (escaped) with a × to leave it out",
+              'style="left:5.00%;top:10.00%;width:25.00%;height:8.00%">1</i>' in html and "1 · Superior &lt;b&gt;vena&lt;/b&gt; cava" in html and "3 · no label" in html
+              and all(f"duecrew:aiapp:dropbox:{wid}:{i}" in html for i in (0, 1, 2)), html[html.find("ai-io"):][:600])
+        press(f"dropbox:{wid}:2")
+        del added[:], wrote[:]
+        press(f"yes:{wid}")
+        check("ai occlusion: Yes makes one note of Anki's own image occlusion type, a card a box left in, its labels on the back, tagged from-ai, one undo step",
+              wrote == [("pv loop_1.png", 48)] and len(added) == 1
+              and added[0][0]["Occlusion"] == "{{c1::image-occlusion:rect:left=.05:top=.1:width=.25:height=.08:oi=1}}<br>{{c2::image-occlusion:rect:left=.7:top=.1:width=.25:height=.08:oi=1}}<br>"
+              and added[0][0]["Image"] == '<img src="in-pv loop_1.png">' and added[0][0]["Header"] == "Heart, anterior"
+              and added[0][0]["Back Extra"] == "<i>From lab 3</i><br>1. Superior &lt;b&gt;vena&lt;/b&gt; cava<br>2. Pulmonary trunk"
+              and added[0][1] == ["anat", "from-ai"] and col.undo_steps[-1][0] == "Due Crew: image occlusion from your AI app" and AF.waiting() == [], added)
+        # ---- the AI is told how ----
+        sh = M.start_here({"numbers": True, "cards": True, "changes": True})
+        desc = {t["name"]: t["description"] for t in M.TOOLS}
+        props = {t["name"]: t["inputSchema"]["properties"] for t in M.TOOLS}
+        check("ai: the app is told how, where it reads: start_here has media_how, edit_how and occlusion_how and a job for each; each tool says its own rule "
+              "(a path not an address; a reword only when asked; fractions, and look before placing); the briefing names all three",
+              all(w in sh["media_how"] for w in ("whole path", "web address", "says yes", "5 MB", "can't write files"))
+              and all(w in sh["edit_how"] for w in ("ONLY when the person asked", "they_asked", "its own yes", "ask first"))
+              and all(w in sh["occlusion_how"] for w in ("fraction", "top left corner", "instead of guessing"))
+              and sum(1 for r in sh["recipes"] if "propose_edit" in " ".join(r["steps"]) or "propose_occlusion" in " ".join(r["steps"])) == 2
+              and "media" in props["propose_cards"]["notes"]["items"]["properties"] and "media" in props["propose_lecture"]["notes"]["items"]["properties"]
+              and "ONLY" in desc["propose_edit"] and "they_asked" in props["propose_edit"] and "fractions" in desc["propose_occlusion"]
+              and all(n in M.briefing() for n in ("propose_edit", "propose_occlusion", "only when they asked"))
+              and M.FILES_MAX == AM.FILES_MAX and M.FILE_MB * 1000000 == AM.FILE_BYTES and M.BOXES_MAX == AM.BOXES_MAX)
+    finally:
+        (F._after_change, mw.col, AF.tooltip, AF.app.swap, AF._path, sheets.confirm, st, was) = saved
+        for k, x in st.items():
+            _state[k] = x
+        mw.addonManager.getConfig, mw.addonManager.writeConfig = was
+        AF.app._CFG["text"] = None

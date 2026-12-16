@@ -1541,12 +1541,131 @@ def check_spread(path):
     return failed
 
 
+def check_ai_media(tmp):
+    """3.11.7, an AI app's cards with pictures and sound on Anki's own engine (ai_flow, ai_media): new notes whose
+    files are copied into the media folder at the yes and named in their fields; a card I have, a stretch reworded
+    and a picture added, each undone by one Undo; an image occlusion note of Anki's own type, a card a box, that
+    Anki itself reads back as boxes; a file that changed since it was looked at copied nowhere."""
+    import struct
+    import zlib
+    REPO = os.path.dirname(HERE)
+    sys.path.insert(0, REPO); sys.path.insert(0, REPO + "/tests")
+    from anki.collection import Collection
+    import fakes
+    fakes.install_fake_requests(fakes.FakeWorker())
+    fakes.install_fake_aqt()
+    from due_crew import ai_flow as AF, plan_flow as F
+    from due_crew.app import _state
+    failed = []
+
+    def ok(name, cond, extra=""):
+        print(("PASS " if cond else "FAIL ") + "ai media: " + name, extra)
+        if not cond:
+            failed.append("ai media: " + name)
+
+    def png(w, h):
+        raw = b"".join(b"\x00" + b"\x20\x80\x40" * w for _ in range(h))
+        ch = lambda t, d: struct.pack(">I", len(d)) + t + d + struct.pack(">I", zlib.crc32(t + d) & 0xffffffff)  # noqa: E731
+        return b"\x89PNG\r\n\x1a\n" + ch(b"IHDR", struct.pack(">IIBBBBB", w, h, 8, 2, 0, 0, 0)) + ch(b"IDAT", zlib.compress(raw)) + ch(b"IEND", b"")
+    files = os.path.join(tmp, "from the app")
+    os.makedirs(files, exist_ok=True)
+    pic, snd = os.path.join(files, "pv loop.png"), os.path.join(files, "murmur.mp3")
+    open(pic, "wb").write(png(40, 30))
+    open(snd, "wb").write(b"ID3\x03\x00\x00\x00\x00\x00\x0a" + b"\x00" * 64)
+    col = Collection(os.path.join(tmp, "ai_media.anki2"))
+    said = []
+    keys = ("ai_store", "ai_log", "ai_open", "ai_thumbs")
+    kept = (F.mw.col, AF.app.swap, AF.tooltip, AF._path, F._after_change, AF.cfg, {k: _state.get(k) for k in keys})
+    try:
+        F.mw.col = col
+        AF.app.swap = lambda c=None: None
+        AF.tooltip = lambda m, **k: said.append(m)
+        AF._path = lambda: os.path.join(tmp, "ai.json")
+        F._after_change = lambda: None
+        AF.cfg = lambda: {"mcp": {"numbers": True, "cards": True, "changes": True}}
+        for k in keys:
+            _state[k] = None
+        did = col.decks.id("Cardio")
+        media = col.media.dir()
+        w = AF.tool("propose_cards", {"deck": "Cardio", "note_type": "Basic", "notes": [
+            {"fields": {"Front": "What shifts the loop right?", "Back": "More preload"},
+             "media": [{"file": pic, "field": "Back"}, {"file": snd, "field": "Front"}]},
+            {"fields": {"Front": "Second, text only", "Back": "x"}}]})
+        ok("proposed, nothing is in the media folder or the deck yet", os.listdir(media) == [] and col.note_count() == 0, w["what"])
+        AF.yes(w["waiting"])
+        notes = [col.get_note(n) for n in col.find_notes("tag:from-ai")]
+        ok("yes: two notes in the deck, the files copied into Anki's media and named at the end of their fields",
+           len(notes) == 2 and sorted(os.listdir(media)) == ["murmur.mp3", "pv loop.png"]
+           and notes[0]["Back"] == 'More preload<br><img src="pv loop.png">' and notes[0]["Front"] == "What shifts the loop right?<br>[sound:murmur.mp3]"
+           and all(c.did == did for n in notes for c in n.cards()), [dict(n.items()) for n in notes])
+        ok("one Undo takes both notes back; Redo brings them again", col.undo_status().undo == "Due Crew: cards from your AI app"
+           and (col.undo(), col.note_count())[1] == 0 and (col.redo(), col.note_count())[1] == 2)
+        ok("Anki's own media check finds both files in use and none missing",
+           (lambda r: list(r.missing) == [] and list(r.unused) == [])(col.media.check()))
+        # a card I have
+        mine = col.new_note(col.models.by_name("Basic"))
+        mine["Front"], mine["Back"] = "Preload &amp; the <b>loop</b>", "It shifts right."
+        col.add_note(mine, did)
+        cid = mine.cards()[0].id
+        w1 = AF.tool("propose_edit", {"card": cid, "field": "Front", "find": "Preload & the", "replace": "Preload and the", "they_asked": "change the & on this card to and"})
+        AF.yes(w1["waiting"])
+        ok("a card I have: the stretch reworded, its markup kept", col.get_note(mine.id)["Front"] == "Preload and the <b>loop</b>", col.get_note(mine.id)["Front"])
+        ok("...and one Undo puts it back", (col.undo(), col.get_note(mine.id)["Front"])[1] == "Preload &amp; the <b>loop</b>")
+        w2 = AF.tool("propose_edit", {"card": cid, "field": "Back", "media": [{"file": "pv loop.png"}]})
+        AF.yes(w2["waiting"])
+        ok("a picture Anki already has, added to a card I have by its name: nothing copied twice",
+           col.get_note(mine.id)["Back"] == 'It shifts right.<br><img src="pv loop.png">' and sorted(os.listdir(media)) == ["murmur.mp3", "pv loop.png"])
+        w3 = AF.tool("propose_edit", {"card": cid, "field": "Back", "media": [{"file": snd}]})
+        n = col.get_note(mine.id)
+        n["Back"] = "I changed it meanwhile"
+        col.update_note(n)
+        AF.yes(w3["waiting"])
+        ok("a card that changed since the change was shown is left as it is", col.get_note(mine.id)["Back"] == "I changed it meanwhile"
+           and AF.waiting() == [] and "changed since" in said[-1], said[-1])
+        # a file swapped between the look and the yes
+        w4 = AF.tool("propose_cards", {"deck": "Cardio", "note_type": "Basic", "notes": [{"fields": {"Front": "z"}, "media": [{"file": pic, "field": "Back"}]}]})
+        open(pic, "wb").write(png(41, 30))
+        before = col.note_count()
+        AF.yes(w4["waiting"])
+        ok("a file that changed since it was looked at: no note, nothing copied, the change gone",
+           col.note_count() == before and sorted(os.listdir(media)) == ["murmur.mp3", "pv loop.png"] and AF.waiting() == [])
+        # image occlusion
+        w5 = AF.tool("propose_occlusion", {"deck": "Cardio", "file": pic, "header": "Heart, anterior", "tags": ["anat"], "boxes": [
+            {"left": 0.05, "top": 0.1, "width": 0.25, "height": 0.08, "label": "Superior vena cava"},
+            {"left": 0.7, "top": 0.1, "width": 0.25, "height": 0.08, "label": "Pulmonary trunk"},
+            {"left": 0.1, "top": 0.5, "width": 0.2, "height": 0.1, "label": "Right atrium"}]})
+        AF.yes(w5["waiting"])
+        nid = col.find_notes("tag:anat")[0]
+        io = col.get_note(nid)
+        got = col.get_image_occlusion_note(nid).note
+        ok("image occlusion: one note of Anki's own type, a card a box, in the deck; Anki reads its boxes back where they were put",
+           int(io.note_type().get("originalStockKind") or 0) == 6 and len(io.cards()) == 3 and all(c.did == did for c in io.cards())
+           and sorted(o.ordinal for o in got.occlusions) == [1, 2, 3] and got.header == "Heart, anterior" and got.image_file_name.endswith(".png")
+           and {p.name: p.value for p in min(got.occlusions, key=lambda o: o.ordinal).shapes[0].properties} == {"left": ".05", "top": ".1", "width": ".25", "height": ".08", "oi": "1"}
+           and "1. Superior vena cava" in got.back_extra and "from-ai" in io.tags,
+           (len(io.cards()), [o.ordinal for o in got.occlusions], got.header, got.image_file_name, got.back_extra, io.tags,
+            {p.name: p.value for p in got.occlusions[0].shapes[0].properties}))
+        q = io.cards()[1].question()
+        ok("...and its second card asks the second box", "image-occlusion" in q or "cloze" in q, q[:200])
+        ok("...and one Undo takes it back", col.undo_status().undo == "Due Crew: image occlusion from your AI app" and (col.undo(), col.find_notes("tag:anat"))[1] == [])
+    finally:
+        (F.mw.col, AF.app.swap, AF.tooltip, AF._path, F._after_change, AF.cfg, st) = kept
+        for k, x in st.items():
+            _state[k] = x
+        col.close()
+    return failed
+
+
 if __name__ == "__main__":
     with tempfile.TemporaryDirectory() as tmp:
         p = os.path.join(tmp, "big.anki2")
         make(p)
         if "--opens" in sys.argv:  # this check alone
             failed = check_opens(p)
+            print(f"\n{len(failed)} failed")
+            sys.exit(1 if failed else 0)
+        if "--ai-media" in sys.argv:  # this check alone
+            failed = check_ai_media(tmp)
             print(f"\n{len(failed)} failed")
             sys.exit(1 if failed else 0)
         if "--lessons" in sys.argv:  # this check alone
@@ -1560,5 +1679,6 @@ if __name__ == "__main__":
         failed += check_opens(p)
         failed += check_lessons(p)
         failed += check_spread(p)
+        failed += check_ai_media(tmp)
     print(f"\n{len(failed)} failed" + (": " + "; ".join(failed) if failed else ""))
     sys.exit(1 if failed else 0)
