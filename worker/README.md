@@ -3,7 +3,10 @@
 One Cloudflare Worker with D1 underneath, served at `https://api.duecrew.com`.
 Every consent rule lives in this code.
 JSON in and out. Errors are `{error: "<code>"}` with a status, and 429s also
-carry `retryAfter` (seconds) and a `retry-after` header.
+carry `retryAfter` (seconds) and a `retry-after` header. `GET /board` and
+`POST /sync` take 60 a minute each from one sign-in (429 `slow_down`, 60 s),
+counted by Cloudflare's rate limiter (`OFTEN` in `wrangler.toml`) before the
+database is asked.
 
 ```
 npm ci

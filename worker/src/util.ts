@@ -4,6 +4,8 @@ export interface Env {
   DB: D1Database;
   /** Game night: a Durable Object per table (table.ts). */
   TABLES: DurableObjectNamespace<import("./table").Table>;
+  /** How often one sign-in may refresh or sync (limits.ts `tooOften`). Unset: no limit. */
+  OFTEN?: RateLimit;
   API_VERSION: string;
   MIN_CLIENT: string;
   MAIL_FROM: string;

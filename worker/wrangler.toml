@@ -68,6 +68,13 @@ new_sqlite_classes = ["Inbox"]
 tag = "v3"
 deleted_classes = ["Inbox"]
 
+# How often one sign-in may refresh, and how often it may sync (each its own count): 60 a minute, far past
+# any use (a first upload of 35,000 cards is about 18 syncs). Past it: 429, and the add-on keeps the board it has.
+[[ratelimits]]
+name = "OFTEN"
+namespace_id = "3901"
+simple = { limit = 60, period = 60 }
+
 # Housekeeping, daily: spent codes, old rate-limit windows, idle sessions.
 [triggers]
 crons = ["17 4 * * *"]
@@ -93,6 +100,11 @@ binding = "DB"
 database_name = "due-crew-dev"
 database_id = "693a0afd-6164-4637-9ad9-6f04a97e38a8"
 migrations_dir = "migrations"
+
+[[env.dev.ratelimits]]
+name = "OFTEN"
+namespace_id = "3902"
+simple = { limit = 60, period = 60 }
 
 [env.dev.triggers]
 crons = ["17 4 * * *"]
