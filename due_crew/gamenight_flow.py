@@ -29,7 +29,7 @@ import urllib.parse
 from aqt import mw
 from aqt.utils import tooltip
 
-from . import app
+from . import app, store
 from . import gamenight as G
 from .app import _bg, _profile_files, cfg, client, save_cfg
 from .errs import oops
@@ -154,12 +154,7 @@ def _file():
 def kept():
     """[{name, picks, of}]: the picks kept to play again. Round one's saved
     scopes (decks and tags in or out, which cards) read as picks."""
-    try:
-        with open(_file(), encoding="utf-8") as f:
-            data = json.load(f)
-    except (OSError, ValueError):
-        return []
-    data = data if isinstance(data, dict) else {}
+    data = store.read_mine(_file())[0] or {}
     out = []
     for k in data.get("kept") or []:
         if isinstance(k, dict) and isinstance(k.get("name"), str) and isinstance(k.get("picks"), list):
@@ -185,12 +180,7 @@ def _from_scope(name, sc):
 
 
 def _write(kept_list):
-    try:
-        with open(_file(), "w", encoding="utf-8") as f:
-            json.dump({"kept": kept_list[:KEPT_MAX]}, f)
-        return True
-    except OSError:
-        return False
+    return store.write_json(_file(), {"kept": kept_list[:KEPT_MAX]})
 
 
 def _clean_pick(p):

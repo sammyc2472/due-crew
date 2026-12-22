@@ -9,7 +9,6 @@ Nothing here makes a request: the card comes with the day's first refresh
 (or the squad, when the Squads tab opens) and play rides the sync."""
 
 import datetime
-import json
 import os
 
 from aqt import mw
@@ -29,14 +28,11 @@ def _path():
 
 def _data():
     key = _profile_key()
-    if _mem["profile"] != key:
+    if _mem["profile"] != key or store.held(_path()):
+        got = store.read_mine(_path())[0]
+        if got is not None or _mem["profile"] != key:
+            _mem["data"] = got or {}
         _mem["profile"] = key
-        try:
-            with open(_path()) as f:
-                data = json.load(f)
-            _mem["data"] = data if isinstance(data, dict) else {}
-        except Exception:
-            _mem["data"] = {}
     return _mem["data"]
 
 

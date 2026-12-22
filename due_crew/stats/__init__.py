@@ -1,9 +1,9 @@
 import datetime as _dt
-import json
 import os
 from dataclasses import dataclass
 from typing import Optional
 
+from .. import store
 from .queries import StatsQueries
 from .streak import StreakTracker
 
@@ -82,11 +82,7 @@ def heatmap(q, user_files_dir, days=182):
     Main thread."""
     today = q.day_label(0)
     path = os.path.join(user_files_dir, "heatmap.json")
-    try:
-        with open(path) as f:
-            cached = json.load(f)
-    except Exception:
-        cached = {}
+    cached = store.read_json(path, {})[0]
     if (isinstance(cached, dict) and cached.get("day") == today
             and cached.get("days") == days and isinstance(cached.get("counts"), dict)):
         counts = {str(k): int(v) for k, v in cached["counts"].items()}
@@ -95,12 +91,7 @@ def heatmap(q, user_files_dir, days=182):
             return counts
     counts = q.heatmap_counts(days)
     yesterday = q.day_label(1)
-    try:
-        with open(path, "w") as f:
-            json.dump({"day": today, "days": days,
-                       "counts": {lb: n for lb, n in counts.items() if lb < yesterday}}, f)
-    except OSError:
-        pass
+    store.write_json(path, {"day": today, "days": days, "counts": {lb: n for lb, n in counts.items() if lb < yesterday}})
     return counts
 
 

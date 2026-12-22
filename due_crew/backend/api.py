@@ -29,6 +29,7 @@ from .. import bingo as _bingo
 from .. import errs as _errs
 from ..room_model import clean_room, is_fifteen, is_over
 from ..songs import clean as clean_song
+from .. import store
 from .shapes import (
     AuthError, NOTE_MAX, REPORT_NOTE_MAX, TIP_MAX, TransportError, TIMEOUT, WEEK_WINDOW, _clean_day, _clean_decks, _clean_member,
     _exam_value, _live_room, _week_days, away_range, clean_accent, clean_days, clean_doodle, clean_look, clean_emoji, clean_squad_name, clean_note, clean_offer, clean_authored, clean_plan, clean_sched, clean_recap, clean_cards, clean_notice,
@@ -127,24 +128,22 @@ class ApiClient:
     # ---- local session ----
 
     def _load_session(self):
-        try:
-            with open(self.session_file) as f:
-                return json.load(f)
-        except Exception:
-            return {}
+        # damaged: the next sign-in writes a new one (never kept aside: it holds the token)
+        return store.read_mine(self.session_file, aside=lambda _path: None)[0] or {}
 
     def _save_session(self):
         with self._session_lock:
             try:
                 os.makedirs(os.path.dirname(self.session_file), exist_ok=True)
                 # holds the session token: mine alone from the first byte (store.write_json, private)
-                from .. import store
                 store.write_json(self.session_file, dict(self.session), private=True)
             except OSError:
                 pass
 
     @property
     def signed_in(self):
+        if not self.session and store.held(self.session_file):  # another program held it at launch: asked again
+            self.session = self._load_session()
         return bool(self.session.get("token"))
 
     @property
@@ -195,6 +194,7 @@ class ApiClient:
                     pass
             threading.Thread(target=bye, daemon=True).start()
         self.session = {}
+        store.let_go(self.session_file)
         try:
             os.remove(self.session_file)
         except OSError:
@@ -283,6 +283,7 @@ class ApiClient:
         name = str(data.get("name") or "") or (self.session.get("display_name", "") if same else "")
         self.session.update(user_id=uid, email=email.strip().lower(), token=data["token"],
                             display_name=name)
+        store.let_go(self.session_file)  # one that couldn't be read is over: this is the session now
         self._save_session()
         return {"uid": uid, "name": name, "new": bool(data.get("new")) or not name}
 
@@ -808,7 +809,6 @@ class ApiClient:
             return "", None
 
     def _save_known(self, guids):
-        from .. import store
         store.write_json(self._known_file(), {"uid": self.user_id, "guids": sorted(guids)})
 
     def _knows_part(self, known):

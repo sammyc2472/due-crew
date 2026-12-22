@@ -1241,7 +1241,7 @@ def test_wrap_file_is_durable():
         with open(path) as f:
             saved = json.load(f)
         check("wrap.json: saved whole, no temp file left", saved == {"life": {"reviews": 1234}}
-              and os.listdir(wrap._profile_files()) == ["wrap.json"])
+              and sorted(os.listdir(wrap._profile_files())) == ["wrap.json", "wrap.json.bad"])  # the one that wasn't ours, aside
 
         class DiesHalfway:  # 3.9.1: the text is made first, then written in one go
             def __init__(self, f):
@@ -1268,7 +1268,7 @@ def test_wrap_file_is_durable():
             after = json.load(f)
         check("wrap.json: a write that dies halfway leaves the last good file in place",
               after == {"life": {"reviews": 1234}}
-              and os.listdir(wrap._profile_files()) == ["wrap.json"])
+              and sorted(os.listdir(wrap._profile_files())) == ["wrap.json", "wrap.json.bad"])
     finally:
         wrap._state.clear()
         wrap._state.update(keep)
