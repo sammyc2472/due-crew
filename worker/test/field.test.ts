@@ -144,9 +144,9 @@ describe("GET /admin/field", () => {
 describe("GET /admin/use", () => {
   it("what gets used, 28 days together, apart from what went wrong; who has what set up; counts only", async () => {
     const y = dayShift(today(), -1), y2 = dayShift(today(), -2), old = dayShift(today(), -29);
-    await sam.call("POST", "/sync", { profile: CLOCK, errs: errs({ [y]: { "did:any": 1, "did:plans": 1, "save:bad_plan": 2 }, [y2]: { "did:any": 1, "did:plans": 1 } }, "3.13.1") });
-    await dre.call("POST", "/sync", { profile: CLOCK, errs: errs({ [y]: { "did:any": 1, "did:see.plans": 1, "use:due": 1 } }, "3.13.1") });
-    await db().prepare("INSERT INTO field_errs (day, version, code, n, people) VALUES (?, '3.13.1', 'did:any', 9, 9)").bind(old).run();
+    await sam.call("POST", "/sync", { profile: CLOCK, errs: errs({ [y]: { "did:any": 1, "did:plans": 1, "save:bad_plan": 2 }, [y2]: { "did:any": 1, "did:plans": 1 } }, "3.13.0") });
+    await dre.call("POST", "/sync", { profile: CLOCK, errs: errs({ [y]: { "did:any": 1, "did:see.plans": 1, "use:due": 1 } }, "3.13.0") });
+    await db().prepare("INSERT INTO field_errs (day, version, code, n, people) VALUES (?, '3.13.0', 'did:any', 9, 9)").bind(old).run();
     await db().batch([
       db().prepare("INSERT INTO friends (owner, friend, at) VALUES ('sam', 'dre', 1), ('dre', 'sam', 1), ('nia', 'sam', 1)"),
       db().prepare("INSERT OR REPLACE INTO settings (uid, v, at, json) VALUES ('dre', 1, '', '{\"use_told\":true}')"),

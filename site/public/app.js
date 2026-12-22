@@ -2959,7 +2959,7 @@ function fieldPanel() {
   return box;
 }
 
-/** 3.13.1: what gets used, four weeks together (GET /admin/use): of the days people had the board up, how many had
+/** 3.13.0: what gets used, four weeks together (GET /admin/use): of the days people had the board up, how many had
  *  each part in them, what was done apart from tabs that were only opened (see.plans), and, for the parts a person
  *  sets up, how many of everyone here this week have. The day's list this took the place of (in In the field) had
  *  about 20 people in it, too few to say anything. */
@@ -2982,7 +2982,7 @@ function usePanel() {
     for (const [name, has] of Object.entries(r.has)) if (!had.has(name)) did.push({ name, people: 0, has });
     const saw = r.parts.filter((x) => x.part.startsWith("see.")).map((x) => ({ name: x.part.slice(4), people: x.people }));
     box.replaceChildren(...[head(`last ${r.days} days · ${r.board.toLocaleString()} days with the board up`),
-      r.board ? null : h("p", { class: "muted small" }, "Nothing yet: these come from 3.13.1 on, a day's with the first sync after it ends."),
+      r.board ? null : h("p", { class: "muted small" }, "Nothing yet: these come from 3.13.0 on, a day's with the first sync after it ends."),
       table("Done there", did, true), table("Tabs opened", saw, false),
       h("small", { class: "muted" }, `Days: a part counts once a day a person. Only from people who've put the note about it away, with the switch on: ${r.told} of the ${r.active} here this week. Set up is everyone's.`)]
       .filter(Boolean));

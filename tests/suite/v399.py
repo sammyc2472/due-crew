@@ -489,7 +489,7 @@ def test_in_the_field_panel_v399():
     js = open(os.path.join(REPO, "site", "public", "app.js"), encoding="utf-8").read()
     src = (js[js.index("function h(tag, attrs, ...kids) {"):js.index("function page(")]
            + js[js.index("const MONTHS ="):js.index("\n", js.index("const DAYS ="))] + "\n"
-           + js[js.index("function fieldPanel() {"):js.index("/** 3.13.1: what gets used, four weeks")])
+           + js[js.index("function fieldPanel() {"):js.index("/** 3.13.0: what gets used, four weeks")])
     dom = r"""
 class Node { constructor() { this.kids = []; }
   append(...k) { for (const x of k) this.kids.push(x instanceof Node ? x : new Text(String(x))); }
@@ -537,7 +537,7 @@ const text = (n) => n.textContent;
 
 
 def test_every_press_has_its_part():
-    """3.13.1: what gets used (uses.py): each command the add-on can send is named once, under the part it uses or
+    """3.13.0: what gets used (uses.py): each command the add-on can send is named once, under the part it uses or
     with why it's nobody's (put away, sent by the page), so a new button can't go uncounted or be counted as
     another part's, as matching by first letters did. And what's counted away from the pages: the menus, a deck's
     own heat map, an AI app's asks."""
@@ -562,8 +562,8 @@ def test_every_press_has_its_part():
     check("used: putting a line away, folding, OK and a menu opening aren't using; a tab opened is a look, not a deed",
           [uses.part_of(*c) for c in (("planofferx", "p"), ("planok", "p"), ("duefold",), ("duex", "x"), ("roomx", "u"), ("songaskoff",),
                                       ("magichow", "ok"), ("sharemenu",), ("aiapp", "off"), ("dancefold", "1"), ("typing", "1"))] == [None] * 11
-          and [uses.part_of("duetab", v) for v in ("plans", "insights", "party", "ai", "today")]
-          == ["see.plans", "see.insights", "see.party", "see.ai", "see.due"]
+          and [uses.part_of("duetab", v) for v in ("plans", "insights", "party", "ai", "today", "upcoming", "later")]
+          == ["see.plans", "see.insights", "see.party", "see.ai", "see.due", "see.upcoming", "see.later"]
           and [uses.part_of("period", v) for v in ("today", "week", "decks", "squads")] == ["see.today", "see.week", "see.decks", "see.squads"],
           uses.PARTS)
     check("used: studying from a plan is its own part, apart from arranging one; the presses that had no part have one",
@@ -591,7 +591,7 @@ def test_every_press_has_its_part():
 
 
 def test_what_gets_used_panel():
-    """3.13.1: the admin Inbox's What gets used (usePanel in site/public/app.js), run in node on a small DOM."""
+    """3.13.0: the admin Inbox's What gets used (usePanel in site/public/app.js), run in node on a small DOM."""
     import shutil
     import subprocess
     node = shutil.which("node")

@@ -349,6 +349,8 @@ clean `main` does the migrations, the API, then the site, then
   `ui.tone(...)`, never palette(...). `tools/dialogs.py` fails on a
   clipped button, a squeezed box, two controls on top of each other or a
   window shorter than its words: a new window or state gets a render there.
+- Every `duecrew:` command is named in `uses.py`'s table (3.13.0), under the part it uses or under why it's none's
+  (`test_every_press_has_its_part`); a menu's entry counts with `errs.on_press`.
 - Every `duecrew:` command a page emits needs a handler (a Decks-screen
   one is a line of `BOARD_CMDS` in `__init__.py`, 3.9.8, or a family's module;
   `test_every_board_command_has_a_handler`), and a new one gets a test

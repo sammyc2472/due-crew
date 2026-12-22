@@ -1,7 +1,7 @@
-"""What gets used (3.9.9; its own table since 3.13.1): which part a press belongs to.
+"""What gets used (3.9.9; its own table since 3.13.0): which part a press belongs to.
 
 Pure. errs.py counts a part once a day a person ("did:<part>", with "did:any" for a day the board was up),
-errs_flow.py says when it may. Until 3.13.1 a press was matched by its first letters ("plan" was Plans, "due" was
+errs_flow.py says when it may. Until 3.13.0 a press was matched by its first letters ("plan" was Plans, "due" was
 Due), so putting a line away, folding a box or saying OK counted as using the part, and a dozen presses had no part
 at all. Now every command a page of ours can send is named here once, under the part it uses or under NOT, and
 test_every_press_has_its_part fails on one that's in neither. The codes changed with it (use: until then), so the
@@ -13,9 +13,9 @@ cards by itself) isn't here: the admin page has who has what set up from the ser
 
 LOOKS = {  # a tab's command -> {its value: part}
     "period": {"today": "see.today", "week": "see.week", "decks": "see.decks", "squads": "see.squads"},
-    "duetab": {"plans": "see.plans", "insights": "see.insights", "party": "see.party", "ai": "see.ai"},
+    "duetab": {"upcoming": "see.upcoming", "later": "see.later", "plans": "see.plans", "insights": "see.insights", "party": "see.party", "ai": "see.ai"},
 }
-LOOK_ELSE = {"duetab": "see.due"}  # You's other tabs are Due's lists
+LOOK_ELSE = {"duetab": "see.due"}  # You › Today
 
 DEEDS = {  # part: the presses that use it
     # the day
