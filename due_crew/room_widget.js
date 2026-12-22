@@ -281,7 +281,9 @@
     if (FIF) {
       btn(W('Start now'), true, 'room15now'); btn(W('Stop here'), false, 'room15stop');
     } else {
-      var cheer = btn(W('Cheer the room') + ' 🎉', true, 'roomcheer');
+      var cheer = btn(null, true, 'roomcheer'), pop = el('span', 'display:inline-block;vertical-align:-2px;height:14px;line-height:0;margin-right:6px;');
+      pop.innerHTML = __CHEER__;  // our own drawing (icons.py)
+      cheer.appendChild(pop); cheer.appendChild(el('span', '', W('Cheer the room')));
       cheer.onclick = function () { send('roomcheer'); cheer.textContent = W('Cheered') + ' ✓'; cheer.disabled = true; };
       btn(W('Skip the break'), false, 'roomskip');
     }

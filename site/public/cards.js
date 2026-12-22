@@ -66,13 +66,16 @@ const Cards = (() => {
   const SEV = '<svg xmlns="http://www.w3.org/2000/svg" width="80" height="80" viewBox="0 0 80 80"><g><g transform="translate(21.5 47) rotate(155)"><g><rect x="-2.6" y="-1" width="5.2" height="12.5" rx="2.6" style="fill:%A%"/></g></g><g transform="translate(58.5 47) rotate(-155)"><g><rect x="-2.6" y="-1" width="5.2" height="12.5" rx="2.6" style="fill:%A%"/></g></g><rect x="28.5" y="63" width="9" height="9.5" rx="3" style="fill:%A%"/><rect x="42.5" y="63" width="9" height="9.5" rx="3" style="fill:%A%"/><rect x="20" y="27" width="40" height="39" rx="12.5" style="fill:%A%"/><rect x="25" y="31" width="11" height="5" rx="2.5" style="fill:#fff" opacity=".22"/><g><path d="M28.8 44.4 q4.2 -4.6 8.4 0" fill="none" style="stroke:#1f2a1f" stroke-width="2.2" stroke-linecap="round"/><path d="M42.8 44.4 q4.2 -4.6 8.4 0" fill="none" style="stroke:#1f2a1f" stroke-width="2.2" stroke-linecap="round"/></g><path d="M35 50.5 q5 7 10 0 z" style="fill:#1f2a1f"/></g></svg>';
   // 3.9.6: sev.still("hop", "%A%", look=["gradcap"]), a finished plan's Pip in its grad cap (the suite checks it too)
   const SEV_CAP = '<svg xmlns="http://www.w3.org/2000/svg" width="80" height="80" viewBox="0 0 80 80"><g><g transform="translate(21.5 47) rotate(155)"><g><rect x="-2.6" y="-1" width="5.2" height="12.5" rx="2.6" style="fill:%A%"/></g></g><g transform="translate(58.5 47) rotate(-155)"><g><rect x="-2.6" y="-1" width="5.2" height="12.5" rx="2.6" style="fill:%A%"/></g></g><rect x="28.5" y="63" width="9" height="9.5" rx="3" style="fill:%A%"/><rect x="42.5" y="63" width="9" height="9.5" rx="3" style="fill:%A%"/><rect x="20" y="27" width="40" height="39" rx="12.5" style="fill:%A%"/><rect x="25" y="31" width="11" height="5" rx="2.5" style="fill:#fff" opacity=".22"/><g><path d="M28.8 44.4 q4.2 -4.6 8.4 0" fill="none" style="stroke:#1f2a1f" stroke-width="2.2" stroke-linecap="round"/><path d="M42.8 44.4 q4.2 -4.6 8.4 0" fill="none" style="stroke:#1f2a1f" stroke-width="2.2" stroke-linecap="round"/></g><path d="M35 50.5 q5 7 10 0 z" style="fill:#1f2a1f"/><rect x="30" y="20" width="20" height="9" rx="2" style="fill:#30343b"/><path d="M21.5 20.5 L40 12.8 L58.5 20.5 L40 28.2 Z" style="fill:#454b55"/><path d="M40 20.5 L53 22 L53.6 30" stroke="#f2b33d" stroke-width="1.4" fill="none"/><rect x="51.8" y="29" width="3.6" height="5.4" rx="1.2" style="fill:#f2b33d"/><circle cx="40" cy="20.5" r="1.5" style="fill:#f2b33d"/></g></svg>';
+  // 3.11.8: icons.still(CHEER_IC, "%A%") from due_crew/icons.py, a cheer's own drawing (the suite checks it too)
+  const CHEER = '<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="%A%" aria-hidden="true"><path d="M7.2 9.6c.5-1.2 1.6-1 2.7-.1l4.6 4.6c.9 1.1 1.1 2.2-.1 2.7L3.6 21.8c-.9.4-1.8-.5-1.4-1.4Z"/><rect x="11.2" y="4.2" width="3.6" height="3.6" rx="1" transform="rotate(18 13 6)"/><rect x="16.5" y="9" width="3.6" height="3.6" rx="1" transform="rotate(-14 18.3 10.8)"/><rect x="17.5" y="2.6" width="3.6" height="3.6" rx="1" transform="rotate(30 19.3 4.4)"/><rect x="10.9" y="1" width="2.6" height="2.6" rx="1" opacity="0.55" transform="rotate(-10 12.2 2.3)"/><rect x="20.3" y="14.1" width="2.6" height="2.6" rx="1" opacity="0.55" transform="rotate(12 21.6 15.4)"/></svg>';
   const SEV_SIZE = 1.8, SEV_FEET = 72.5 / 80, HOP = 0.45, DOT = 0.035, STEP = 0.16, ROOM = 100, YEAR_SEV = 220;
   const sevs = {};
-  const sevImg = (col, cap) => (sevs[`${col}${cap ? ":cap" : ""}`] ||= new Promise((ok) => {
+  const svgImg = (key, svg, col) => (sevs[`${col}:${key}`] ||= new Promise((ok) => {
     const img = new Image();
     img.onload = () => ok(img); img.onerror = () => ok(null);
-    img.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent((cap ? SEV_CAP : SEV).split("%A%").join(col))}`;
+    img.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg.split("%A%").join(col))}`;
   }));
+  const sevImg = (col, cap) => svgImg(cap ? "cap" : "", cap ? SEV_CAP : SEV, col);
   // the days Pip lands on: the days studied so far, or today alone on today's card
   const landings = (d) => (d.sev ? d.days.map((c, i) => (c.studied && !c.future && (c.today || !d.one) ? i : -1)).filter((i) => i >= 0) : []);
   // a dotted arc from each day it landed on to the next (a day off under a long one), Pip standing on the last
@@ -192,12 +195,15 @@ const Cards = (() => {
       text(c, v, x, y, 64, pal.ink, { weight: 700 });
       text(c, l, x, y + 48, 32, pal.mut);
     });
-    cheered(c, d, on, P, H - P - 64, pal);
+    await cheered(c, d, on, P, H - P - 64, pal);
     text(c, "duecrew.com", P, H - P, 34, pal.mut);
   }
   // 3.7.1: cheers my crew sent me (received only, never sent; only on my own cards)
-  function cheered(c, d, on, x, y, pal) {
-    if (on.cheers && d.cheers) text(c, `🎉 Cheered on ${n(d.cheers)} time${d.cheers === 1 ? "" : "s"} by my crew`, x, y, 34, pal.ink, { weight: 600 });
+  async function cheered(c, d, on, x, y, pal, px = 34) {
+    if (!on.cheers || !d.cheers) return;
+    const img = await svgImg("cheer", CHEER, pal.g);
+    if (img) c.drawImage(img, x, y - px * 0.9, px * 1.1, px * 1.1);
+    text(c, `Cheered on ${n(d.cheers)} time${d.cheers === 1 ? "" : "s"} by my crew`, x + px * 1.45, y, px, pal.ink, { weight: 600 });
   }
 
   // ---- 3.7.1: my Anki, all time: a bar a year ----
@@ -229,7 +235,7 @@ const Cards = (() => {
       text(c, big, P, 316, 104, pal.ink, { weight: 700 });
       text(c, fit(c, ["reviews", ...stats.slice(0, 2).map(([v, l]) => `${v} ${l}`)].join(" · "), 560, 28, 22, 400)[0], P, 374, 28, pal.mut);
       bars(c, 700, 150, W - P - 700, 300, d.years, pal, 34);
-      if (on.cheers && d.cheers) text(c, `🎉 Cheered on ${n(d.cheers)} times by my crew`, P, H - P - 46, 26, pal.ink, { weight: 600 });
+      await cheered(c, d, on, P, H - P - 46, pal, 26);
       text(c, "duecrew.com", P, H - P, 26, pal.mut);
       return;
     }
@@ -248,7 +254,7 @@ const Cards = (() => {
       text(c, v, x, y, 60, pal.ink, { weight: 700 });
       text(c, l, x, y + 46, 30, pal.mut);
     });
-    cheered(c, d, on, P, H - P - 64, pal);
+    await cheered(c, d, on, P, H - P - 64, pal);
     text(c, "duecrew.com", W - P, H - P, 34, pal.mut, { align: "right" });
   }
 

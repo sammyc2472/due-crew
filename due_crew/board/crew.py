@@ -5,6 +5,7 @@ A part of the board (due_crew/board/, 3.9.8): see its __init__."""
 import html as _html
 from datetime import datetime
 
+from ..icons import CHEER_IC
 from ..logo import board_mark
 from .. import sev as _sev
 
@@ -97,17 +98,6 @@ def _chip(row):
         return (f' <span class="chip" title="{_html.escape(str(r.get("name") or ""))}">'
                 f'{_t("week {n} done", n=int(r.get("n") or 0))}</span>')
     return ""
-
-
-# 3.11.8: a cheer, drawn: a popper throwing the week's squares, in the person's colour (app.js's CHEER_IC is the same drawing)
-CHEER_IC = ('<svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">'
-            '<path d="M7.2 9.6c.5-1.2 1.6-1 2.7-.1l4.6 4.6c.9 1.1 1.1 2.2-.1 2.7L3.6 21.8c-.9.4-1.8-.5-1.4-1.4Z"/>'
-            '<rect x="11.2" y="4.2" width="3.6" height="3.6" rx="1" transform="rotate(18 13 6)"/>'
-            '<rect x="16.5" y="9" width="3.6" height="3.6" rx="1" transform="rotate(-14 18.3 10.8)"/>'
-            '<rect x="17.5" y="2.6" width="3.6" height="3.6" rx="1" transform="rotate(30 19.3 4.4)"/>'
-            '<rect x="10.9" y="1" width="2.6" height="2.6" rx="1" opacity="0.55" transform="rotate(-10 12.2 2.3)"/>'
-            '<rect x="20.3" y="14.1" width="2.6" height="2.6" rx="1" opacity="0.55" transform="rotate(12 21.6 15.4)"/>'
-            '</svg>')
 
 
 def _who(row, cfg):

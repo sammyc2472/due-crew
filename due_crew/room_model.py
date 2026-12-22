@@ -19,6 +19,7 @@ import re
 import secrets
 
 from . import sev as _sev
+from .icons import CHEER_IC
 from .words import later as _later, length as duration_text, t as _t
 
 ROUND_CHOICES = (15, 25, 30, 45, 50)
@@ -446,6 +447,7 @@ def widget_js(kind, data=None):
             .replace("__SQUARES__", json.dumps(SQUARES))
             .replace("__GUTTER__", str(GUTTER_WIDTH))
             .replace("__SIDE__", chip_side((data or {}).get("side")))
+            .replace("__CHEER__", json.dumps(CHEER_IC))
             .replace("__KEY__", json.dumps(CMD_KEY))
             .replace("__DATA__", json.dumps(data)))
 

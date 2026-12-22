@@ -10,6 +10,7 @@ from .. import emoji_drawer as _emoji_drawer
 from .. import sev as _sev
 from .. import shows as _shows
 from ..backend.shapes import DOODLE_INKS, clean_doodle
+from ..icons import CHEER_IC
 from ..words import later as _later, t as _t
 
 from .base import BOARD_FONT, accent_pair
@@ -447,8 +448,9 @@ CHEER_WINDOW_JS = r"""
     note.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); send(); } });
     card.appendChild(note);
 
-    var ft = el('div', 'foot'), go = el('button', 'go', '🎉 ' + say('Send')), no = el('button', 'no', say('Cancel'));
+    var ft = el('div', 'foot'), go = el('button', 'go', say('Send')), no = el('button', 'no', say('Cancel'));
     go.type = no.type = 'button';
+    window.dcPop.drawn(go, V.ic, say('Send'));
     ft.appendChild(no);
     ft.appendChild(go);
     card.appendChild(ft);
@@ -523,7 +525,7 @@ def cheer_overlay_js(view):
             "emojis": [str(x) for x in view.get("emojis") or []][:8] or ["\U0001F389"],
             "pip": view.get("pip") or "", "a": list(accent_pair(view.get("accent"))), "pen": pen, "inks": inks,
             "mine": next((i for i, x in enumerate(inks) if x[0].lower() == pen.lower()), -1),
-            "drawer": _emoji_drawer.view(), "native": bool(view.get("native")), "w": _cheer_words()}
+            "drawer": _emoji_drawer.view(), "native": bool(view.get("native")), "w": _cheer_words(), "ic": CHEER_IC}
     return POP_JS + CHEER_WINDOW_JS.replace("__VIEW__", _json.dumps(data).replace("</", "<\\/"))
 
 

@@ -410,7 +410,7 @@ class Run:
         pop = yield from self.open_pop("cheerpick:dre", "dc-cheer", "the Cheer window (again)")
         if pop:
             self.probe.step = "windows: the Cheer window: Send"
-            res = json.loads((yield self.js(pagejs.press_text("#dc-cheer button", "\U0001F389 Send"))))
+            res = json.loads((yield self.js(pagejs.press_text("#dc-cheer button", "Send"))))
             self.check("windows: the Cheer window's Send sends", res.get("found") and any(
                 s.startswith("duecrew:cheersend:") for s in res.get("sent", [])), res)
             yield self.r.until(lambda: ("dre", "me") in st.cheers and self.probe.settled(self.mw), 10,

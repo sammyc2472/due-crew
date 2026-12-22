@@ -7,6 +7,7 @@ import re as _re
 
 from .. import room_model
 from .. import sev as _sev
+from ..icons import CHEER_IC
 from ..words import t as _t, tn as _tn
 
 from .base import _pycmd, accent_pair
@@ -45,7 +46,7 @@ def room_html(room):
                 else _t("{rounds} rounds, {time} together.", rounds=rounds, time=took))
         out += (f'<div class="dc-wrap"><span>&#10003;</span><span><b>{_t("Room done:")}</b> {said}</span>'
                 f'<a class="wc" href="#" onclick="{_pycmd("roomshare")}">{_t("Share")}</a>'
-                f'<a class="wc" href="#" style="margin-left:6px" onclick="{_pycmd("roomcheer")}">{_t("Cheer the room")}</a>'
+                f'<a class="wc" href="#" style="margin-left:6px" onclick="{_pycmd("roomcheer")}">{CHEER_IC} {_t("Cheer the room")}</a>'
                 f'<a class="wx" href="#" title="{_t("Done")}" onclick="{_pycmd("roomdonex")}">&times;</a></div>')
     for inv in (room.get("invites") or [])[:2]:
         key = str(inv.get("key", ""))

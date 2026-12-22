@@ -2795,7 +2795,8 @@ def test_share_pictures_v380():
     t = texts(ops)
     check("year card: story only, its eyebrow, days, the four numbers, my crew's cheers",
           (_w, _h) == (1080, 1350) and "MY YEAR IN ANKI · 2025" in t and "3 days" in t and "studied in 2025" in t
-          and "312" in t and "2h" in t and "300" in t and "biggest day · 5 Mar" in t and "🎉 Cheered on 7 times by my crew" in t, t)
+          and "312" in t and "2h" in t and "300" in t and "biggest day · 5 Mar" in t and "Cheered on 7 times by my crew" in t
+          and [o[1] for o in ops if o[0] == "icon"] == [board.CHEER_IC], t)
     al = S.alltime(days, today, 12)
     check("all time: a bar a year, the longest streak and its year, the best year",
           [r["days"] for r in al["years"]] == [1, 3, 4] and al["since"] == "Dec 2024" and al["streak"] == 3
@@ -3496,7 +3497,7 @@ def test_week_card_sev_v381():
     keeps a copy, and lays the card out the same (that part needs node)."""
     import shutil
     import subprocess
-    from due_crew import rooms as R, sev, shares as SH, sharecard as S
+    from due_crew import icons, rooms as R, sev, shares as SH, sharecard as S
     from due_crew.app import _state
     measure = lambda s, px, w: len(s) * px * 0.55  # noqa: E731
     mon = datetime.date(2026, 10, 12)
@@ -3629,6 +3630,11 @@ def test_week_card_sev_v381():
         ([1, 1, 0, 0, 0, 0, 0], "2026-10-14", True, True), ([1, 1, 0, 1, 1, 0, 1], "2026-10-18", False, False))]
     draws = [[kind, size, look, d] for d, one_ in cases for kind in (["today"] if one_ else ["week"])
              for size in ("story", "link") for look in ("light", "dark")]
+    # 3.11.8: my year and all time with my crew's cheers, after the cheer's own drawing
+    days_ = {"2025-03-05": [300, 3600000], "2026-03-02": [5, 60000], "2026-03-03": [9, 60000]}
+    draws += [["year", "story", look, dict(S.year(days_, "2026", "2026-03-10", 7), sev=sv_)] for look in ("light", "dark") for sv_ in (True, False)]
+    draws += [["alltime", size, look, S.alltime(days_, "2026-03-10", 1)] for size in ("story", "link") for look in ("light", "dark")]
+    on = dict(on, cheers=True, best=True, streak=True)
     grid = [[S.week(log([(m >> i) & 1 for i in range(7)]), t, one_, sev=True), x0, top, side, g, ring]
             for m in range(128) for t in ("2026-10-12", "2026-10-15", "2026-10-18") for one_ in (False, True)
             for x0, top, side, g, ring in ((P, 660, s, 20, 8), (720, 230, ls, 12, 4))]
@@ -3672,7 +3678,8 @@ def test_week_card_sev_v381():
         want = {"text": [(o[1], o[2], o[3]) for o in of(ops, "text")],
                 "rule": [o[1:5] for o in of(ops, "rect") if o[4] == 3],
                 "dot": [(o[1], o[2], o[3], o[4]) for o in of(ops, "dot")],
-                "sev": [(o[2], o[3], o[4], o[4], "data:image/svg+xml;charset=utf-8," + sev.still(o[1], o[5])) for o in of(ops, "sev")]}
+                "sev": [(o[2], o[3], o[4], o[4], "data:image/svg+xml;charset=utf-8," + sev.still(o[1], o[5])) for o in of(ops, "sev")]
+                + [(o[2], o[3], o[4], o[4], "data:image/svg+xml;charset=utf-8," + icons.still(o[1], o[5])) for o in of(ops, "icon")]}
         have = {k: [tuple(x[1:]) for x in log_ if x[0] == k] for k in want}
         ok = (len(want["text"]) == len(have["text"]) and all(a[0] == b[0] and close(a[1:], b[1:]) for a, b in zip(want["text"], have["text"]))
               and all(close(a, b) for a, b in zip(want["rule"], have["rule"])) and len(want["rule"]) == len(have["rule"])
@@ -3680,8 +3687,8 @@ def test_week_card_sev_v381():
               and len(want["sev"]) == len(have["sev"]) and all(close(a[:4], b[:4]) and a[4] == b[4] for a, b in zip(want["sev"], have["sev"])))
         if not ok:
             bad.append((kind, size, look, [c["studied"] for c in d["days"]], want, have))
-    check("cards.js lays the week and today cards out as sharecard does: words, rule, trail, and Pip (sev.still, in the accent)",
-          not bad and len(got["draws"]) == len(draws) == 32, bad[:1])
+    check("cards.js lays the cards out as sharecard does: words, rule, trail, Pip (sev.still, in the accent) and the cheer's drawing",
+          not bad and len(got["draws"]) == len(draws) == 40, [(b[0], b[1], {k: (b[4][k], b[5][k]) for k in b[4] if list(map(tuple, b[4][k])) != b[5][k]}) for b in bad[:2]])
 
 
 def test_welcome_back_sev_v381():
@@ -3861,7 +3868,8 @@ def test_sev_moves_v381():
         ban = board.render(data, {}, 0, milestones=big, milestone_sev=one)
         plain = board.render(data, {}, 0, milestones=big)
         check("…on the banner; Send stays as it was, the name escaped",
-              ban.count('<span class="dc-fig">') == 2 and "Send &#128175;" in ban and "Send &#127881;" in ban
+              ban.count('<span class="dc-fig">') == 2 and ban.count(board.CHEER_IC + " Send</a>") == 2
+              and 'title="Send &#128175;"' in ban and 'title="Send &#127881;"' in ban
               and "Dre &lt;b&gt;" in ban and "<span>&#128175;</span>" not in ban)
         R.cfg = lambda: {"sev": False}
         check("…Pip off: the emoji, as before", R.milestone_sevs(big) is None and "<span>&#128175;</span>" in plain
