@@ -7,7 +7,7 @@ This MIT License covers this repository except:
 - Due Crew's logo and Pip, from 17 October 2026: `docs/logo/`,
   `docs/images/`, `due_crew/logo.py`, `due_crew/sev.py` and
   `due_crew/closet_art.py`, and their copies elsewhere in this repository
-  (in `site/`: `public/logo*.svg`, `public/icon.*`, `public/board*.png`,
+  (`poc/out_loud/pip/`; in `site/`: `public/logo*.svg`, `public/icon.*`, `public/board*.png`,
   `public/sev.js`, the Pip in `public/cards.js` and the logo in
   `src/og_assets.ts`). These are Copyright (c) 2026 Sammy Caplan, all
   rights reserved: you may copy and run them only as part of Due Crew

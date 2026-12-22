@@ -88,6 +88,9 @@ add-on.
   (a Swift helper built on the Mac, or the `fm` command) or plain rules, ticked
   and opened; Copy as plan text is its one bridge to the builder. Its own
   tests, `poc/tests/`, and `poc/README.md`; CI doesn't run them.
+- `poc/out_loud/` — Out loud, a separate add-on for testing, meant to move in here: verbal reviews on the review
+  screen (Pip reads, the person answers aloud, a real grade), voice and listening in a helper process on the
+  computer. `poc/out_loud/README.md`; its tests are in `poc/tests/`, and CI doesn't run them.
 - `tests/` — `python3 tests/test_due_crew.py` (it runs `tests/suite/`, eight parts in the order the
   tests were written, one namespace, 3.9.12; `tests/srcs.py` reads a module that became a package as one
   text; client behavior against
