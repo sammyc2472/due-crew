@@ -13,7 +13,7 @@ Round five: every change is an op (ops.py, pure), waiting under the plan
 till it's sent when anyone follows it (draft.py, pure); view.py works out
 what the Plan tab shows; prompts.py is builder.js's Prompts; ai.py the AI
 hooks, mcp.py a local server an AI app on this computer may use (off by
-default), mcp_host.py and mcp_dialog.py its glue. model.py, qids.py and
+default), mcp_host.py its glue (its switch and its apps are You › AI). model.py, qids.py and
 edits.py are pure; actions.py is the one collection step
 it adds; remote.py its requests (routes the builder uses already); flow.py
 the glue; web.py the plan window (a page: webface.py, webmodel.py,

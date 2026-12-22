@@ -39,11 +39,11 @@ def test_calm_offline_v399():
     now = _time.mktime((2026, 11, 8, 18, 0, 0, 0, 0, -1))
     at = _time.mktime((2026, 11, 8, 15, 10, 0, 0, 0, -1))
     check("offline: when a refresh last got through, as a person says it (today, this week, before)",
-          D._clock(at, now) == "3:10 PM" and D._clock(at - 2 * 86400, now) == "Fri 3:10 PM"
+          D._clock(at, now) == "15:10" and D._clock(at - 2 * 86400, now) == "Fri 15:10"
           and D._clock(at - 9 * 86400, now) == "30 Oct" and D._clock(0, now) == "", D._clock(at, now))
     line = D.offline_html(at, now)
     check("offline: the line says it plainly, when, and Try now refreshes (the board's own command)",
-          "Can’t reach Due Crew. Your studying still counts and sends when it’s back. Last refresh 3:10 PM."
+          "Can’t reach Due Crew. Your studying still counts and sends when it’s back. Last refresh 15:10."
           in line and "duecrew:refresh|" in line and "Try now" in line and 'role="status"' in line)
     page = board.render(data, {"period": "today"}, at, offline=True, notice={"id": 1, "text": "Hi"})
     calm = board.render(data, {"period": "today"}, at)
@@ -307,7 +307,7 @@ def test_know_when_it_breaks_v399():
             gate = errs_flow.for_sync(conf)
             errs_flow.see_what_went()
             check("errs: before /board says the Worker takes them, none go, and See what went says why",
-                  gate == {} and "server doesn't take them yet" in shown[-1][1], shown[-1])
+                  gate == {} and "server doesn’t take them yet" in shown[-1][1], shown[-1])
             cl.fetch_board(labels)
             check("errs: /board's errs: true is kept in the session", cl.session.get("errs_ok") is True)
             dc._on_js(False, as_board("duecrew:errsee"), DeckBrowser())  # Settings › Privacy's See what went
@@ -1001,10 +1001,10 @@ def test_load_across_plans_v399():
     check("load: after a move, the set and where it went, for Put it back",
           back["back"] == {"pid": "b", "uid": "p6", "name": "Pharm 6", "day": _day(3)} and not back["days"][1]["heavy"], back["back"])
     check("load: a set put back is no longer named", P.load_week(sets, rev, t, pace, back=("b", "p7"))["back"] is None)
-    check("load: time words", [P.load_time(x) for x in (0, 45, 60, 130)] == ["0 min", "45 min", "1 h 00", "2 h 10"])
+    check("load: time words", [P.load_time(x) for x in (0, 45, 60, 130)] == ["0m", "45m", "1h 00m", "2h 10m"])
     h = board.plancards._load_html(v)
     check("load: drawn: the key, a row a day, the heavy day's time marked, the move as a command, names escaped",
-          h.count('class="lwd') == 7 and 'class="n hv">2 h 00' in h and "planmoveto:b:p6:2" in h and "Pharm &lt;b&gt;" in h
+          h.count('class="lwd') == 7 and 'class="n hv">2h 00m' in h and "planmoveto:b:p6:2" in h and "Pharm &lt;b&gt;" in h
           and "<b>Tomorrow" not in h and "is heavy:</b> 100 new across 2 plans on top of 200 reviews." in h
           and "Move Pharm 6 to " in h and "your own pace" in h, h[-700:])
     hb = board.plancards._load_html(back)

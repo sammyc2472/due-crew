@@ -99,7 +99,7 @@ EXPECTED = {("GET", "/settings", 404)}
 
 # said when an invite matches nobody: old, used up, or mistyped (the field log, 14 Nov: one person tried one eight
 # times; ): what to do next, not only what went wrong
-NO_INVITE = "That invite doesn't work any more. Ask them for a new one, or for their code."
+NO_INVITE = "That invite doesn’t work any more. Ask them for a new one, or for their code."
 
 class Saved:
     """put_settings's answer: true when it saved. `rev`, the server's rev now
@@ -938,9 +938,9 @@ class ApiClient:
         try:
             status, data = self._call("POST", "/codes", {})
         except TransportError:
-            return None, "Couldn't make a new code. Check your connection."
+            return None, "Couldn’t make a new code. Check your connection."
         if status != 200:
-            return None, "Couldn't make a new code. Try again."
+            return None, "Couldn’t make a new code. Try again."
         return str(data["code"]), None
 
     def add_friend(self, code):
@@ -948,14 +948,14 @@ class ApiClient:
         board offers Add back."""
         code = friend_code_from(code) or str(code or "").strip().upper()
         if not code:
-            return None, "That code doesn't match anyone."
+            return None, "That code doesn’t match anyone."
         status, data = self._call("POST", f"/codes/{code}/add")
         err = data.get("error")
         if status == 200:
             return {"user_id": str(data["uid"]), "name": str(data.get("name") or "?"),
                     "mutual": bool(data.get("mutual")), "knocked": bool(data.get("knocked"))}, None
-        return None, {"own_code": "That's your own code.", "already": "Already in your crew.",
-                      "no_match": "That code doesn't match anyone."}.get(err, "Couldn't add. Try again.")
+        return None, {"own_code": "That’s your own code.", "already": "Already in your crew.",
+                      "no_match": "That code doesn’t match anyone."}.get(err, "Couldn’t add. Try again.")
 
     def create_invite(self):
         """3.5.0: a one-time invite's code, or None (offline, or the day's
@@ -978,8 +978,8 @@ class ApiClient:
             # used or old, it adds (knocked), and they add back
             return {"user_id": str(data["uid"]), "name": str(data.get("name") or "?"),
                     "mutual": bool(data.get("mutual")), "knocked": bool(data.get("knocked"))}, None
-        return None, {"own_code": "That's your own invite.",
-                      "no_match": NO_INVITE}.get(data.get("error"), "Couldn't add. Try again.")
+        return None, {"own_code": "That’s your own invite.",
+                      "no_match": NO_INVITE}.get(data.get("error"), "Couldn’t add. Try again.")
 
     def add_back(self, uid):
         """Add someone by uid (Add back, a knock's Add). {uid, name, emoji,

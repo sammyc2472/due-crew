@@ -96,8 +96,6 @@ CLOSET_CSS = """
     #due-crew .cl-t .cl-bar { width: 70%; margin: 3px 0 1px; }
     #due-crew .cl-t .sv *, #due-crew .cl-nr .sv * { animation: none !important; }
     #due-crew .cl-pills { display: flex; flex-wrap: wrap; gap: 4px; }
-    #due-crew .cl-pills .st-pill.on::before { content: none; }
-    #due-crew .cl-pills .st-pill.on { background: var(--dc-accent); border-color: var(--dc-accent); color: var(--dc-accent-ink); }
     #due-crew .cl-earn .dc-fig { display: inline-flex; flex: none; }
     /* crew rows (3.8.2): each person's Pip in their colour and look, in the emoji's place; still until pointed at */
     /* Pip's arms and what it holds reach past its slot (sev.SLOT): room beside it so they never touch the name,
@@ -202,8 +200,8 @@ def closet_html(view, cfg):
     new = [k for k in view.get("new") or [] if k in have]
     progress = {k: v for k, v in (view.get("progress") or {}).items() if k in _closet.BY and k not in have}
     fig = _sev.svg("hello" if new else "idle", rest=bool(view.get("rest")), look=look, label=_t("Your Pip"))
-    colour = (f'<div class="cl-col"><span>{_t("Colour")} <small>{_t("Pip and your board")}</small></span>'
-              f'<span class="st-sw" role="group" aria-label="{_t("Colour")}">{_accent_swatches(cfg)}</span></div>')  # 3.9.0
+    colour = (f'<div class="cl-col"><span>{_t("Accent")} <small>{_t("Pip and your board")}</small></span>'
+              f'<span class="st-sw" role="group" aria-label="{_t("Accent")}">{_accent_swatches(cfg)}</span></div>')  # 3.9.0
     me = (f'<div class="cl-me"><div class="cl-fig">{fig}</div>{colour}{_closet_ons(look)}'
           f'<div class="cl-msg" aria-live="polite">{str(view.get("msg") or "")}</div>'
           + (f'<a class="st-lk" href="#" {_st_click("closetoff")}>{_t("Take it all off")}</a>' if look else "")

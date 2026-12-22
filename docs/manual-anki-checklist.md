@@ -1105,3 +1105,11 @@ Two Ankis, two accounts in each other's crew, sharing a deck. The Worker deploye
 - [ ] Tools › Due Crew › Plans: Your plans…, New plan…, Follow a plan…. Browse's right-click: no export for my AI.
 - [ ] Settings › You: no Your people; Study: no Magic search shortcut. Find a setting: "friends", "squads" and "shared decks" each open their window.
 - [ ] duecrew.com, a plan's Text tab: both AI boxes tell you to use Anki's own Export Notes (Notes in Plain Text, with tags and unique identifier); do it, and the file's first lines have "#guid column".
+
+## 3.11.8: one look and one word
+- [ ] Crew › Squads: a crewmate in the squad has the cheer pill after their name; you and squadmates who aren't crew don't. Settings › Privacy › just show up: the days view has it too. Press one: the Cheer window opens.
+- [ ] Any window over the board (cheer, status, profile, delete account) and any of Due Crew's Qt windows, on a Mac and on Windows: Cancel on the left of the main button, both at the right, one shape.
+- [ ] The Decks tab with the window narrow: the numbers wrap under a deck's bar, nothing leaves the card.
+- [ ] Settings › Find a setting: "exam", "magic", "calm" each find their row and flash it.
+- [ ] Your plans… › Settings › This computer › Your AI app › Set up…: You › AI opens, no second window.
+- [ ] Mac's clock set to 12 hours: the board's foot, a room's end and duecrew.com still say 15:10.

@@ -15,6 +15,8 @@ same commit, each with its test:
   `site/public/sev.js` by `tools/gen_sev_js.py` (run it when Pip or the
   closet changes); its `clean`/`shown` restate `closet.clean`/`shown`. The
   suite checks the kit is current and runs the JS in node against both
+- `words.length` ↔ `hm` in app.js and cards.js (a length: "45m", "1h 05m"); `crew.cheer_pill`, `with_pill` ↔
+  `cheerPill`, `withPill` in app.js (the cheer after a name: Crew, a squad's table, the days view)
 - `schedule.py` ↔ `Sched` in app.js (a date's window, quota, behind);
   `test_schedule_parity_fuzz` holds the two to each other on 300 random plans (Dec 2026)
 - `bingo.evaluate` ↔ `evaluate` in `worker/src/bingo.ts`

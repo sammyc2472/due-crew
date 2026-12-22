@@ -11,7 +11,7 @@ from datetime import date as _date
 
 from .. import songs as _songs
 
-from .base import _ago, _fmt_time, _label, _pycmd, today_text
+from .base import PILL, _ago, _fmt_time, _label, _pycmd, today_text
 from .page import VEIL_IDS, js_q, js_words
 from .. import words as _words
 from ..words import later as _later, t as _t
@@ -58,6 +58,22 @@ POP_JS = r"""
                          return v || (night ? dark : light);
                      } };
         },
+        // 3.11.8: every window's buttons and boxes, once: button.go its main one, button.no what's beside it (Cancel first,
+        // then the main one, both at the right: .foot, whose .sp takes the room), input.tx a box; the board's own
+        // sizes (base.control_css). A window adds nothing of its own to them
+        look: function (s) {
+            var tok = this.theme().tok, line = tok('line', '#e2e2da', '#3d403b'), accent = tok('accent', '#2e7d32', '#7cc47f'),
+                go = s + ' button.go', no = s + ' button.no', tx = s + ' input.tx';
+            return s + ' .foot{display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:8px;}' + s + ' .foot .sp{flex:1;}' +
+                go + ',' + no + '{box-sizing:border-box;border-radius:99px;__BIG__white-space:nowrap;cursor:pointer;}' +
+                go + '{background:' + accent + ';color:' + tok('accent-ink', '#ffffff', '#122912') + ';border:1px solid ' + accent + ';font-weight:700;}' +
+                go + ':disabled{opacity:.45;cursor:default;}' +
+                no + '{background:none;color:inherit;border:1px solid ' + line + ';font-weight:600;}' +
+                no + ':disabled{opacity:.6;cursor:default;}' +
+                tx + '{box-sizing:border-box;width:100%;height:30px;padding:0 10px;border:1px solid ' + line + ';border-radius:8px;background:' +
+                tok('bg', '#ffffff', '#1c1c1c') + ';color:' + tok('ink', '#333333', '#dfe1dc') + ';font-size:12.5px;}' +
+                tx + ':focus{outline:2px solid ' + accent + ';outline-offset:0;}';
+        },
         // o: id, label, role (dialog), z, pad (the shade's padding). The window puts its styles (pop.css)
         // and its card in pop.back, then pop.show(card, {esc, shade, key, closing}): what Esc does (close),
         // what a click on the shade does (Esc's), a key it takes first (true: taken), what goes as it closes
@@ -76,7 +92,7 @@ POP_JS = r"""
                 'align-items:flex-start;justify-content:center;padding:' + o.pad + ';overflow:auto;}' +
                 s + ' button,' + s + ' input:where(:not([type=checkbox]):not([type=radio]):not([type=range])),' + s + ' textarea' +
                 '{-webkit-appearance:none;appearance:none;margin:0;box-shadow:none;text-shadow:none;min-height:0;min-width:0;' +
-                '-webkit-backdrop-filter:none;backdrop-filter:none;letter-spacing:normal;}';
+                '-webkit-backdrop-filter:none;backdrop-filter:none;letter-spacing:normal;}' + this.look(s);
             back.appendChild(base);
             // 3.9.2's QoL pass: Tab wraps inside the card, never onto the board under it
             function trap(e) {
@@ -143,7 +159,7 @@ POP_JS = r"""
         }
     };
 })();
-"""
+""".replace("__BIG__", PILL["big"].replace(": ", ":").replace("; ", ";"))
 
 
 # 3.9.1: a question before a step, one line, or one of a
@@ -187,15 +203,14 @@ SHEET_JS = r"""
         '#dc-sheet button,#dc-sheet input:where(:not([type=checkbox]):not([type=radio]):not([type=range])),#dc-sheet textarea{font-family:inherit;color:inherit;line-height:normal;font-weight:400;}#dc-sheet button{cursor:pointer;}' +
         '#dc-sheet .hd{font-size:16px;font-weight:700;}' +
         '#dc-sheet .bd{white-space:pre-line;line-height:1.45;max-height:46vh;overflow-y:auto;overflow-wrap:anywhere;}' +
-        '#dc-sheet .tx{width:100%;height:32px;border-radius:8px;border:1px solid ' + line + ';background:' + bg + ';color:' + ink + ';font-size:13px;padding:0 10px;}' +
-        '#dc-sheet .tx:focus{outline:2px solid ' + accent + ';outline-offset:0;}' +
         '#dc-sheet .ct{font-size:11px;color:' + muted + ';font-variant-numeric:tabular-nums;text-align:right;margin-top:3px;}' +
-        '#dc-sheet .ls{border:1px solid ' + line + ';border-radius:10px;background:' + well + ';padding:4px;max-height:230px;overflow-y:auto;display:grid;gap:2px;}' +
-        '#dc-sheet .ls button{display:block;width:100%;text-align:left;border:1px solid transparent;background:none;border-radius:8px;padding:6px 10px;font-size:13px;overflow-wrap:anywhere;}' +
+        '#dc-sheet .ls{border:1px solid ' + line + ';border-radius:10px;background:' + well + ';padding:4px;max-height:230px;overflow-y:auto;position:relative;}' +
+        // (3.11.8: blocks, not a grid: past its height a grid squashed the rows into each other instead of scrolling)
+        '#dc-sheet .ls>*+*{margin-top:2px;}#dc-sheet .ls button{display:block;width:100%;text-align:left;border:1px solid transparent;background:none;border-radius:8px;padding:6px 10px;font-size:13px;overflow-wrap:anywhere;}' +
         '#dc-sheet .ls button:hover{background:' + bg + ';}' +
         '#dc-sheet .ls button[aria-selected=true]{border-color:' + accent + ';background:' + you + ';font-weight:600;}' +
         '#dc-sheet .ls .none{color:' + muted + ';padding:6px 10px;font-size:12px;}' +
-        '#dc-sheet .ls.nts{max-height:none;gap:3px;}#dc-sheet .ls.nts button{padding:7px 10px;}' +
+        '#dc-sheet .ls.nts{max-height:none;}#dc-sheet .ls.nts>*+*{margin-top:3px;}#dc-sheet .ls.nts button{padding:7px 10px;}' +
         '#dc-sheet .ls .nm{display:block;font-weight:600;}#dc-sheet .ls .nt{display:block;font-size:12px;font-weight:400;color:' + muted + ';margin-top:1px;line-height:1.35;}' +
         '#dc-sheet .ck{display:flex;align-items:flex-start;gap:8px;cursor:pointer;line-height:1.35;}' +
         // 3.9.6: the tick is the sheet's to draw, as the plan window's are (macOS draws any other its own way)
@@ -205,12 +220,7 @@ SHEET_JS = r"""
         '#dc-sheet .ck input:checked::after{content:"";width:7px;height:3px;border-left:2px solid ' + accentInk + ';border-bottom:2px solid ' + accentInk + ';' +
           'transform:translateY(-1px) rotate(-45deg);}' +
         '#dc-sheet .ck input:focus-visible{outline:2px solid ' + accent + ';outline-offset:2px;}' +
-        '#dc-sheet .ft{display:flex;align-items:center;gap:8px;}' +
-        '#dc-sheet .sp{flex:1;}' +
-        '#dc-sheet .go{background:' + accent + ';color:' + accentInk + ';border:1px solid transparent;border-radius:8px;padding:6px 16px;font-weight:700;font-size:13px;}' +
-        '#dc-sheet .go.bad{background:' + bad + ';color:' + badInk + ';}' +
-        '#dc-sheet .go:disabled{opacity:.45;cursor:default;}' +
-        '#dc-sheet .no{background:none;border:1px solid ' + line + ';border-radius:8px;padding:6px 14px;font-size:13px;}' +
+        '#dc-sheet button.go.bad{background:' + bad + ';border-color:' + bad + ';color:' + badInk + ';}' +
         '#dc-sheet button:focus-visible{outline:2px solid ' + accent + ' !important;outline-offset:2px;}');
     back.appendChild(css);
     var card = el('div', 'cw');
@@ -308,11 +318,10 @@ SHEET_JS = r"""
         card.appendChild(ck);
     }
 
-    var ft = el('div', 'ft'), go = el('button', 'go' + (V.danger ? ' bad' : ''), V.yes || 'OK'), no = el('button', 'no', V.no || 'Cancel');
+    var ft = el('div', 'foot'), go = el('button', 'go' + (V.danger ? ' bad' : ''), V.yes || 'OK'), no = el('button', 'no', V.no || 'Cancel');
     go.type = no.type = 'button';
-    ft.appendChild(go);
-    ft.appendChild(el('span', 'sp'));
     ft.appendChild(no);
+    ft.appendChild(go);
     card.appendChild(ft);
     if (rows.length) { pick(at); }
 
@@ -393,7 +402,7 @@ MAGIC_HOWTO_JS = r"""
     var T = window.dcPop.theme(), tok = T.tok;
     var bg = tok('bg', '#ffffff', '#1c1c1c'), ink = tok('ink', '#333333', '#dfe1dc'), line = tok('line', '#e2e2da', '#3d403b'),
         well = tok('well', '#f2f2ec', '#2b2d29'), muted = tok('muted', '#6f736b', '#9a9e94'),
-        accent = tok('accent', '#2e7d32', '#7cc47f'), accentInk = tok('accent-ink', '#ffffff', '#122912'),
+        accent = tok('accent', '#2e7d32', '#7cc47f'),
         you = tok('you-bg', '#e9f2e9', '#2c372b'), hours = tok('hours', '#f2b33d', '#f2c25c');
     var font = T.font;
     function el(tag, cls, text) {
@@ -421,9 +430,7 @@ MAGIC_HOWTO_JS = r"""
         '#dc-magic .try button:hover{border-color:' + accent + ';}' +
         '#dc-magic .then{border-radius:12px;background:' + you + ';padding:10px 12px;display:grid;gap:4px;font-size:12.5px;}' +
         '#dc-magic .then b{font-size:13px;}#dc-magic ul{margin:0;padding-left:18px;display:grid;gap:2px;}' +
-        '#dc-magic .ft{display:flex;align-items:center;gap:8px;flex-wrap:wrap;}#dc-magic .ft .w{flex:1 1 220px;font-size:12px;color:' + muted + ';}' +
-        '#dc-magic .go{background:' + accent + ';color:' + accentInk + ';border:1px solid transparent;border-radius:8px;padding:6px 16px;font-weight:700;font-size:13px;}' +
-        '#dc-magic .no{background:none;border:1px solid ' + line + ';border-radius:8px;padding:6px 14px;font-size:13px;}' +
+        '#dc-magic .foot .w{flex:1 1 220px;font-size:12px;color:' + muted + ';}' +
         '#dc-magic button:focus-visible{outline:2px solid ' + accent + ' !important;outline-offset:2px;}' +
         '@media (max-width:560px){#dc-magic .how{grid-template-columns:minmax(0,1fr);}}');
     back.appendChild(css);
@@ -463,7 +470,7 @@ MAGIC_HOWTO_JS = r"""
     (V.then || []).forEach(function (x) { ul.appendChild(el('li', null, x)); });
     then.appendChild(ul);
     card.appendChild(then);
-    var ft = el('div', 'ft'), go = el('button', 'go', W('Open Magic search')), no = el('button', 'no', W('Got it'));
+    var ft = el('div', 'foot'), go = el('button', 'go', W('Open Magic search')), no = el('button', 'no', W('Got it'));
     go.type = no.type = 'button';
     ft.appendChild(el('span', 'w', V.foot));
     ft.appendChild(no);
@@ -559,9 +566,7 @@ def stranger_card_js(info):
         // Theme and Accent; Anki's night class is only the fallback (dcPop.theme)
         var T = window.dcPop.theme(), tok = T.tok;
         var dcBg = tok('bg', '#ffffff', '#1c1c1c'), dcInk = tok('ink', '#333333', '#dfe1dc'),
-            dcLine = tok('line', '#e2e2da', '#3d403b'), dcWell = tok('well', '#f2f2ec', '#2b2d29'),
-            accent = tok('accent', '#2e7d32', '#7cc47f'), accentInk = tok('accent-ink', '#ffffff', '#122912'),
-            warn = tok('hours', '#b26a00', '#dda45c');
+            dcLine = tok('line', '#e2e2da', '#3d403b'), accent = tok('accent', '#2e7d32', '#7cc47f');
         var pop = window.dcPop.make({ id: 'dc-profile', label: %s, z: 80, pad: '16vh 0 0' }), back = pop.back;
         var reset = document.createElement('style');  // 3.9.6: Anki's button look (and macOS's own) off the card's; its focus ring back
         reset.textContent = pop.css('#dc-profile button{line-height:normal;font-weight:400;}' +
@@ -575,16 +580,13 @@ def stranger_card_js(info):
         body.innerHTML = %s;
         card.appendChild(body);
         var row = document.createElement('div');
-        row.style.cssText = 'display:flex;flex-wrap:wrap;gap:8px;margin-top:12px;';
+        row.className = 'foot';
+        row.style.marginTop = '12px';
         var actCmd = %s;
         var act = document.createElement('button');
         act.textContent = %s;
-        var primary = %s;
-        act.style.cssText = 'font-size:12.5px;padding:5px 13px;border-radius:6px;' +
-            (primary ? 'background:' + accent + ';color:' + accentInk +
-                       ';border:1px solid transparent;font-weight:600;cursor:pointer;'
-                     : 'background:none;color:inherit;opacity:0.7;border:1px solid ' +
-                       dcLine + ';cursor:default;');
+        act.className = %s ? 'go' : 'no';
+        act.disabled = !actCmd;  // said, not to press: they've been asked already
         if (actCmd) {
             act.addEventListener('click', function() {
                 pop.close();
@@ -593,15 +595,10 @@ def stranger_card_js(info):
         }
         var close = document.createElement('button');
         close.textContent = %s;
-        close.style.cssText = 'font-size:12.5px;padding:5px 13px;border-radius:6px;cursor:pointer;' +
-            'background:none;color:inherit;border:1px solid ' +
-            dcLine + ';';
+        close.className = 'no';
         close.addEventListener('click', function() { pop.close(); });
-        row.appendChild(act);
-        var spacer = document.createElement('div');
-        spacer.style.flex = '1';
-        row.appendChild(spacer);
         row.appendChild(close);
+        row.appendChild(act);
         card.appendChild(row);
         // the founder's tools get a row of their own; on the action row
         // they pushed Close onto a line by itself
@@ -618,7 +615,7 @@ def stranger_card_js(info):
             extras.forEach(function(pair) {
                 var extra = document.createElement('button');
                 extra.textContent = pair[0];
-                extra.style.cssText = 'font-size:11.5px;padding:3px 10px;border-radius:6px;cursor:pointer;' +
+                extra.style.cssText = 'font-size:11.5px;padding:2px 11px;border-radius:99px;cursor:pointer;' +
                     'background:none;color:inherit;opacity:0.85;border:1px solid ' + dcLine + ';';
                 extra.addEventListener('click', function() {
                     pop.close();
@@ -647,8 +644,7 @@ def luck_card_js(name, lines):
         // Theme and Accent; Anki's night class is only the fallback (dcPop.theme)
         var T = window.dcPop.theme(), tok = T.tok;
         var bg = tok('bg', '#ffffff', '#1c1c1c'), ink = tok('ink', '#333333', '#dfe1dc'),
-            line = tok('line', '#e2e2da', '#3d403b'), accent = tok('accent', '#2e7d32', '#7cc47f'),
-            accentInk = tok('accent-ink', '#ffffff', '#122912');
+            line = tok('line', '#e2e2da', '#3d403b'), accent = tok('accent', '#2e7d32', '#7cc47f');
         var pop = window.dcPop.make({ id: 'dc-profile', label: %s, z: 80, pad: '14vh 0 0' }), back = pop.back;
         var reset = document.createElement('style');  // 3.9.6: Anki's button look (and macOS's own) off the card's; its focus ring back
         reset.textContent = pop.css('#dc-profile button{line-height:normal;font-weight:400;}' +
@@ -673,24 +669,20 @@ def luck_card_js(name, lines):
             card.appendChild(p);
         });
         var row = document.createElement('div');
-        row.style.cssText = 'display:flex;gap:8px;margin-top:14px;';
+        row.className = 'foot';
+        row.style.marginTop = '14px';
         var close = document.createElement('button');
         close.textContent = %s;
-        close.style.cssText = 'font-size:12.5px;padding:5px 13px;border-radius:6px;cursor:pointer;' +
-            'background:none;color:inherit;border:1px solid ' + line + ';';
+        close.className = 'no';
         close.addEventListener('click', function() { pop.close(); });
         var thanks = document.createElement('button');
         thanks.textContent = %s;
-        thanks.style.cssText = 'font-size:12.5px;padding:5px 13px;border-radius:6px;cursor:pointer;' +
-            'background:' + accent + ';color:' + accentInk + ';border:1px solid transparent;font-weight:600;';
+        thanks.className = 'go';
         thanks.addEventListener('click', function() {
             pop.close();
             if (typeof pycmd !== 'undefined') { pycmd('duecrew:luckthanks|' + window.dcBK); }
         });
-        var spacer = document.createElement('div');
-        spacer.style.flex = '1';
         row.appendChild(close);
-        row.appendChild(spacer);
         row.appendChild(thanks);
         card.appendChild(row);
         back.appendChild(card);
@@ -909,7 +901,7 @@ def profile_overlay_js(profile):
         var T = window.dcPop.theme(), tok = T.tok;
         var dcBg = tok('bg', '#ffffff', '#1c1c1c'), dcInk = tok('ink', '#333333', '#dfe1dc'),
             dcLine = tok('line', '#e2e2da', '#3d403b'), dcWell = tok('well', '#f2f2ec', '#2b2d29'),
-            accent = tok('accent', '#2e7d32', '#7cc47f'), accentInk = tok('accent-ink', '#ffffff', '#122912'),
+            accent = tok('accent', '#2e7d32', '#7cc47f'),
             warn = tok('hours', '#b26a00', '#dda45c');
         var pop = window.dcPop.make({ id: 'dc-profile', label: %s, z: 80, pad: '14vh 0 0' }), back = pop.back;
         var reset = document.createElement('style');  // 3.9.6: Anki's button look (and macOS's own) off the card's; its focus ring back
@@ -943,15 +935,12 @@ def profile_overlay_js(profile):
         body.innerHTML = %s;
         card.appendChild(body);
         var row = document.createElement('div');
-        row.style.cssText = 'display:flex;gap:8px;margin-top:12px;';
+        row.className = 'foot';
+        row.style.marginTop = '12px';
         function btn(label, primary) {
             var b = document.createElement('button');
             b.textContent = label;
-            b.style.cssText = 'font-size:12.5px;padding:5px 13px;border-radius:6px;cursor:pointer;' +
-                (primary ? 'background:' + accent + ';color:' + accentInk +
-                           ';border:1px solid transparent;font-weight:600;'
-                         : 'background:none;color:inherit;border:1px solid ' +
-                           dcLine + ';');
+            b.className = primary ? 'go' : 'no';
             return b;
         }
         var act = btn(%s, %s);
@@ -961,11 +950,8 @@ def profile_overlay_js(profile):
         });
         var close = btn(%s, false);
         close.addEventListener('click', function() { pop.close(); });
-        row.appendChild(act);
-        var spacer = document.createElement('div');
-        spacer.style.flex = '1';
-        row.appendChild(spacer);
         row.appendChild(close);
+        row.appendChild(act);
         card.appendChild(row);
         back.appendChild(card);
         pop.show(card);  // Esc or the shade closes it; 3.8.0: out of the name and back into it (dcPop)

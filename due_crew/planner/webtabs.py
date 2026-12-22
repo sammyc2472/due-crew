@@ -10,7 +10,7 @@ when it's looked at, once a change. Settings is an author's
 and History) or a follower's (mine_tab.py, my follow; and Today's lesson,
 plan_flow's when it has it).
 
-Qt-free: a dialog that isn't HTML (Every week's lines, Your AI app)
+Qt-free: a dialog that isn't HTML (Every week's lines)
 opens lazily from the one click that needs it, parented to the window.
 Requests only on a click, by the routes the Qt tabs use (remote.py,
 flow.Ops). A plan's unit is a "set" here, as on the window's Plan tab
@@ -34,7 +34,7 @@ EARLY = ((0, "Off"), (1, "1 day"), (2, "2 days"), (3, "3 days"), (5, "5 days"), 
 FOLLOW_KEYS = ("shift", "skipped", "moved", "paused", "own")
 # team_flow.JOIN_SAYS, word for word (the suite checks): what joining a plan's squad shares
 TEAM_SAYS = ("The others in it see your name and the days you show up, and your questions and answers; "
-             "your progress counts for the plan's authors. Never your numbers.")
+             "your progress counts for the plan’s authors. Never your numbers.")
 SOON_MS = 1800  # a follow's step, read again once its request is likely back (mine_tab._again)
 
 
@@ -113,7 +113,7 @@ def insights(w):
 def _insights(w):
     doc = _doc(w)
     if w.idx is None:
-        return {"none": "This plan's deck isn't in this Anki, so there's nothing here to count."}
+        return {"none": "This plan’s deck isn’t in this Anki, so there’s nothing here to count."}
     per, cards = INS.held(w.idx, doc, w.swap)
     if not per:
         return {"none": "Nothing to count yet: the plan has no sets."}
@@ -154,7 +154,7 @@ def _workload(w, doc):
     cap = max(x["cap"] for x in rows)
     new_top = (max([x["new"] for x in rows] + [cap]) or 1) * 1.15  # headroom: the pace's line inside the bars, never their edge
     rv_top = max(x["reviews"] for x in rows) or 1
-    whose = "your pace" if w.author() else "the plan's pace"
+    whose = "your pace" if w.author() else "the plan’s pace"
     return {"words": words, "over": over,
             "newHead": "New a study day" + (f" · the line, {whose}: {cap:,}" if cap else ""),
             "rvHead": "Reviews a day", "line": _pct(cap, new_top) if cap else None,
@@ -187,7 +187,7 @@ def _deck(w, cards):
         seen = c["cards"] - c["new"]
         out["bar"] = [{"v": _pct(seen, total), "k": "fill", "has": seen > 0},
                       {"v": _pct(c["new"], total), "k": "soft", "has": c["new"] > 0}]
-        out["key"] = f"You've seen {seen:,} of them; {c['new']:,} to go."
+        out["key"] = f"You’ve seen {seen:,} of them; {c['new']:,} to go."
     tiles, ways = INS.deck_split(idx, _way(w, idx.did))
     rows, none, inside = INS.topics(tiles, cards)
     if not rows:
@@ -319,7 +319,7 @@ def _author(w):
     why = ("Only a plan anyone with the code can follow goes in the library." if raw.get("audience") != "code"
            else "Put some sets on it first." if not P.units(doc) else "")
     lib_said = (f"Taken out of the library. {raw.get('listedNote') or ''} It stays yours, and its followers keep following. "
-                "Send feedback if it's a mistake." if listed == -1
+                "Send feedback if it’s a mistake." if listed == -1
                 else "Its owner lists it in the library." if not owner else why)
     code = str(raw.get("code") or "")
     n = w.followers()
@@ -333,7 +333,7 @@ def _author(w):
                  or "None",
         "code": code or "none yet", "hasCode": bool(code),
         "squads": squads, "squad": raw.get("squad") or None, "audience": "squad" if raw.get("audience") == "squad" else "code",
-        "ownerOnly": "" if owner else ("Only people in a squad of its owner's can follow it. Its owner sets that."
+        "ownerOnly": "" if owner else ("Only people in a squad of its owner’s can follow it. Its owner sets that."
                                        if raw.get("audience") == "squad" else "Anyone with the code can follow it. Its owner sets that."),
         "following": f"{n:,} following" if n else "Nobody follows it yet",
         "coauthors": coas, "canAsk": owner and len(coas) < 10, "offered": owner and bool(offered), "leave": not owner,
@@ -559,7 +559,7 @@ def _took(w, pid, got, said, retry=None):
     if _pid(w) != pid or not w.author():
         return
     if not got:
-        w.say("That didn't work: check your connection, then try again.")
+        w.say("That didn’t work: check your connection, then try again.")
         w.push()
         return
     outcome, what = got
@@ -568,7 +568,7 @@ def _took(w, pid, got, said, retry=None):
         if retry:
             retry()
         else:
-            w.say("Someone changed this plan just now. It's up to date here: make the change again.")
+            w.say("Someone changed this plan just now. It’s up to date here: make the change again.")
         return
     if outcome != "saved":
         w.say(str(what))
@@ -665,7 +665,7 @@ def c_posts(w, said=""):
         if _pid(w) != pid:
             return
         if rows is None:
-            w.say("Couldn't load the updates.")
+            w.say("Couldn’t load the updates.")
             return
         st["posts"] = rows
         w.say("")
@@ -688,7 +688,7 @@ def c_post(w, text="", sure=False):
         if _pid(w) != pid:
             return
         if not got or got[0] != "saved":
-            why = "That didn't post. Try again." if not got else str(got[1])
+            why = "That didn’t post. Try again." if not got else str(got[1])
             w.say(why)
             w.sheet(_posts_sheet(w, st["posts"], why, text))
             return
@@ -710,7 +710,7 @@ def c_unpost(w, id=None, sure=False):  # noqa: A002 (the page's word)
         if ok:
             c_posts(w)
         else:
-            w.sheet(_posts_sheet(w, st["posts"], "That didn't work. Try again."))
+            w.sheet(_posts_sheet(w, st["posts"], "That didn’t work. Try again."))
     w.ops.ask(w, lambda cl: remote.unpost(cl, pid, x["id"]), done)
 
 
@@ -724,7 +724,7 @@ def c_history(w):
         if _pid(w) != pid:
             return
         if rows is None:
-            w.say("Couldn't load the history.")
+            w.say("Couldn’t load the history.")
             return
         undo = rows[0] if rows and rows[0].get("undo") and rows[0].get("version") is not None else None
         w.sheet(dict({"kind": "history", "title": f"History · {w.plan_name() or 'the plan'}",
@@ -732,7 +732,7 @@ def c_history(w):
                                                 "and the latest can be undone."),
                       "rows": [{"who": _who_said(w, x), "text": str(x.get("summary") or ""), "ago": M.ago(x.get("at"))} for x in rows],
                       "yes": "Undo the latest" if undo else None, "no": "Close",
-                      "tip": "Puts back what the latest save changed, for everyone (as the builder's Undo)"},
+                      "tip": "Puts back what the latest save changed, for everyone (as the builder’s Undo)"},
                      **_on("history_undo", version=undo["version"] if undo else None)))
     w.ops.ask(w, lambda cl: remote.log(cl, pid), got)
 
@@ -755,7 +755,7 @@ def c_coauthor_ask(w):
         if _pid(w) != pid:
             return
         if crew is None:
-            w.say("Couldn't load your crew. Try again.")
+            w.say("Couldn’t load your crew. Try again.")
             return
         crew = [(uid, name) for uid, name in crew if uid not in have]
         if not crew:
@@ -779,7 +779,7 @@ def c_coauthor_add(w, uid=None, sure=False):
         return
     name = crew[1][uid]
     w.ops.ask(w, lambda cl: remote.add_editor(cl, pid, uid),
-              lambda r: _took(w, pid, r, f"Asked {name}. They'll see it on their home page and in Anki."))
+              lambda r: _took(w, pid, r, f"Asked {name}. They’ll see it on their home page and in Anki."))
 
 
 def _ed(w, uid):
@@ -789,7 +789,7 @@ def _ed(w, uid):
 def _offer(w, uid):
     pid = w.plan["id"]
     w.ops.ask(w, lambda cl: remote.offer(cl, pid, uid),
-              lambda r: _took(w, pid, r, "They'll see it on their home page and in Anki. It's theirs once they say yes."
+              lambda r: _took(w, pid, r, "They’ll see it on their home page and in Anki. It’s theirs once they say yes."
                               if uid else "Taken back."))
 
 
@@ -837,7 +837,7 @@ def c_leave(w, sure=False):
         if ok:
             w.ops.reopen(None)
         else:
-            w.say("That didn't work. Try again.")
+            w.say("That didn’t work. Try again.")
     w.ops.ask(w, lambda cl: remote.remove_editor(cl, pid, me), done)
 
 
@@ -880,7 +880,7 @@ def c_next_year(w):
     def done(got):
         st["busy"].discard("copy")
         if not got:
-            w.say("That didn't copy: check your connection, then try again.")
+            w.say("That didn’t copy: check your connection, then try again.")
         elif got[0] != "saved":
             w.say(str(got[1]))
         else:
@@ -911,7 +911,7 @@ def c_delete_plan(w, sure=False):
         return
     if not sure:
         _ask(w, "delete_plan", f"Delete {_raw(w).get('name') or 'this plan'}?",
-             "It's gone for everyone. Followers keep every card they have open; nothing is suspended.", "Delete it", danger=True)
+             "It’s gone for everyone. Followers keep every card they have open; nothing is suspended.", "Delete it", danger=True)
         return
     pid = w.plan["id"]
 
@@ -919,18 +919,13 @@ def c_delete_plan(w, sure=False):
         if ok:
             w.ops.reopen(None)
         else:
-            w.say("That didn't work. Try again.")
+            w.say("That didn’t work. Try again.")
     w.ops.ask(w, lambda cl: remote.delete(cl, pid), done)
 
 
 def c_ai_app(w):
-    """Your AI app (mcp_dialog, a Qt window for now, over this one)."""
-    try:
-        from . import mcp_dialog
-    except ImportError:
-        w.say("Not in this version yet.")
-        return
-    mcp_dialog.show(w)
+    """Your AI app: its one home is the board's AI tab (3.11.8; it had an older window of its own here too)."""
+    w.ops.ai_tab()
 
 
 # ---- Settings, a plan I follow (mine_tab.py) ----
@@ -971,7 +966,7 @@ def _follower(w):
     got = _follow_bits(w, pid)
     p = got["p"]
     if not p:
-        return {"role": "follower", "pid": pid, "gone": "You don't follow it on this account any more."}
+        return {"role": "follower", "pid": pid, "gone": "You don’t follow it on this account any more."}
     shift, own = int(p.get("shift") or 0), str(p.get("own") or "")
     names = {u["id"]: u for u in P.units(w.plan.get("doc") or {})}
     skips = []
@@ -989,7 +984,7 @@ def _follower(w):
         "shift": shift, "later": f"{_pl(shift, 'day')} later" if shift else "Some days later…",
         "skips": skips, "ahead": [{"uid": u["id"], "label": f"{P.fmt_day(u['opens'])} · {u.get('name') or '?'}"} for u in ahead],
         "own": own, "held": f"{_pl(n, 'card')}…" if n else "", "lesson": got["lesson"], "deckName": got["deck"],
-        "squad": "You're in it" if inside else "Not in it",
+        "squad": "You’re in it" if inside else "Not in it",
         "squadTip": "Its squad sees that you showed up, never your numbers" if inside else "",
         "team": "Leave its squad" if inside else "Join its squad",
         "paused": bool(p.get("paused")), "copy": _in_library(w),
@@ -1116,10 +1111,10 @@ def c_team(w, sure=False):
     inside = bool(_follow_bits(w, _pid(w))["team"])
     if not sure:
         if inside:
-            _ask(w, "team", "Leave this plan's squad?", "Your progress stops counting for its authors; "
+            _ask(w, "team", "Leave this plan’s squad?", "Your progress stops counting for its authors; "
                  "your questions and answers stay.", "Leave")
         else:
-            _ask(w, "team", "Join this plan's squad?", TEAM_SAYS, "Join")
+            _ask(w, "team", "Join this plan’s squad?", TEAM_SAYS, "Join")
         return
     _do(w, "team_leave" if inside else "team_join")
 

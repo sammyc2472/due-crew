@@ -1098,9 +1098,8 @@ def load_week(sets, reviews, today, pace, days=LOAD_DAYS, back=None):
 
 
 def load_time(minutes):
-    """A day's minutes as the load view says them: "45 min", "1 h 10"."""
-    m = max(0, int(round(minutes)))
-    return _words.t("{n} min", n=m) if m < 60 else _words.t("{h} h {m}", h=m // 60, m=f"{m % 60:02d}")
+    """A day's minutes as the load view says them: "45m", "1h 10m"."""
+    return _words.length(round(minutes))
 
 
 def waiting_new(doc, prog, today):
@@ -1192,7 +1191,7 @@ def late_start(doc, today):
            if isinstance(e, dict) and e.get("day")]
     end = (doc or {}).get("end")
     if end:
-        evs.append((_words.t("the plan's end"), str(end)))
+        evs.append((_words.t("the plan’s end"), str(end)))
     after = max((x for x in evs if x[1] < ends and x[1] >= last), key=lambda x: x[1], default=None)
     return {"passed": passed, "shift": shift, "ends": ends, "after": after}
 
@@ -1876,12 +1875,12 @@ def plan_at(doc, today):
         return ""
     past = [u for u in us if str(u.get("opens") or "") <= today]
     if not past:
-        return _words.t("The plan's dates start {day}.", day=day_said(us[0]["opens"]))
+        return _words.t("The plan’s dates start {day}.", day=day_said(us[0]["opens"]))
     last = past[-1]
     end = str(last.get("due") or last.get("opens") or "")
     if len(past) == len(us) and end < today:
-        return _words.t("The plan's dates ended {day}.", day=day_said(end))
-    return _words.t("The plan's dates are at {name} today.", name=last.get("name") or "?")
+        return _words.t("The plan’s dates ended {day}.", day=day_said(end))
+    return _words.t("The plan’s dates are at {name} today.", name=last.get("name") or "?")
 
 
 def recent_opens(opened_days, today, days=PACE_DAYS):
@@ -1900,7 +1899,7 @@ def finish_check(doc, left, recent, today, days=PACE_DAYS):
     if evs:
         day, name = evs[-1]["day"], str(evs[-1].get("name") or _words.t("the exam"))
     elif doc.get("end") and str(doc["end"]) >= today:
-        day, name = doc["end"], _words.t("the plan's end")
+        day, name = doc["end"], _words.t("the plan’s end")
     else:
         return None
     need = -(-left * days // recent)  # days, rounded up
@@ -2096,7 +2095,7 @@ def behind_sheet(name, b, p, waiting, shift=0):
         ways.append({"key": "fit", "days": d, "extra": extra, "waiting": waiting, "yes": _words.t("Fit it in…"), "label": _words.t("Fit it in…"),
                      "note": tn("Over the days you pick: about {n} more new card a day for three days.",
                                 "Over the days you pick: about {n} more new cards a day for three days.", extra)})
-    ways.append({"key": "skip", "uids": list(b["uids"]), "label": _words.t("Skip what's left"),
+    ways.append({"key": "skip", "uids": list(b["uids"]), "label": _words.t("Skip what’s left"),
                  "yes": _words.t("Skip it") if n_late == 1 else _words.t("Skip them"),
                  "note": _words.t("The {n} left stay open in your deck, no longer behind.", n=f"{left:,}")})
     return {"title": _words.tn("A day behind on {name}", "{n} days behind on {name}", days, name=name), "text": text, "ways": ways}

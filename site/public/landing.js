@@ -10,9 +10,9 @@
     fetch("/api/links/email", { method: "POST", credentials: "same-origin",
       headers: { "content-type": "application/json", "x-due-crew": "1" },
       body: JSON.stringify({ email: to.value, path: "/" }) }).then(function (r) {
-      said.textContent = r.ok ? "Sent. Open it on your computer." : r.status === 429 ? "That's a few already. Try again later." : "That doesn't look like an email address.";
+      said.textContent = r.ok ? "Sent. Open it on your computer." : r.status === 429 ? "That’s a few already. Try again later." : "That doesn’t look like an email address.";
       if (r.ok) to.value = "";
-    }, function () { said.textContent = "That didn't send. Try again."; });
+    }, function () { said.textContent = "That didn’t send. Try again."; });
   });
   var copy = document.getElementById("copy");
   if (copy) copy.addEventListener("click", function () {

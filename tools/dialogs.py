@@ -363,7 +363,7 @@ def main(out):
         when.addStretch()
         root.addLayout(when)
         root.addWidget(ui.role(W.QLabel("How its cards open"), "head"))
-        a, b = W.QCheckBox("Hold back 2 cards of later sets until their day"), W.QCheckBox("Join this plan's squad")
+        a, b = W.QCheckBox("Hold back 2 cards of later sets until their day"), W.QCheckBox("Join this plan’s squad")
         a.setChecked(True)
         root.addWidget(a)
         root.addWidget(b)
@@ -952,7 +952,7 @@ def main(out):
         settle(100)
         if dlg.where.textFormat() != QtCore.Qt.TextFormat.PlainText or "DueCrew::MS2_Block_1::SLG_12_<b>" not in dlg.where.text():
             raise RuntimeError(f"tag: where {dlg.where.text()!r}")
-        if "2 of them aren't in Big Step 1" not in dlg.where.text():
+        if "2 of them aren’t in Big Step 1" not in dlg.where.text():
             raise RuntimeError(f"tag: outside the deck {dlg.where.text()!r}")
         if dlg.take_btn.isHidden() or "1" not in dlg.take_btn.text():
             raise RuntimeError(f"tag: take off {dlg.take_btn.text()!r}")
@@ -1286,55 +1286,6 @@ def main(out):
         if (got.width(), got.height()) != (1000, 2000):
             raise RuntimeError(f"ai photo: on its side, {got.width()} x {got.height()}")
 
-    def ai_app():
-        """Your AI app (planner/mcp_dialog.py): the local MCP server's switch, off;
-        then on, its address, the token hidden, and the setup to copy (the shim's,
-        the token in its environment; the address with the bearer header)."""
-        import json as _json
-        from due_crew.planner import mcp as MCP
-        from due_crew.planner.mcp_dialog import AiAppDialog, SWITCH
-
-        class AiOps:
-            s = {"on": False, "running": False, "port": 0, "url": "", "token": "", "said": ""}
-
-            def state(self):
-                return dict(self.s)
-
-            def set_on(self, on):
-                self.s = (dict(self.s, on=True, running=True, port=48123, url="http://127.0.0.1:48123/mcp",
-                               token=self.s["token"] or "tok-" + "x" * 28) if on
-                          else dict(self.s, on=False, running=False, url=""))
-                return self.state()
-
-            def new_token(self):
-                self.s = dict(self.s, token="tok-" + "y" * 28)
-                return self.state()
-
-            def setup(self, http=False):
-                return MCP.setup(self.s["port"], self.s["token"], "/Users/sam/Library/Application Support/Anki2/addons21/2035408484/planner/mcp_shim.py", http=http)
-
-        ops = AiOps()
-        dlg = AiAppDialog(None, ops)
-        if heading_of(dlg) != "Your AI app" or dlg.switch.text() != SWITCH or dlg.switch.isChecked() or not dlg.on_box.isHidden():
-            raise RuntimeError(f"ai app: off {heading_of(dlg)!r}, {dlg.switch.isChecked()}")
-        shoot(dlg, os.path.join(out, "planner-ai-app-off.png"))
-        dlg = AiAppDialog(None, ops)
-        dlg.show()
-        dlg.switch.setChecked(True)  # as a click: set_on, then its address and token
-        settle(100)
-        if (dlg.on_box.isHidden() or dlg.address.text() != "http://127.0.0.1:48123/mcp"
-                or dlg.token.echoMode() != QtWidgets.QLineEdit.EchoMode.Password or not dlg.setup_btn.isEnabled()):
-            raise RuntimeError(f"ai app: on {dlg.address.text()!r}, {dlg.setup_btn.isEnabled()}")
-        stdio = _json.loads(ops.setup())["mcpServers"]["due-crew"]
-        http = _json.loads(ops.setup(http=True))["mcpServers"]["due-crew"]
-        if ("--port" not in stdio["args"] or "48123" not in stdio["args"] or any(ops.s["token"] in a for a in stdio["args"])
-                or stdio["env"]["DUE_CREW_MCP_TOKEN"] != ops.s["token"] or http["headers"]["Authorization"] != "Bearer " + ops.s["token"]):
-            raise RuntimeError(f"ai app: the setup {stdio} {http}")
-        dlg.setup_btn.click()
-        if dlg.said.text() != "Setup copied." or dlg.said.textFormat() != QtCore.Qt.TextFormat.PlainText:
-            raise RuntimeError(f"ai app: Copy setup said {dlg.said.text()!r}")
-        shoot(dlg, os.path.join(out, "planner-ai-app-on.png"))
-
     def _col_texts(tree, col):
         """Every row's text in one column of a tree, its children too."""
         out = []
@@ -1518,7 +1469,7 @@ def main(out):
                          ("report", report), ("plans", plans), ("schedule", schedule), ("map card", map_card),
                          ("share card", share_card), ("why", why), ("plan tags", plan_tags), ("open cards", open_cards),
                          ("remark", remark), ("hook", hook), ("ask", ask_one), ("no stray window", no_stray), ("held back", held), ("welcome back", away), ("planner", planner),
-                         ("ai app", ai_app), ("ai photo", ai_photo)):
+                         ("ai photo", ai_photo)):
         if os.environ.get("DC_ONLY") and label not in os.environ["DC_ONLY"].split(","):
             continue  # DC_ONLY=planner,plans: just those (while working on them)
         attempt(label, build)

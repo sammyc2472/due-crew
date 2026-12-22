@@ -460,10 +460,10 @@ function drawAll(x, view, sheet, mode) {
   check("follower: a quiz's panel: the sets that lead up to it", pe.kind === "event" && pe.items.length === 1 && /Tests 1 set/.test(pe.said), pe);
   const fi = (await run(fo, "tab", { tab: "insights" })).insights;
   check("follower: Insights: the workload on my days; my sets, what I've seen and what's to go",
-    fi.work && fi.work.rows && fi.work.rows.length && fi.deck.words === "500 cards on your sets" && fi.deck.key === "You've seen 90 of them; 410 to go."
+    fi.work && fi.work.rows && fi.work.rows.length && fi.deck.words === "500 cards on your sets" && fi.deck.key === "You’ve seen 90 of them; 410 to go."
     && fi.has.exams.length === 1 && fi.has.big.length >= 3, [fi.deck, fi.work && fi.work.words]);
   check("follower: the pace's line is the plan's, not mine (3.9.6, after the last check)",
-    !fi.work.newHead || (/the plan's pace/.test(fi.work.newHead) && !/your pace/.test(fi.work.newHead)), fi.work.newHead);
+    !fi.work.newHead || (/the plan’s pace/.test(fi.work.newHead) && !/your pace/.test(fi.work.newHead)), fi.work.newHead);
   check("follower: a quiz's panel has no ticks (they're an author's)", !pe.picks, pe.picks);
   const fs2 = (await run(fo, "tab", { tab: "settings" })).settings;
   check("follower: Settings: my follow, nothing only Anki does (Held back, Today's set, Change deck, Open everything, My schedule)",
@@ -490,8 +490,8 @@ function drawAll(x, view, sheet, mode) {
     }
     if (k === "follower settings") {
       check("follower: Settings drawn: my dates, skipping, cards open, its squad's way in and out, pause, my own copy, its page; no Held back",
-        ["My dates", "Skip a set", "Each morning, on their dates", "Leave its squad", "Pause until…", "Make my own copy", "Its page", "Stop following…"].every((w) => d.text.includes(w))
-        && !/Held back|Today's set/.test(d.text), d.text.slice(0, 500));
+        ["My dates", "Skip a set", "On its dates", "Leave its squad", "Pause until…", "Make my own copy", "Its page", "Stop following…"].every((w) => d.text.includes(w))
+        && !/Held back|Today’s set/.test(d.text), d.text.slice(0, 500));
     }
   }
   const fnames = new Set(fsent.filter((m) => m.c === "tabcmd").map((m) => m.a.name));
@@ -506,7 +506,7 @@ function drawAll(x, view, sheet, mode) {
   // -- my follow's changes: the PATCHes the old page and Anki send (worker/README.md: PATCH /plans/{id}/follow) --
   const fp = await face(0, { follower: true });
   const sent2 = async (c2, a2) => { const n0 = fp.store.follows.length; await run(fp, "tabcmd", { name: c2, args: a2 }); return fp.store.follows.slice(n0); };
-  check("follower: Cards open: When I'm ready, then on their dates again (the old page's own: own, or null)",
+  check("follower: Cards open: My pace, then on their dates again (the old page's own: own, or null)",
     JSON.stringify(await sent2("own", { own: "ready" })) === JSON.stringify([{ own: "ready" }])
     && JSON.stringify(await sent2("own_next", { on: true })) === JSON.stringify([{ own: "next" }])
     && JSON.stringify(await sent2("own", { own: "" })) === JSON.stringify([{ own: null }]), fp.store.follows);
@@ -680,7 +680,7 @@ function drawAll(x, view, sheet, mode) {
   const uwPosted = uw.site.calls.slice(uwN).some(([m, u]) => m === "POST" && u.endsWith("/undo")), uwSaid = uw.f.F.status;
   await run(uw, "send", { why: "" });
   check("planface: with changes waiting, Undo your send waits for them (send or discard first), and asked anyway undoes nothing that comes back",
-    uwUndo && !uwUndo.on && /send or discard what's waiting first/.test(uwUndo.label) && !uwPosted && /Send or discard your changes first/.test(uwSaid)
+    uwUndo && !uwUndo.on && /send or discard what’s waiting first/.test(uwUndo.label) && !uwPosted && /Send or discard your changes first/.test(uwSaid)
     && uw.store.now().doc.units.find((u) => u.id === "u1").due === uwNew && uw.store.now().doc.units.find((u) => u.id === "u2").due, [uwUndo, uwPosted, uwSaid]);
   await run(uw, "set_due", { uid: "u3", due: uw.ctx.addDays(uw.B.doc.units.find((u) => u.id === "u3").opens, 1) });
   await run(uw, "discard", { sure: true });
@@ -808,12 +808,12 @@ function drawAll(x, view, sheet, mode) {
   nf.cmd(msg("ready"));
   check("planface: New plan: someone's plan and start empty; no resource on the site", nshown[0].new && nshown[0].new.step === "pick" && nshown[0].new.ways.join() === "someone", nshown[0].new);
   const nd = drawAll({ site: ns, day: () => "2030-01-06" }, nshown[0]);
-  check("planface: New plan's page: no resource, no Today's set", !/A resource, chapter by chapter/.test(nd.text) && /Someone's plan/.test(nd.text) && !nd.errors.length, [nd.text.slice(0, 200), nd.errors[0]]);
+  check("planface: New plan's page: no resource, no Today's set", !/A resource, chapter by chapter/.test(nd.text) && /Someone’s plan/.test(nd.text) && !nd.errors.length, [nd.text.slice(0, 200), nd.errors[0]]);
   nf.cmd(msg("new_step", { step: "empty" }));
   nf.cmd(msg("new_set", { key: "name", value: "Block 2" }));
   nf.cmd(msg("new_set", { key: "end_name", value: "Block 2 exam" }));
   const ne = drawAll({ site: ns, day: () => "2030-01-06" }, nshown[nshown.length - 1]);
-  check("planface: Start empty: a name, the deck, the exam it ends with; no Today's set", /Start empty/.test(ne.text) && !/Today's (set|lesson)/.test(ne.text) && !ne.errors.length, ne.errors[0]);
+  check("planface: Start empty: a name, the deck, the exam it ends with; no Today's set", /Start empty/.test(ne.text) && !/Today’s (set|lesson)/.test(ne.text) && !ne.errors.length, ne.errors[0]);
   nf.cmd(msg("new_make", { start: false }));
   for (let i = 0; i < 8; i++) await settle();
   check("planface: Make it: POST /plans, its exam, then its page", ns.went.includes("/plans/newplanxxxxxxxxx/edit"), ns.went);
@@ -990,11 +990,11 @@ function drawAll(x, view, sheet, mode) {
     check("ceilings: the size, the account's plans together and picked cards in our words; an older Worker's answer (or ids) as before",
       JSON.stringify(said) === JSON.stringify([
         "A plan can be up to 1.5 MB. This makes 1.7 MB. Pasted IDs take the most room.",
-        "Your plans can be up to 24 MB together. They're at 23.6 MB. Delete one, or make this one smaller.",
+        "Your plans can be up to 24 MB together. They’re at 23.6 MB. Delete one, or make this one smaller.",
         "A plan holds up to 50,000 picked cards and IDs. This makes 51,320.",
-        "Something in the plan isn't valid. Undo your last change, or reload the page.", "The plan is too big to save. Take some IDs or sets off.",
+        "Something in the plan isn’t valid. Undo your last change, or reload the page.", "The plan is too big to save. Take some IDs or sets off.",
         "Your plans hold as much as one account can. Make this one smaller, or delete a plan.",
-        "Something in the plan isn't valid. Undo your last change, or reload the page."]) && r1.f.F.changes.length === 1, said);
+        "Something in the plan isn’t valid. Undo your last change, or reload the page."]) && r1.f.F.changes.length === 1, said);
 
     // the day's saves: said; the page keeps what didn't save waiting, and the next send takes it
     const r2 = await face(0);

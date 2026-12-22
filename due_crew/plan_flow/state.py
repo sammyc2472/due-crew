@@ -120,7 +120,7 @@ def _set_aside(path):
     bad = store.set_aside(path)
     if bad is None:
         return
-    tooltip(_t("Due Crew couldn't read this profile's plan file, so it's kept as {file}.", file=os.path.basename(bad)),
+    tooltip(_t("Due Crew couldn’t read this profile’s plan file, so it’s kept as {file}.", file=os.path.basename(bad)),
             period=8000)
 
 

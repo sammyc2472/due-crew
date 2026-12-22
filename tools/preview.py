@@ -301,7 +301,7 @@ sections.append("<h3>3.8.0: at my own pace, later (Undo start of), every set sta
         own=dict(_OWN, last=None, back={"name": "SLG 13 · Heart failure", "n": 180})),
         dict(PLAN_CARD, id="p2", title="Micro · Dre's plan", sub="at your pace · 2 following", tabs={"summary": None}, ins=None, lines=[],
              own=dict(_OWN, next=None, then=[], more=0, last=None, back=None, finish=None, pace=None,
-                      at="The plan's dates ended Fri 4 Dec."))], "offers": []})))
+                      at="The plan’s dates ended Fri 4 Dec."))], "offers": []})))
 sections.append("<h3>3.8.0: a plan I follow, not in its squad, behind</h3>" + board.render(
     DATA, {"period": "today"}, now_ts - 60, plans=PLANS, due=_DV, you=_YOU("plans", plans={"cards": [dict(
         PLAN_CARD, tabs={"summary": None}, ins=None, status={"togo": 24, "behind": 54, "since": "Monday"},
@@ -630,14 +630,14 @@ sections.append("<h3>3.8.0: You › Insights, a deck with no plan (my exam date,
     DATA, {"period": "today", "due_show": False}, now_ts - 60, plans=PLANS,
     you=_YOU("insights", insights={"decks": _DECKS, "did": 20, "exam": True, "plan": None, "view": _DECK_INS})))
 # 3.11.6 (Labs), You › AI: off; on with two changes waiting and what it did lately; on, not running (signed out)
-_AI = {"on": True, "running": True, "said": "", "heard": "2 min ago", "switches": {"numbers": True, "cards": True, "changes": True},
+_AI = {"on": True, "running": True, "said": "", "heard": "2m ago", "switches": {"numbers": True, "cards": True, "changes": True},
        "waiting": [{"id": "4", "kind": "lecture", "title": "Renal 5 · Wed 16 Dec 2026: 38 cards you have and 6 new", "why": "Wednesday's slides",
                     "lines": ["Your deck already covered 31 of its 37 ideas", "What makes the medulla salty?",
                               "Which diuretic acts on the <macula densa>?"], "look": True}],
        "lectures": [{"id": "2", "name": "Renal 4", "when": "Tue 15 Dec 2026", "n": 41, "new": 3},
                     {"id": "3", "name": "Cardio: heart sounds", "when": "Thu 17 Dec 2026", "n": 26, "new": 0}],
-       "log": [{"when": "now", "what": "Waiting: 6 new cards in Big Step 1"}, {"when": "1 min ago", "what": "Read 24 cards"},
-               {"when": "2 min ago", "what": "Looked for a topic"}, {"when": "9 min ago", "what": "Worked out your finish line"}]}
+       "log": [{"when": "now", "what": "Waiting: 6 new cards in Big Step 1"}, {"when": "1m ago", "what": "Read 24 cards"},
+               {"when": "2m ago", "what": "Looked for a topic"}, {"when": "9m ago", "what": "Worked out your finish line"}]}
 _APPS3 = [{"key": "claude", "name": "Claude", "state": "none", "file": False, "found": True},
           {"key": "gemini", "name": "Gemini", "state": "none", "file": True, "found": True},
           {"key": "chatgpt", "name": "ChatGPT", "state": "none", "file": False, "found": True}]
@@ -652,7 +652,7 @@ for _h, _v, _n in (("off, one app found", {"on": False, "apps": {"rows": _APPS3[
                        {"label": "Type", "shows": "Streamable HTTP"}, {"label": "URL", "shows": "http://127.0.0.1:45123/mcp", "copy": "url"},
                        {"label": "Header name", "shows": "Authorization", "copy": "name"}, {"label": "Header value", "shows": "Bearer and your key", "copy": "value"}]}), 0),
                    ("on, nothing waiting, cards and changes off", dict(_AI, waiting=[], lectures=[], log=[], switches={"numbers": True, "cards": False, "changes": False}), 0),
-                   ("switched on but not running (signed out)", dict(_AI, running=False, waiting=[], lectures=[], log=[], said="It starts once you're signed in to Due Crew."), 0)):
+                   ("switched on but not running (signed out)", dict(_AI, running=False, waiting=[], lectures=[], log=[], said="It starts once you’re signed in to Due Crew."), 0)):
     sections.append(f"<h3 data-fl>3.11.6 (Labs): You › AI, {_h}</h3>" + board.render(
         DATA, {"period": "today"}, now_ts - 60, plans=PLANS, due=_DV, you=_YOU("ai", ai_on=True, ai_n=_n, ai=_v)))
 # 3.11.7, You › AI: an AI app's cards with pictures and sound (the strip; Look opened), a card I have before and
@@ -1026,7 +1026,7 @@ sections.append("<h3>3.9.1: the Cheer pill after a name, only while the pointer'
                 + board.render(dict(DATA, entries=DRESSED), dict(_MINE, period="today"), now_ts - 60))
 # the fridge around the Decks screen: in a box of its own here (a transform holds the
 # pinned notes to it, as the window holds them in Anki), placed by its own script
-_NOTES = ["proud of you", "", "you've got this, see you at the library", "", "good luck tomorrow!!"]
+_NOTES = ["proud of you", "", "you’ve got this, see you at the library", "", "good luck tomorrow!!"]
 sections.append("<h3>3.9.1: the fridge, pinned around the Decks screen: drag one anywhere, × takes it down</h3>"
                 '<div style="position:relative;height:620px;transform:translateZ(0);overflow:hidden;border:1px dashed #ccc">'
                 + board.render(dict(DATA, entries=DRESSED), dict(_MINE, period="today"), now_ts - 60,
@@ -1119,10 +1119,10 @@ for _h, _w in (("the row", _CV_W),
                              you=_YOU("ai", ai_on=True, ai_n=1, ai=dict(_AI, waiting=[_w], lectures=[], log=[], apps={}))), _th == "dark")
         .replace("height:430px", "height:640px") for _th in ("light", "dark")) + "</div>")
 # 3.11.8, the README's picture of You › AI (tools/readme_shots.js cuts it): a lecture waiting with what the deck has of it, one scheduled, two apps
-_AI_RM = dict(_AI, heard="2 min ago", log=[],
+_AI_RM = dict(_AI, heard="2m ago", log=[],
               waiting=[dict(_CV_W, lines=["Your deck has 26 of this lecture's 30 ideas"])],
               lectures=[{"id": "3", "name": "Cardio: heart sounds", "when": "Fri 18 Dec 2026", "n": 26, "new": 0}],
-              apps={"rows": [dict(_APPS3[0], state="on", asked="2 min ago"), dict(_APPS3[1], state="none"), _APPS3[2]], "more": 1, "first": ""})
+              apps={"rows": [dict(_APPS3[0], state="on", asked="2m ago"), dict(_APPS3[1], state="none"), _APPS3[2]], "more": 1, "first": ""})
 sections.append("<h3>3.11.8: You › AI for the README</h3>" + board.render(
     DATA, {"period": "today", "due_show": False}, now_ts - 60, plans=PLANS, you=_YOU("ai", ai_on=True, ai_n=1, ai=_AI_RM)))
 # 3.11.8, Start here: a new person's board, three things to do; one done; narrow
@@ -1189,7 +1189,7 @@ sheet_text = board.sheet_js({"id": "p1", "title": "Status", "yes": "Set",
 sheet_danger = board.sheet_js({"id": "p2", "title": "Stop following Step 1 \u00b7 Micro block?", "yes": "Stop",
                                "text": "Cards already open stay open. The crew stops seeing your progress on this plan.",
                                "check": {"label": "Take Step 1 \u00b7 Micro block's tags off your notes too", "on": True}})
-sheet_delete = board.sheet_js({"id": "p3", "title": "Delete account?", "yes": "Delete Account", "danger": True,
+sheet_delete = board.sheet_js({"id": "p3", "title": "Delete account?", "yes": "Delete account", "danger": True,
                                "text": "This deletes your stats, your code, and your account for good. No undo."})
 sheet_behind = board.sheet_js(SHEET_BEHIND)  # plans, end to end: Behind\u2026, one of a few with a line under each
 sheet_pick = board.sheet_js({"id": "p4", "title": "Change deck", "text": "Run Step 1 \u00b7 Micro block on",

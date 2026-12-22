@@ -552,7 +552,7 @@ def test_browse_from_the_board_380():
               _state["plan_week"].get("pB") == week and _state["plan_focus"] == {"pB": _day(4)} and "Rhythm" in said[-1], said[-1])
         check("show on my plan: that plan stays the one shown (round five, pick 3)", kept and kept[-1].get("plan_pick") == "pB", kept[-1:])
         F.show_on_plan(types.SimpleNamespace(selected_cards=lambda: [7]))
-        check("show on my plan: a card in no plan I follow says so", said[-1] == "It isn't on a plan you follow.", said[-1])
+        check("show on my plan: a card in no plan I follow says so", said[-1] == "It isn’t on a plan you follow.", said[-1])
         wk = P.week_view(F.mine(plan)["doc"], {}, _day(0), P.week_start(_day(4)))
         html = board._week_html({"week": wk, "week_offset": week, "focus": _day(4)}, "pB")
         i = next(k for k, d in enumerate(wk) if d["day"] == _day(4))
@@ -1320,7 +1320,7 @@ def test_your_own_days_376():
     check("moved: the week marks it", any(u.get("moved") for d in week for u in d["units"] if u["uid"] == "ar"))
     ls = P.late_start(dict(doc, end=_day(16)), _day(0))
     check("late: the passed dates, how far back the start is, where it would end and what it runs past",
-          ls["passed"] == ["hf"] and ls["shift"] == 7 and ls["ends"] == _day(21) and ls["after"] == ("the plan's end", _day(16)), ls)
+          ls["passed"] == ["hf"] and ls["shift"] == 7 and ls["ends"] == _day(21) and ls["after"] == ("the plan’s end", _day(16)), ls)
     check("late: nothing passed, nothing to ask", P.late_start({"units": _plan_units()[1:]}, _day(0))["passed"] == [])
     check("reset: says exactly what goes back, and nothing when nothing changed",
           F.reset_lines({"doc": doc, "shift": 3, "skipped": ["ex"], "moved": {"ar": 2}, "until": _day(4)})
@@ -1937,7 +1937,7 @@ def test_plain_prompts_v311():
     try:
         together.send_luck_line("dre")  # off the board: Qt's plain-text prompt (3.9.1: on it, a sheet's textContent)
         check("prompts: a crewmate's name goes through the plain-text prompt",
-              len(got) == 1 and got[0].startswith("A line for <b>Dre</b>'s exam morning"), got)
+              len(got) == 1 and got[0].startswith("A line for <b>Dre</b>’s exam morning"), got)
     finally:
         if saved[0] is not None:
             ui.ask_text = saved[0]
@@ -2417,7 +2417,7 @@ def test_who_knows_v32():
           K.chip_view({"knows": ["dre"]}, [], names, mine=True)["act"] == "Asked" and v["act"] == "Ask"
           and v["short"] == "\U0001F419 Dre +1")
     check("chip: a tip's short form names whose tip it is",
-          K.chip_view(cardsin["guid000003"], [], names)["short"] == "\U0001F4A1 Dre's tip")
+          K.chip_view(cardsin["guid000003"], [], names)["short"] == "\U0001F4A1 Dre’s tip")
     js = K.chip_js({"text": "</span><script>x</script>", "cmd": "knowsask", "act": "Ask", "accent": "#0a0"})
     check("chip: text goes in as text (3.8.22: the one markup is a Pip's own drawing)", "textContent" in js and js.count("innerHTML") == 1 and "p.innerHTML = D.pip.svg" in js)
     acked(sam, sam.fetch_board(labels))  # Dre's tip is read, and the next refresh

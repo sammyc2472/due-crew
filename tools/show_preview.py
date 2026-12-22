@@ -24,7 +24,7 @@ page = board.render(dict(P.DATA, entries=ents), cfg, P.now_ts - 60)
 others = [e for e in ents if not e.get("you")]
 SENDERS = [others[1], others[2], others[4]]
 EMO = ["\U0001F525", "\U0001F389", "\U0001F4AA"]
-NOTES = ["you've got this", "", "see you at the room tonight"]
+NOTES = ["you’ve got this", "", "see you at the room tonight"]
 
 
 def landing(kind, n):

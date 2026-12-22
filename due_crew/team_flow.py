@@ -213,7 +213,7 @@ def _mark_seen(pid, data):
 
 
 JOIN_SAYS = _later("The others in it see your name and the days you show up, and your questions and answers; "
-                   "your progress counts for the plan's authors. Never your numbers.")
+                   "your progress counts for the plan’s authors. Never your numbers.")
 
 
 def join(pid, ask=False):
@@ -221,7 +221,7 @@ def join(pid, ask=False):
     first (the one-time ask and the Follow dialog already said it)."""
     if ask:
         from . import sheets
-        sheets.confirm(_t("Join this plan's squad?"), _t(JOIN_SAYS), _t("Join"), lambda: _join(pid, True))
+        sheets.confirm(_t("Join this plan’s squad?"), _t(JOIN_SAYS), _t("Join"), lambda: _join(pid, True))
         return
     _join(pid, False)
 
@@ -233,7 +233,7 @@ def _join(pid, ask):
         if gen != app.generation:
             return
         if not isinstance(data, dict):
-            tooltip(_t("This squad is full.") if data == 409 else _t("Couldn't join just now."))
+            tooltip(_t("This squad is full.") if data == 409 else _t("Couldn’t join just now."))
             return
         _state.setdefault("team_view", {})[pid] = {"at": time.time(), "data": data, "state": "ok"}
         if data.get("on") and pid not in teams():
@@ -242,7 +242,7 @@ def _join(pid, ask):
                 "shown": int(data.get("shown") or 0), "of": int(data.get("count") or 1), "faces": [], "who": [], "act": [], "last": None}})
         app.swap(cfg())
         if ask:
-            tooltip(_t("You're in. It's on the Squads tab."))
+            tooltip(_t("You’re in. It’s on the Squads tab."))
         app.sync(light=True)  # today's showed-up goes now, not at the next sync
     _bg(lambda: cl.team_join(pid, wk), done)
 
@@ -250,7 +250,7 @@ def _join(pid, ask):
 def leave(pid, ask=True):
     if ask:
         from . import sheets
-        sheets.confirm(_t("Leave this plan's squad?"), _t("Your progress stops counting for its authors; "
+        sheets.confirm(_t("Leave this plan’s squad?"), _t("Your progress stops counting for its authors; "
                                                          "your questions and answers stay."), _t("Leave"), lambda: leave(pid, False))
         return
     gen, cl = app.generation, client()
@@ -259,7 +259,7 @@ def leave(pid, ask=True):
         if gen != app.generation:
             return
         if not ok:
-            tooltip(_t("Couldn't leave just now."))
+            tooltip(_t("Couldn’t leave just now."))
             return
         _state.setdefault("team_view", {})[pid] = {"at": time.time(), "data": {"on": False, "count": 0}, "state": "ok"}
         (cl.session.get("teams") or {}).pop(pid, None)  # its pill goes now
@@ -286,11 +286,11 @@ def _after(pid, msg_ok=None):
             _state.setdefault("team_draft", {}).pop(pid, None)
             fetch(pid, force=True)
         elif status == 429:
-            tooltip(_t("That's a lot of questions today. Try again tomorrow."))
+            tooltip(_t("That’s a lot of questions today. Try again tomorrow."))
         elif status == 403:
             tooltip(_t("Join its squad first."))
         else:
-            tooltip(_t("Couldn't send it just now."))
+            tooltip(_t("Couldn’t send it just now."))
     return done
 
 
@@ -367,7 +367,7 @@ def see_card(pid, ask_id):
         return
     nid = mw.col.db.scalar("SELECT id FROM notes WHERE guid = ?", a["guid"])
     if not nid:
-        tooltip(_t("That card isn't in your collection."))
+        tooltip(_t("That card isn’t in your collection."))
         return
     cid = mw.col.db.scalar("SELECT id FROM cards WHERE nid = ? AND ord = ?", nid, int(a.get("ord") or 0)) or 0
     import aqt
@@ -410,10 +410,10 @@ def ask_this_card():
     card = getattr(getattr(mw, "reviewer", None), "card", None) if getattr(mw, "state", "") == "review" else None
     if not card:
         from .board import ASK_KBD
-        tooltip(_t("{keys} asks your squad about the card you're reviewing.", keys=ASK_KBD))
+        tooltip(_t("{keys} asks your squad about the card you’re reviewing.", keys=ASK_KBD))
         return
     if not plan_for_card(card):
-        tooltip(_t("This card isn't on a plan whose squad you're in."))
+        tooltip(_t("This card isn’t on a plan whose squad you’re in."))
         return
     ask_card(card)
 
@@ -1173,7 +1173,7 @@ def _plan_ways(col, did, active, know):
         held = [(t["name"], P.tag_path(doc, t), idx.plan_tag_cards(doc, t, swap)) for t in P.plan_tags(doc)]
         tiles, none = T.plan_tiles(held, know, active)
         key = f"~plan:{pid}"
-        out[key] = ({"key": key, "name": _t("{name}'s tags", name=name)[:T.NAME_MAX], "score": 0.0, "on": False, "none": none}, tiles)
+        out[key] = ({"key": key, "name": _t("{name}’s tags", name=name)[:T.NAME_MAX], "score": 0.0, "on": False, "none": none}, tiles)
     return out
 
 

@@ -83,7 +83,7 @@ def open_plans(select=None, tab=None, new=None):
         if gen != app.generation or not mw.col:
             return
         if plans is None:
-            tooltip("Couldn't reach Due Crew. Check your connection.")
+            tooltip("Couldn’t reach Due Crew. Check your connection.")
             return
         noted_followers(plans)
         w = _open.get("plans")
@@ -238,6 +238,11 @@ class Ops:
             _shut(w)
         open_plans(select=pid)
 
+    def ai_tab(self):
+        """You › AI on the board, Anki in front: where your AI app is set up."""
+        from .. import ai_flow
+        ai_flow.open_tab()
+
     def pip(self):
         """Pip in the window's corner, as Settings › Pip says."""
         from ..rooms import sev_on
@@ -351,7 +356,7 @@ class Ops:
             if gen != app.generation or not mw.col or not getattr(owner, "_alive", False):
                 return
             if got is None:
-                tooltip("The plan is made, but it didn't start here. Follow it with its code from Settings.")
+                tooltip("The plan is made, but it didn’t start here. Follow it with its code from Settings.")
                 done(False)
                 return
             got = dict(got, paused=False, following=True, own=got.get("own") or own or "")
@@ -478,7 +483,7 @@ class Ops:
             if not getattr(owner, "_alive", False) or gen != app.generation:
                 return
             if not got or got[0] != "saved":
-                said("That didn't copy: " + (str(got[1]) if got else "check your connection, then try again."))
+                said("That didn’t copy: " + (str(got[1]) if got else "check your connection, then try again."))
                 return
             self.reopen(got[1].get("id"))
         _bg(lambda: remote.copy(cl, pid, start), done)

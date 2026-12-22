@@ -473,10 +473,10 @@ def test_saves():
     check("saves: one from an older version is stale, and comes back with the plan as it is",
           got[0] == "stale" and got[1]["version"] == 3 and store.plans[pid]["doc"]["units"][0]["name"] == "Heart failure", got[0])
     got = R.save(dre, pid, 3, late, "x")
-    check("saves: someone not an author is refused, in words", got == ("refused", "You're not one of this plan's authors any more."), got)
+    check("saves: someone not an author is refused, in words", got == ("refused", "You’re not one of this plan’s authors any more."), got)
     bad = dict(late, units=[dict(late["units"][0], opens="soon")] + late["units"][1:])
     got = R.save(sam, pid, 3, bad, "x")
-    check("saves: one the plan can't take, in words", got == ("refused", "The plan didn't take that change."), got)
+    check("saves: one the plan can't take, in words", got == ("refused", "The plan didn’t take that change."), got)
     same = R.save(sam, pid, 1, store.plans[pid]["doc"], "again")
     check("saves: the same doc again changes nothing (the server writes nothing)", same[0] == "saved" and store.plans[pid]["version"] == 3)
 
@@ -638,7 +638,7 @@ def test_rules_of_the_road():
           "attach_alive(self)" in web and "colors(self.cfg)" in web and "set_bridge_command(self._on_cmd" in web
           and "QLabel" not in web and "setStyleSheet" not in web)
     check("road: the windows, each wearing the board's look and saying what it is",
-          sorted(windows) == ["date_dialogs.py", "mcp_dialog.py", "text_tab.py"]
+          sorted(windows) == ["date_dialogs.py", "text_tab.py"]
           and all(len(re.findall(r"\(QDialog[,)]", t)) == t.count("attach_alive(self)") == len(re.findall(r"\bheading\(self", t))
                   for t in windows.values()), sorted(windows))
     tabs = {f: t for f, t in src.items() if "(QWidget)" in t}  # round five: Your plans' tabs and panels
@@ -661,7 +661,7 @@ def test_rules_of_the_road():
     check("road: the pure parts and the requests import no aqt",
           not [f for f in pure if re.search(r"^\s*(from aqt|import aqt)", src[f], re.M)])
     calls = set()
-    for f in ("flow.py", "text_tab.py", "date_dialogs.py", "mcp_host.py", "mcp_dialog.py",
+    for f in ("flow.py", "text_tab.py", "date_dialogs.py", "mcp_host.py",
               "web.py", "webface.py", "webtabs.py", "webnew.py", "webmodel.py"):
         for node in ast.walk(ast.parse(src[f])):
             if isinstance(node, ast.Attribute) and isinstance(node.value, ast.Name) and node.value.id == "remote":
@@ -1077,7 +1077,7 @@ def test_plan_edits_v393():
         clash = None
     except E.Refused as e:
         clash = str(e)
-    check("plan: no two of the plan's tags named alike", clash == "There's a tag called SLG 13 already.", clash)
+    check("plan: no two of the plan's tags named alike", clash == "There’s a tag called SLG 13 already.", clash)
     say = E.drop_say(doc, "t1")
     check("plan: what deleting a tag does, said first",
           say == "SLG 12 is on 3 sets: Mon 9 Nov, Tue 10 Nov, Wed 11 Nov. Mon 9 Nov has nothing else, so it goes, to-dos too."
@@ -1178,7 +1178,7 @@ def test_plan_text_v393():
     check("text: what it can't read, a line each, in the builder's words",
           [e.split(":")[0] for e in bad["errors"]] == ["Line 1", "Line 2", "Line 3", "Line 4", "Line 6", "Line 7", "Line 8",
                                                       "Line 9", '"for Nothing"']
-          and "each person's Anki" in bad["errors"][1] and "before it opens" in bad["errors"][2], bad["errors"])
+          and "each person’s Anki" in bad["errors"][1] and "before it opens" in bad["errors"][2], bad["errors"])
     miss = T.from_text(doc, t, "2026-11-12 | q | tag:Nope::Here | tag:DueCrew::MS2::New", start="2026-11-09")
     check("text: a tag the deck doesn't have is said (the plan's own aren't till they're made)",
           miss["missing"] == ["tag:Nope::Here"], miss["missing"])
@@ -1217,8 +1217,8 @@ def test_history_and_posts_v393():
     check("updates: five posts a day a plan", over == ("refused", "Five posts a day per plan. Try tomorrow."), over)
     check("updates: taken back", R.unpost(sam, pid, posts[0]["id"]) and len(R.posts(sam, pid)) == 4)
     check("updates: the time a line says, as the builder's",
-          M.ago(1000, now=1010) == "just now" and M.ago(1000, now=1000 + 300) == "5 min ago"
-          and M.ago(1000, now=1000 + 3 * 3600) == "3 h ago")
+          M.ago(1000, now=1010) == "just now" and M.ago(1000, now=1000 + 300) == "5m ago"
+          and M.ago(1000, now=1000 + 3 * 3600) == "3h ago")
 
 
 def test_settings_edits_v393():
@@ -1280,7 +1280,7 @@ def test_settings_remote_v393():
     store.members[("s1", "sam")] = {"name": "Sammy", "joined": 1}
     got = R.save_meta(sam, pid, got[1]["version"], {"audience": "squad", "squad": "s1"}, "for one squad")
     check("settings: for one of my squads", got[0] == "saved" and (store.plans[pid]["audience"], store.plans[pid]["squad"]) == ("squad", "s1"), got)
-    check("settings: not a squad of mine", R.save_meta(sam, pid, got[1]["version"], {"squad": "nope"}, "x") == ("refused", "That squad isn't one of yours."))
+    check("settings: not a squad of mine", R.save_meta(sam, pid, got[1]["version"], {"squad": "nope"}, "x") == ("refused", "That squad isn’t one of yours."))
     check("settings: a plan for one squad stays out of the library",
           R.set_listed(sam, pid, True) == ("refused", "Only a plan anyone with the code can follow goes in the library."))
     got = R.save_meta(sam, pid, got[1]["version"], {"audience": "code", "squad": None}, "anyone")
@@ -1356,9 +1356,9 @@ def test_text_review_fixes_v393():
     got = T.from_text(doc, None, "2026-02-31 | Heart | tag:A\n2026-11-02 | Lungs | tag:B | due 2026-11-31\n"
                                  "2026-02-30 | event | Quiz", whole=False, start="2026-11-02", new_id=lambda: f"n{next(ids)}")
     check("text: a day that isn't one is a line's error",
-          [e for e in got["errors"] if "isn't a day on the calendar" in e] == [
-              "Line 1: 2026-02-31 isn't a day on the calendar.", "Line 2: 2026-11-31 isn't a day on the calendar.",
-              "Line 3: 2026-02-30 isn't a day on the calendar."] and not got["units"] and not got["events"], got["errors"])
+          [e for e in got["errors"] if "isn’t a day on the calendar" in e] == [
+              "Line 1: 2026-02-31 isn’t a day on the calendar.", "Line 2: 2026-11-31 isn’t a day on the calendar.",
+              "Line 3: 2026-02-30 isn’t a day on the calendar."] and not got["units"] and not got["events"], got["errors"])
     emoji = "\U0001F600" * 35
     got = T.from_text(doc, None, f"2026-11-02 | event | {emoji}\n2026-11-03 | {emoji} | tag:A", whole=False,
                       start="2026-11-02", new_id=lambda: f"n{next(ids)}")
@@ -1600,13 +1600,13 @@ def test_ai_ops_tried():
           [(o["op"], o["date"]) for o in ops] == [("move", "u1"), ("move_from", "u3")]
           and "bogus" not in ops[0] and ops[0]["seed"] != 7, ops)
     check("ai: an op nobody knows, one naming a date that isn't there and one that changes nothing are each said, never applied",
-          [w for _o, w in refused] == ["There's no change called fly.", "No set on the plan is Nope.",
+          [w for _o, w in refused] == ["There’s no change called fly.", "No set on the plan is Nope.",
                                       "Nothing to change: the plan has that already."]
           and json.dumps(doc, sort_keys=True) == before and after != doc, refused)
     many = [{"op": "rename", "date": "u1", "name": f"Shock {i}"} for i in range(O.OPS_MAX + 5)]
     kept, refused, _after = ai.try_ops(many, doc, ctx)
     check("ai: OPS_MAX changes at most; the rest said, not tried",
-          len(kept) == O.OPS_MAX and len(refused) == 5 and all("wasn't tried" in w for _o, w in refused), (len(kept), refused[:1]))
+          len(kept) == O.OPS_MAX and len(refused) == 5 and all("wasn’t tried" in w for _o, w in refused), (len(kept), refused[:1]))
     check("ai: what's on a date is said by names and counts: picked notes a count, never their IDs",
           "2 picked notes" in str([ai.sources(u, doc) for u in doc["units"]]) and "Gq7#mN2pLx" not in str([ai.sources(u, doc) for u in doc["units"]]))
 
@@ -1828,11 +1828,9 @@ def test_mcp_server():
             status, got = _mcp_post(port, None, raw=b"{not json")
             check("mcp: a body that isn't JSON is a parse error", status == 400 and got["error"]["code"] == -32700, got)
             check("mcp: more than 1 MB is turned away before it's read", _mcp_big(port, mcp.BODY_MAX + 1) == 413)
-            check("mcp: setup to copy: the shim with the port, the token in its environment (never its command line); or the address and header",
+            check("mcp: setup to copy: the shim with the port, the token in its environment (never its command line)",
                   json.loads(mcp.setup(4242, "tok", "/x/mcp_shim.py", python="python3")) == {"mcpServers": {"due-crew": {
-                      "command": "python3", "args": ["-I", "/x/mcp_shim.py", "--port", "4242"], "env": {"DUE_CREW_MCP_TOKEN": "tok"}}}}
-                  and json.loads(mcp.setup(4242, "tok", "", http=True))["mcpServers"]["due-crew"] == {
-                      "type": "http", "url": "http://127.0.0.1:4242/mcp", "headers": {"Authorization": "Bearer tok"}})
+                      "command": "python3", "args": ["-I", "/x/mcp_shim.py", "--port", "4242"], "env": {"DUE_CREW_MCP_TOKEN": "tok"}}}})
             # 15 Dec: the address Due Crew gave an app names it, and the host hears which app asked
             who = []
             host.more_tools = lambda: [{"name": "whoami", "description": "x", "inputSchema": {"type": "object", "properties": {}}}]
@@ -1930,8 +1928,8 @@ def test_insights_tab():
           per == {"u1": {1, 2, 3, 4, 12}, "u2": {1, 2, 3, 4, 12, 15}, "u3": {5, 6}} and cards == {1, 2, 3, 4, 5, 6, 12, 15}
           and I.on_two(per) == 5, per)
     check("insights: how much of the deck, in words (a filtered deck's card counts in its home deck)",
-          I.deck_words("Big Step 1", len(cards), len(idx.home)) == "8 of Big Step 1's 15 cards (53%)"
-          and I.deck_words("", 0, 4) == "0 of the deck's 4 cards (none)", len(idx.home))
+          I.deck_words("Big Step 1", len(cards), len(idx.home)) == "8 of Big Step 1’s 15 cards (53%)"
+          and I.deck_words("", 0, 4) == "0 of the deck’s 4 cards (none)", len(idx.home))
     check("insights: what's not in it, named", I.none_words([{"name": c, "total": 1} for c in "ABCDEF"])
           == "Not in it: A, B, C, D and 2 more" and I.none_words([]) == "")
     tiles, ways = I.deck_split(idx)
@@ -2214,7 +2212,7 @@ OUR_WORDS = {
     "tags": "A plan holds up to 100 tags. This makes 104.",
     "cards": "A plan holds up to 50,000 picked cards and IDs. This makes 51,320.",
     "size": "A plan can be up to 1.5 MB. This makes 1.7 MB. Pasted IDs take the most room.",
-    "total": "Your plans can be up to 24 MB together. They're at 23.6 MB. Delete one, or make this one smaller.",
+    "total": "Your plans can be up to 24 MB together. They’re at 23.6 MB. Delete one, or make this one smaller.",
     "slow_down": "500 saves a day. Your changes wait here and send tomorrow.",
 }
 MB = 1048576
@@ -2294,14 +2292,14 @@ def test_save_ceilings_twins_v399():
     check("ceilings: each refusal in our words, the numbers the answer's", said[:7] == [OUR_WORDS[k] for k in
           ("sets", "events", "reviews", "tags", "cards", "size", "total")] and R.SLOW_WAITS == OUR_WORDS["slow_down"], said[:7])
     check("ceilings: MB never reads as its ceiling when it isn't (a byte past is 1.6, a byte under 23.9)",
-          "This makes 1.6 MB." in said[7] and "They're at 23.9 MB." in said[8] and "up to 24 MB" in said[8], said[7:9])
+          "This makes 1.6 MB." in said[7] and "They’re at 23.9 MB." in said[8] and "up to 24 MB" in said[8], said[7:9])
     check("ceilings: an answer without a limit (an older Worker), with ids, or with numbers that aren't, keeps the old line",
           said[9:] == [None] * len(said[9:]) and R.said({"error": "bad_plan"}) == R.SAVE_WORDS["bad_plan"]
           and R.said({"error": "bad_plan", "limit": "ids", "have": 50001, "max": 50000}) == R.SAVE_WORDS["bad_plan"]
           and R.said({"error": "too_big"}) == R.SAVE_WORDS["too_big"] and R.said({"error": "plans_full"}) == R.SAVE_WORDS["plans_full"], said[9:])
     check("ceilings: the day's saves say the changes wait only where they do (a send's); at once, as before",
           R.said({"error": "slow_down"}, waits=True) == OUR_WORDS["slow_down"]
-          and R.said({"error": "slow_down"}) == "That's a lot of saves today. Try again tomorrow."
+          and R.said({"error": "slow_down"}) == "That’s a lot of saves today. Try again tomorrow."
           and "remote.save(cl, pid, version, doc, summary, post, waits=True)" in open(os.path.join(REPO, "due_crew", "planner", "flow.py")).read(), "")
 
     docs = [_ceiling_doc(185, events=190, reviews=55, tags=92, cards=47_900),
@@ -2418,7 +2416,7 @@ def test_the_fake_says_which_ceiling_v399():
     at_once = R.save(cl, pid, store.plans[pid]["version"], {"deck": "Step 1", "units": [unit(0)]}, "x")
     sending = R.save(cl, pid, store.plans[pid]["version"], {"deck": "Step 1", "units": [unit(0)]}, "x", post="Hi", waits=True)
     check("the fake: past the day's saves, slow_down (a 429); a send's changes wait, said; one at once, as before",
-          at_once == ("refused", "That's a lot of saves today. Try again tomorrow.") and sending == ("refused", OUR_WORDS["slow_down"]),
+          at_once == ("refused", "That’s a lot of saves today. Try again tomorrow.") and sending == ("refused", OUR_WORDS["slow_down"]),
           (at_once, sending))
 
 

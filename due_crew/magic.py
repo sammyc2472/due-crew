@@ -23,6 +23,8 @@ import datetime
 import functools
 import re
 
+from .words import length as _length
+
 SEP = "::"
 GROUPS_MAX = 8        # chips offered for one topic
 NEG_MAX = 4           # topics left out at once
@@ -1352,15 +1354,13 @@ def took(new, rev, pace):
 
 
 def says_time(sec):
-    """"about 2 min", "about 45 min", "about 3 h 40 min"."""
+    """"about 2m", "about 45m", "about 3h 40m"."""
     m = int(round(sec / 60))
     if m < 1:
         return "under a minute"
     if m < 60:
-        return f"about {m} min"
-    m = int(round(m / 5) * 5)
-    h, r = divmod(m, 60)
-    return f"about {h} h" + (f" {r} min" if r else "")
+        return f"about {_length(m)}"
+    return f"about {_length(int(round(m / 5) * 5), round_hours=True)}"
 
 
 def days_for(sec, pace, most=14):

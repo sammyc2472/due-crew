@@ -38,8 +38,8 @@ NEW_TAG = "from-ai"
 _SAID = {"start_here": "Asked what Due Crew does", "today": "Looked at today", "week_ahead": "Looked at the weeks ahead",
          "finish_line": "Worked out your finish line", "simulate": "Tried a calendar for your finish line", "decks": "Looked at your decks", "blocks": "Looked at your blocks", "insights": "Looked at Insights", "readiness": "Checked how ready you are for your exam",
          "stuck_cards": "Listed the cards you miss most", "find_topics": "Looked for a topic", "show_in_anki": "Opened cards in Browse",
-         "find_cards": "Searched your cards", "read_cards": "Read cards", "card_history": "Read a card's reviews",
-         "note_types": "Looked at your note types", "on_track": "Checked if you're on track", "plan_brief": "Read how to plan on your deck", "study_history": "Looked at your studying over time", "plan_progress": "Looked at your plans, set by set", "scheduled": "Looked at what's scheduled"}
+         "find_cards": "Searched your cards", "read_cards": "Read cards", "card_history": "Read a card’s reviews",
+         "note_types": "Looked at your note types", "on_track": "Checked if you’re on track", "plan_brief": "Read how to plan on your deck", "study_history": "Looked at your studying over time", "plan_progress": "Looked at your plans, set by set", "scheduled": "Looked at what’s scheduled"}
 
 
 def labs():
@@ -1025,7 +1025,7 @@ def _t_card_media(args):
             masks.append(dict({"cloze": int(n), "shape": m.group(1), "this_card": int(n) - 1 == int(card.ord)},
                               **{k: v for k, v in (kv.split("=", 1) for kv in m.group(2).split(":") if "=" in kv)
                                  if k in ("left", "top", "width", "height", "rx", "ry", "points")}))
-    _log(f"Looked at a card's pictures and sound ({len(blocks)})")
+    _log(f"Looked at a card’s pictures and sound ({len(blocks)})")
     return {"card": cids[0], "files": files, "masks": masks[:60],
             "masks_mean": "an image occlusion's hidden areas, as fractions of the picture; this_card: the one this card asks" if masks else "",
             "_media": blocks}
@@ -1562,7 +1562,7 @@ def _lecture_title(d):
 
 def _lecture_lines(d):
     cov = coverage(d)
-    first = [f"Your deck has {cov['have']} of this lecture's {cov['of']} ideas"] if cov else [d["covered"]] if d.get("covered") else []
+    first = [f"Your deck has {cov['have']} of this lecture’s {cov['of']} ideas"] if cov else [d["covered"]] if d.get("covered") else []
     return first + [_note_line(n, str(d.get("first") or "")) for n in d.get("notes") or []]
 
 
@@ -1720,7 +1720,7 @@ def _make_plan(w):
     from .planner import flow
     d = w.get("data") or {}
     if not _pf()._signed_in():
-        _tip("Sign in to Due Crew to make a plan. It's still waiting.")
+        _tip("Sign in to Due Crew to make a plan. It’s still waiting.")
         return
     # in this session's mind, never on the change: kept in ai.json, an Anki closed meanwhile left it unanswerable
     making = _state.get("ai_making")
@@ -1743,7 +1743,7 @@ def _make_plan(w):
         if got and got[0] == "made":
             w.setdefault("data", {})["pid"] = got[1]  # made, its sets not saved: the next yes tries them on it
             _save()
-        _tip("That didn't make it: " + (str(got[1]) if got and got[0] == "refused" else "check your connection") + ". It's still waiting.")
+        _tip("That didn’t make it: " + (str(got[1]) if got and got[0] == "refused" else "check your connection") + ". It’s still waiting.")
         app.swap(cfg())
     _tip(f"Making {name}…")
     flow.StartOps().make(types.SimpleNamespace(_alive=True), name, d["doc"], done, pid=d.get("pid"))
@@ -1960,7 +1960,7 @@ def _put_all(col, files):
     for m in files:
         if m.get("have"):
             if not os.path.isfile(str(m.get("src") or "")):
-                raise Gone(f"{m.get('name')} isn't in your Anki's media any more. Ask your AI app again.")
+                raise Gone(f"{m.get('name')} isn’t in your Anki’s media any more. Ask your AI app again.")
             continue
         data = AM.same(m)
         if data is None:
@@ -2045,7 +2045,7 @@ def _occlusion_yes(col, d):
     col.add_note(note, did)
     _merge(col, pos)
     _pf()._after_change()
-    return f"{_n(len(boxes), 'card')} added, tagged {NEW_TAG}. A box in the wrong place: Browse, then the note's own editor. Edit › Undo takes them back."
+    return f"{_n(len(boxes), 'card')} added, tagged {NEW_TAG}. A box in the wrong place: Browse, then the note’s own editor. Edit › Undo takes them back."
 
 
 # ---- a change's pictures and sound, before the yes ----
@@ -2200,7 +2200,7 @@ def browse_idea(wid, k):
     w = _find(wid)
     ideas = ((w or {}).get("data") or {}).get("ideas") or []
     if w and w["kind"] == "lecture" and 0 <= k < len(ideas) and ideas[k].get("cids"):
-        _pf()._browse(_real([int(c) for c in ideas[k]["cids"]]), empty="Those cards aren't here any more.")
+        _pf()._browse(_real([int(c) for c in ideas[k]["cids"]]), empty="Those cards aren’t here any more.")
 
 
 def play(wid, k):
@@ -2380,15 +2380,15 @@ def yes(wid):
     try:
         said = _apply(w)
     except Gone as e:
-        _answered(w, "couldn't be done: it changed since")
+        _answered(w, "couldn’t be done: it changed since")
         _drop(wid)
-        _log("Couldn't do: " + w["title"])
+        _log("Couldn’t do: " + w["title"])
         _tip(str(e))
         app.swap(cfg())
         return
     except Exception:
         oops()
-        _tip("That didn't work. It's still waiting.")
+        _tip("That didn’t work. It’s still waiting.")
         return
     _answered(w, "yes")
     _drop(wid)
@@ -2418,7 +2418,7 @@ def look(wid):
     if d.get("fdid"):  # a filtered deck's change: what's in it now (and in the one merging in)
         cids = [int(c) for c in _col().db.list("SELECT id FROM cards WHERE did IN (?, ?)", int(d["fdid"]), int(d.get("other") or 0))]
     if cids or d.get("fdid"):
-        _pf()._browse(_real(cids), empty="That deck is empty now." if d.get("fdid") else "Those cards aren't here any more.")
+        _pf()._browse(_real(cids), empty="That deck is empty now." if d.get("fdid") else "Those cards aren’t here any more.")
 
 
 # ---- You › AI ----
@@ -2449,9 +2449,9 @@ def open_tab():
 
 
 def _ago(t):
-    """How long ago, for "last asked": just now, 5 min ago, 3 h ago, 2 days ago."""
+    """How long ago, for "last asked": just now, 5m ago, 3h ago, 2d ago."""
     m = int((time.time() - t) // 60)
-    return "just now" if m < 1 else f"{m} min ago" if m < 60 else f"{m // 60} h ago" if m < 2880 else f"{m // 1440} days ago"
+    return "just now" if m < 1 else f"{m}m ago" if m < 60 else f"{m // 60}h ago" if m < 2880 else f"{m // 1440}d ago"
 
 
 def tab_view():
@@ -2500,8 +2500,8 @@ def _copy(text):
 
 def copy_setup():
     from .planner import mcp_host
-    if _copy(mcp_host.DialogOps().setup()):
-        _tip("Copied. Paste it into your AI app's MCP settings.")
+    if _copy(mcp_host.setup()):
+        _tip("Copied. Paste it into your AI app’s MCP settings.")
 
 
 APPS = ("claude", "gemini", "codex", "chatgpt", "other")
@@ -2578,7 +2578,7 @@ def file_connect(kind):
         return False
     except Exception:
         oops()
-        _tip("That didn't work. Another app lists what to copy instead.", period=7000)
+        _tip("That didn’t work. Another app lists what to copy instead.", period=7000)
         return False
     _added(kind)
     _tip(f"Added. Open {APP_NAMES[kind]} and ask it about your Anki.", period=7000)
@@ -2594,7 +2594,7 @@ def file_disconnect(kind):
         _tip(str(e), period=7000)
         return
     _added(kind, False)
-    _tip(f"Taken out of {APP_NAMES[kind]}'s settings." if gone else f"It wasn't in {APP_NAMES[kind]}'s settings.")
+    _tip(f"Taken out of {APP_NAMES[kind]}’s settings." if gone else f"It wasn’t in {APP_NAMES[kind]}’s settings.")
     app.swap(cfg())
 
 
@@ -2653,12 +2653,12 @@ def setup_for(kind):
         return f'[mcp_servers.{mcp.NAME}]\nurl = "{url}"\nhttp_headers = {{ Authorization = "{auth}" }}\n'
     if kind == "gemini":
         return json.dumps({"mcpServers": {mcp.NAME: {"httpUrl": url, "headers": {"Authorization": auth}}}}, indent=2)
-    return mcp_host.DialogOps().setup()
+    return mcp_host.setup()
 
 
 _PASTE = {"chatgpt": "Copied. Paste it at the end of ~/.codex/config.toml, then reopen ChatGPT.",
-          "gemini": "Copied. Paste it into ~/.gemini/settings.json (Gemini's command line app).",
-          "other": "Copied. Paste it into your AI app's MCP settings."}
+          "gemini": "Copied. Paste it into ~/.gemini/settings.json (Gemini’s command line app).",
+          "other": "Copied. Paste it into your AI app’s MCP settings."}
 
 
 def _fields():
@@ -2688,7 +2688,7 @@ def connect(kind):
         app.swap(cfg())
     elif kind in FILE_APPS:
         name = APP_NAMES[kind]
-        sheets.confirm(f"Add Due Crew to {name}?", f"Due Crew adds itself to {name}'s settings file and keeps a copy of the file as it was. "
+        sheets.confirm(f"Add Due Crew to {name}?", f"Due Crew adds itself to {name}’s settings file and keeps a copy of the file as it was. "
                        "Disconnect takes it out again.", "Add", lambda: file_connect(kind), no_label="Not now")
     elif kind == "chatgpt":
         _state["ai_guide"] = "" if _state.get("ai_guide") == "chatgpt" else "chatgpt"
@@ -2731,7 +2731,7 @@ def add_to_claude():
         _tip("Opening it in Claude. No Claude app here? Use Copy setup.")
     except Exception:
         oops()
-        _tip("Couldn't make the file. Use Copy setup.")
+        _tip("Couldn’t make the file. Use Copy setup.")
 
 
 def on_message(parts):
@@ -2777,10 +2777,10 @@ def on_message(parts):
             open_lecture(x)
             app.swap(cfg())
         elif arg == "look":
-            _pf()._browse(_real([int(c) for c in lec.get("cids") or []]), empty="Those cards aren't here any more.")
+            _pf()._browse(_real([int(c) for c in lec.get("cids") or []]), empty="Those cards aren’t here any more.")
         else:
             sheets.confirm(f"Cancel {lec['name']}?", f"Its cards stay in your deck as they are, tagged {lec.get('tag') or ''}. "
-                           "They won't open by themselves.", "Cancel it", lambda: (_lecture_drop(x), app.swap(cfg())),
+                           "They won’t open by themselves.", "Cancel it", lambda: (_lecture_drop(x), app.swap(cfg())),
                            no_label="Keep it")
     elif act == "copy":
         copy_setup()
@@ -2803,7 +2803,7 @@ def on_message(parts):
         own = any(w["kind"] in OWN_YES for w in waiting())
         plans = any(w["kind"] == "plan" and w["id"] not in ids for w in waiting())
         if n > 1:
-            sheets.confirm(f"Yes to all {n}?", "Each is done as if you'd said yes to it. Edit \u203a Undo takes back the last."
+            sheets.confirm(f"Yes to all {n}?", "Each is done as if you’d said yes to it. Edit \u203a Undo takes back the last."
                            + (" A change to a card you have waits for its own yes." if own else "")
                            + (" Each plan waits for its own yes." if plans else ""),
                            "Yes to all", lambda: yes_all(ids))

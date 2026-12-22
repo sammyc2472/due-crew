@@ -35,7 +35,7 @@ def browser_menu(browser, menu):
         act = menu.addAction(label)
         errs.on_press(act, "browse")
         return act
-    why = add(_t("Due Crew: why isn't it showing?"))
+    why = add(_t("Due Crew: why isn’t it showing?"))
     why.triggered.connect(lambda: why_flow.explain(browser))
     opn = add(_t("Due Crew: open these…"))  # 3.8.0: never suspends; leeches stay
     opn.triggered.connect(lambda: open_these(browser))
@@ -51,7 +51,7 @@ def browser_menu(browser, menu):
         tag = add(_t("Due Crew: tag for a plan…"))  # 3.8.0: plan tags
         tag.triggered.connect(lambda: tag_for_plan(browser))
         if _one_card(browser):  # 3.8.1: a note on one card, for the plan's followers
-            note = add(_t("Due Crew: note for the plan's followers…"))
+            note = add(_t("Due Crew: note for the plan’s followers…"))
             note.triggered.connect(lambda: note_for_card(browser))
         copy = add(_t("Due Crew: copy as plan selector"))
         copy.triggered.connect(lambda: copy_selector(browser))
@@ -296,7 +296,7 @@ def show_on_plan(browser):
         jump_to(p["id"], str(u["opens"]))
         tooltip(f"{html.escape(P.plan_title(p))}: {html.escape(str(u.get('name') or '?'))}, {P.day_said(u['opens'])}")
         return
-    tooltip(_t("It isn't on a plan you follow."))
+    tooltip(_t("It isn’t on a plan you follow."))
 
 
 def jump_to(pid, day):
@@ -416,7 +416,7 @@ def tag_for_plan(browser):
         n = len(added or taken)
         tooltip(P.tn("Took {n} note off {name}.", "Took {n} notes off {name}.", n, name=html.escape(name)) if taken
                 else P.tn("Tagged {n} note as {name}.", "Tagged {n} notes as {name}.", n, name=html.escape(name)) + " "
-                + _t("{plan}'s followers get it with its next update.", plan=html.escape(plan.get("name") or _t("The plan"))),
+                + _t("{plan}’s followers get it with its next update.", plan=html.escape(plan.get("name") or _t("The plan"))),
                 period=5000)
 
     TagDialog(browser, client(), [guid_of[n] for n in nids if n in guid_of], on_done=done, outside=outside).exec()

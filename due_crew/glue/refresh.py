@@ -140,7 +140,7 @@ def _after_push(pushed, labels, gone=(), gen=None):
     for sid in gone or ():
         name = next((sq.get("name") for sq in _my_squads() if sq["id"] == sid), None)
         _drop_squad(sid, swap=False)
-        tooltip(_t("You're no longer in {squad}.", squad=html.escape(name)) if name else _t("You're no longer in a squad."))
+        tooltip(_t("You’re no longer in {squad}.", squad=html.escape(name)) if name else _t("You’re no longer in a squad."))
     if _state["board_shown"] and mw.state == "deckBrowser":
         _swap(cfg(), quiet=True)
 
@@ -304,7 +304,7 @@ def _copy_friend_invite():
     def done(result):
         invite, code = result if result else (None, None)
         if not invite and not code:
-            tooltip(_t("Couldn't make your invite. Check your connection."))
+            tooltip(_t("Couldn’t make your invite. Check your connection."))
             return
         copy_text(friend_invite(invite or code))
         tooltip(_t(INVITE_COPIED) if invite else _t("Invite copied."))
@@ -417,7 +417,7 @@ def _commit(data, c, labels, tomorrow, knocks=None, gone=(), failed=False):
     for sid in gone or ():
         name = next((sq.get("name") for sq in _my_squads() if sq["id"] == sid), None)
         _drop_squad(sid, swap=False)
-        tooltip(_t("You're no longer in {squad}.", squad=html.escape(name)) if name else _t("You're no longer in a squad."))
+        tooltip(_t("You’re no longer in {squad}.", squad=html.escape(name)) if name else _t("You’re no longer in a squad."))
     if data.get("squads") is not None:
         heal_squads(data["squads"], gone)  # 3.6: squads the server has and this config lost
 

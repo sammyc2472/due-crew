@@ -121,7 +121,7 @@ def on_followed(plan, deck_id, swap, late, hold=False, lesson=None):
         # "skip:" saved the passed dates as skipped on my follow, so today's opens as usual
         res = _open_now([fresh], mode="skip" if kind == "skip" and not rest else "open")
         if not ok:
-            tooltip(_t("Following. Couldn't save how you start, so the earlier sets wait here; "
+            tooltip(_t("Following. Couldn’t save how you start, so the earlier sets wait here; "
                        "Plan \u25be \u203a Push my dates back… or Open now on each."), period=7000)
             app.swap(cfg())
             return

@@ -70,14 +70,14 @@ def reason(c, ctx):
             return _r("new_off", f"new:{did}", _t("New, and {deck} takes no new cards a day.", deck=deck),
                       ("more_new", did, rank), did)
         if room <= 0:
-            return _r("new_done", f"new:{did}", _tn("New: today's {n} new card in {deck} are done.", "New: today's {n} new cards in {deck} are done.", lim, deck=deck),
+            return _r("new_done", f"new:{did}", _tn("New: today’s {n} new card in {deck} are done.", "New: today’s {n} new cards in {deck} are done.", lim, deck=deck),
                       ("more_new", did, rank), did)
         if rank > room:
             return _r("new_line", f"new:{did}",
                       _tn("New: about {n} new card come before it, and {deck} has {left} left today.",
                           "New: about {n} new cards come before it, and {deck} has {left} left today.", rank - 1, deck=deck, left=f"{room:,}"),
                       ("more_new", did, rank - room), did)
-        return _r("new_today", f"study:{did}", _t("New, and in today's new cards: study {deck} to see it.", deck=deck),
+        return _r("new_today", f"study:{did}", _t("New, and in today’s new cards: study {deck} to see it.", deck=deck),
                   ("study", did), did)
     if q == LEARN:
         if int(c["due"]) <= int(ctx["now"]) + int(ctx.get("ahead") or 0):
@@ -89,17 +89,17 @@ def reason(c, ctx):
                   None, did)
     if q == REVIEW and int(c["due"]) > int(ctx["today"]):
         day = ctx["day"](int(c["due"]))
-        say = _t("Not due till {day}, by FSRS.", day=day) if ctx.get("fsrs") else _t("Not due till {day}, by Anki's schedule.", day=day)
+        say = _t("Not due till {day}, by FSRS.", day=day) if ctx.get("fsrs") else _t("Not due till {day}, by Anki’s schedule.", day=day)
         return _r("not_due", "not_due", say, ("due_now",), did, int(c["due"]))
     if q in (REVIEW, DAY_LEARN):
         left = ctx["left"](did)
         if int(left.get("rev") or 0) <= 0:
             lim = int(left.get("rev_limit") or 0)
-            say = (_tn("Due, but today's {n} review in {deck} are done.", "Due, but today's {n} reviews in {deck} are done.", lim, deck=deck)
+            say = (_tn("Due, but today’s {n} review in {deck} are done.", "Due, but today’s {n} reviews in {deck} are done.", lim, deck=deck)
                    if lim > 0 else _t("Due, but {deck} takes no reviews a day.", deck=deck))
             return _r("rev_done", f"rev:{did}", say, ("more_rev", did, REV_MORE), did)
         return _r("due", f"study:{did}", _t("Due today: study {deck} to see it.", deck=deck), ("study", did), did)
-    return _r("other", "other", _t("Anki has it in a state this can't read."), None, did)
+    return _r("other", "other", _t("Anki has it in a state this can’t read."), None, did)
 
 
 def _r(kind, group, say, fix, did, due=None):
@@ -170,7 +170,7 @@ def _many(rs, ctx):
             return _t("{n} new, and {deck} takes no new cards a day.", n=f"{n:,}", deck=deck)
         if int(left.get("new") or 0) <= 0:
             lim = int(left.get("new_limit") or 0)
-            return _tn("{n} new, past today's {limit} new card in {deck}.", "{n} new, past today's {limit} new cards in {deck}.",
+            return _tn("{n} new, past today’s {limit} new card in {deck}.", "{n} new, past today’s {limit} new cards in {deck}.",
                        lim, n=f"{n:,}", limit=f"{lim:,}", deck=deck)
         return _t("{n} new, further in line than the {left} {deck} has left today.", n=f"{n:,}",
                   left=f"{int(left.get('new') or 0):,}", deck=deck)
@@ -180,7 +180,7 @@ def _many(rs, ctx):
         soon = min(r["due"] for r in rs if r["due"] is not None)
         return _t("{n} not due yet, the soonest {day}.", n=f"{n:,}", day=ctx["day"](soon))
     if k == "rev_done":
-        return _t("{n} due, past today's reviews in {deck}.", n=f"{n:,}", deck=deck)
+        return _t("{n} due, past today’s reviews in {deck}.", n=f"{n:,}", deck=deck)
     if rs[0]["group"].startswith("study:"):
-        return _t("{n} in today's cards: study {deck} to see them.", n=f"{n:,}", deck=deck)
-    return _t("{n} in a state this can't read.", n=f"{n:,}")
+        return _t("{n} in today’s cards: study {deck} to see them.", n=f"{n:,}", deck=deck)
+    return _t("{n} in a state this can’t read.", n=f"{n:,}")

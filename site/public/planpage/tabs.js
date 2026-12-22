@@ -132,7 +132,7 @@
     if (d.exams.length) { kids.push(h("div.tsub", { text: "Quizzes and exams" })); d.exams.forEach(function (x) { kids.push(goRow(c, x, true)); }); }
     if (d.big.length) { kids.push(h("div.tsub", { text: "Its biggest sets" })); d.big.forEach(function (x) { kids.push(goRow(c, x, false)); }); }
     d.lines.forEach(function (t) { kids.push(h("p.tp.muted", { text: t })); });
-    return sec(h, "What's in it", kids);
+    return sec(h, "What’s in it", kids);
   }
   P.tabs.insights = function (d, c) {
     var h = c.h, box = h("div.tb" + (d.none !== undefined ? "" : ".tins"));
@@ -254,7 +254,7 @@
       share.push(fr(h, "Who can follow", [h("span.muted", { text: d.ownerOnly })]));
     }
     share.push(fr(h, "Followers", [h("span", { text: d.following }), c.btn("Posts…", function () { run(c.send, "posts"); }, "",
-      { disabled: busy, title: "What followers were told (each send's line too), and a line to them" })]));
+      { disabled: busy, title: "What followers were told (each send’s line too), and a line to them" })]));
     share.push(fr(h, "Co-authors", [coauthors(c, d)], { cls: "top" }));
     var lib = [];
     if (d.library.shown) {
@@ -268,9 +268,9 @@
     box.appendChild(sec(h, "Sharing", share));
     /* my own follow of it (d.mine): its rows, as a follower's; not following it, Start it here… (Anki's: the Follow window on its code) */
     if (d.mine && d.mine.start) {
-      box.appendChild(sec(h, "Your follow", [fr(h, "On this account", [h("span.grow.muted", { text: "You don't follow it yet." }),
+      box.appendChild(sec(h, "Your follow", [fr(h, "On this account", [h("span.grow.muted", { text: "You don’t follow it yet." }),
         c.btn("Start it here…", function () { run(c.send, "start_here"); }, "", { disabled: busy,
-          title: "Follow it in this Anki: the deck it runs on, how its cards open, and Today's set" })])]));
+          title: "Follow it in this Anki: the deck it runs on, how its cards open, and Today’s set" })])]));
     } else if (d.mine) {
       box.appendChild(sec(h, d.mine.head, followRows(d.mine, c)));
     }
@@ -289,8 +289,8 @@
   }
 
   /* ---- Settings, a follower's: my follow ---- */
-  var LESSON_TIP = "Each open set is a deck of its own under Due Crew in Anki's deck list: " +
-    "its new cards and the ones you're learning. Reviews stay where they are.";
+  var LESSON_TIP = "Each open set is a filtered deck under Due Crew in Anki’s deck list: " +
+    "its new cards and the ones you’re learning. Reviews stay where they are.";
   function followRows(d, c) {
     var h = c.h, rows = [];
     rows.push(fr(h, "My dates", [seg(h, [
@@ -307,13 +307,13 @@
     }, "ch")]));
     rows.push(fr(h, "Skipping", [skip], { cls: "top" }));
     rows.push(fr(h, "Cards open", [seg(h, [
-      { label: "Each morning, on their dates", on: !d.own, fn: function () { run(c.send, "own", { own: "" }); } },
-      { label: "When I'm ready", on: !!d.own, title: "Up next on the board opens the next set's cards when you say",
+      { label: "On its dates", on: !d.own, fn: function () { run(c.send, "own", { own: "" }); } },
+      { label: "My pace", on: !!d.own, title: "Up next on the board unsuspends the next set’s cards when you say",
         fn: function () { run(c.send, "own", { own: "ready" }); } }], { "aria-label": "Cards open" })]));
     if (d.lesson !== null && d.lesson !== undefined) {
-      rows.push(fr(h, "Today's set", [seg(h, [
+      rows.push(fr(h, "Today’s set", [seg(h, [
         { label: "In " + (d.deckName || "your deck"), on: !d.lesson, fn: function () { run(c.send, "lesson_deck", { on: false }); } },
-        { label: "Its own deck", on: !!d.lesson, title: LESSON_TIP, fn: function () { run(c.send, "lesson_deck", { on: true }); } }], { "aria-label": "Today's set" })]));
+        { label: "Filtered deck", on: !!d.lesson, title: LESSON_TIP, fn: function () { run(c.send, "lesson_deck", { on: true }); } }], { "aria-label": "Today’s set" })]));
     }
     /* d.held null: no Hold back where there's no Anki; d.team: in or out of its squad;
        d.hide: More's steps only Anki takes (duecrew.com's) */
@@ -325,9 +325,9 @@
     var acts = h("div.row.tacts", {}, [c.btn(d.paused ? "Resume" : "Pause until…", function () { run(c.send, "pause"); }),
       d.copy ? c.btn("Make my own copy", function () { run(c.send, "copy_mine"); }) : null,
       c.btn("More", function (e, b) {
-        var more = [item("change_deck", "Change deck…"), item("open_everything", "Open everything now"),
-          { label: "Open early", off: !!d.own, sub: d.early.map(function (x) { return item("early", x.label, { n: x.n }, { on: x.on }); }) },
-          item("own_next", "When I'm ready, the next opens once I've seen most of the last", { on: d.own !== "next" },
+        var more = [item("change_deck", "Change deck…"), item("open_everything", "Unsuspend everything now"),
+          { label: "Unsuspend early", off: !!d.own, sub: d.early.map(function (x) { return item("early", x.label, { n: x.n }, { on: x.on }); }) },
+          item("own_next", "My pace, the next by itself once I’ve seen most of the last", { on: d.own !== "next" },
             { on: d.own === "next", off: !d.own })];
         if (d.sched) { more.push(item("schedule", "My schedule…")); }
         if (d.reset) { more.push(item("reset", "Reset to default…")); }

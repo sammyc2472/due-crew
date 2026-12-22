@@ -16,7 +16,6 @@ AI_CSS = """
     #due-crew .dc-ai { display: grid; gap: 12px; text-align: left; font-size: 12.5px; color: var(--dc-ink); }
     #due-crew .dc-ai a { color: var(--dc-accent); font-weight: 700; text-decoration: none; }
     /* the board's own controls: one pill for the thing to do, words for the rest (Party's Start, Settings' switch) */
-    #due-crew .dc-ai a.bt { background: var(--dc-accent); color: var(--dc-accent-ink); border-radius: 99px; padding: 4px 16px; white-space: nowrap; }
     #due-crew .dc-ai a.b2 { color: var(--dc-muted); }
     #due-crew .ai-off { display: grid; gap: 8px; justify-items: start; padding: 4px 0; }
     #due-crew .ai-off b { font-size: 14px; }
@@ -86,7 +85,7 @@ AI_CSS = """
 """.replace("__TG__", button_reset("#due-crew .ai-tg", "width: 30px; height: 17px; border-radius: 99px; border: 0; padding: 0; "
                                                         "background: var(--dc-line); position: relative; flex: none; cursor: pointer;"))
 
-_SWITCHES = (("numbers", "My numbers", "Today, the weeks ahead, when you'd finish, what you keep missing. Never a card's words."),
+_SWITCHES = (("numbers", "My numbers", "Today, the weeks ahead, when you’d finish, what you keep missing. Never a card’s words."),
              ("cards", "My cards", "It reads the cards you ask it about, from this Anki."),
              ("changes", "Changes, each with my yes", "Unsuspend, tag, study decks, tips, new cards (with pictures and sound), lectures, an exam date, a plan, "
               "and a change to a card you have. Each waits here first."))
@@ -141,7 +140,7 @@ def _ai_cover(op, wid, cmd):
     c = op["cover"]
     of, have, gaps = (max(0, int(c.get(k) or 0)) for k in ("of", "have", "gaps"))
     new = int(c.get("new") or 0)
-    head = (f'<div class="ai-cv"><b>Your deck has {have:,} of this lecture\'s {of:,} ideas</b>'
+    head = (f'<div class="ai-cv"><b>Your deck has {have:,} of this lecture’s {of:,} ideas</b>'
             f'<span class="ai-cvb" role="img" aria-label="{have} of {of}"><i style="width:{100.0 * have / max(1, of):.1f}%"></i></span></div>')
     sub = ("" if not gaps else f'{gaps:,} gap{"" if gaps == 1 else "s"} · a new card for each' if new >= gaps
            else f'{gaps:,} gap{"" if gaps == 1 else "s"} · {new:,} new card{"" if new == 1 else "s"}')
@@ -157,7 +156,7 @@ def _ai_cover_foot(op, wid, cmd):
     out = ""
     if have:
         out += (f'<div class="ai-row"><span class="ai-l"><b>{have:,} covered</b><small>{cards:,} card{"" if cards == 1 else "s"} you have, by idea</small></span>'
-                f'<span class="ai-r"><a href="#" onclick="{cmd("ideas", wid)}">{"Hide" if c.get("seen") else "See"}</a></span></div>')
+                f'<span class="ai-r"><a href="#" onclick="{cmd("ideas", wid)}">{"Hide" if c.get("seen") else "Show"}</a></span></div>')
         out += "".join(f'<div class="ai-row ai-cvi"><span class="ai-l"><span>{e(str(x.get("idea") or ""))}</span></span><span class="ai-r">'
                        f'<a href="#" title="Browse them" onclick="{cmd("idea", wid, int(x.get("k", -1)))}">{int(x.get("n") or 0):,} card{"" if int(x.get("n") or 0) == 1 else "s"}</a></span></div>'
                        for x in c.get("ideas") or [])
@@ -222,7 +221,7 @@ def _ai_occlusion(op, wid, cmd):
                  f'aria-label="Leave this box out" onclick="{cmd("dropbox", wid, int(b.get("i", -1)))}">×</a></span>')
     img = f'<img alt="" src="{e(pic["pic"])}">' if pic else ""
     return (f'<div class="ai-io"><div class="ai-iop">{img}{marks}</div><div class="ai-iol">{rows}<small class="ai-note">{_ai_named(files)}</small>'
-            '<small class="ai-note">A box in the wrong place? Say yes, then move it in Anki\'s own editor.</small></div></div>')
+            '<small class="ai-note">A box in the wrong place? Say yes, then move it in Anki’s own editor.</small></div></div>')
 
 
 def ai_tab_label(n=0):
@@ -261,7 +260,7 @@ def ai_html(v):
             op = w.get("open") if isinstance(w.get("open"), dict) else None
             if w.get("own"):
                 lines = ""  # a card I have: its before and after say it
-            look = (f'<a href="#" onclick="{cmd("look", wid)}">{"Close" if op and not w.get("own") else "Look"}</a>'
+            look = (f'<a href="#" onclick="{cmd("look", wid)}">{"Hide" if op and not w.get("own") else "Show"}</a>'
                     if w.get("look") else "")
             under = ""
             if op and op.get("kind") == "edit":
@@ -287,7 +286,7 @@ def ai_html(v):
             rows += row(e(str(x.get("name") or "")),
                         e(str(x.get("when") or "")) + f' · {n:,} card{"" if n == 1 else "s"}' + (f", {new:,} new" if new else ""),
                         f'<a href="#" onclick="{cmd("lec", "look", lid)}">Browse</a>'
-                        f'<a href="#" onclick="{cmd("lec", "open", lid)}">Open now</a>'
+                        f'<a href="#" onclick="{cmd("lec", "open", lid)}">Unsuspend</a>'
                         f'<a class="b2" href="#" onclick="{cmd("lec", "x", lid)}">Cancel</a>')
         sched = sec("Scheduled", f'<div class="ai-box">{rows}</div>')
     top = row(f'<span class="ai-dot{"" if run else " no"}"></span>{"On, this computer only" if run else "Not running"}',
@@ -305,7 +304,7 @@ def ai_html(v):
         if key not in _APP_SUB:
             continue
         if key == "chatgpt":
-            sub, right, dot = _APP_SUB[key], f'<a href="#" onclick="{cmd("app", key)}">{"Hide" if g.get("app") == key else "Show me"}</a>', " no"
+            sub, right, dot = _APP_SUB[key], f'<a href="#" onclick="{cmd("app", key)}">{"Hide" if g.get("app") == key else "Show"}</a>', " no"
         elif state == "on":
             asked = e(str(r.get("asked") or ""))  # 3.11.6: this app's own last ask (one time for all was on every row)
             sub, dot = "Connected" + (f" · last asked {asked}" if asked else ""), ""

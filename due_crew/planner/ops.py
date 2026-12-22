@@ -104,7 +104,7 @@ def find_event(doc, ref):
 def _iso(v, what="day"):
     v = str(v or "").strip()
     if not ISO.match(v):
-        raise Refused(_t("That day isn't a date (YYYY-MM-DD).") if what == "day" else _t("That {what} isn't a date (YYYY-MM-DD).", what=what))
+        raise Refused(_t("That day isn’t a date (YYYY-MM-DD).") if what == "day" else _t("That {what} isn’t a date (YYYY-MM-DD).", what=what))
     E._day(v)
     return v
 
@@ -826,7 +826,7 @@ class SplitTags(Op):
         rng = _rng(o)
         got = B.fill(doc, o["items"], start, None, o["cap"], o["days"], lambda: E.new_id(doc, rng))
         if got["left"]:
-            raise Refused(got["note"] or _t("{n} didn't fit: {names}.", n=f"{sum(x['n'] for x in got['left']):,}", names=B.left_names(got["left"])))
+            raise Refused(got["note"] or _t("{n} didn’t fit: {names}.", n=f"{sum(x['n'] for x in got['left']):,}", names=B.left_names(got["left"])))
         return E.drop_if_empty(doc, o["date"]), set()
 
     def words(self, o, before, after, ctx):
@@ -977,7 +977,7 @@ class LayOut(Op):
 
     def run(self, doc, o, ctx):
         if ctx.tree is None:
-            raise Refused(_t("The plan's deck isn't in this Anki, so there's nothing to lay out."))
+            raise Refused(_t("The plan’s deck isn’t in this Anki, so there’s nothing to lay out."))
         rng = _rng(o)
         doc = E.set_end(doc, o["end"]) if o["end"] else copy.deepcopy(doc)
         pace = dict(o["pace"])
@@ -1134,7 +1134,7 @@ class Text(Op):
 def check(doc, o):
     """o, its refs made ids: Refused (with the words) when it isn't one."""
     if not isinstance(o, dict) or o.get("op") not in REG:
-        raise Refused(_t("There's no change called {name}.", name=o.get("op") if isinstance(o, dict) else o))
+        raise Refused(_t("There’s no change called {name}.", name=o.get("op") if isinstance(o, dict) else o))
     o = REG[o["op"]].check(doc, dict(o))
     o.setdefault("seed", seed())
     return o

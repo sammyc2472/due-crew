@@ -11,7 +11,7 @@ import time
 import types
 import zipfile
 
-from .base import TODAY, as_board, check
+from .base import REPO, TODAY, as_board, check
 
 
 def _hab():
@@ -243,7 +243,7 @@ def test_ai_connect_v312():
           "permissions kept, no .tmp left; disconnect takes ours out and says if there was one; an app with no folder here gets none made",
           kept == '{"theme": "x"}' and "K1" not in kept and was_in and mode == 0o640 and out and not C.disconnect("gemini", "due-crew", home)
           and json.load(open(path)) == {"theme": "x"} and sorted(os.listdir(os.path.join(home, ".gemini"))) == ["settings.json", "settings.json" + C.BACKUP]
-          and "isn't on this computer" in no_folder and not os.path.exists(os.path.join(home, ".codex")), (kept, mode, no_folder))
+          and "isn’t on this computer" in no_folder and not os.path.exists(os.path.join(home, ".codex")), (kept, mode, no_folder))
     far = os.path.join(home, "dotfiles.json")  # a settings file kept elsewhere, linked here; and one with Windows line ends
     os.replace(path, far)
     os.symlink(far, path)
@@ -753,15 +753,15 @@ def test_ai_app_v312():
             check("ai: lecture coverage: an app lists the lecture's ideas, each with the deck's cards for it or the new note written for it; "
                   "an idea with cards and no new note is covered, the rest are gaps; only the lecture's own cards count, a note that "
                   "isn't there is no note, an idea with no words is dropped; nothing changed yet",
-                  not _e and row0["lines"][0] == "Your deck has 2 of this lecture's 6 ideas" and row0["look"] and "open" not in row0
+                  not _e and row0["lines"][0] == "Your deck has 2 of this lecture’s 6 ideas" and row0["look"] and "open" not in row0
                   and op["cover"] == {"of": 6, "have": 2, "gaps": 4, "cards": 3, "new": 2, "made": 2, "when": op["cover"]["when"],
                                       "open": ["Echo signs", "Bad note"], "seen": False, "ideas": []}
                   and op["cover"]["when"].startswith("Thu 3 Sep") and [i.get("idea") for i in op["items"]] == ["Pulse pressure", "Referral <rule>"]
                   and op["x"] and len(notes_added) == n_added, (row0, op))
-            check("board: Look opens a lecture on what the deck has of its ideas, then only the gaps, each named with its new card and a ×; "
-                  "an idea with no card says so; the covered ones are folded behind See; Leave out new cards; an app's words escaped; "
+            check("board: Show opens a lecture on what the deck has of its ideas, then only the gaps, each named with its new card and a ×; "
+                  "an idea with no card says so; the covered ones are folded behind Show; Leave out new cards; an app's words escaped; "
                   "shut, none of it is drawn",
-                  "Your deck has 2 of this lecture's 6 ideas</b>" in html_c and "4 gaps · 2 new cards" in html_c and "Referral &lt;rule&gt;" in html_c
+                  "Your deck has 2 of this lecture’s 6 ideas</b>" in html_c and "4 gaps · 2 new cards" in html_c and "Referral &lt;rule&gt;" in html_c
                   and "<rule>" not in html_c and "No card written" in html_c and f"duecrew:aiapp:ideas:{cw}" in html_c
                   and f"duecrew:aiapp:nonew:{cw}" in html_c and f"duecrew:aiapp:drop:{cw}:0" in html_c and f"aiapp:idea:{cw}:" not in html_c
                   and "<b>2 covered</b>" in html_c and "One yes tags all 5. They open Thu 3 Sep 2026." in html_c
@@ -781,10 +781,10 @@ def test_ai_app_v312():
             check("ai: × on a lecture's new card leaves that card out and the lecture stays: its idea is a gap with no card, the other "
                   "idea still names its own card; Leave out new cards keeps only the cards I have (an idea that had both is covered now); "
                   "the title and the count follow",
-                  after1["title"] == "Valves · Thu 3 Sep 2026: 3 cards you have and 1 new" and after1["lines"][0] == "Your deck has 2 of this lecture's 6 ideas"
+                  after1["title"] == "Valves · Thu 3 Sep 2026: 3 cards you have and 1 new" and after1["lines"][0] == "Your deck has 2 of this lecture’s 6 ideas"
                   and [i.get("idea") for i in after1["open"]["items"]] == ["Referral <rule>"]
                   and after1["open"]["cover"]["open"] == ["Pulse pressure", "Echo signs", "Bad note"]
-                  and after2["title"] == "Valves · Thu 3 Sep 2026: 3 cards you have" and after2["lines"] == ["Your deck has 3 of this lecture's 6 ideas"]
+                  and after2["title"] == "Valves · Thu 3 Sep 2026: 3 cards you have" and after2["lines"] == ["Your deck has 3 of this lecture’s 6 ideas"]
                   and after2["open"]["items"] == [] and after2["open"]["cover"]["new"] == 0 and AF.n_waiting() == 1, (after1, after2))
             check("ai: the app hears what it proposed: the ideas counted, and the gaps it wrote no card for",
                   wc["coverage"] == {"ideas": 6, "their_deck_has": 2, "gaps": 4} and wc["gaps_with_no_card"] == ["Echo signs", "Bad note"]
@@ -1052,8 +1052,8 @@ def test_ai_app_v312():
               (by1, r1))
         check("ai: ...an ask that doesn't say whose (Claude's file from before, or one set up by hand) lights Claude's row with no time, "
               "never one Due Crew wrote the address for; the top line is still the last ask of all",
-              r2["claude"]["state"] == "on" and not r2["claude"]["asked"] and r2["gemini"]["asked"] == "2 h ago"
-              and h2.count("Connected · last asked") == 1 and "Connected · last asked 2 h ago" in h2 and v2["heard"] == "just now"
+              r2["claude"]["state"] == "on" and not r2["claude"]["asked"] and r2["gemini"]["asked"] == "2h ago"
+              and h2.count("Connected · last asked") == 1 and "Connected · last asked 2h ago" in h2 and v2["heard"] == "just now"
               and "/mcp?app=claude" in open(os.path.join(os.path.dirname(MCPM.__file__), "mcp_bridge.js")).read(), (r2, v2["heard"]))
         gkept = open(gpath).read()
         open(gpath, "w").write(json.dumps({"mcpServers": {"due-crew": {"httpUrl": "http://127.0.0.1:45123/mcp", "headers": {"Authorization": "Bearer old"}}}}))
@@ -1081,7 +1081,7 @@ def test_ai_app_v312():
         dc._on_js(False, as_board("duecrew:aiapp:app:codex"), DeckBrowser())
         check("ai: Disconnect, on the same row, takes only Due Crew's entry out; an app with no folder here is said and gets none made",
               json.load(open(gpath)) == {"theme": "x"} and {r["key"]: r["state"] for r in AF.tab_view()["apps"]["rows"]}["gemini"] == "none"
-              and "isn't on this computer" in said[-1] and not os.path.exists(os.path.join(ac_home, ".codex")), said[-2:])
+              and "isn’t on this computer" in said[-1] and not os.path.exists(os.path.join(ac_home, ".codex")), said[-2:])
         dc._on_js(False, as_board("duecrew:aiapp:more"), DeckBrowser())
         more_rows = [r["key"] for r in AF.tab_view()["apps"]["rows"]]
         dc._on_js(False, as_board("duecrew:aiapp:more"), DeckBrowser())
@@ -1595,9 +1595,9 @@ def test_ai_media_v3117():
         press("look:1")
         opened = AF.tab_view()["waiting"][0]
         html = board.ai_html(dict(AF.tab_view(), on=True, running=True))
-        check("board: Look opens it in place: every new card with its files' names and sizes and a × to leave it out; Look again closes it",
+        check("board: Show opens it in place: every new card with its files' names and sizes and a × to leave it out; Hide closes it",
               opened["open"]["kind"] == "cards" and [it["text"] for it in opened["open"]["items"]] == ["What shifts the loop right?", "Text only", "(a picture)"]
-              and "pv loop_1.png · 1 KB" in html and "Text only" in html and all(f"duecrew:aiapp:drop:1:{i}" in html for i in (0, 1, 2)) and ">Close<" in html
+              and "pv loop_1.png · 1 KB" in html and "Text only" in html and all(f"duecrew:aiapp:drop:1:{i}" in html for i in (0, 1, 2)) and ">Hide<" in html
               and "x.test" not in html, html[html.find("ai-open"):][:700])
         press("drop:1:1")
         check("ai media: × leaves that one card out and the rest waits, its title said again",
@@ -1615,7 +1615,7 @@ def test_ai_media_v3117():
         del wrote[:], added[:]
         press("yes:2")
         check("ai media: a file that changed since it was looked at: nothing is copied or added, it's said, and the change goes",
-              wrote == [] and added == [] and AF.waiting() == [] and "changed or went" in said[-1] and AF._data()["answered"][0]["answer"].startswith("couldn't"), said[-1])
+              wrote == [] and added == [] and AF.waiting() == [] and "changed or went" in said[-1] and AF._data()["answered"][0]["answer"].startswith("couldn’t"), said[-1])
         put("pv loop<1>.jpeg", PNG)
         # ---- a card I have ----
         e5, noask = call("propose_edit", {"card": 1000, "field": "Back", "find": "It shifts right. It shifts right.", "replace": "It shifts right."})
@@ -2274,3 +2274,70 @@ def test_a_decks_tag_tree_v3118():
     check("tag tree: each card once a path, one spelling a path, another deck's card left out",
           dict((p, n) for p, n in tags) == {"Sys": 3, "Sys::Cardio": 2, "Sys::Cardio::HF": 1, "Sys::Cardio::MI": 2, "Other": 1, "Leech": 2}
           and decks == [["D", 4]] and x.leech == {2, 4} and x.tag_cards("sys::cardio") == {1, 2}, (tags, decks, x.leech))
+
+
+def test_one_look_v3118():
+    """The consistency round: a main button, one beside it and a box are each drawn once; a cheer shows wherever a
+    crewmate does; nothing with one choice is a switch; Find a setting still knows every row."""
+    import re
+    css = board._css({"theme": "light"})
+    from due_crew.board import base
+    look = base.control_css()
+    check("one look: the board carries the one drawing of its buttons and boxes", look and look in css, look[:200])
+    again = []
+    for part in ("aitab", "crew", "closet", "due", "insights", "party", "plancards", "squads", "style", "settings"):
+        src = open(os.path.join(REPO, "due_crew", "board", part + ".py"), encoding="utf-8").read()
+        for s in [s for group in (base.MAIN_BUTTONS, base.SIDE_BUTTONS) for those in group.values() for s in those]:
+            for rule in re.findall(r"#due-crew " + re.escape(s) + r"(?:, [^{]*)? \{+([^}]*)\}", src):
+                if re.search(r"(?<![-\w])(background|border-radius|font-weight|padding)\s*:", rule):
+                    again.append((part, s, rule.strip()[:80]))
+    check("one look: no part draws a main button over again, it only places it", again == [], again)
+    rows = [{"user_id": u, "name": n, "you": u == "me", "crew": u == "dre", "day": "2026-09-01", "reviews": 5, "time_ms": 60000,
+             "retention": 90.0, "streak": 1} for u, n in (("me", "Me"), ("dre", "Dre"), ("zoe", "Zoe"))]
+    view = {"state": "ok", "squads": [{"id": "abc", "name": "orca"}], "current": "abc", "name": "orca", "open": False,
+            "founder_me": True, "rows": rows, "day": "2026-09-01", "yesterday": "2026-08-31", "people": 3, "studying": 0, "reviews": 15}
+    html = board._squads_html(view, {})
+    check("cheer: on a squad's table for my crew, never on me or a squadmate who isn't crew",
+          "duecrew:cheerpick:dre" in html and "cheerpick:me" not in html and "cheerpick:zoe" not in html)
+    labels = [(datetime.date(2026, 9, 1) - datetime.timedelta(days=i)).isoformat() for i in range(8)]
+    base_row = {"paused": False, "quiet": False, "stale": False, "away": "", "studied_today": True, "last_updated": None, "accent": "", "look": []}
+    days = board._presence_html([dict(base_row, user_id="dre", name="Dre", you=False), dict(base_row, user_id="me", name="Me", you=True)],
+                                [], labels, [{"user_id": "dre", "days": {}}, {"user_id": "me", "days": {}}])
+    check("cheer: on the days-only view too", "duecrew:cheerpick:dre" in days and "cheerpick:me" not in days)
+    app_js = open(os.path.join(REPO, "site", "public", "app.js"), encoding="utf-8").read()
+    check("cheer: duecrew.com's three tables take the same pill", app_js.count("cheerPill(") == 3 and app_js.count("withPill(") == 2)
+    check("a switch with one choice isn't drawn; with two it is",
+          board._st_seg("theme", [("light", "Light")], "light", "Theme") == "" and board._st_seg("theme", [("light", "Light"), ("dark", "Dark")], "light", "Theme").count("<button") == 2)
+    drawn = board._settings_tab("board", {"signed_in": True}, {"accent": "green"}, pip=False)
+    found = {x["f"] for x in board.settings_index({"signed_in": True}, {"accent": "green"})}
+    rows = re.findall(r'<div class="st-row one"><span class="st-l">.*?data-f="(set:[^":]+)', drawn)
+    lost = [f for f in rows if not any(x.startswith(f) for x in found)]
+    check("Find a setting knows a row whose switch sits beside its words", rows and lost == [], (rows, lost))
+
+
+def test_one_wording_v3118():
+    """The consistency round: a length, a date and a clock are each written one way, and a thing has one name."""
+    import re
+    from due_crew import words
+    from due_crew.board import draw
+    check("a length: 45m, 1h 05m, and 2h where it's a choice",
+          [words.length(m) for m in (0, 45, 60, 65, 135)] == ["0m", "45m", "1h 00m", "1h 05m", "2h 15m"]
+          and [words.length(m, round_hours=True) for m in (45, 60, 65, 120)] == ["45m", "1h", "1h 05m", "2h"])
+    now = time.mktime((2026, 9, 4, 18, 0, 0, 0, 0, -1))
+    at = lambda d, h, m: time.mktime((2026, 9, d, h, m, 0, 0, 0, -1))  # noqa: E731
+    check("a clock is 24 hours: today's, this week's with its day, then the date, day first",
+          [draw._clock(at(4, 15, 10), now), draw._clock(at(4, 9, 5), now), draw._clock(at(1, 15, 10), now),
+           draw._clock(time.mktime((2026, 8, 2, 9, 0, 0, 0, 0, -1)), now)] == ["15:10", "09:05", "Tue 15:10", "2 Aug"])
+    check("dates: day first on the board", board._exam_text("2026-10-11", "2026-09-28") == "exam 11 Oct", board._exam_text("2026-10-11", "2026-09-28"))
+    said = {en: t for c in ("es", "pt", "de", "fr") for en, t in words.catalog(c).items()}
+    straight = [p for p in said if re.search(r"\w'\w|\w' ", p)]
+    check("phrases: a curly apostrophe, never a straight one", straight == [], straight[:5])
+    old = ("Open now", "Its own deck", "When I’m ready", "New token", "Delete Account", "Make Founder", "Your first fifteen minutes")
+    left = [p for p in said if p.rstrip("…") in old]
+    check("one name a thing: the older names are gone", left == [], left)
+    webtabs = open(os.path.join(REPO, "due_crew", "planner", "webtabs.py"), encoding="utf-8").read()
+    planface = open(os.path.join(REPO, "site", "public", "planface.js"), encoding="utf-8").read()
+    modes = re.findall(r'"(daily|end|placed)", "([^"]+)"', webtabs)[:3]
+    check("the plan's three ways to pace new cards read the same here and on duecrew.com",
+          len(modes) == 3 and all(f'["{k}", "{v}"]' in planface for k, v in modes), modes)
+    check("one way in to the AI app: its own older window is gone", not os.path.exists(os.path.join(REPO, "due_crew", "planner", "mcp_dialog.py")))

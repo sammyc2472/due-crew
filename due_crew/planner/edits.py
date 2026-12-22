@@ -50,7 +50,7 @@ def _day(iso):
     try:
         return datetime.date.fromisoformat(str(iso))
     except ValueError:
-        raise Refused(_t("That isn't a date.")) from None
+        raise Refused(_t("That isn’t a date.")) from None
 
 
 def _later(iso, days):
@@ -60,7 +60,7 @@ def _later(iso, days):
 def _unit(doc, uid):
     u = next((x for x in doc.get("units") or [] if isinstance(x, dict) and x.get("id") == uid), None)
     if u is None:
-        raise Refused(_t("That set isn't on the plan any more."))
+        raise Refused(_t("That set isn’t on the plan any more."))
     return u
 
 
@@ -87,7 +87,7 @@ def _name(text):
 def _path(p):
     p = str(p)
     if not p or len(p) > PATH_MAX or not p.isprintable():
-        raise Refused(_t("That tag's name is too long for a plan."))
+        raise Refused(_t("That tag’s name is too long for a plan."))
     return p
 
 
@@ -179,7 +179,7 @@ def take_source(doc, uid, key):
     else:
         raise Refused(_t("That one is changed on duecrew.com."))
     if not has_sources(u):
-        raise Refused(_t("That's the last thing on this set: delete the set instead."))
+        raise Refused(_t("That’s the last thing on this set: delete the set instead."))
     return doc
 
 
@@ -383,7 +383,7 @@ _KINDS = (("tags", W.later("{n} tag"), W.later("{n} tags")), ("decks", W.later("
           ("nids", W.later("{n} note ID"), W.later("{n} note IDs")), ("cids", W.later("{n} card ID"), W.later("{n} card IDs")))
 # the plan's own parts, in a history line
 _PARTS = (("reviews", W.later("changed review days")), ("every", W.later("changed lines every week")),
-          ("remarks", W.later("changed notes for followers")), ("tags", W.later("changed the plan's tags")),
+          ("remarks", W.later("changed notes for followers")), ("tags", W.later("changed the plan’s tags")),
           ("pace", W.later("changed the pace")), ("end", W.later("changed the end date")), ("phases", W.later("changed catch-up weeks")))
 
 
@@ -468,7 +468,7 @@ def add_search(doc, uid, q, n=None):
     if len(q) > B.SEARCH_LEN:
         raise Refused(_t("A search is at most {n} characters.", n=B.SEARCH_LEN))
     if not P.shareable_search(q):
-        raise Refused(_t("That finds different cards in each person's Anki. Use tags or decks."))
+        raise Refused(_t("That finds different cards in each person’s Anki. Use tags or decks."))
     have = _searches(u)
     if q in have:
         raise Refused(_t("That search is on this set already."))
@@ -540,7 +540,7 @@ def set_for(doc, uid, eid):
     u = _unit(doc, uid)
     if eid:
         if not any(isinstance(e, dict) and e.get("id") == eid for e in doc.get("events") or []):
-            raise Refused(_t("That quiz or exam isn't on the plan any more."))
+            raise Refused(_t("That quiz or exam isn’t on the plan any more."))
         u["for"] = eid
     else:
         u.pop("for", None)
@@ -550,7 +550,7 @@ def set_for(doc, uid, eid):
 def _event(doc, eid):
     e = next((e for e in doc.get("events") or [] if isinstance(e, dict) and e.get("id") == eid), None)
     if e is None:
-        raise Refused(_t("That quiz or exam isn't on the plan any more."))
+        raise Refused(_t("That quiz or exam isn’t on the plan any more."))
     return e
 
 
@@ -736,7 +736,7 @@ def split_even(doc, uid, source, study_days, rng=random):
     doc = copy.deepcopy(doc)
     u = _unit(doc, uid)
     if path not in (u.get(field) or []):
-        raise Refused(_t("That's not on this set any more."))
+        raise Refused(_t("That’s not on this set any more."))
     if len(doc.get("units") or []) >= UNITS_MAX:
         raise Refused(_t("A plan holds up to {n} sets.", n=UNITS_MAX))
     u[field] = [x for x in u[field] if x != path]
@@ -848,7 +848,7 @@ def set_pace(doc, mode, days, daily=None, cover=None):
     what it covers ("tag:PATH", "deck:PATH"; in the order given, as the
     builder saves them in the deck's, 500 at most as the server keeps)."""
     if mode not in ("end", "daily", "placed"):
-        raise Refused(_t("That isn't a pace."))
+        raise Refused(_t("That isn’t a pace."))
     days = [1 if x else 0 for x in days]
     if len(days) != 7 or not any(days):
         raise Refused(_t("Pick a study day."))
@@ -1010,13 +1010,13 @@ def rename_plan_tag(doc, tid, name):
     doc = copy.deepcopy(doc)
     t = next((x for x in P.plan_tags(doc) if x.get("id") == tid), None)
     if t is None:
-        raise Refused(_t("That tag isn't the plan's any more."))
+        raise Refused(_t("That tag isn’t the plan’s any more."))
     v = _cut(" ".join(str(name or "").split()), 40).strip()
     if not v:
         raise Refused(_t("A tag needs a name."))
     clash = next((x for x in P.plan_tags(doc) if x is not t and P.tag_part(x.get("name")).lower() == P.tag_part(v).lower()), None)
     if clash is not None:
-        raise Refused(_t("There's a tag called {name} already.", name=clash.get("name")))
+        raise Refused(_t("There’s a tag called {name} already.", name=clash.get("name")))
     old, before = P.tag_path(doc, t), copy.deepcopy(doc)
     t["name"] = v
     _retag(doc, old, P.tag_path(doc, t))
@@ -1064,7 +1064,7 @@ def delete_plan_tag(doc, tid):
     doc = copy.deepcopy(doc)
     t = next((x for x in P.plan_tags(doc) if x.get("id") == tid), None)
     if t is None:
-        raise Refused(_t("That tag isn't the plan's any more."))
+        raise Refused(_t("That tag isn’t the plan’s any more."))
     path, before = P.tag_path(doc, t), copy.deepcopy(doc)
     rest = [x for x in doc.get("tags") or [] if x.get("id") != tid]
     if rest:
@@ -1182,7 +1182,7 @@ def class_lines(doc, progress, today):
         if left > 0:
             rows.append((left, str(end), str(u.get("name") or "?")))
     if not rows:
-        return [_t("Its squad is keeping up: all {n} sharing are through every set that's ended.", n=f"{sharing:,}")]
+        return [_t("Its squad is keeping up: all {n} sharing are through every set that’s ended.", n=f"{sharing:,}")]
     rows.sort(key=lambda r: (-r[0], r[1]))
     out = [_t("Where its squad fell behind ({n} sharing):", n=f"{sharing:,}")]
     out += [_t("{name}: {left} of {n} not through it yet ({day}).", name=name, left=f"{left:,}", n=f"{sharing:,}", day=P.fmt_day(day))
@@ -1251,23 +1251,23 @@ def leave_out(doc, uid, key, other, n=None):
     if k == "deck":
         # a subdeck is read in each follower's own deck (deck_cards); a search runs as typed, so
         # "deck:<my path>" finds nothing where theirs sits elsewhere (3.9.6's review)
-        raise Refused(_t("A subdeck's cards can't be left out by a tag: add its tag instead, then leave them out of that."))
+        raise Refused(_t("A subdeck’s cards can’t be left out by a tag: add its tag instead, then leave them out of that."))
     if k == "tag":
         if key[1] not in (u.get("tags") or []):
-            raise Refused(_t("That's not on this set any more."))
+            raise Refused(_t("That’s not on this set any more."))
         if covers(key[1]):
             raise Refused(_t("Every one of its cards is tagged that: take it off instead."))
         q = f"{B.anki_search(k, key[1])} {neg}"
     elif k == "search":
         if key[1] not in have:
-            raise Refused(_t("That's not on this set any more."))
+            raise Refused(_t("That’s not on this set any more."))
         if neg in key[1]:
             raise Refused(_t("It leaves those out already."))
         q, at = f"{_bracket(key[1])} {neg}", have.index(key[1])
     elif k == "cut":
         c = next((c for c in u.get("cut") or [] if c.get("tag") == key[1] and c.get("in") == key[2]), None)
         if c is None:
-            raise Refused(_t("That's not on this set any more."))
+            raise Refused(_t("That’s not on this set any more."))
         if covers(c["tag"]):
             raise Refused(_t("Every one of its cards is tagged that: take it off instead."))
         q, at = f"{c['q']} {neg}", have.index(c["q"]) if c.get("q") in have else None
@@ -1276,7 +1276,7 @@ def leave_out(doc, uid, key, other, n=None):
     if len(q) > B.SEARCH_LEN:
         raise Refused(_t("A search is at most {n} characters.", n=B.SEARCH_LEN))
     if q in have:
-        raise Refused(_t("That's on this set already."))
+        raise Refused(_t("That’s on this set already."))
     if at is None and len(have) >= B.SEARCH_MAX:
         raise Refused(_t("A set holds up to {n} searches and cuts.", n=B.SEARCH_MAX))
     if k == "tag":
@@ -1313,19 +1313,19 @@ def move_source(doc, uid, key, to=None, day=None, rng=random):
     made = False
     if to:
         if to == uid:
-            raise Refused(_t("It's on that set already."))
+            raise Refused(_t("It’s on that set already."))
         t = _unit(doc, to)
     else:
         day = _day(day).isoformat()
         if day == u.get("opens") and not u.get("even"):
-            raise Refused(_t("It's on that day already."))
+            raise Refused(_t("It’s on that day already."))
         t = next((x for x in doc.get("units") or [] if x.get("opens") == day and not x.get("even") and x is not u), None)
         if t is None:
             if len(doc.get("units") or []) >= UNITS_MAX:
                 raise Refused(_t("A plan holds up to {n} sets.", n=UNITS_MAX))
             t, made = {"id": new_id(doc, rng), "name": "", "opens": day, "tags": [], "decks": [], "cards": []}, True
             doc["units"].append(t)
-    gone = _t("That's not on this set any more.")
+    gone = _t("That’s not on this set any more.")
     if k in ("tag", "deck", "questions"):
         field = "decks" if k == "deck" else "tags"
         paths = [str(p) for p in key[1]] if k == "questions" else [str(key[1])]
@@ -1429,11 +1429,11 @@ def resource_plan(idx, tree, path, start, days=(1, 1, 1, 1, 1, 0, 0), daily=None
     if len(days) != 7 or not any(days):
         raise Refused(_t("Pick a study day."))
     if tree is None:
-        raise Refused(_t("The deck isn't in this Anki."))
+        raise Refused(_t("The deck isn’t in this Anki."))
     path, start = _path(path), _day(start).isoformat()
     by = _day(by).isoformat() if by else None
     if only and idx is None:
-        raise Refused(_t("Only reads the deck's cards: open the deck here first."))
+        raise Refused(_t("Only reads the deck’s cards: open the deck here first."))
     only = _path(only) if only else None
     name = " ".join(str(name or M.resource_name(path, only)).split())[:60] or _t("Plan")
     keep = idx.tag_cards(only) if only else None
@@ -1538,8 +1538,8 @@ def resource_plan(idx, tree, path, start, days=(1, 1, 1, 1, 1, 0, 0), daily=None
     if r["left"]:
         n_left, names = f"{sum(x['n'] for x in r['left']):,}", B.left_names(r["left"])
         words.append((r["note"] + " " if r["note"] else "")
-                     + (_t("{n} didn't fit by {day}: {names}.", n=n_left, day=P.fmt_day(end), names=names) if end and not r["note"]
-                        else _t("{n} didn't fit: {names}.", n=n_left, names=names)))
+                     + (_t("{n} didn’t fit by {day}: {names}.", n=n_left, day=P.fmt_day(end), names=names) if end and not r["note"]
+                        else _t("{n} didn’t fit: {names}.", n=n_left, names=names)))
     if rest_n and not rest_q:
         words.append(_t("{n} of its cards are under none of its chapters: no set has them.", n=f"{rest_n:,}"))
     us = sorted(doc["units"], key=lambda u: str(u.get("opens")))

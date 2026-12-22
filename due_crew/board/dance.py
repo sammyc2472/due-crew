@@ -11,7 +11,7 @@ from .. import closet as _closet
 from .. import sev as _sev
 from .. import songs as _songs
 
-from .base import BOARD_FONT, DEFAULT_ACCENT, _by_theme, _pycmd, _token_block, accent_pair, initial, palette, button_reset
+from .base import BOARD_FONT, DEFAULT_ACCENT, PILL, _by_theme, _pycmd, _token_block, accent_pair, initial, palette, button_reset
 from .pip import my_look
 from .page import js_words
 from .windows import POP_JS, pop_named
@@ -180,9 +180,9 @@ __BUTTONS__
 #dc-dance .tx b { font-size: 14px; overflow-wrap: anywhere; }
 #dc-dance .tx .mt, #dc-song .tx .mt { font-size: 12px; color: var(--dc-muted); overflow-wrap: anywhere; }
 #dc-dance .acts { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-top: 6px; }
-#dc-dance .bt { border: 1px solid var(--dc-line); background: var(--dc-bg); border-radius: 8px; padding: 5px 10px; font-size: 12.5px;
-  font-weight: 600; line-height: 1.2; white-space: nowrap; }
-#dc-dance .bt.pri { background: var(--dc-accent); border-color: var(--dc-accent); color: var(--dc-accent-ink); }
+#dc-dance .bt { box-sizing: border-box; border: 1px solid var(--dc-line); background: var(--dc-bg); border-radius: 99px; __SMALL__
+  font-weight: 600; white-space: nowrap; }
+#dc-dance .bt.pri { background: var(--dc-accent); border-color: var(--dc-accent); color: var(--dc-accent-ink); font-weight: 700; }
 /* Apple's badge, as Apple serves it (never recoloured or redrawn); its words when it doesn't load */
 #dc-dance .bdg, #dc-song .bdg { display: flex; align-items: center; gap: 8px; }
 #dc-dance .bdg img, #dc-song .bdg img { display: block; height: 30px; width: auto; }
@@ -197,7 +197,6 @@ __BUTTONS__
 /* till I've picked my music app: the apps themselves, a tap picks one and opens the song there */
 #dc-dance .lsn { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
 #dc-dance .lsn .lw { font-size: 12px; font-weight: 600; color: var(--dc-muted); margin-right: 2px; }
-#dc-dance .lsn .bt { border-radius: 99px; }
 #dc-dance .df-ls { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; max-height: 280px; overflow: auto; }
 #dc-dance .df-ls button { width: 100%; display: flex; gap: 9px; align-items: center; text-align: left; border-radius: 8px; padding: 5px 6px; }
 #dc-dance .df-ls button:hover { background: var(--dc-well); }
@@ -213,9 +212,6 @@ __BUTTONS__
 #dc-song .sh { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
 #dc-song .sh b { font-size: 16px; }
 #dc-song .x { background: none; border: 0; font-size: 20px; line-height: 1; color: var(--dc-muted); padding: 0 3px; cursor: pointer; border-radius: 6px; }
-#dc-song .sq { width: 100%; height: 34px; border-radius: 8px; border: 1px solid var(--dc-line); background: var(--dc-well); color: var(--dc-ink);
-  font-size: 13.5px; padding: 0 10px; }
-#dc-song .sq:focus-visible { outline: 2px solid var(--dc-accent); outline-offset: 0; }
 #dc-song .ss { font-size: 12px; color: var(--dc-muted); }
 #dc-song .ss:empty { display: none; }
 #dc-song .sr { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; max-height: 300px; overflow-y: auto; }
@@ -225,12 +221,6 @@ __BUTTONS__
 #dc-song .sr button[aria-selected=true] { background: var(--dc-you-bg); border-color: var(--dc-accent); }
 #dc-song .sr .tx b { font-size: 13px; overflow-wrap: anywhere; font-weight: 700; }
 #dc-song .sn { font-size: 11.5px; color: var(--dc-muted); }
-#dc-song .sf { display: flex; align-items: center; gap: 8px; }
-#dc-song .sf .sp { flex: 1; }
-#dc-song .go { background: var(--dc-accent); color: var(--dc-accent-ink); border: 1px solid transparent; border-radius: 8px; padding: 6px 16px;
-  font-weight: 700; cursor: pointer; }
-#dc-song .go:disabled { opacity: .45; cursor: default; }
-#dc-song .no { background: none; border: 1px solid var(--dc-line); border-radius: 8px; padding: 6px 14px; cursor: pointer; }
 /* folded, on a narrow window: the booth, one dancer, and how many songs (the list) */
 @media (max-width: __NARROW__px) {
   #dc-dance { width: __NW__px; height: __NH__px; }
@@ -274,7 +264,7 @@ __BUTTONS__
 }
 """.replace("__BUTTONS__", button_reset("#dc-dance button, #dc-song button, #dc-song input", "font: inherit; color: inherit; border-radius: 0;")).replace("__W__", str(DANCE_W)).replace("__H__", str(DANCE_H)).replace("__NW__", str(DANCE_NW)).replace(
     "__NH__", str(DANCE_NH)).replace("__NARROW__", str(DANCE_NARROW - 1)).replace("__AREA__", str(DANCE_AREA)).replace(
-    "__BOOTH__", "150").replace("__FONT__", BOARD_FONT)
+    "__BOOTH__", "150").replace("__FONT__", BOARD_FONT).replace("__SMALL__", PILL["small"])
 
 
 # the folded floor's chip: a record, my colour on its label
@@ -830,7 +820,7 @@ window.dcDance = window.dcDance || (function () {
         x.setAttribute('aria-label', W('Close'));
         head.appendChild(x);
         card.appendChild(head);
-        var inp = el('input', 'sq');
+        var inp = el('input', 'tx sq');
         inp.type = 'text';  // not 'search': its own clear button is the system's to draw
         inp.placeholder = W('Search for a song or artist');
         inp.setAttribute('aria-label', W('Search for a song or artist'));
@@ -862,14 +852,13 @@ window.dcDance = window.dcDance || (function () {
             cf.appendChild(bd);
             card.appendChild(cf);
         }
-        var ft = el('div', 'sf'), go = el('button', 'go', W('Use this')), off = mine ? el('button', 'no', W('Take it off')) : null,
+        var ft = el('div', 'foot'), go = el('button', 'go', W('Use this')), off = mine ? el('button', 'no', W('Take it off')) : null,
             no = el('button', 'no', W('Cancel'));
         go.type = no.type = 'button';
         go.disabled = true;
-        ft.appendChild(go);
-        ft.appendChild(el('span', 'sp'));
-        if (off) { off.type = 'button'; ft.appendChild(off); }
+        if (off) { off.type = 'button'; ft.appendChild(off); ft.appendChild(el('span', 'sp')); }
         ft.appendChild(no);
+        ft.appendChild(go);
         card.appendChild(ft);
         var s = { pop: pop, inp: inp, st: st, ls: ls, go: go, rows: [], picked: '' };
         S.sheet = s;

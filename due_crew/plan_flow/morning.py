@@ -58,8 +58,8 @@ def opened_line(res):
 def _tags_said(name, new):
     """A plan's tags that came today, as the toast says them (escaped): the first three, "and more" past them."""
     tags = ", ".join(html.escape(x) for x in new[:3])
-    return (_t("{name}'s tags are in your Anki: {tags} and more.", name=name, tags=tags) if len(new) > 3
-            else _t("{name}'s tags are in your Anki: {tags}.", name=name, tags=tags))
+    return (_t("{name}’s tags are in your Anki: {tags} and more.", name=name, tags=tags) if len(new) > 3
+            else _t("{name}’s tags are in your Anki: {tags}.", name=name, tags=tags))
 
 
 def _open_now(plan_list, mode=None, everything=False, toast=True):
@@ -1006,7 +1006,7 @@ def untils():
     return {int(k): str(v) for k, v in (_pcfg().get("until") or {}).items() if str(k).isdigit() and v}
 
 
-RETIRED = ("Today's misses", "Slow but right")  # 3.9.5: decks Due Crew no longer makes
+RETIRED = ("Today's misses", "Slow but right")  # 3.9.5: decks Due Crew no longer makes (names as they were)
 
 
 def tidy_decks(col):

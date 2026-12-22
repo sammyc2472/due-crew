@@ -17,7 +17,7 @@ INSIGHTS_DAYS = 14
 # part: (the line's bold words, the rest, its button); hint() says them in the language in use
 WORDS = {
     "decks": (_later("Decks is ready:"), _later("the decks you and your crew share."), _later("Open")),
-    "squads": (_later("You're in a squad."), _later("Its week is on Squads."), _later("Open")),
+    "squads": (_later("You’re in a squad."), _later("Its week is on Squads."), _later("Open")),
     "plans": (_later("You have a plan."), _later("Its days are on Plans."), _later("Open")),
     "insights": (_later("Insights is ready:"), _later("two weeks of reviews to read."), _later("Open")),
 }

@@ -6,7 +6,7 @@ A part of the board (due_crew/board/, 3.9.8): see its __init__."""
 import html as _html
 import time
 
-from ..words import t as _t, tn as _tn
+from ..words import month as _month, t as _t, tn as _tn, weekday as _weekday
 from ..logo import board_mark
 from .. import sev as _sev
 
@@ -54,20 +54,20 @@ def notice_html(notice):
 
 
 def _clock(ts, now=None):
-    """3.9.9: when a refresh last got through, as a person says it: "3:10 PM"
-    today, "Fri 3:10 PM" this past week, "2 Nov" before that; "" for never."""
+    """3.9.9: when a refresh last got through, as a person says it: "15:10"
+    today, "Fri 15:10" this past week, "2 Nov" before that; "" for never."""
     if not ts:
         return ""
     import datetime as _dt
     t, n = time.localtime(ts), time.localtime(now if now is not None else time.time())
-    hm = f"{(t.tm_hour % 12) or 12}:{t.tm_min:02d} {'AM' if t.tm_hour < 12 else 'PM'}"
+    hm = f"{t.tm_hour:02d}:{t.tm_min:02d}"
     day = _dt.date(t.tm_year, t.tm_mon, t.tm_mday)
     back = (_dt.date(n.tm_year, n.tm_mon, n.tm_mday) - day).days
     if back <= 0:
         return hm
     if back < 7:
-        return f"{day.strftime('%a')} {hm}"
-    return f"{day.day} {day.strftime('%b')}"
+        return f"{_weekday(day.weekday())} {hm}"
+    return f"{day.day} {_month(day.month)}"
 
 
 def offline_html(fetched_at, now=None):
@@ -107,7 +107,7 @@ def share_menu_items(show_up, squad_ok=False):
         items.append((_t("My day"), "sharetoday"))
     items.append((_t("Our week"), "sharecrewweek"))
     if squad_ok and not show_up:
-        items.append((_t("The squad's day"), "squadshare"))
+        items.append((_t("The squad’s day"), "squadshare"))
     items.append((None, _t("As a picture")))
     if not show_up:
         items.append((_t("My day…"), "picturetoday"))

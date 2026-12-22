@@ -248,7 +248,7 @@ def _rename():
 
         def done(result):
             if not result:
-                tooltip(_t("Couldn't save the name. Try again."))
+                tooltip(_t("Couldn’t save the name. Try again."))
                 return
             tooltip(_t("Name changed."))
             _swap(cfg())
@@ -262,14 +262,14 @@ def _delete_account():
 
         def done(result):
             if not result:
-                tooltip(_t("Couldn't delete. Check your connection and try again."))
+                tooltip(_t("Couldn’t delete. Check your connection and try again."))
                 return
             _state["settings_tab"] = None
             _on_signed_out()
             tooltip(_t("Account deleted."))
         _bg(lambda: cl.delete_account() or True, done)
     sheets.confirm(_t("Delete account?"), _t("This deletes your stats, your code, and your account for good. No undo."),
-                   _t("Delete Account"), go, danger=True)
+                   _t("Delete account"), go, danger=True)
 
 
 def open_feedback():

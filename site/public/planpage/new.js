@@ -53,9 +53,9 @@
       return i;
     }
     function lesson() {
-      return row("Today's set", seg([["deck", "In " + (n.deckName || "your deck")], ["own", "Its own deck", "Each open set is a deck of its own " +
-        "under Due Crew in Anki's deck list: its new cards and the ones you're learning. Reviews stay where they are."]], n.lesson,
-        function (v) { set("lesson", v); }, "Today's set"));
+      return row("Today’s set", seg([["deck", "In " + (n.deckName || "your deck")], ["own", "Filtered deck", "Each open set is a filtered deck " +
+        "under Due Crew in Anki’s deck list: its new cards and the ones you’re learning. Reviews stay where they are."]], n.lesson,
+        function (v) { set("lesson", v); }, "Today’s set"));
     }
     function makeRow(nameInput, nameHint, inFoot) {
       var later = btn("Make it, start later", go(false)), start = btn("Start it", go(true), "pri");
@@ -78,7 +78,7 @@
     if (n.step === "pick") {
       box.appendChild(head("New plan"));
       [["resource", "A resource, chapter by chapter", "Chapters of something in your deck, in order, on your study days."],
-        ["someone", "Someone's plan", "A code, or the library."]].filter(function (o) {
+        ["someone", "Someone’s plan", "A code, or the library."]].filter(function (o) {
         return !n.ways || n.ways.indexOf(o[0]) >= 0;  /* n.ways: the ways this host has (duecrew.com's); Anki's view has every one */
       }).forEach(function (o) {
         box.appendChild(h("div.opt", { tabindex: 0, role: "button", onclick: function () { send("new_step", { step: o[0] }); },
@@ -90,8 +90,8 @@
     }
 
     if (n.step === "someone") {
-      box.appendChild(head("Someone's plan"));
-      var code = h("input.in", { type: "text", placeholder: "Their code or link", maxlength: 300, "data-keep": "newcode", style: "width:16em" });
+      box.appendChild(head("Someone’s plan"));
+      var code = h("input.in", { type: "text", placeholder: "Code, or paste the link", maxlength: 300, "data-keep": "newcode", style: "width:16em" });
       code.value = n.code || "";
       var follow = btn("Follow…", function () { send("new_follow", { code: code.value }); }, "pri");
       code.addEventListener("input", function () { follow.disabled = !code.value.trim(); });
@@ -138,13 +138,13 @@
           });
           box.appendChild(row("Only", h("div.row", {}, [only, r.onlyCount ? h("span.muted.sm", { text: r.onlyCount }) : null])));
         }
-        var pace = [seg([["daily", "About " + r.daily + " new a day"], ["by", "Finish by…"], ["ready", "When I'm ready"]], r.pace,
+        var pace = [seg([["daily", "About " + r.daily + " new a day"], ["by", "Finish by…"], ["ready", "My pace"]], r.pace,
           function (v) { set("pace", v); }, "Pace")];
         if (r.pace !== "by") {
           var num = h("input.in.num", { type: "number", min: 1, max: 500, "aria-label": "New cards a day", "data-keep": "newdaily", style: "width:5.5em" });
           num.value = r.daily;
           num.addEventListener("change", function () { set("daily", this.value); });
-          pace.push(h("div.row", {}, [h("span.muted.sm", { text: "About" }), num, h("span.muted.sm", { text: "new a day" + (r.pace === "ready" ? ", to lay it out; each opens when you're ready" : "") })]));
+          pace.push(h("div.row", {}, [h("span.muted.sm", { text: "About" }), num, h("span.muted.sm", { text: "new a day" + (r.pace === "ready" ? ", to lay it out; each opens when you’re ready" : "") })]));
         } else {
           pace.push(h("div.row", {}, [date("by", r.by, "newby"), text("end_name", n.endName, "The exam (or leave it empty)", "newexam"),
             h("span.muted.sm", { text: "about " + r.daily + " new a day" })]));

@@ -169,15 +169,11 @@ def _words(x):
     return {k: x.get(k) for k in ("verb", "what", "detail", "who") if x.get(k)}
 
 
-def setup(port, token, shim, http=False, python=None):
+def setup(port, token, shim, python=None):
     """The MCP client setup to copy: one that starts the shim (python3
-    shim --port N, the token in its environment, never on the command line),
-    or the address with the bearer header. JSON, as a client's mcpServers."""
-    if http:
-        entry = {"type": "http", "url": f"http://127.0.0.1:{int(port)}/mcp", "headers": {"Authorization": f"Bearer {token}"}}
-    else:
-        py = python or ("python" if sys.platform == "win32" else "python3")
-        entry = {"command": py, "args": ["-I", str(shim), "--port", str(int(port))], "env": {"DUE_CREW_MCP_TOKEN": str(token)}}
+    shim --port N, the token in its environment, never on the command line). JSON, as a client's mcpServers."""
+    py = python or ("python" if sys.platform == "win32" else "python3")
+    entry = {"command": py, "args": ["-I", str(shim), "--port", str(int(port))], "env": {"DUE_CREW_MCP_TOKEN": str(token)}}
     return json.dumps({"mcpServers": {NAME: entry}}, indent=2)
 
 

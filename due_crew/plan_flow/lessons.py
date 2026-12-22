@@ -32,8 +32,8 @@ from .cards import _index, _line_refresh, card_view, loads, offers_view, pick_na
 # longer followed here takes its decks along); `lesson_next` {plan id: true}
 # is B chosen for a plan before it runs here.
 
-LESSON_STEP = "Due Crew: sets' decks"
-LESSON_OFF = "Due Crew: sets' decks off"
+LESSON_STEP = "Due Crew: sets’ decks"
+LESSON_OFF = "Due Crew: sets’ decks off"
 
 
 def lesson_deck_on(pid):
@@ -577,7 +577,7 @@ def raise_limit(pid):
         col.decks.save(deck)
     except Exception:
         oops()
-        tooltip(_t("Couldn't change it. Deck Options › New cards/day."))
+        tooltip(_t("Couldn’t change it. Deck Options › New cards/day."))
         return
     if pos is not None:
         try:

@@ -1053,7 +1053,7 @@ class Ops:
                 done(None)
                 return
             if not pack:
-                done("Couldn't read tonight's cards.")
+                done("Couldn’t read tonight’s cards.")
                 return
             _have, thin = G.fit(pack)
             if len(thin) == len(G.GAMES):
@@ -1069,11 +1069,11 @@ class Ops:
                 _tv({"mode": "tv", "code": data["code"], "key": data["key"], "pack": pack, "first": first})
                 done(None)
             elif status == 404:
-                done("Pip Party isn't open for this account yet.")
+                done("Pip Party isn’t open for this account yet.")
             elif status == 429:
-                done("That's a lot of tables for one hour. Try again in a while.")
+                done("That’s a lot of tables for one hour. Try again in a while.")
             else:
-                done("Couldn't open a table. Check your connection.")
+                done("Couldn’t open a table. Check your connection.")
 
 
 def _tv(payload):

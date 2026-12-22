@@ -300,7 +300,7 @@ def listen(uid, pick=""):
         _open(s, key)
         _redraw()
 
-    sheets.ask_item(_t("Which music app do you use?"), _t("Listen opens your crew's songs there. Settings can change it."),
+    sheets.ask_item(_t("Which music app do you use?"), _t("Listen opens your crew’s songs there. Settings can change it."),
                     names, then, yes=_t("Listen"))
 
 

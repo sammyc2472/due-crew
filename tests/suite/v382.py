@@ -516,7 +516,7 @@ def test_closet_site_rows_v382():
     table, presence = app_js.split("  function nameCell(r, period) {")[1], app_js.split("  function presence(people, today, picker = null) {")[1]
     check("the site's crew rows (Today, Week and the days view) say who with Pip, no emoji; so do squads (3.8.21)",
           'const cell = h("span", { class: "nmt" }, who(p));' in table.split("\n")[3]
-          and 'h("td", { class: "nm" }, who(r.p), note(r))' in presence.split("  function decks(")[0]
+          and 'h("td", { class: "nm" }, r.you ? [who(r.p), note(r)] : withPill([who(r.p), note(r)], cheerPill(' in presence.split("  function decks(")[0]
           and "Sev.row(p.look, accentPair(p.accent)" in app_js and "you: true, accent: me?.accent || worn }" in app_js
           and 'squadPip(r, pips) || (r.emoji ? r.emoji + " " : ""), r.name)' in app_js)
     check("…its accent by day and night from board.py's, a name not ours the default's",
@@ -1685,7 +1685,7 @@ def test_banner_actions_sit_together_v390():
     check("the closet's line: two actions, Wear it and Closet", line.count('class="wc"') == 2 and "Wear it" in line)
     check("a banner's second action sits beside the first, no auto margin splitting the space; actions on one line",
           ".dc-wrap .wc + .wc { margin-left: 4px; }" in css and re.search(r"\.dc-wrap \.wc \{[^}]*white-space: nowrap", css)
-          and ".dc-wrap.cl-earn { text-align: left; }" in css)
+          and re.search(r"#due-crew \.dc-wrap \{[^}]*text-align: left", css))
 
 
 def _keyframe_lists(src):
@@ -1832,11 +1832,11 @@ def test_doodle_cheers_v391():
     dre.send_cheer("sam", party, doodle={"k": "draw", "s": [[16, 1, 1]]})
     check("never on a good-luck line or a tip; a broken one isn't sent, the cheer still goes",
           lucky["doodle"] is None and lucky["luck"] and store.cheers[("sam", "dre")]["doodle"] is None)
-    dre.send_cheer("sam", party, doodle={"k": "sign", "t": "you've got this"})
+    dre.send_cheer("sam", party, doodle={"k": "sign", "t": "you’ve got this"})
     sam = new_client(store, "sam", "Sammy")
     data, _labels, _t = fetch_as(store, sam, make_user_col([TODAY]))
     check("received: the sign comes with the cheer, read through the same gate",
-          data["cheers"][0].get("doodle") == {"k": "sign", "t": "you've got this"}, data["cheers"])
+          data["cheers"][0].get("doodle") == {"k": "sign", "t": "you’ve got this"}, data["cheers"])
     check("only to someone who added me, as every cheer (Nia hasn't added Dre)",
           dre.send_cheer("nia", party, doodle=draw) is False and ("nia", "dre") not in store.cheers)
     newer = store._cheer
@@ -2268,7 +2268,7 @@ def test_cheer_pill_and_window_v391():
     if node:
         # the bug hunt: the pill sat inside the line's if/else chain, so a crewmate's " · yesterday" and
         # " · 3 days this week" never showed (only mine did, and mine has no pill)
-        body = app_js[app_js.index("  function nameCell(r, period) {"):app_js.index("  /** board._corner", app_js.index("  function nameCell(r, period) {"))]
+        body = app_js[app_js.index("  const cheerPill = (uid, name)"):app_js.index("  /** board._corner", app_js.index("  function nameCell(r, period) {"))]
         prog = ("function h(tag, attrs, ...kids) { const n = { tag, attrs, kids: [] }; n.append = (...k) => n.kids.push(...k);"
                 " n.append(...kids.flat().filter((x) => x != null)); return n; }\n"
                 "const text = (n) => typeof n === 'string' ? n : n.innerHTML ? '[pill]' : (n.kids || []).map(text).join('');\n"
@@ -2308,7 +2308,7 @@ def test_cheer_pill_and_window_v391():
     check("other opens a drawer of emoji, by group, each found by its words; every one can be sent (clean_emoji keeps it whole)",
           view["drawer"] == ED.view() and len(every) == len(set(every)) > 150
           and all(clean_emoji(e) == e for e in every) and all(w.strip() for _, items in ED.GROUPS for _, w in items)
-          and "el('button', 'ot', 'other')" in js and "aria-expanded" in js and "function openDrawer()" in js
+          and "el('button', 'ot', 'Other')" in js and "aria-expanded" in js and "function openDrawer()" in js
           and "Find one: heart, coffee, owl" in js and "oneEmoji(find.value.trim())" in js,
           [e for e in every if clean_emoji(e) != e])
     check("Draw and Sign start shut (a cheer is the emoji and the note); a second press shuts one, and only an open one is sent",
@@ -2320,7 +2320,7 @@ def test_cheer_pill_and_window_v391():
     mv = json.loads(re.search(r"var V = (\{.*?\});\n", mine).group(1).replace("<\\/", "</"))
     check("the pad has every accent, mine first, then black; a stroke's colour goes as its place in DOODLE_INKS",
           [x[0] for x in mv["inks"]] == [board.accent_pair(n)[0] for n in DOODLE_INKS] and mv["mine"] == DOODLE_INKS.index("teal")
-          and "'My colour'" in mine and "'Black'" in mine and "pen = (pen & 1) | (x[0] << 1)" in mine
+          and "'My accent'" in mine and "'Black'" in mine and "pen = (pen & 1) | (x[0] << 1)" in mine
           and "cx.strokeStyle = inkOf(s.pen)" in mine and f"INK = '{board.DOODLE_INK}'" in mine and "__INK__" not in mine)
     import shutil
     import subprocess
@@ -2343,7 +2343,7 @@ def test_cheer_pill_and_window_v391():
     try:
         dc._on_js(False, as_board("duecrew:cheerpick:dre"), DeckBrowser())
         opened = evals[-1] if evals else ""
-        send({"to": "dre", "emoji": "🔥", "note": "go  go", "doodle": {"k": "sign", "t": "you've got this"}})
+        send({"to": "dre", "emoji": "🔥", "note": "go  go", "doodle": {"k": "sign", "t": "you’ve got this"}})
         got = dict(store.cheers.get(("dre", "sam")) or {})
         store.cheers.clear()
         for bad in ({"to": "sam", "emoji": "🔥"}, {"to": "nia", "emoji": "🔥"}, {"to": "dre", "emoji": "lol"}, ["dre"]):
@@ -2353,7 +2353,7 @@ def test_cheer_pill_and_window_v391():
         check("cheerpick opens the window on the Decks screen, for that crewmate",
               "dc-cheer" in opened and '"uid": "dre"' in opened)
         check("Send: one cheer with its note and sign; me, a stranger, a word for an emoji or a broken payload send nothing; a broken doodle goes without it",
-              got.get("emoji") == "🔥" and got.get("note") == "go go" and got.get("doodle") == {"k": "sign", "t": "you've got this"}
+              got.get("emoji") == "🔥" and got.get("note") == "go go" and got.get("doodle") == {"k": "sign", "t": "you’ve got this"}
               and list(store.cheers) == [("dre", "sam")] and store.cheers[("dre", "sam")]["doodle"] is None)
         said, tip = [], social.tooltip
         social.tooltip = said.append
@@ -3201,7 +3201,7 @@ def test_sheets_v391():
           pick["field"]["at"] == 1 and none["field"] is None and odd["field"] is None)
     check("sheet: the board's tokens and font, the Cheer window's buttons, its answer one keyed command; Esc and the backdrop say no",
           js.startswith(board.POP_JS) and "window.dcPop.theme()" in board.SHEET_JS and "var font = T.font;" in board.SHEET_JS
-          and "#dc-sheet .go{background:' + accent" in board.SHEET_JS and "#dc-sheet .no{background:none" in board.SHEET_JS
+          and "+ this.look(s);" in board.POP_JS and "go + '{background:' + accent" in board.POP_JS and "no + '{background:none;" in board.POP_JS
           and "pycmd('duecrew:sheet:' + V.id + ':' + encodeURIComponent(JSON.stringify(p)) + '|' + window.dcBK)" in board.SHEET_JS
           and "pop.show(card, { esc: function () { say({ ok: false }); } });" in board.SHEET_JS
           and "dc-sheet" in board.VEIL_IDS)
@@ -3845,7 +3845,7 @@ def test_builder_audit_v392():
           got[:4] == ["Pharm block (next year)", "x" * 48 + " (next year)", "Pharm block (next year)", "Cardio (next year)"]
           and all(len(x) <= 60 for x in got) and got[4] == "Pharm for second years with Dr. Lopez and the (next year)"
           and "PUT\", `/plans/${mine.id}`" in ny and "name: named(got.name || plan.name)" in ny and "go(`/plans/${mine.id}`)" in ny
-          and "The saved plan has no sets to copy." in ny and "That didn't copy: check your connection" in ny,
+          and "The saved plan has no sets to copy." in ny and "That didn’t copy: check your connection" in ny,
           (got, out.stderr[-300:]))
     rev = js[js.index("const Reviews = (() => {"):js.index("})();", js.index("const Reviews = (() => {")) + 5]
     wk = js[js.index("function weekly(ws) {"):js.index("\n  }", js.index("function weekly(ws) {")) + 4]
@@ -3956,7 +3956,7 @@ def test_leeches_392():
         tags = lambda nid: conn.execute("SELECT tags FROM notes WHERE id = ?", (nid,)).fetchone()[0]  # noqa: E731
         was = q(102)
         check("glue: the tip in a sheet, its words alone (3.9.12: Insights is data only, nothing to bring back from here); the card as it was",
-              sheets_asked[-1] == ("Dre's tip", "Dre: fiesta takes ser: it's an event", "OK") and q(102) == was and was[0] == -1, (sheets_asked[-1], was))
+              sheets_asked[-1] == ("Dre’s tip", "Dre: fiesta takes ser: it's an event", "OK") and q(102) == was and was[0] == -1, (sheets_asked[-1], was))
         LF.bring_back(10, [102])
         check("glue: bring back: unsuspended, schedule kept, the leech tag off, one undo step",
               q(102) == (2, 8, 2)

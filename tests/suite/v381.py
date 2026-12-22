@@ -756,7 +756,7 @@ def test_plan_words_v381():
           and "Move my days" not in notes, notes)
     src = {n: srcs.due_src(n) for n in ("plan_flow.py", "ui/follow_dialog.py", "ui/days_dialog.py")}
     check("words: the next opens once I've seen most of the last, at Follow and in the plan's menu",
-          "Open the next one by itself once I've seen most of the last" in src["ui/follow_dialog.py"]
+          "Unsuspend the next one by itself once I’ve seen most of the last" in src["ui/follow_dialog.py"]
           and "My pace, the next by itself" in src["plan_flow.py"]  # 3.11.5: the menu in the card's words
           and "seen the last\"" not in src["ui/follow_dialog.py"] + src["plan_flow.py"])
     check("words: Welcome back's choice is Push my dates back",
@@ -786,7 +786,7 @@ def test_plan_words_v381():
     finally:
         F.client = saved_client
     check("browse: someone who writes no plan gets why, open these and put on a day (3.9.7); an author the writing ones too",
-          reader == ["Due Crew: why isn't it showing?", "Due Crew: open these…", "Due Crew: put on a day…"]
+          reader == ["Due Crew: why isn’t it showing?", "Due Crew: open these…", "Due Crew: put on a day…"]
           and writer == reader + ["Due Crew: add to a plan…", "Due Crew: tag for a plan…",
                                   "Due Crew: copy as plan selector"], (reader, writer))
 
@@ -1095,7 +1095,7 @@ def test_plan_remarks_and_deck_link_v381():
     finally:
         (F.client, F.tooltip, F.mw.col) = saved
     check("browse: an author's note for one card; not for two",
-          "Due Crew: note for the plan's followers…" in one and "Due Crew: note for the plan's followers…" not in two
+          "Due Crew: note for the plan’s followers…" in one and "Due Crew: note for the plan’s followers…" not in two
           and said == ["Select one card first."], (one, two, said))
     src = open(os.path.join(REPO, "due_crew", "ui", "follow_dialog.py"), encoding="utf-8").read()
     check("follow: no deck named like the plan's, and a link: \"Where to get it ›\", opened in the browser from the plan's own link",
@@ -1849,7 +1849,7 @@ def test_builder_review_bugs_v381():
     check("review: whole chapters leave gaps, so the pace rises a little (8 tries) before anything is left off",
           "cap = Math.min(5000, Math.ceil(cap * 1.1));" in builder and "tries >= 7" in builder)
     check("review: what didn't fit is said, by name; an end before the dates places nothing (no 1-a-day pace)",
-          "didn't fit${end && !full ? ` by ${pretty(end)}` : \"\"}: ${leftNames(r.left)}." in builder
+          "didn’t fit${end && !full ? ` by ${pretty(end)}` : \"\"}: ${leftNames(r.left)}." in builder
           and "`Nothing fits by ${pretty(end)}: " in builder and "if (d1) pace.daily = d1;" in builder)
     # 2: /plans/new
     new_plan = app[app.index("async function newPlan()"):app.index("// ---- the builder: builder.js ----")]
@@ -1908,9 +1908,9 @@ def test_builder_review_bugs_v381():
           and "into.cut = [...(into.cut || []), c]" in builder and "into.todo = all.slice(0, Todo.MAX);" in builder
           and "const r = mergeInto(other, u);" in builder)
     check("review: a note, a co-author, a follower's pace, History and Updates say when they fail",
-          '"That note didn\'t post. Try again."' in builder and '"Couldn\'t load your crew. Try again."' in builder
-          and "That didn't change. Try again.\"" in builder and "That didn't reset. Try again.\"" in builder and '"Couldn\'t load the history. "' in builder
-          and '"Couldn\'t load the updates. "' in builder and "catch { return; }" not in builder
+          '"That note didn’t post. Try again."' in builder and '"Couldn’t load your crew. Try again."' in builder
+          and "That didn’t change. Try again.\"" in builder and "That didn’t reset. Try again.\"" in builder and '"Couldn’t load the history. "' in builder
+          and '"Couldn’t load the updates. "' in builder and "catch { return; }" not in builder
           and "/* stays as it was */" not in builder and "history = []; draw();" not in builder)
     check("review: Split has no choice its button ignores; picking in Anki is a line",
           'opt("anki"' not in builder and '"Or pick cards in Anki: "' in builder and "} else return;" not in builder)
@@ -1929,7 +1929,7 @@ def test_builder_review_wording_v381():
           "Followers who opened it are asked at their next refresh" in builder and "tomorrow morning" not in builder)
     check("words: the empty List says Fill", "Tick what to cover and Fill, or drag" in builder and "Lay it out, or drag" not in builder)
     check("words: Edit the whole plan says nothing changes before Replace and Save",
-          "Nothing does until you Replace the plan's sets, and Save." in builder and "Saving replaces the plan's dates with this text." not in builder)
+          "Nothing does until you Replace the plan’s sets, and Save." in builder and "Saving replaces the plan's dates with this text." not in builder)
     check("words: Settings offers it to one of my squads, not the plan's squad",
           '"Offer it to one of my squads"' in builder and '"Only people in that squad of mine"' in builder and '"Offer it to a squad"' not in builder)
     check("words: each example has a neutral one beside the med one",
@@ -1937,18 +1937,18 @@ def test_builder_review_wording_v381():
           and "2026-10-12 | Chapter 4 | tag:Chemistry::Unit_3::Chapter_4" in builder and '"tag | Unit 3 | tag:Chemistry::Unit_3"' in builder
           and "Heart failure | tag:Step1::Cardio::Heart_failure" in builder)
     check("words: Make it a review day says followers get a Due Crew deck of what they've seen, that morning",
-          "That morning, followers get a Due Crew deck of what they've seen from these sets" in builder)
+          "That morning, followers get a Due Crew deck of what they’ve seen from these sets" in builder)
     check("words: the empty tree names the plan's deck, and Anki's deck needs that name",
           "the deck there needs the name ${doc.deck}." in builder and "Make a plan from a deck" not in builder)  # 3.9.12: that menu item went in 3.9.3
     check("words: at my own pace, the next once I've seen most of the last",
-          "when I'm ready, the next once I've seen most of the last" in builder and "the next once I've seen the last\"" not in builder)
+          "when I’m ready, the next once I’ve seen most of the last" in builder and "the next once I've seen the last\"" not in builder)
     check("words: Progress shows per-date counts only from 3 in the squad (3.9.5: an author on the team among them) "
           "and 2 sharing besides me, as the class hint",
           "const inSquad = pr.inSquad ?? pr.sharing;" in builder and "if (inSquad < 3) {" in builder
           and "const others = pr.others ?? pr.sharing;" in builder and "if (others < 2) {" in builder
           and "if ((pr.inSquad ?? pr.sharing) < 3 || (pr.others ?? pr.sharing) < 2 || !pr.sharing) return null;" in builder
-          and "Each set's counts show once 3 or more are in it." in builder
-          and "Each set's counts show once 2 or more besides you do." in builder)
+          and "Each set’s counts show once 3 or more are in it." in builder
+          and "Each set’s counts show once 2 or more besides you do." in builder)
     check("words: For classes says the plan's squad", "among those in the plan&rsquo;s squad" in classes and "among those who share it" not in classes)
     check("words: the Format box links the whole format; both prompts name it",
           'h("a", { class: "small", href: "/plan-text"' in builder and "The whole format ›" in builder
@@ -1979,7 +1979,7 @@ def test_builder_undo_follow_asof_v381():
           fb.count("api(") == 1 and 'api("POST", "/plans/follow", { code })' in fb and "picks it up at its next refresh" in fb
           and '"You follow 20 plans. Stop one first."' in fb and "me ? followBox(p, code, followed) : null" in app)
     check("follow: its authors and followers get the way to it instead",
-          '"It\'s your plan. "' in fb and '"You follow it. "' in fb and "following: !!peek.following" in app)
+          '"It’s your plan. "' in fb and '"You follow it. "' in fb and "following: !!peek.following" in app)
     check("as of: the tree's day, from GET /plans/trees' at, under its heading",
           "at: r.at, ...JSON.parse(r.doc)" in plans_ts and "const treeAt = raw.at ?" in builder and "`Tags as of ${pretty(treeAt)}`" in builder)
 
@@ -2160,7 +2160,7 @@ def test_plan_tags_insights_v381():
         TF._tag_plans = saved
     way, tiles = got["~plan:p1"]
     check("r2 insights: the plan's way reads what its tags hold in this deck, cards in play only",
-          way["name"] == "MS2 Block 1's tags" and way["none"] == ["SLG 9"]
+          way["name"] == "MS2 Block 1’s tags" and way["none"] == ["SLG 9"]
           and [(t["name"], t["n"]) for t in tiles] == [("SLG 2", 3), ("SLG 1", 2)], str((way, tiles)))
 
 
@@ -2413,8 +2413,8 @@ def test_own_pace_v380():
           P.next_by_itself(doc, applied, {}, {}) is None
           and P.next_by_itself(doc, applied, days, {"hf": [2, 1, 2]}) is None
           and P.next_by_itself(doc, applied, days, {"hf": [10, 9, 10]})["id"] == "ex")
-    check("own: where the plan's dates are", P.plan_at(doc, _day(4)) == "The plan's dates are at Extras today."
-          and P.plan_at(doc, _day(-30)).startswith("The plan's dates start "))
+    check("own: where the plan's dates are", P.plan_at(doc, _day(4)) == "The plan’s dates are at Extras today."
+          and P.plan_at(doc, _day(-30)).startswith("The plan’s dates start "))
     recent = P.recent_opens({"a": _day(-20), "b": _day(-13), "c": _day(0)}, _day(0))
     check("own: my pace is the dates I opened in the last two weeks", recent == 2, recent)
     late = P.finish_check(doc, 4, 2, _day(0))
@@ -2602,14 +2602,14 @@ def test_why_not_showing_v380():
     ranks[5] = 43
     n1 = r(card(5))
     check("why: new, past today's limit: the limit's done, and enough more to reach it",
-          n1["say"] == "New: today's 20 new cards in Anatomy are done." and n1["fix"] == ("more_new", 1, 43), n1)
+          n1["say"] == "New: today’s 20 new cards in Anatomy are done." and n1["fix"] == ("more_new", 1, 43), n1)
     ranks[6] = 9
     n2 = r(card(6, did=2))
     check("why: new, further in line than what's left: how far, and the difference",
           n2["say"] == "New: about 8 new cards come before it, and Pharm has 5 left today." and n2["fix"] == ("more_new", 2, 4), n2)
     ranks[7] = 3
     check("why: new and within today's: study the deck",
-          r(card(7, did=2))["fix"] == ("study", 2) and "in today's new cards" in r(card(7, did=2))["say"])
+          r(card(7, did=2))["fix"] == ("study", 2) and "in today’s new cards" in r(card(7, did=2))["say"])
     check("why: a deck that takes no new cards says so", r(card(8, did=3))["say"] == "New, and Archive takes no new cards a day.")
     check("why: learning, back at a time; nothing to do",
           r(card(1, queue=1, due=1_000_000 + 3600))["say"].startswith("Learning: back at 15:40.")
@@ -2621,7 +2621,7 @@ def test_why_not_showing_v380():
           and W.label(nd["fix"], 1, ctx) == "Study it now" and W.label(nd["fix"], 3, ctx) == "Study them now")
     rd = r(card(1, did=2, queue=2, due=499))
     check("why: due, but the day's reviews are done: more reviews today",
-          rd["say"] == "Due, but today's 100 reviews in Pharm are done." and rd["fix"] == ("more_rev", 2, W.REV_MORE))
+          rd["say"] == "Due, but today’s 100 reviews in Pharm are done." and rd["fix"] == ("more_rev", 2, W.REV_MORE))
     check("why: due and within today's: study the deck", r(card(1, queue=2, due=500))["fix"] == ("study", 1))
     ranks.update({11: 30, 12: 50})
     gs = W.groups([card(10, queue=-1), card(11), card(12), card(13, queue=-1, leech=True), card(14, queue=-1),
@@ -2633,7 +2633,7 @@ def test_why_not_showing_v380():
           and by["not_due"]["say"] == "2 not due yet, the soonest day 503.", [(g["group"], g["say"]) for g in gs])
     check("why: new cards past the limit get enough for the furthest in line",
           by["new:1"]["fix"] == ("more_new", 1, 50) and by["new:1"]["label"] == "50 more new today"
-          and by["new:1"]["say"] == "2 new, past today's 20 new cards in Anatomy.", by["new:1"])
+          and by["new:1"]["say"] == "2 new, past today’s 20 new cards in Anatomy.", by["new:1"])
     one = W.groups([card(1, did=9, odid=1, queue=2)], ctx)
     check("why: one card says its own sentence; Empty names the deck", one[0]["say"].startswith("In Custom Study Session")
           and one[0]["label"] == "Empty Custom Study Session")
@@ -2721,7 +2721,7 @@ def test_why_not_showing_glue_v380():
     finally:
         PF.client = saved_client
     check("glue: Browse's right-click asks why, opens the picked cards and puts them on a day, signed out too (Anki help, not the account)",
-          acts == ["Due Crew: why isn't it showing?", "Due Crew: open these…", "Due Crew: put on a day…"], acts)
+          acts == ["Due Crew: why isn’t it showing?", "Due Crew: open these…", "Due Crew: put on a day…"], acts)
 
 
 def test_card_set_links_one_look_v380():
@@ -3436,7 +3436,7 @@ def test_fifteen_board_v381():
     check("…in a fifteen: Study and Stop here", "duecrew:duestudy" in rnd and "room15stop" in rnd and "12 min left" in rnd)
     line = board.room_html({"fifteen_done": {"n": 3, "minutes": 45, "cards": 1212, "walked": True, "sev": sev.svg("stack", stack=3)}})
     check("the session's line: fifteens, minutes, cards, the same however it ended",
-          "3 fifteens &middot; 45 m &middot; 1,212 cards.</span>" in line and "counts" not in line and "room15x" in line)
+          "3 fifteens &middot; 45m &middot; 1,212 cards.</span>" in line and "counts" not in line and "room15x" in line)
     one = board.room_html({"fifteen_done": {"n": 1, "minutes": 11, "cards": 56, "sev": sev.svg("stack", stack=1)}})
     check("its box fits what Pip stacks (room for one square, or three), its words left, no fixed gap above",
           [sev.stack_reach(n, 44) for n in (1, 2, 3, 8)] == [(7, 3), (13, 3), (19, 3), (19, 3)]

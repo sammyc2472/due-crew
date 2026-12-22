@@ -255,7 +255,7 @@ def answer_invite(pid, yes):
         if status == 404:
             tooltip(_t("That invite to {name} was taken back.", name=name))
         elif status != 200:
-            tooltip(_t("Couldn't reach Due Crew. Check your connection.") if not status else _t("That didn't go through. Try again later."))
+            tooltip(_t("Couldn’t reach Due Crew. Check your connection.") if not status else _t("That didn’t go through. Try again later."))
         elif yes:
             tooltip(_t("{name} is yours now.", name=name) if inv.get("kind") == "owner" else _t("You co-write {name} now.", name=name))
         app.swap(cfg())

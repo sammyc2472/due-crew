@@ -81,7 +81,7 @@ class CatchUpDialog(QDialog):
         self.setMinimumWidth(400)
         root = QVBoxLayout(self)
         heading(self, root, late_label(n_units, n_cards, while_paused=True))
-        self.now = QRadioButton(_t("Open them now"))
+        self.now = QRadioButton(_t("Unsuspend them now"))
         self.now.setChecked(True)
         self.next = QRadioButton(_t("Start from the next set, {day}", day=P.fmt_day(nxt['opens'])) if nxt
                                  else _t("Start from the next set"))
@@ -216,21 +216,21 @@ class FollowDialog(QDialog):
         self.how_label = role(QLabel(_t("How its cards open")), "head")
         self.how_label.setContentsMargins(0, 6, 0, 0)
         how_col.addWidget(self.how_label)
-        self.how_dates = QRadioButton(_t("On the plan's dates"))
+        self.how_dates = QRadioButton(_t("On its dates"))
         self.how_dates.setChecked(True)
-        self.how_ready = QRadioButton(_t("When I'm ready"))
+        self.how_ready = QRadioButton(_t("My pace"))
         how = QButtonGroup(self)
         for b in (self.how_dates, self.how_ready):
             how.addButton(b)
             how_col.addWidget(b)
-        self.lesson_label = role(QLabel(_t("Today's set")), "head")
+        self.lesson_label = role(QLabel(_t("Today’s set")), "head")
         self.lesson_label.setContentsMargins(0, 6, 0, 0)
         lesson_col.addWidget(self.lesson_label)
         self.lesson_in = QRadioButton(_t("In your deck"))
         self.lesson_in.setChecked(True)
-        self.lesson_own = QRadioButton(_t("Its own deck"))
-        self.lesson_own.setToolTip(_t("Each open set is a deck of its own under Due Crew in Anki's deck list: "
-                                      "its new cards and the ones you're learning. Reviews stay where they are."))
+        self.lesson_own = QRadioButton(_t("Filtered deck"))
+        self.lesson_own.setToolTip(_t("Each open set is a filtered deck under Due Crew in Anki’s deck list: "
+                                      "its new cards and the ones you’re learning. Reviews stay where they are."))
         lesson = QButtonGroup(self)
         for b in (self.lesson_in, self.lesson_own):
             lesson.addButton(b)
@@ -240,7 +240,7 @@ class FollowDialog(QDialog):
         cols.addLayout(lesson_col)
         cols.addStretch()
         root.addLayout(cols)
-        self.how_next = QCheckBox(_t("Open the next one by itself once I've seen most of the last"))
+        self.how_next = QCheckBox(_t("Unsuspend the next one by itself once I’ve seen most of the last"))
         self.how_next.setChecked(True)
         self.how_next.setStyleSheet("margin-left: 24px;")
         self.how_next.setVisible(False)
@@ -254,12 +254,12 @@ class FollowDialog(QDialog):
         self.hold.setVisible(False)
         root.addWidget(self.hold)
         # 3.7.6: one choice: in its squad (its team until 3.8.0), my progress counts for its authors
-        self.share = QCheckBox(_t("Join this plan's squad"))
+        self.share = QCheckBox(_t("Join this plan’s squad"))
         self.share.setToolTip(_t("The squad sees your name and the days you show up, and your progress counts for "
-                                 "the plan's authors. Never your numbers. You can leave any time."))
+                                 "the plan’s authors. Never your numbers. You can leave any time."))
         self.share.setChecked(False)
         root.addWidget(self.share)
-        self.about = note(QLabel(_t("Each morning, that day's cards open.")))
+        self.about = note(QLabel(_t("Each morning, that day’s cards open.")))
         root.addWidget(self.about)
 
         self.buttons = QDialogButtonBox(QDialogButtonBox.StandardButton.Ok
@@ -310,7 +310,7 @@ class FollowDialog(QDialog):
             plan, status = result if result else (None, 0)
             if plan is None:
                 self._say(_t("No plan with that code.") if status == 404
-                                    else _t("Couldn't look it up. Check your connection."))
+                                    else _t("Couldn’t look it up. Check your connection."))
                 return
             self._peeked(plan)
 
@@ -432,7 +432,7 @@ class FollowDialog(QDialog):
         self._how()
         self.follow_btn.setEnabled(bool(total) or not P.units(doc))
         if not total and P.units(doc):
-            self.found.setText(_t("None of this plan's cards are in this deck. Pick another."))
+            self.found.setText(_t("None of this plan’s cards are in this deck. Pick another."))
 
     def own(self):
         """3.8.0: None (the plan's dates), "ready" or "next"."""
@@ -455,10 +455,10 @@ class FollowDialog(QDialog):
                                      else _later("Hold back {n} cards of later sets until you open them")) if own
                                     else _later("Hold back {n} card of later sets until their day") if held == 1
                                     else _later("Hold back {n} cards of later sets until their day"), n=f"{held:,}"))
-        self.about.setText(_t("Each morning, that day's cards open.") if own is None
-                           else _t("Nothing opens by itself. Open the first from You › Plans; after that, the next "
-                                   "opens the morning after you've seen most of the last one's new cards.") if own == "next"
-                           else _t("Nothing opens by itself. Open the next set from You › Plans, or any topic from Browse."))
+        self.about.setText(_t("Each morning, that day’s cards open.") if own is None
+                           else _t("Nothing opens by itself. Unsuspend the first from You › Plans; after that, the next "
+                                   "opens the morning after you’ve seen most of the last one’s new cards.") if own == "next"
+                           else _t("Nothing opens by itself. Unsuspend the next set from You › Plans, or any topic from Browse."))
         self.adjustSize()
 
     def _late_notes(self):
@@ -467,13 +467,13 @@ class FollowDialog(QDialog):
         if not ls:
             return
         n, cards = len(ls["passed"]), int(ls["cards"])
-        self.late_skip_note.setText(_tn("The {n} earlier set stays suspended, with Open now in You › Plans. You're not behind.",
-                                        "The {n} earlier sets stay suspended, each Open now in You › Plans. You're not behind.", n))
+        self.late_skip_note.setText(_tn("The {n} earlier set stays suspended, with Unsuspend in You › Plans. You’re not behind.",
+                                        "The {n} earlier sets stay suspended, each with Unsuspend in You › Plans. You’re not behind.", n))
         weeks = int(self.late_weeks.currentData() or 2)
         extra = -(-cards // (7 * weeks)) if cards else 0
         until = P._later(self.today, 7 * weeks - 1)
-        self.late_open_note.setText(_t(_later("About {n} extra new card a day on top of each day's own, done by {day}.") if extra == 1
-                                       else _later("About {n} extra new cards a day on top of each day's own, done by {day}."),
+        self.late_open_note.setText(_t(_later("About {n} extra new card a day on top of each day’s own, done by {day}.") if extra == 1
+                                       else _later("About {n} extra new cards a day on top of each day’s own, done by {day}."),
                                        n=f"{extra:,}", day=P.fmt_day(until)))
         after = ls.get("after")
         warn = (' <span style="color:#b26a00">'
@@ -508,12 +508,12 @@ class FollowDialog(QDialog):
             got, status = result if result else (None, 0)
             if got is None:
                 self.follow_btn.setEnabled(True)
-                self._say(_t("That plan is for a squad you're not in.") if status == 404
-                                    else _t("Couldn't follow. Check your connection."))
+                self._say(_t("That plan is for a squad you’re not in.") if status == 404
+                                    else _t("Couldn’t follow. Check your connection."))
                 return
             if share and not got.get("share"):
                 from aqt.utils import tooltip
-                tooltip(_t("Following. The plan's squad is full."))
+                tooltip(_t("Following. The plan’s squad is full."))
             got = dict(got, paused=False, following=True, own=got.get("own") or own or "")
             if self.on_followed:
                 self.on_followed(got, did, swap, late, hold, lesson=lesson)

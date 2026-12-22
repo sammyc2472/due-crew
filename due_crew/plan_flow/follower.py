@@ -205,7 +205,7 @@ def held_view(pid):
         else:
             lines.append(f"{name} · {n:,}" if own or not opens else f"{name} · {P.day_said(opens)} · {n:,}")
     if holding:
-        why = (_t("You said yes to Hold back: the new cards of sets you haven't opened wait, suspended, till you open them.")
+        why = (_t("You said yes to Hold back: the new cards of sets you haven’t opened wait, suspended, till you open them.")
                if own else _t("You said yes to Hold back: the new cards of sets still to come wait, suspended, till their day."))
     elif own:
         why = _t("You put these back. They open when you open their set again.")
@@ -367,7 +367,7 @@ def _welcome_one(pid, ask=None):
             if gen != app.generation:
                 return
             if res is None:
-                tooltip(_t("Couldn't reach Due Crew. Check your connection. Tomorrow morning asks again."))
+                tooltip(_t("Couldn’t reach Due Crew. Check your connection. Tomorrow morning asks again."))
                 app.swap(cfg())
                 return
             pc = _pcfg()
@@ -377,7 +377,7 @@ def _welcome_one(pid, ask=None):
                 _psave(pc)
             if not res.get("paused"):
                 _open_now([x for x in followed() if x["id"] == pid], toast=False)  # what's due on my new days
-            tooltip(_tn("Your dates moved {n} day later. The plan's stay put.", "Your dates moved {n} days later. The plan's stay put.", n),
+            tooltip(_tn("Your dates moved {n} day later. The plan’s stay put.", "Your dates moved {n} days later. The plan’s stay put.", n),
                     period=5000)
             app.swap(cfg())
         _bg(lambda: cl.set_days(pid, shift=shift), done)

@@ -134,7 +134,7 @@ def test_behind():
           s["title"] == "A day behind on Path Book" and s["text"] == "2 · Inflammation <b> has 31 left; today 3 · Neoplasia opened 84.", s)
     check("sheet: Slide a day, Fit it in… (over the days I pick), Skip what's left; each button its own word",
           keys == [("slide", "Slide a day", "Slide a day"), ("fit", "Fit it in…", "Fit it in…"),
-                   ("skip", "Skip what's left", "Skip it")], keys)
+                   ("skip", "Skip what’s left", "Skip it")], keys)
     notes = [w["note"] for w in s["ways"]]
     check("sheet: each way says what it does, in a line",
           notes == ["Everything still to come, a day later. Ends Tue 10 Nov.",
@@ -280,7 +280,7 @@ def test_long_path_folds_v396():
 def test_empty_tab():
     none = board._plans_empty_html({"cards": []})
     check("empty: a box for a plan's code or link, with Follow; what's typed goes encoded with the board's key",
-          'id="dc-plancode" placeholder="A plan&rsquo;s code or link"' in none and ">Follow</a>" in none
+          'id="dc-plancode" placeholder="Code, or paste the link"' in none and ">Follow</a>" in none
           and "pycmd('duecrew:planfollowcode:'+encodeURIComponent(v)+'|'+window.dcBK)" in none
           and "if(event.key==='Enter')" in none and "addcode" not in none, none)
     check("empty: Make a plan and the library; no exam line without one; Your plans… only for someone who writes one",
@@ -517,7 +517,7 @@ def test_behind_sheet_glue():
                   len(js) == 1 and v["title"] == "A day behind on Path Book" and len(store.log) == n
                   and v["text"] == "2 · Inflammation has 3 left; today 3 · Neoplasia opened 1." and v["no"] == "Not now", v)
             check("Behind…: Slide a day, Fit it in…, Skip what's left",
-                  items == ["Slide a day", "Fit it in…", "Skip what's left"] and v["field"]["go"] == ["Slide a day", "Fit it in…", "Skip it"]
+                  items == ["Slide a day", "Fit it in…", "Skip what’s left"] and v["field"]["go"] == ["Slide a day", "Fit it in…", "Skip it"]
                   and v["field"]["notes"][1] == "Over the days you pick: about 1 more new card a day for three days.", v.get("field"))
             answer = lambda at, ok=True: dc._on_js(  # noqa: E731
                 False, f"duecrew:sheet:{v['id']}:{quote(json.dumps({'ok': ok, 'at': at}))}|{board.BOARD_KEY}", DeckBrowser())
@@ -599,7 +599,7 @@ def test_behind_sheet_glue():
             v = _view(sent[-1]) if len(sent) > ks else {}
             check("Catch up… (Due's, Insights'): Behind's own sheet, not a menu of its own",
                   len(sent) == ks + 1 and v.get("title") == "A day behind on Path Book"
-                  and (v.get("field") or {}).get("items") == ["Slide a day", "Fit it in…", "Skip what's left"], v)
+                  and (v.get("field") or {}).get("items") == ["Slide a day", "Fit it in…", "Skip what’s left"], v)
     finally:
         m.state, m.web, A._decks[0] = saved
         sheets._open.clear()
@@ -829,7 +829,7 @@ def test_own_pace_matches_v3910():
     stays; nothing measures me against the plan's dates any more."""
     ow = {"mode": "ready", "open": [{"uid": "l2", "name": "2 · Inflammation <b>", "left": 31}, {"uid": "l3", "name": "3 · Neoplasia", "left": 84}],
           "next": {"uid": "l4", "name": "4 · Heme", "n": 20}, "then": [], "more": 0, "then_items": [], "last": None, "back": None,
-          "at": "The plan's dates are at Heme today.", "pace": "You opened 2 sets in the last two weeks.", "finish": "At this pace…"}
+          "at": "The plan’s dates are at Heme today.", "pace": "You opened 2 sets in the last two weeks.", "finish": "At this pace…"}
     h = board._own_html(ow, "p1")
     check("own pace: Started · 2 sets, 115 new; a row each with Study and Skip; names escaped",
           "<b>Started</b> &middot; 2 sets, 115 new" in h and h.count(">Study</a>") == 2 == h.count(">Skip</a>")

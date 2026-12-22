@@ -130,7 +130,7 @@ def week_words(ask, mine=True):
         return "", False
     r = B.about(ask["reviews"])
     if ask["over"]:
-        whose = "your" if mine else "the plan's"
+        whose = "your" if mine else "the plan’s"
         return f"{ask['top']:,} new a day (over {whose} {ask['cap']:,}), {r} reviews", True
     if not ask["new"] and r == "0":
         return "", False

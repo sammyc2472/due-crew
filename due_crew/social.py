@@ -141,7 +141,7 @@ def _send_cheer(to_uid, to_name, emoji, note="", luck=False, guid=None, then=Non
         if then is not None:
             then(ok is True)
         if ok is True and luck:
-            tooltip(_t("Added to {name}'s card.", name=html.escape(to_name)))
+            tooltip(_t("Added to {name}’s card.", name=html.escape(to_name)))
         elif ok is True and guid:
             tooltip(_t("Tip sent."))
         elif ok == "offline":
@@ -151,7 +151,7 @@ def _send_cheer(to_uid, to_name, emoji, note="", luck=False, guid=None, then=Non
                 if app.swap:
                     app.swap(cfg())
             else:
-                tooltip(_t("Couldn't send. Check your connection."))
+                tooltip(_t("Couldn’t send. Check your connection."))
         elif ok:
             with_it = "" if plain else (doodle or {}).get("k")
             sent = {"emoji": html.escape(emoji), "name": html.escape(to_name)}
@@ -162,7 +162,7 @@ def _send_cheer(to_uid, to_name, emoji, note="", luck=False, guid=None, then=Non
             except Exception:
                 pass
         else:
-            tooltip(_t("Couldn't send. Check your connection."))
+            tooltip(_t("Couldn’t send. Check your connection."))
 
     def job():
         try:
@@ -433,7 +433,7 @@ def _report(uid, name):
 
     def done(ok):
         tooltip(_t("Reported. {name} is muted.", name=html.escape(name)) if ok
-                else _t("Couldn't send the report. {name} is muted.", name=html.escape(name)))
+                else _t("Couldn’t send the report. {name} is muted.", name=html.escape(name)))
 
     _bg(lambda: cl.report(uid, reason, note), done)
 

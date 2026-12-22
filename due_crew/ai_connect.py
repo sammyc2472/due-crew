@@ -58,9 +58,9 @@ def _gemini_doc(text):
     try:
         doc = json.loads(text)
     except ValueError:
-        raise Refused("Gemini's settings file doesn't read as JSON, so Due Crew left it alone.") from None
+        raise Refused("Gemini’s settings file doesn’t read as JSON, so Due Crew left it alone.") from None
     if not isinstance(doc, dict) or not isinstance(doc.get("mcpServers", {}), dict):
-        raise Refused("Gemini's settings file isn't laid out as expected, so Due Crew left it alone.")
+        raise Refused("Gemini’s settings file isn’t laid out as expected, so Due Crew left it alone.")
     return doc
 
 
@@ -121,7 +121,7 @@ def _codex_check(text):
     try:
         tomllib.loads(text)
     except Exception:
-        raise Refused("Codex's settings file doesn't read as TOML, so Due Crew left it alone.") from None
+        raise Refused("Codex’s settings file doesn’t read as TOML, so Due Crew left it alone.") from None
 
 
 def codex_has(text, name):
@@ -167,7 +167,7 @@ def _read(path):
     except FileNotFoundError:
         return None
     except (OSError, UnicodeDecodeError):
-        raise Refused("Due Crew couldn't read that app's settings file.") from None
+        raise Refused("Due Crew couldn’t read that app’s settings file.") from None
 
 
 def _write(path, text):
@@ -184,7 +184,7 @@ def _write(path, text):
             os.remove(tmp)
         except OSError:
             pass
-        raise Refused("Due Crew couldn't write that app's settings file.") from None
+        raise Refused("Due Crew couldn’t write that app’s settings file.") from None
 
 
 def connected(kind, name, home=None):
@@ -200,7 +200,7 @@ def connect(kind, name, url, auth, home=None):
     that isn't installed. The file as it was before our first entry is kept beside it."""
     path = path_of(kind, home)
     if not os.path.isdir(os.path.dirname(path)):
-        raise Refused("That app's settings folder isn't on this computer.")
+        raise Refused("That app’s settings folder isn’t on this computer.")
     old = _read(path)
     new = _ADD[kind](old or "", name, url, auth)
     if old is not None and not _HAS[kind](old, name):

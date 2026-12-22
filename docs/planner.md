@@ -539,10 +539,10 @@ and sends in Anki (Your plans › the plan › Review and send).
   The port it got is kept, so the setup stays right. A draft is kept
   only over the one it read (a change in Your plans meanwhile: read
   again).
-- **Your AI app** (`mcp_dialog.py`): the switch; on, the address and
-  the token (Copy, New token), **Copy setup** (the shim: `python3 -I
-  mcp_shim.py --port N`, the token in its environment, never its command
-  line) and **Copy HTTP setup** (the address with the bearer header).
+- **Your AI app**: its switch, its apps and New key are You › AI's
+  (`ai_flow.py`; 3.11.8: the older window here went, and the plan window's
+  Settings opens that tab). The setup it copies is the shim's: `python3 -I
+  mcp_shim.py --port N`, the key in its environment, never its command line.
 - **The shim** (`planner/mcp_shim.py`, and `tools/due_crew_mcp.py`, byte
   for byte; the suite checks): stdio to the server for an app that starts
   a program. When Anki isn't running it says so on stderr, never the
@@ -565,7 +565,7 @@ and sends in Anki (Your plans › the plan › Review and send).
 | `planner/actions.py` | QBank QIDs' Unsuspend and Study now, the collection steps it adds |
 | `planner/remote.py` | its requests (who I am, my plans, one plan, a save, its history and posts, its settings, a copy, day notes) |
 | `planner/ai.py` | pure: what an AI may ask for (the ops' vocabulary, its answer checked and tried) |
-| `planner/mcp.py`, `mcp_host.py`, `mcp_dialog.py`, `mcp_shim.py` | Your AI app: the local MCP server (standard library), its glue in Anki, its window, the stdio shim (`tools/due_crew_mcp.py`'s twin) |
+| `planner/mcp.py`, `mcp_host.py`, `mcp_shim.py` | Your AI app: the local MCP server (standard library), its glue in Anki, the stdio shim (`tools/due_crew_mcp.py`'s twin) |
 | `planner/ops.py` | pure, round five: every change an op (its checks, the builder's edit it runs, its words, who it touches, the line to followers) |
 | `planner/draft.py` | pure, round five: changes waiting to be sent (ops replayed on the plan as the server has it; one send) |
 | `planner/view.py` | pure, round five: what the Plan tab shows (the shape line, each week's asks, needs a look, today) |

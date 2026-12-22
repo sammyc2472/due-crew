@@ -875,7 +875,7 @@ def test_crew_menu_pictures():
         check(f"{fn[4:]}: every key handled", keys <= handled, sorted(keys - handled))
     full = board.share_menu_items(False, True)
     check("share menu: as text, then as a picture, year and all time made here (3.8.0)",
-          [l or k for l, k in full] == ["As text", "My day", "Our week", "The squad's day", "As a picture",
+          [l or k for l, k in full] == ["As text", "My day", "Our week", "The squad’s day", "As a picture",
                                         "My day…", "My week…", "My year…", "All time…"]
           and "head.setEnabled(False)" in text
           and 'share_picture("picturealltime")' in text and 'share_picture("pictureyear")' in text)
@@ -958,7 +958,7 @@ def test_long_quiet_friends_fold():
                      {"user_id": "c", "name": "Cy", "day": "2026-01-02", "reviews": 4, "week": 0}],
             "day": labels[0], "yesterday": labels[1], "people": 3, "reviews": 9}
     sq = board._squads_html(view, {})
-    check("quiet fold: on a squad board too, after the recent ones", "1 quiet" in sq and "Cy hasn't been here since Jan" in sq
+    check("quiet fold: on a squad board too, after the recent ones", "1 quiet" in sq and "Cy hasn’t been here since Jan" in sq
           and sq.count('<tr class="qh') == 1 and sq.index(">Bo<") < sq.index("qfold"), sq[sq.find("qfold") - 20:sq.find("qfold") + 300])
 
 
@@ -1454,7 +1454,7 @@ def test_recover_by_deck_count_v393():
     st_html = board.settings_html({"tab": "study"}, {"due_leeches": True})
     st_eight = board.settings_html({"tab": "study", "leech_reach": "eight"}, {"due_leeches": True})
     check("recover 3.9.3: Settings says which line it uses",
-          "at each deck&#x27;s leech count" in st_html or "at each deck's leech count" in st_html, st_html[-400:])
+          "at each deck’s leech count" in st_html, st_html[-400:])
     check("recover 3.9.3: and after Not these, 8 lapses", "at 8 lapses" in st_eight)
     import inspect
     src = inspect.getsource(F.ask_reach)
@@ -3067,7 +3067,7 @@ def test_review_fixes_board_due_v380():
     sw = board._switcher({"squads": [{"id": "x", "name": "Saturday <night> study crew"}], "current": "x"})
     check("review: its whole name on hover, escaped", 'title="Saturday &lt;night&gt; study crew"' in sw, sw)
     check("review: a squad with no table, and Decks' line, start where the corner's words do",
-          "#due-crew .dc-sheet > .dc-sw { text-align: left; padding-left: 8px; }" in css
+          "#due-crew .dc-sheet > .dc-sw { text-align: left; }" in css
           and "text-align: left; padding: 0 8px; }" in css, css[css.find(".dc-pline"):css.find(".dc-pline") + 200])
     labels = [(TODAY - datetime.timedelta(days=i)).isoformat() for i in range(7)]
     me = {"user_id": "me", "name": "Sam", "you": True, "paused": False, "last_updated": "", "days": {T0: {"reviews": 5, "studied": True}}}
@@ -3219,9 +3219,9 @@ def test_head_row_b_v380():
           and decks.index("dc-pline") < decks.index('class="dg"'))
     pick = board._crew_picker("decks")
     asks = board._decks_body(data, None, None, pick, '<div class="dc-flag">an ask</div>')
-    check("head row B: with asks between, the key stays under the bars",
-          '<div class="dc-pline">' + pick + "</div>" in asks and asks.count('class="dkey"') == 1
-          and asks.index("dkey") > asks.index('class="dg"') > asks.index("an ask"))
+    check("head row B: with asks between, the key is still on the picker's line (3.11.8: one place, always)",
+          '<div class="dc-pline">' + pick + '<span class="dkey">' in asks and asks.count('class="dkey"') == 1
+          and asks.index("dkey") < asks.index("an ask") < asks.index('class="dg"'), asks[:400])
     none = board._decks_body(dict(data, entries=[dict(me, decks=[])]), None, None, pick)
     check("head row B: no shared decks, the picker and the way in, no key",
           none.startswith('<div class="dc-pline">' + pick + "</div>") and "No shared decks yet" in none

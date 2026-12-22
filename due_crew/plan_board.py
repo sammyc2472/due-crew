@@ -101,10 +101,10 @@ def slide(pid, days):
 
     def done(res):
         if res is None:
-            F.tooltip(_t("Couldn't reach Due Crew. Check your connection."))
+            F.tooltip(_t("Couldn’t reach Due Crew. Check your connection."))
             return
         _slid(pid, {"day": F._today(), "days": int(days), "from": was})  # the card's Undo, for today
-        F.tooltip(_tn("Your dates moved {n} day later. The plan's stay put.", "Your dates moved {n} days later. The plan's stay put.", days))
+        F.tooltip(_tn("Your dates moved {n} day later. The plan’s stay put.", "Your dates moved {n} days later. The plan’s stay put.", days))
         F.app.swap(F.cfg())
 
     F._bg(lambda: cl.set_days(pid, shift=shift), done)
@@ -136,7 +136,7 @@ def unslide(pid):
 
     def done(res):
         if res is None:
-            F.tooltip(_t("Couldn't reach Due Crew. Check your connection."))
+            F.tooltip(_t("Couldn’t reach Due Crew. Check your connection."))
             return
         _slid(pid, None)
         F.tooltip(_t("Your dates are back where they were."))
@@ -157,7 +157,7 @@ def skip(pid, uids):
 
     def done(res):
         if res is None:
-            F.tooltip(_t("Couldn't reach Due Crew. Check your connection."))
+            F.tooltip(_t("Couldn’t reach Due Crew. Check your connection."))
             return
         F.tooltip(_tn("Skipped. Its cards stay open in your deck; the week has Undo skip.",
                       "Skipped. Their cards stay open in your deck; the week has Undo skip.", len(uids)))

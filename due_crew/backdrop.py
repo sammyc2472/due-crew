@@ -685,7 +685,7 @@ LOOK_JS = r"""
     '#dc-look-pop .lk-seg button.on{background:' + accent + ';border-color:' + accent + ';color:' + tok('accent-ink', '#fff', '#122912') + ';}' +
     '#dc-look-pop .lk-pills{display:inline-flex;gap:5px;flex-wrap:wrap;justify-content:flex-end;}' +
     '#dc-look-pop .lk-pills button{font:inherit;font-size:11.5px;font-weight:700;cursor:pointer;border:1px solid ' + line + ';background:transparent;color:' + mute + ';padding:2px 10px;border-radius:99px;}' +
-    '#dc-look-pop .lk-pills button.on{border-color:' + accent + ';background:' + tok('you-bg', '#e9f2e9', '#2c372b') + ';color:' + ink + ';}' +
+    '#dc-look-pop .lk-pills button.on{border-color:' + accent + ';background:' + accent + ';color:' + tok('accent-ink', '#fff', '#122912') + ';}' +
     '#dc-look-pop .lk-sw{width:30px;height:17px;padding:0;box-sizing:border-box;border-radius:99px;border:0;background:' + line + ';position:relative;cursor:pointer;flex:none;}' +
     '#dc-look-pop .lk-sw::after{content:"";position:absolute;left:2px;top:2px;width:13px;height:13px;border-radius:50%;background:' + card + ';}' +
     '#dc-look-pop .lk-sw.on{background:' + accent + ';}' +
@@ -703,8 +703,6 @@ LOOK_JS = r"""
     '#dc-look-pop .lk-plain i{box-shadow:0 0 0 2px ' + (T.night ? 'rgba(10,10,14,.55)' : 'rgba(255,255,255,.7)') + ';}' +
     '#dc-look-pop .lk-foot{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:14px;}' +
     '#dc-look-pop .lk-note{font-size:11.5px;color:' + mute + ';}' +
-    '#dc-look-pop .lk-btn{font:inherit;font-size:12px;font-weight:700;padding:5px 16px;border-radius:99px;cursor:pointer;border:1px solid ' + line + ';background:none;color:' + ink + ';}' +
-    '#dc-look-pop .lk-btn.main{background:' + accent + ';border-color:' + accent + ';color:' + tok('accent-ink', '#fff', '#122912') + ';}' +
     '#dc-look-pop button:focus-visible{outline:2px solid ' + ink + ' !important;outline-offset:2px;}' +
     '@media (max-width:520px){#dc-look-pop .lk-grid{grid-template-columns:repeat(3,1fr);}}');
   back.appendChild(st);
@@ -859,7 +857,7 @@ LOOK_JS = r"""
     dots.appendChild(d);
   });
   row(V.accent).appendChild(dots);
-  var foot = mk('div', 'lk-foot'), done = mk('button', 'lk-btn main', V.done);
+  var foot = mk('div', 'lk-foot'), done = mk('button', 'go', V.done);
   done.type = 'button'; done.onclick = function () { pop.close(); };
   foot.appendChild(mk('span', 'lk-note', V.bg.note)); foot.appendChild(done);
   box.appendChild(foot);
@@ -900,18 +898,18 @@ def look_view(cfg, night, urls=None, hour=12, accents=(), theme="auto"):
                      "items": [[k, {"width": t("Width"), "place": t("Placement"), "align": t("Alignment"), "size": t("Text size")}[k], k in vary(cfg)] for k in VARY]},
             "text": {"title": t("Card text"), "items": [["small", t("Small")], ["normal", t("Normal")], ["large", t("Large")], ["larger", t("Larger")]],
                      "at": cfg.get("card_text") if cfg.get("card_text") in TEXT else "normal"},
-            "font": {"title": t("Card font"), "items": [["card", t("The card's")], ["sans", t("Sans")], ["serif", t("Serif")], ["round", t("Rounded")]],
+            "font": {"title": t("Card font"), "items": [["card", t("The card’s")], ["sans", t("Sans")], ["serif", t("Serif")], ["round", t("Rounded")]],
                      "at": cfg.get("card_font") if cfg.get("card_font") in FONTS else "card"},
             "quiet": {"title": t("Quiet review"), "on": bool(cfg.get("quiet"))},
-            "answers": {"title": t("Answers"), "items": [["colour", t("Colour")], ["plain", t("Plain")], ["hidden", t("Hidden")]],
+            "answers": {"title": t("Answers"), "items": [["colour", t("Color")], ["plain", t("Plain")], ["hidden", t("Hidden")]],
                         "at": answers if answers in quiet.ANSWERS else "colour"},
             "board": {"title": t("Anki and the board"), "sum": sums["board"]},
-            "counts": {"title": t("Deck counts leave out buried siblings"), "sub": t("Anki counts every card of a note, then buries the siblings as you study. On, the list shows what you'll do."),
+            "counts": {"title": t("Deck counts leave out buried siblings"), "sub": t("Anki counts every card of a note, then buries the siblings as you study. On, the list shows what you’ll do."),
                        "on": cfg.get("deck_counts", True) is not False},
             "detail": {"title": t("Deck progress"), "sub": t("An icon on the deck list: bars beside each deck"), "on": cfg.get("deck_pill", True) is not False},
             "heatby": {"title": t("Shaded by"), "items": [["count", t("Reviews")], ["time", t("Time")]],
                        "at": "time" if cfg.get("heat_by") == "time" else "count"},
-            "heat": {"title": t("Heat map"), "sub": t("Your year of reviews on the Decks screen, and each deck's on its own"), "on": bool(cfg.get("heat_map"))},
+            "heat": {"title": t("Heat map"), "sub": t("Your year of reviews on the Decks screen, and each deck’s on its own"), "on": bool(cfg.get("heat_map"))},
             # Anki's own theme (the whole app; the board follows it)
             "theme": {"title": t("Theme"), "items": [["auto", t("System")], ["light", t("Light")], ["dark", t("Dark")]],
                       "at": theme if theme in ("auto", "light", "dark") else "auto"},

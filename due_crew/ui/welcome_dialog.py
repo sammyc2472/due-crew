@@ -34,7 +34,7 @@ class WelcomeDialog(QDialog):
         if logo is not None:
             root.addWidget(logo)
 
-        root.addWidget(title(_t("You're in, {name}.", name=client.display_name or _t("friend"))))  # plain text: a name
+        root.addWidget(title(_t("You’re in, {name}.", name=client.display_name or _t("friend"))))  # plain text: a name
         root.addSpacing(4)
 
         grid = QGridLayout()
@@ -54,7 +54,7 @@ class WelcomeDialog(QDialog):
 
         grid.addWidget(QLabel(_t("Have a code?")), 1, 0)
         self.code_input = QLineEdit()
-        self.code_input.setPlaceholderText(_t("Paste an invite or a code"))
+        self.code_input.setPlaceholderText(_t("Code, or paste the invite"))
         self.code_input.setMinimumWidth(170)
         self.code_input.returnPressed.connect(self._add)
         grid.addWidget(self.code_input, 1, 1)
@@ -105,7 +105,7 @@ class WelcomeDialog(QDialog):
 
         def done(result, err):
             if err or not result:
-                self.status.setText(_t("Couldn't reach Due Crew. The Friends dialog has all of this."))
+                self.status.setText(_t("Couldn’t reach Due Crew. The Friends dialog has all of this."))
                 return
             self.code, self.friends, self.loaded = result
             self.code_label.setText(self.code or "?")
@@ -153,10 +153,10 @@ class WelcomeDialog(QDialog):
             if longer:
                 self._plan_or_squad(longer)
             else:
-                self.status.setText(_t("That doesn't look like a code. Pasting the whole invite works too."))
+                self.status.setText(_t("That doesn’t look like a code. Pasting the whole invite works too."))
             return
         if code and code == self.code:
-            self.status.setText(_t("That's your own code."))
+            self.status.setText(_t("That’s your own code."))
             return
         self.add_btn.setEnabled(False)
         cl = self.client
@@ -165,18 +165,18 @@ class WelcomeDialog(QDialog):
             self.add_btn.setEnabled(True)
             friend, add_err = result if result else (None, None)
             if not friend:
-                self.status.setText(add_err or _t("Couldn't add. Check your connection."))
+                self.status.setText(add_err or _t("Couldn’t add. Check your connection."))
                 return
             self.friends.append(friend["user_id"])
             self.changed = True
             self.code_input.clear()
             name = friend["name"]
             if invite and not friend["mutual"] and not friend.get("knocked"):
-                self.status.setText(_t("{name} isn't in your crew now.", name=name))
+                self.status.setText(_t("{name} isn’t in your crew now.", name=name))
             elif friend["mutual"]:
                 self.status.setText(_t("You and {name} are crew.", name=name))
             elif friend.get("knocked"):
-                self.status.setText(_t("Added {name}. They'll see it on their board.", name=name))
+                self.status.setText(_t("Added {name}. They’ll see it on their board.", name=name))
             else:
                 self.status.setText(_t("Added {name}. Send them your code to finish.", name=name))
 

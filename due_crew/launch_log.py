@@ -275,4 +275,4 @@ def copy():
     text = report()
     if text:
         mw.app.clipboard().setText(text)
-        tooltip("Timing copied." if left <= 0 else f"Copied so far. The launch's full minute is {int(left) + 1} s away.")
+        tooltip("Timing copied." if left <= 0 else f"Copied so far. The launch’s full minute is {int(left) + 1} s away.")

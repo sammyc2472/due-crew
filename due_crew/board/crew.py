@@ -41,7 +41,7 @@ def _head(period, show_up=False, hidden=frozenset(), crew="today", sev=None):
     on = "squads" if period == "squads" else "crew"
     keys = tuple((k, label) for k, label in keys if k not in hidden)
     pills = ""
-    for key, label in keys:
+    for key, label in keys if len(keys) > 1 else ():  # 3.11.8: one tab is no switch (it drew as half a pill)
         cls = "dc-pill on" if on == key else "dc-pill"
         pills += (f'<a class="{cls}" href="#" '
                   f'onclick="{_pycmd("period:" + (crew if key == "crew" else key))}">{_t(label)}</a>')
@@ -117,6 +117,18 @@ def _who(row, cfg):
     return (fig, _html.escape(str(row["name"]))) if fig else ("", _label(row["name"], row.get("emoji")))
 
 
+def cheer_pill(uid, name):
+    """The Cheer pill after a crewmate's name (3.9.1; always there since 3.11.8): on Crew, on a squad's table and
+    in the days-only view alike, never on someone who isn't crew."""
+    return (f'<a class="dc-cpill" href="#" title="{_t("Send a cheer")}" aria-label="{_html.escape(_t("Cheer {name}", name=str(name)), quote=True)}" '
+            f'onclick="{_pycmd("cheerpick:" + str(uid))}">{CHEER_IC}</a>')
+
+
+def with_pill(line, pill):
+    """A name's line and its pill: the line gives way in a narrow window, the pill never does."""
+    return f'<span class="nml"><span class="nmt">{line}</span>{pill}</span>' if pill else line
+
+
 def _row_html(row, rank, cfg, period="today", held=False):
     """held (3.9.9): a cheer I sent them while Due Crew couldn't be reached, waiting to go."""
     fig, name = _who(row, cfg)
@@ -180,8 +192,7 @@ def _row_html(row, rank, cfg, period="today", held=False):
                 f'onclick="{_pycmd("profile:" + str(row["user_id"]))}">{name}</a>')
     else:
         # 3.9.1: the cheer is a pill after the name (and its chip), where the eye already is. 3.11.8: always there
-        cheer = (f'<a class="dc-cpill" href="#" title="{_t("Send a cheer")}" aria-label="{_html.escape(_t("Cheer {name}", name=str(row["name"])), quote=True)}" '
-                 f'onclick="{_pycmd("cheerpick:" + str(row["user_id"]))}">{CHEER_IC}</a>') if not held else (
+        cheer = cheer_pill(row["user_id"], row["name"]) if not held else (
             # 3.9.9 (Off the Board, 11): sent while Due Crew couldn't be reached; it goes with the next refresh that does
             f'<a class="dc-cpill held" href="#" title="{_t("Sends when Due Crew is back")}" '
             f'aria-label="{_html.escape(_t("Cheer for {name}, waiting to send", name=str(row["name"])), quote=True)}" '
@@ -195,7 +206,7 @@ def _row_html(row, rank, cfg, period="today", held=False):
                 f'oncontextmenu="{_pycmd("rowmenu:" + str(row["user_id"]))}">{name}</a>')
     line = f"{name}{chip}{la}{extra}"
     if cheer and not held:  # the line gives way, the pill never does; a held one is a line of its own
-        line, cheer = f'<span class="nml"><span class="nmt">{line}</span>{cheer}</span>', ""
+        line, cheer = with_pill(line, cheer), ""
     return (f'<tr class="{cls.strip()}"><td class="rk">{rank}</td>'
             f'<td class="nm">{line}{cheer}{status}</td>{cells}</tr>')
 
@@ -248,7 +259,7 @@ def _solo_html(data, past=None):
             f'<span style="color: var(--dc-muted);">{wait}</span>'
             f'<div class="row">{f"<span class=dc-code>{_html.escape(spaced)}</span>" if code else ""}'
             f'<a class="bt on" href="#" onclick="{_pycmd("copyinvite")}">{_t("Copy invite")}</a></div>'
-            f'<div class="row"><input id="dc-addcode" placeholder="{_t("A code, or paste an invite")}" '
+            f'<div class="row"><input id="dc-addcode" placeholder="{_t("Code, or paste the invite")}" '
             f'onkeydown="if(event.key===\'Enter\'){{{add}}}">'
             f'<a class="bt" href="#" onclick="{add}">{_t("Add")}</a></div></div>')
 
@@ -434,8 +445,9 @@ def _presence_html(fresh, dormant, labels, entries, pick="", cfg=None):
             '<td class="sqc"><i class="sq %s"></i></td>' % (
                 "on" if _showed(docs.get(lb)) else "away" if (docs.get(lb) or {}).get("away") else "")
             for lb in week)
+        line = with_pill(f"{name}{note}", "" if row["you"] else cheer_pill(row["user_id"], row["name"]))
         body += (f'<tr class="{cls.strip()}"><td class="rk"></td>'
-                 f'<td class="nm">{name}{note}</td>{cells}</tr>')
+                 f'<td class="nm">{line}</td>{cells}</tr>')
     return (_scroll(f'<table><tr>{heads}</tr>{body}</table>', body.count('<tr class='))
             + (f'<div class="dc-line dc-sum">{said}</div>' if pick else ""))
 
@@ -477,7 +489,7 @@ def _tricky_html(tricky, mine=None):
         else:
             first = ", ".join(who[:2])
             said = (_t("{who} knows this", who=first) if len(who) == 1 else _t("{who} and more know this", who=first) if len(who) > 2
-                    else _t("{who} know this", who=first)) if who else _t("Nobody's answered yet")
+                    else _t("{who} know this", who=first)) if who else _t("Nobody’s answered yet")
             tag = (f'<span class="dc-ask-st">{_t("waiting")}</span>'
                    + (f'<a href="#" title="{_t("Your crew stops seeing it")}" '
                       f'onclick="{_pycmd("unask:" + str(int(a["index"])))}">{_t("Take back")}</a>'
@@ -511,8 +523,9 @@ _DKEY = '<span class="dkey"><i class="fm"></i>mature<i class="fs"></i>seen<i cla
 
 def _decks_body(data, deltas=None, sticking=None, pick="", asks="", cfg=None):
     """Crew › Decks: pick (Crew's views) on a line of its own, the key at its
-    right when the bars come next (3.8.0, head row B); asks, the cards asked
-    about, between them and the bars, with the key under the bars."""
+    right (3.8.0, head row B; 3.11.8: always there, it went under the bars
+    while someone asked about a card); asks, the cards asked about, between
+    them and the bars."""
     deltas = deltas or {}
     labels = data.get("labels") or []
     # a friend ahead of my timezone writes my "tomorrow" as their today
@@ -520,7 +533,7 @@ def _decks_body(data, deltas=None, sticking=None, pick="", asks="", cfg=None):
     groups, extras = build_deck_groups(data["entries"])
     # 3.9.10, one grid: each row's Pip and name on the left, where a crew row's are
     pips = {e.get("user_id"): row_sev(e, cfg) for e in data["entries"]} if cfg is not None else {}
-    up = bool(pick) and not asks and bool(groups)
+    up = bool(pick) and bool(groups)
     top = f'<div class="dc-pline">{pick}{_DKEY if up else ""}</div>' if pick else ""
     if not groups:  # a friend's alone isn't drawn (extras, since 2.7): the way in
         return (top + asks + f'<div class="dc-line">{_t("No shared decks yet.")} '

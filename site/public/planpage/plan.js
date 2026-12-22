@@ -122,7 +122,7 @@ var dcPlan = (function () {
           h("span", {}, [h("b", { text: r.what }), r.detail ? h("span.d", { text: r.detail }) : null,
             r.who ? h("span.d" + (r.warn ? ".warn" : ""), { text: r.who }) : null,
             r.ai ? h("span.d", { text: "From your AI app" }) : null]),
-          r.i !== null ? h("button.x", { type: "button", title: "Take this change out (it's never sent)", text: "✕",
+          r.i !== null ? h("button.x", { type: "button", title: "Take this change out (it’s never sent)", text: "✕",
             onclick: function () { closeSheet(); send("take_change", { i: r.i, again: true }); } }) : h("span")]));
       });
       var why = h("textarea.in", { rows: 3 });
@@ -550,7 +550,7 @@ var dcPlan = (function () {
     });
     var acts = h("div.row", { style: "margin-top:6px" });
     if (a) {
-      acts.appendChild(btn("Add from the deck", function () { send("deck", { uid: pn.uid }); }, "", { title: "Tick the deck's tags for this set (Ctrl+D)" }));
+      acts.appendChild(btn("Add from the deck", function () { send("deck", { uid: pn.uid }); }, "", { title: "Tick the deck’s tags for this set (Ctrl+D)" }));
       if (has("search")) { acts.appendChild(btn("Add a search or IDs…", function () { send("add_search"); })); }
     }
     if (pn.n && has("browse")) { acts.appendChild(btn("Show the " + pn.n.toLocaleString() + " in Browse", function () { send("browse", { key: S.picked }); })); }
@@ -581,10 +581,10 @@ var dcPlan = (function () {
       ex.checked = !!pn.exam;
       ex.addEventListener("change", function () { send("event_kind", { eid: pn.eid, exam: this.checked }); });
       box.appendChild(h("label.line.ep" + (pn.exam ? ".on" : ""), { style: "margin-top:8px" }, [ex, h("span", { text: "This is the exam" })]));
-      if (pn.exam) { box.appendChild(h("div.muted.sm", { text: "Followers are asked once whether it's their exam." })); }
+      if (pn.exam) { box.appendChild(h("div.muted.sm", { text: "Followers are asked once whether it’s their exam." })); }
     } else {
       box.appendChild(h("h3", { text: pn.title }));
-      if (pn.exam) { box.appendChild(h("div.muted.sm", { text: "The plan's exam" })); }
+      if (pn.exam) { box.appendChild(h("div.muted.sm", { text: "The plan’s exam" })); }
     }
     box.appendChild(h("div.muted.sm", { text: pn.said, style: "margin:6px 0" }));
     if (pn.picks) {  /* an author's: each set by its day, ticked when it leads up to it */
@@ -595,7 +595,7 @@ var dcPlan = (function () {
         cb.addEventListener("change", function () { send("event_sets", { eid: pn.eid, uids: [x.uid], on: this.checked }); });
         list.appendChild(h("div.line.ep" + (x.on ? ".on" : ""), {}, [cb,
           h("span.link.grow", { text: x.label, title: "Show this set", onclick: function () { send("pick", { key: ["date", x.uid] }); } }),
-          x.other ? h("span.muted.sm", { text: "another quiz's", title: "Ticking it here moves it to this one" }) : null]));
+          x.other ? h("span.muted.sm", { text: "another quiz’s", title: "Ticking it here moves it to this one" }) : null]));
       });
       box.appendChild(list);
       if (pn.sinceWords) { box.appendChild(h("div.row", { style: "margin-top:6px" }, [btn(pn.sinceWords, function () { send("event_sets", { eid: pn.eid, uids: pn.since, on: true }); }, "t")])); }
@@ -734,7 +734,7 @@ var dcPlan = (function () {
   function kit() { return { h: h, btn: btn, send: send, menu: menu, sheet: sheet, S: S, ui: ui, dateInput: dateInput }; }
   function welcome() {
     return h("div.welcome", {}, [h("h2", { text: "No plans yet" }),
-      h("p.muted", { text: "A plan puts a deck's cards in sets on days, and opens each set's cards in Anki as its day comes." }),
+      h("p.muted", { text: "A plan puts a deck’s cards in sets on days, and opens each set’s cards in Anki as its day comes." }),
       h("div.row", {}, [btn("New plan…", function () { send("new_plan"); }, "pri"), btn("Follow a plan…", function () { send("follow_plan"); })])]);
   }
 
@@ -774,7 +774,7 @@ var dcPlan = (function () {
       else if (!S.plan) {
         var again = S.head.plans.length && !busy() && S.head.pid
           ? btn("Try again", function () { send("pick_plan", { pid: S.head.pid }); }, "pri") : null;  /* the load failed: picking it again fires no change */
-        root.appendChild(h("div.body", {}, [h("div.empty", { text: !S.head.plans.length ? "" : again ? "The plan didn't load." : "Loading the plan…" }, again ? [again] : [])]));
+        root.appendChild(h("div.body", {}, [h("div.empty", { text: !S.head.plans.length ? "" : again ? "The plan didn’t load." : "Loading the plan…" }, again ? [again] : [])]));
       }
       else if (S.tab === "plan") { root.appendChild(planTab()); }
       else { root.appendChild(otherTab(S.tab)); }

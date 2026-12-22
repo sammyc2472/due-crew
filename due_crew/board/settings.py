@@ -35,31 +35,33 @@ SETTINGS_CSS = """
     #due-crew .st-box { border: 1px solid var(--dc-line); border-radius: 9px; }
     #due-crew .st-row { display: flex; align-items: center; justify-content: space-between; gap: 6px 12px;
       padding: 7px 11px; flex-wrap: wrap; }
+    /* 3.11.8: a switch, a key or a link stays at the right edge however long the words beside it are; what's wide goes under them */
+    #due-crew .st-row.one { flex-wrap: nowrap; }
+    #due-crew .st-row.one .st-r { flex: none; }
+    #due-crew .st-row:not(.one) > .st-l { flex: 1 1 180px; }
+    #due-crew .st-row > .st-r { margin-left: auto; justify-content: flex-end; }
     #due-crew .st-row + .st-row { border-top: 1px solid var(--dc-line); }
     #due-crew .st-l { display: grid; gap: 1px; min-width: 0; }
     #due-crew .st-l small, #due-crew .st-note { color: var(--dc-muted); font-size: 11.5px; }
     #due-crew .st-note { margin-top: 8px; }
     #due-crew .st-r { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-    #due-crew .st-tg { width: 30px; height: 17px; border-radius: 99px; border: 0; padding: 0; cursor: pointer;
+    #due-crew .st-tg { font: inherit; width: 30px; height: 17px; border-radius: 99px; border: 0; padding: 0; cursor: pointer;
       background: var(--dc-line); position: relative; flex: none; }
     #due-crew .st-tg::after { content: ""; position: absolute; top: 2px; left: 2px; width: 13px; height: 13px;
       border-radius: 50%; background: var(--dc-bg); }
     #due-crew .st-tg.on { background: var(--dc-accent); }
     #due-crew .st-tg.on::after { left: 15px; }
-    #due-crew .st-seg { display: inline-flex; }
-    #due-crew .st-two { display: inline-flex; flex-wrap: wrap; justify-content: flex-end; gap: 4px 14px; }
+    #due-crew .st-seg { display: inline-flex; flex-wrap: wrap; max-width: 100%; border: 1px solid var(--dc-line); border-radius: 12px; overflow: hidden; }
+    #due-crew .st-two { display: inline-grid; justify-items: end; gap: 6px; }
     #due-crew .st-two label { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--dc-muted); }
     #due-crew .st-seg button, #due-crew .st-pill { font: inherit; font-size: 11.5px; font-weight: 700; cursor: pointer;
       border: 1px solid var(--dc-line); background: transparent; color: var(--dc-muted); padding: 2px 10px; }
-    #due-crew .st-seg button { border-radius: 0; }
-    #due-crew .st-seg button:first-child { border-radius: 99px 0 0 99px; }
-    #due-crew .st-seg button:last-child { border-radius: 0 99px 99px 0; }
-    #due-crew .st-seg button + button { border-left: none; }
-    #due-crew .st-seg button.on { background: var(--dc-accent); border-color: var(--dc-accent); color: var(--dc-accent-ink); }
+    /* 3.11.8: the frame is the switch's, so its choices can wrap in a narrow window (two languages were out of reach) */
+    #due-crew .st-seg button { flex: 1 0 auto; border: 0; border-radius: 0; box-shadow: 1px 0 0 var(--dc-line), 0 1px 0 var(--dc-line); }
+    #due-crew .st-seg button.on { background: var(--dc-accent); color: var(--dc-accent-ink); }
     #due-crew .st-pills { display: flex; gap: 5px; flex-wrap: wrap; }
     #due-crew .st-pill { border-radius: 99px; }
-    #due-crew .st-pill.on { border-color: var(--dc-accent); background: var(--dc-you-bg); color: var(--dc-ink); }
-    #due-crew .st-pill.on::before { content: "\\2713  "; color: var(--dc-accent); }
+    #due-crew .st-pill.on { border-color: var(--dc-accent); background: var(--dc-accent); color: var(--dc-accent-ink); }
     #due-crew .st-pill[disabled] { cursor: default; opacity: .6; }
     #due-crew .st-sw { display: flex; gap: 7px; }
     #due-crew .st-sw button { width: 18px; height: 18px; border-radius: 50%; border: 0; padding: 0; cursor: pointer;
@@ -67,8 +69,6 @@ SETTINGS_CSS = """
     #due-crew .st-sw button.on { box-shadow: 0 0 0 2px var(--dc-bg), 0 0 0 4px var(--dc-ink); }
     #due-crew .st-kbd { font: 11px Menlo, Consolas, monospace; border: 1px solid var(--dc-line); border-radius: 5px;
       padding: 1px 6px; color: var(--dc-ink); white-space: nowrap; }
-    #due-crew .st-in { font: inherit; font-size: 12.5px; border: 1px solid var(--dc-line); border-radius: 6px;
-      padding: 2px 7px; background: var(--dc-bg); color: var(--dc-ink); color-scheme: light dark; }
     #due-crew .st-in:disabled { color: var(--dc-faded); }
     #due-crew .st-lk { color: var(--dc-accent); font-weight: 700; text-decoration: none; }
     #due-crew .st-danger { color: #d64035; }
@@ -117,8 +117,13 @@ ACCENT_NAMES = {"green": _later("Green"), "blue": _later("Blue"), "purple": _lat
 
 
 def _st_row(label, control, sub=""):
+    """A setting's words and what sets it: at the right edge on the words' line (.one), but for what's wide (a
+    switch of several choices, pills, dates), which goes under them when there's no room."""
+    if not control:
+        return ""  # 3.11.8: a switch with one choice isn't one yet (_st_seg)
     sub = f"<small>{sub}</small>" if sub else ""
-    return f'<div class="st-row"><span class="st-l"><span>{label}</span>{sub}</span><span class="st-r">{control}</span></div>'
+    one = "" if any(w in control for w in ("st-seg", "st-pills", "<input")) else " one"
+    return f'<div class="st-row{one}"><span class="st-l"><span>{label}</span>{sub}</span><span class="st-r">{control}</span></div>'
 
 
 def _st_click(cmd):
@@ -133,6 +138,9 @@ def _st_switch(key, on, label):
 
 
 def _st_seg(key, options, current, label):
+    """One of a few; nothing with a single choice (3.11.8: it drew as half a pill)."""
+    if len(options) < 2:
+        return ""
     btns = "".join(f'<button class="{"on" if v == current else ""}" aria-pressed="{"true" if v == current else "false"}" '
                    f'{_st_click(f"set:{key}:{v}")}>{t}</button>' for v, t in options)
     return f'<span class="st-seg" role="group" aria-label="{label}">{btns}</span>'
@@ -211,8 +219,8 @@ def _settings_board(cfg, past=None):
                                               cfg.get("lang", _words.AUTO), _t("Language")),
                       f'{_t(_words.NOTE)} <a class="st-lk" href="#" {_st_click("setfeedback")}>{_t("Suggest a wording")}</a>')
             + f'</div><div class="st-h">{_t("Your crew")}</div><div class="st-box">'
-            + _st_row(_t("Yesterday for friends who haven't synced"),
-                      _st_switch("show_stale", g("show_stale", True), _t("Yesterday for friends who haven't synced")))
+            + _st_row(_t("Yesterday for friends who haven’t synced"),
+                      _st_switch("show_stale", g("show_stale", True), _t("Yesterday for friends who haven’t synced")))
             + _st_row(_t("Tell me when my crew studies"),
                       _st_switch("sync_notifications", g("sync_notifications", True), _t("Tell me when my crew studies")))
             # 3.11.8 (past.py): only the times this log reaches
@@ -240,7 +248,7 @@ def _settings_study(cfg, fsrs=None, reach=None, stops=()):
         for did, name in stops)
     # 3.9.3: by each deck's leech count; 8 lapses after its question's Not these
     extras = (_t("Suggestions: today&rsquo;s misses, new leeches. Recover leeches: each morning, as new cards, at 8 lapses") if reach == "eight"
-              else _t("Suggestions: today&rsquo;s misses, new leeches. Recover leeches: each morning, as new cards, at each deck's leech count"))
+              else _t("Suggestions: today&rsquo;s misses, new leeches. Recover leeches: each morning, as new cards, at each deck’s leech count"))
     return (f'<div class="st-h">{_t("Today")}</div><div class="st-box">' + stopped
             + _st_row(_t("Today, Upcoming, Later"), _st_switch("due_show", g("due_show", True), _t("Today, Upcoming, Later")))
             # 3.9.12: Suggestions and Recover leeches are one row, each still its own switch
@@ -260,7 +268,7 @@ def _settings_study(cfg, fsrs=None, reach=None, stops=()):
             + _st_row(_t("Quiet review"), _st_switch("quiet", g("quiet", False), _t("Quiet review")),
                       _t("No bars while you review; the answers are plain words. The bars come back at the screen&rsquo;s edges."))
             # 3.11.4: its answers, in their colours, in one ink, or away till the pointer is at the foot of the window
-            + (_st_row(_t("Answers"), _st_seg("quiet_answers", (("colour", _t("Colour")), ("plain", _t("Plain")), ("hidden", _t("Hidden"))),
+            + (_st_row(_t("Answers"), _st_seg("quiet_answers", (("colour", _t("Color")), ("plain", _t("Plain")), ("hidden", _t("Hidden"))),
                                                cfg.get("quiet_answers") if cfg.get("quiet_answers") in ("plain", "hidden") else "colour",
                                                _t("Answers")),
                        _t("Hidden: they show when the pointer is at the bottom. The keys work as ever.")) if g("quiet", False) else "")
@@ -274,7 +282,7 @@ def _settings_study(cfg, fsrs=None, reach=None, stops=()):
             # (3.11.5: Deck counts' switch is Look's, with the Decks screen's other two)
             + f'</div><div class="st-h">{_t("Fifteen and rooms")}</div><div class="st-box">'
             + _st_row(_t("Fifteen? in the top bar"), _st_switch("fifteen", g("fifteen", True), _t("Fifteen? in the top bar")),
-                      _t("And the nudge, when you haven't started by your usual time"))
+                      _t("And the nudge, when you haven’t started by your usual time"))
             + _st_row(_t("On a break"), _st_seg("sev_break", (("breathe", _t("Breathe")), ("stretch", _t("Stretch"))),
                                                 cfg.get("sev_break", "breathe"), _t("On a break")),
                       _t("Breathe with Pip, four counts a side, or stretch"))
@@ -349,7 +357,7 @@ def _settings_privacy(cfg):
             # 3.9.10: the studying dot shows by itself; this is its switch (not for someone paused or just showing up)
             + f'</div><div class="st-h">{_t("While you study")}</div><div class="st-box">'
             + _st_row(_t("Show when I&rsquo;m studying"), _st_switch("show_studying", cfg.get("show_studying", True) is not False,
-                                                                    _t("Show when I'm studying")),
+                                                                    _t("Show when I’m studying")),
                       _t("A dot by your name for an hour after your last review. Not shown while you&rsquo;re paused or just showing up.")
                       if not (cfg.get("paused") or cfg.get("show_up")) else
                       _t("Off while you&rsquo;re paused or just showing up."))
@@ -456,7 +464,7 @@ def settings_index(view, cfg):
         for i, sec in enumerate(sections):
             head = H.unescape(sec.split("</div>", 1)[0]) if i else ""
             where = _t(names[tab]) + (f" › {head}" if head else "")
-            rows = list(_re.finditer(r'<div class="st-row"><span class="st-l"><span>(.*?)</span>(?:<small>(.*?)</small>)?', sec))
+            rows = list(_re.finditer(r'<div class="st-row(?: one)?"><span class="st-l"><span>(.*?)</span>(?:<small>(.*?)</small>)?', sec))
             for j, m in enumerate(rows):
                 end = rows[j + 1].start() if j + 1 < len(rows) else len(sec)
                 # a row's switch, when it has one (3.9.9: Send Sam what went wrong's comes after See what went)

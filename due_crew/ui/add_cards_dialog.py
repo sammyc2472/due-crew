@@ -112,11 +112,11 @@ class AddCardsDialog(QDialog):
 
     def _loaded(self, plans):
         if plans is None:
-            self.status.setText(_t("Couldn't reach Due Crew. Check your connection."))
+            self.status.setText(_t("Couldn’t reach Due Crew. Check your connection."))
             return
         self.plans = plans
         if not plans:
-            self.status.setText(_t("You haven't made a plan yet. Tools › Due Crew › Make a plan from a deck…"))
+            self.status.setText(_t("You haven’t made a plan yet. Tools › Due Crew › Make a plan from a deck…"))
             return
         self.status.setText("")
         for p in plans:
@@ -171,10 +171,10 @@ class AddCardsDialog(QDialog):
             got, status = result if result else (None, 0)
             if got is None:
                 self.add_btn.setEnabled(True)
-                self.status.setText({403: _t("Only the plan's author can add cards."),
+                self.status.setText({403: _t("Only the plan’s author can add cards."),
                                      404: _t("That set is gone. Pick another."),
-                                     400: _t("That's more single cards than a plan can hold.")}.get(
-                    status, _t("Couldn't add them. Check your connection.")))
+                                     400: _t("That’s more single cards than a plan can hold.")}.get(
+                    status, _t("Couldn’t add them. Check your connection.")))
                 return
             if self.on_added:
                 self.on_added(got, n_added)

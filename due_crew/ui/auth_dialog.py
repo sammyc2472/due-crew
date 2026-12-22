@@ -15,13 +15,13 @@ from . import accent, attach_alive, danger, logo_label, note, run_bg
 from ..words import later as _later, t as _t
 
 ERRORS = {
-    "bad_email": _later("That doesn't look like an email address."),
-    "wrong_code": _later("That code isn't right."),
+    "bad_email": _later("That doesn’t look like an email address."),
+    "wrong_code": _later("That code isn’t right."),
     "expired": _later("That code has expired. Send a new one."),
     "locked": _later("Too many tries. Wait an hour, then send a new code."),
     "slow_down": _later("Too many codes. Wait a bit, then try again."),
-    "mail_failed": _later("The email didn't go out. Your address is fine: try again in a minute."),
-    "NETWORK": _later("Couldn't reach Due Crew. Check your connection."),
+    "mail_failed": _later("The email didn’t go out. Your address is fine: try again in a minute."),
+    "NETWORK": _later("Couldn’t reach Due Crew. Check your connection."),
 }  # said with _t where shown
 
 
@@ -101,7 +101,7 @@ class AuthDialog(QDialog):
         w, lay = _page()
         self.email = self._field(lay, _t("Email"), "you@example.com")
         self.email.setText(self.client.email)
-        lay.addWidget(note(QLabel(_t("We'll email you a code. No password."))))
+        lay.addWidget(note(QLabel(_t("We’ll email you a code. No password."))))
         lay.addStretch()
         return w
 

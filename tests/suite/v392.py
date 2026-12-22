@@ -128,7 +128,7 @@ def test_qol_pass_v392():
     leeches' foot says only what's on the screen; a near leech alone says of
     what; an old leech's year; the plan card says where the stop is."""
     from due_crew import ahead as A, board
-    check("time: the crew rows' 1h 13m; under an hour, minutes", board._hm(73) == "1h 13m" and board._hm(35) == "35 min")
+    check("time: the crew rows' 1h 13m; under an hour, minutes", board._hm(73) == "1h 13m" and board._hm(35) == "35m")
     # a "week before" stop whose exam moved 45 days out: no longer a choice, its own name, no "95, not 95"
     pz = {"kind": "week", "exam": True, "from": 38}
     a = _ahead_sample(exam_in=45, off=(38, 45), pause=pz)
@@ -212,7 +212,7 @@ def test_cheer_window_runs_v392():
             r = run(steps)
             check(f"cheer window: {steps.split(':')[-1]} closes it, nothing sent, no errors",
                   not r.get("errors") and not r.get("open") and not r.get("sent"), r)
-        for steps in ("button:other,quick:💪", "button:other,scroll"):
+        for steps in ("button:Other,quick:💪", "button:Other,scroll"):
             r = run(steps)
             check(f"cheer window: other asks for the computer's picker; {steps.split(',')[1].split(':')[0]} puts it away",
                   not r.get("errors") and r.get("open") and [x.split(":")[1] for x in r.get("sent") or []] == ["emojipicker", "emojipickeroff"], r)
@@ -1163,7 +1163,7 @@ def test_pip_party_host_off_the_main_thread_v395():
         done(job())
         job, done = jobs.pop()
         done(job())
-        check("pip party host: a refusal is said, no TV", len(tvs) == 1 and said[-1].startswith("That's a lot"), said[-1:])
+        check("pip party host: a refusal is said, no TV", len(tvs) == 1 and said[-1].startswith("That’s a lot"), said[-1:])
     finally:
         GF._pack_rows, GF._bg, GF._tv, GF.client, appmod.generation = saved
 
@@ -2052,7 +2052,7 @@ def test_pip_party_everyones_pip_v395():
           "who(i, nm(i))" in imp and imp.count("who(i, nm(i))") >= 3 and "who(i, p.name(i))" in imp, imp[:200])
     check("pips: Links' teams, each player's own Pip (no team-coloured one for everyone)", "who(i, n)" in links and "seatPip(0," not in src)
     check("pips: the lobby's seats and the vote's voters are their Pips; the TV's seats are seated()'s order",
-          "seatPip(i, `${clip(p.presence.n, 16) || \"Someone\"}'s Pip`)" in tv and "const players = () => seated(" in tv
+          "seatPip(i, `${clip(p.presence.n, 16) || \"Someone\"}’s Pip`)" in tv and "const players = () => seated(" in tv
           and "voters.map(([p, i]) => seatPip(i," in tv)
     check("pips: a phone's own Pip in its seat's colour, where it sat down till a game seats it",
           "seated(P.peers).findIndex((x) => x.peer === me)" in phone and "pip(mood, 40, at >= 0 ? seatTone(at) : null)" in phone and ", sat]);" in phone)

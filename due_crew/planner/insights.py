@@ -225,7 +225,7 @@ def none_words(none, most=4):
 
 def deck_words(name, cards, total):
     """"1,284 of Big Step 1's 12,480 cards (10%)"."""
-    owner = f"{name}'s" if name else "the deck's"
+    owner = f"{name}’s" if name else "the deck’s"
     return f"{cards:,} of {owner} {total:,} cards ({pct(cards, total)})"
 
 

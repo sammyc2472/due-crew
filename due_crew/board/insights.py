@@ -7,7 +7,7 @@ import html as _html
 import re as _re
 
 from .. import views as _views
-from ..words import later as _later, month as _month, t as _t, weekday as _weekday
+from ..words import later as _later, length as _hm, month as _month, t as _t, weekday as _weekday
 from .base import _ahead_r, _day_after, _ins_dname, _ins_r, _pycmd, _short_day
 
 
@@ -16,11 +16,6 @@ def _tn(one, many, count, **names):
     the count unless it's given (a rounded one, one in bold)."""
     names.setdefault("n", f"{int(count):,}")
     return _t(one if int(count) == 1 else many, **names)
-
-
-def _hm(m):
-    m = int(m)
-    return f"{m // 60}h {m % 60:02d}m" if m >= 60 else f"{m} min"  # the crew rows' "1h 13m"
 
 
 def _ins_day(iso, today=""):

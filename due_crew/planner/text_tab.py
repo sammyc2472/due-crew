@@ -19,7 +19,7 @@ from . import edits as E
 from . import text as T
 
 FORMAT = "/plan-text"
-ADD_HINT = ("Paste new lines here: an AI's answer, or your own.\n"
+ADD_HINT = ("Paste new lines here: an AI’s answer, or your own.\n"
             "2026-10-07 | Adrenergics | tag:… | for Quiz 2\n2026-10-08 | Chapter 4 | tag:… | read: Chapter 4")
 
 
@@ -201,8 +201,8 @@ class TextTab(QWidget):
 
     def _hint(self):
         n = len(P.units(self._doc()))
-        self.hint.setText(f"Adds to the plan's {n:,} set{'s' if n != 1 else ''}. A line with a set's own day and name adds to that set."
-                          if not self.whole else "Read it shows what would change. Nothing does until you Replace the plan's sets.")
+        self.hint.setText(f"Adds to the plan’s {n:,} set{'s' if n != 1 else ''}. A line with a set’s own day and name adds to that set."
+                          if not self.whole else "Read it shows what would change. Nothing does until you Replace the plan’s sets.")
 
     def _fill_whole(self):
         self._loading = True
@@ -262,7 +262,7 @@ class TextTab(QWidget):
         self.go_btn.setVisible(bool(r) and (self.whole or anything))
         self.go_btn.setEnabled(not busy)
         waits = self.win.waiting()
-        self.go_btn.setText("Replace anyway" if self.whole and using else "Replace the plan's sets" if self.whole
+        self.go_btn.setText("Replace anyway" if self.whole and using else "Replace the plan’s sets" if self.whole
                             else "Add to the changes" if waits else "Add to the plan")
         self.go_btn.setProperty("dc", "bad" if self.whole and self.read_now and self.read_now[4] else "go")
         self.go_btn.style().unpolish(self.go_btn)
@@ -296,7 +296,7 @@ class TextTab(QWidget):
             if r[key]:
                 bits.append(f"{len(r[key])} {one if len(r[key]) == 1 else many}")
         miss = r["missing"]
-        self.status.setText(", ".join(bits) + "." + (f" Not in your deck (they'd find nothing): "
+        self.status.setText(", ".join(bits) + "." + (f" Not in your deck (they’d find nothing): "
                                                      f"{', '.join(B.path_of(k) for k in miss[:5])}{'…' if len(miss) > 5 else ''}" if miss else ""))
         placed = {k for u in r["units"] for k in B.srcs(u)}
         ours = f"tag:DueCrew::{T.root_of(doc, self._name())}::".lower()
@@ -397,7 +397,7 @@ class TextTab(QWidget):
         text, whole, r = self.read_now[:3]
         gone_units, gone_tags, gone_rmk = T.gone(self._doc(), r, whole)
         if whole and (gone_units or gone_tags or gone_rmk) and not confirm(
-                self, "Replace the plan's sets?", "What the text leaves out comes off the plan, for everyone following it. "
+                self, "Replace the plan’s sets?", "What the text leaves out comes off the plan, for everyone following it. "
                 "What their sets already opened stays open.", "Replace them", danger=True):
             return
         pid = self.win.plan["id"]

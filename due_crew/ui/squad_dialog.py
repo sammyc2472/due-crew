@@ -26,7 +26,7 @@ def shared_note(cfg):
     words = "" if cfg.get("show_up") else shared_words(cfg)
     if not words:
         return _t("Squadmates see your name and which days you studied.")
-    return _t("Squadmates see your name and today's {words}.", words=words)
+    return _t("Squadmates see your name and today’s {words}.", words=words)
 
 
 class SquadDialog(QDialog):
@@ -49,7 +49,7 @@ class SquadDialog(QDialog):
 
         grid.addWidget(_head(_t("Join a squad")), 0, 0, 1, 2)
         self.code_edit = QLineEdit()
-        self.code_edit.setPlaceholderText(_t("Its code, or paste the invite"))
+        self.code_edit.setPlaceholderText(_t("Code, or paste the invite"))
         self.code_edit.textChanged.connect(self._code_changed)
         self.code_edit.returnPressed.connect(self._look_up)
         self.look_btn = QPushButton(_t("Look up"))
@@ -139,7 +139,7 @@ class SquadDialog(QDialog):
         self.look_btn.setEnabled(True)
         if info is None:
             self._say(_t("No squad with that code.") if status == 404
-                      else _t("Couldn't look it up. Check your connection."))
+                      else _t("Couldn’t look it up. Check your connection."))
             return
         self.peek = info
         bits = [f"<b>{_esc(info['name'])}</b>"]
@@ -169,9 +169,9 @@ class SquadDialog(QDialog):
             return
         if not self._alive:
             return
-        said = {403: _t("Locked."), 409: _t("You're in 20 squads. Leave one to join another."),
-                429: _t("That's a lot of tries. Try again in an hour.")}  # 3.9.5: the squads' ceiling, and a join's budget
-        self._say(said.get(status, _t("Couldn't join. Check your connection.")), join=status not in said)
+        said = {403: _t("Locked."), 409: _t("You’re in 20 squads. Leave one to join another."),
+                429: _t("That’s a lot of tries. Try again in an hour.")}  # 3.9.5: the squads' ceiling, and a join's budget
+        self._say(said.get(status, _t("Couldn’t join. Check your connection.")), join=status not in said)
 
     # ---- create ----
     def _made(self, text):
@@ -196,10 +196,10 @@ class SquadDialog(QDialog):
             return
         self.create_btn.setEnabled(True)
         if full:
-            self._made(_t("You're in 20 squads. Leave one to make another."))
+            self._made(_t("You’re in 20 squads. Leave one to make another."))
             return
         if not squad:
-            self._made(_t("Couldn't create it. Check your connection."))
+            self._made(_t("Couldn’t create it. Check your connection."))
             return
         self._made(_t("{name} · code {code} · invite copied", name=f"<b>{_esc(squad['name'])}</b>", code=f"<b>{squad['code']}</b>"))
         self.name_edit.setText("")

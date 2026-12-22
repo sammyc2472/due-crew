@@ -19,7 +19,7 @@ import re
 import secrets
 
 from . import sev as _sev
-from .words import later as _later, t as _t
+from .words import later as _later, length as duration_text, t as _t
 
 ROUND_CHOICES = (15, 25, 30, 45, 50)
 BREAK_CHOICES = (5, 10, 15)
@@ -247,11 +247,6 @@ def names_line(members_):
     if not names:
         return ""
     return names[0] if len(names) == 1 else ", ".join(names[:-1]) + _t(" and ") + names[-1]
-
-
-def duration_text(minutes):
-    h, m = divmod(int(minutes), 60)
-    return f"{h} h {m:02d} m" if h else f"{m} m"
 
 
 def done_share(done):

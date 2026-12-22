@@ -313,11 +313,11 @@ def test_shares_v21():
     flags = [True, True, True, False, True, True, True]
     mine = share.my_week(labels, flags, 3412, 28920000, 17)
     check("share: my week", mine.split("\n") == [
-        "This week · Sep 1–7", "🟩🟩🟩⬜🟩🟩🟩 6 of 7 days",
+        "This week · 1–7 Sep", "🟩🟩🟩⬜🟩🟩🟩 6 of 7 days",
         "3,412 reviews · 8h 02m · 🔥 17", share.FOOTER], mine)
     today = share.my_today("2026-09-09", 512, 4320000, 91.6, 17)
     check("share: today line", today.split("\n") == [
-        "Today · Sep 9", "📚 512 reviews · ⏱ 1h 12m · 🎯 91.6% · 🔥 17", share.FOOTER], today)
+        "Today · 9 Sep", "📚 512 reviews · ⏱ 1h 12m · 🎯 91.6% · 🔥 17", share.FOOTER], today)
     check("share: today without retention",
           share.my_today("2026-09-09", 3, 60000, None, 1).split("\n")[1]
           == "📚 3 reviews · ⏱ 1m · 🔥 1")
@@ -329,7 +329,7 @@ def test_shares_v21():
     ], 21430, 148320000)
     rows = crew.split("\n")
     check("share: crew week header, order (most days first), absence silent",
-          rows[0] == "orca · Sep 1–7" and len(rows) == 6
+          rows[0] == "orca · 1–7 Sep" and len(rows) == 6
           and rows[1].endswith(" igk <b> x") and rows[2].endswith(" sammy")
           and rows[3] == "🟩⬜🟩🟩⬜🟩🟩 Ameya · as of Tue", crew)
     check("share: crew totals line",
@@ -337,7 +337,7 @@ def test_shares_v21():
     check("share: nobody studied -> None",
           share.crew_week("orca", labels, [("a", [False] * 7, "")], 0, 0) is None)
     check("share: month-crossing range",
-          share.date_range(["2026-08-30", "2026-09-05"]) == "Aug 30 – Sep 5")
+          share.date_range(["2026-08-30", "2026-09-05"]) == "30 Aug – 5 Sep")
     js = board.profile_overlay_js({"name": "Sammy", "you": True, "cells": None})
     check("share: own card offers today and week",
           "duecrew:sharetoday" in js and "duecrew:shareweek" in js)
@@ -499,7 +499,7 @@ def test_away_flag():
           '<span class="chip">away · back tomorrow</span>' in today_html, today_html[-600:])
     doc3 = {"away": True, "awayTo": d(3)}
     check("away: badge names the return day",
-          board._away_text(doc3, d(0)) == f"back {TODAY + datetime.timedelta(days=4):%b} {(TODAY + datetime.timedelta(days=4)).day}"
+          board._away_text(doc3, d(0)) == f"back {(TODAY + datetime.timedelta(days=4)).day} {TODAY + datetime.timedelta(days=4):%b}"
           and board._away_text({"away": True}, d(0)) == "away")
     check("away: day flags are three-state",
           shares._day_flag({"studied": True, "away": True}) is True
@@ -835,7 +835,7 @@ def test_v25_edges_emoji_week():
                         {"period": "squads"}, 0, squad_view=view)
     check("squad board: Share the squad's day is in the Share menu, not on the squad's line",
           "squadshare" not in html and "sharemenu" in page
-          and ("The squad's day", "squadshare") in board.share_menu_items(False, True)
+          and ("The squad’s day", "squadshare") in board.share_menu_items(False, True)
           and not any(k == "squadshare" for _l, k in board.share_menu_items(False, False)))
     crew = board.render({"entries": [{"user_id": "sam", "name": "Sammy", "emoji": "🦊", "you": True,
                                        "paused": False, "last_updated": "", "exam_date": "",
@@ -890,11 +890,11 @@ def test_personal_reviews():
     m = share.my_month(sept, "September", so_far=True)
     check("month share text", m.split("\n")[:3] == [
         "My September so far", "12 reviews · 1m · 4 of 13 days",
-        "best day Sep 1 (3) · 🎯 66.7%"], m)
+        "best day 1 Sep (3) · 🎯 66.7%"], m)
     y = share.my_year(year, 2026, so_far=True)
     check("year share text", y.split("\n")[:4] == [
         "My 2026 so far", "18 reviews · 1m · 6 of 256 days",
-        "best month September (12) · best day Mar 3 (3)",
+        "best month September (12) · best day 3 Mar (3)",
         "🔥 longest run 3 days · 🎯 66.7%"], y)
     first, end, name = shares._month_bounds(today, last=True)
     check("month bounds: last month is August 1–31",
@@ -1585,8 +1585,8 @@ def test_code_knocks_v29():
           sam.add_back("priya")["mutual"] is True and sam.list_knocks() == [])
     check("code knock: errors say what happened",
           priya.add_friend("SAM123")[1] == "Already in your crew."
-          and priya.add_friend("ZZZ999")[1] == "That code doesn't match anyone."
-          and sam.add_friend("SAM123")[1] == "That's your own code.")
+          and priya.add_friend("ZZZ999")[1] == "That code doesn’t match anyone."
+          and sam.add_friend("SAM123")[1] == "That’s your own code.")
     fc = shapes.friend_code_from
     check("invite paste: a friend code from a code, a spaced code, or either invite wording",
           fc("k7q2zp") == "K7Q2ZP" and fc(" K7Q 2ZP ") == "K7Q2ZP"
@@ -1618,10 +1618,10 @@ def test_new_code():
     check("new code: the crew is untouched", store.mutual("sam", "priya"))
     priya = new_client(store, "priya", "Priya")
     check("new code: the old code no longer matches anyone",
-          priya.add_friend("SAM123")[1] == "That code doesn't match anyone.")
+          priya.add_friend("SAM123")[1] == "That code doesn’t match anyone.")
     store.down = True
     check("new code: offline, the code is unchanged and it says so",
-          sam.new_friend_code(code) == (None, "Couldn't make a new code. Check your connection.")
+          sam.new_friend_code(code) == (None, "Couldn’t make a new code. Check your connection.")
           and store.codes.get(code) == "sam")
     store.down = False
 
@@ -1858,9 +1858,9 @@ def test_study_rooms_v212():
         st["entries"] = None
     check("join: the key in the Join command finds the room", picked == [room])
     check("done line: how long together and with whom, escaped",
-          "1 h 55 m together" in dh and "&lt;Ameya&gt;" in dh and "roomshare" in dh)
+          "1h 55m together" in dh and "&lt;Ameya&gt;" in dh and "roomshare" in dh)
     check("done share: one line for the chat",
-          rm.done_share(done).startswith("Studied together on Due Crew: 4 rounds, 1 h 55 m with Dre"))
+          rm.done_share(done).startswith("Studied together on Due Crew: 4 rounds, 1h 55m with Dre"))
 
     check("placement: the top bar, else the bottom bar, else the margin",
           rm.placement(False, False) == "chip" and rm.placement(False, True) == "chip"
@@ -2966,7 +2966,7 @@ def test_invite_link_v341():
     check("invite: once only; after that it adds and knocks (a group chat); my own says so",
           err is None and late["knocked"] and not late["mutual"] and ("sam", "kai") not in store.friends
           and ("sam", "kai") in store.knocks
-          and sam.redeem_invite(sam.create_invite())[1] == "That's your own invite.", (late, err))
+          and sam.redeem_invite(sam.create_invite())[1] == "That’s your own invite.", (late, err))
     store.friends.discard(("kai", "sam"))
     store.knocks.clear()
     # offline, Copy invite falls back to my friend code in the same link

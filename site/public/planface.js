@@ -18,8 +18,8 @@
 const PlanFace = (() => {
   const PREFIX = "dcplan:";
   const WITHOUT = ["browse"];  // the page's S.without: what only Anki does (Study and Your AI app aren't in this view at all)
-  const VIEWS = [["resource", "By resource"], ["system", "By system"], ["other", "Other"], ["deck", "Subdecks"], ["plan", "The plan's own tags"]];
-  const MODES = [["daily", "Up to"], ["end", "Fit to the end"], ["placed", "I set each set"]];
+  const VIEWS = [["resource", "By resource"], ["system", "By system"], ["other", "Other"], ["deck", "Subdecks"], ["plan", "The plan’s own tags"]];
+  const MODES = [["daily", "Up to"], ["end", "Fit to the end"], ["placed", "I place each set"]];
   const CATCHUP = [[0, "None"], [3, "Every 3rd week"], [4, "Every 4th week"]];
   const WEEK = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
   const LONG = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
@@ -68,7 +68,7 @@ const PlanFace = (() => {
   const canon = (v) => (Array.isArray(v) ? v.map(canon) : v && typeof v === "object"
     ? Object.fromEntries(Object.keys(v).sort().filter((k) => v[k] !== undefined && k !== "n").map((k) => [k, canon(v[k])])) : v);
   const sameUnit = (a, b) => JSON.stringify(canon(a)) === JSON.stringify(canon(b));
-  const ago = (t) => { const m = Math.round((Date.now() / 1000 - t) / 60); return m < 1 ? "just now" : m < 60 ? `${m} min ago` : m < 1440 ? `${Math.round(m / 60)} h ago` : fmt(iso(new Date(t * 1000))); };
+  const ago = (t) => { const m = Math.round((Date.now() / 1000 - t) / 60); return m < 1 ? "just now" : m < 60 ? `${m}m ago` : m < 1440 ? `${Math.round(m / 60)}h ago` : fmt(iso(new Date(t * 1000))); };
   const isAuthor = (p) => p && (p.role === "owner" || p.role === "editor");
   /** who besides me follows it: an author studying their own plan isn't someone its changes wait for (core.others) */
   const others = (p) => Math.max(0, Number(p?.followers || 0) - (p?.following ? 1 : 0));
@@ -291,7 +291,7 @@ const PlanFace = (() => {
         for (const k of Object.keys(B.doc)) delete B.doc[k];
         Object.assign(B.doc, d);
         F.hold = F.changes.length > 0;
-        say(said && said !== "Saving…" ? said : "That didn't save. Try again.");
+        say(said && said !== "Saving…" ? said : "That didn’t save. Try again.");
         push();
         return;
       }
@@ -310,7 +310,7 @@ const PlanFace = (() => {
       }
       if (moved) {  // a save that changed nothing isn't one to undo
         F.undoable = plan().version;
-        F.sent = sending && others(plan()) ? [new Date().toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }), n] : null;
+        F.sent = sending && others(plan()) ? [new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", hourCycle: "h23" }), n] : null;
       }
       const f = sending ? others(plan()) : 0, posted = !!(plan().posted && !plan().posted.error), kept = /kept/.test(said);
       const words = /didn't go/.test(said) ? said
@@ -339,13 +339,13 @@ const PlanFace = (() => {
       if (under) F.behind = true;
       if (!F.changes.length && r.doc) { B.reload(r.doc); F.behind = false; }
       relabel();
-      if (said) say(under ? `${said} Someone else saved meanwhile: what's waiting goes on top of theirs when you send.` : said);
+      if (said) say(under ? `${said} Someone else saved meanwhile: what’s waiting goes on top of theirs when you send.` : said);
       push();
     }
     function failed(err, words) {
       const code = err && err.body && err.body.error;
-      say(words && words[code] ? words[code] : err && err.status === 429 ? "That's a lot today. Try again later."
-        : err && !err.status ? "That didn't work: check your connection, then try again." : "That didn't work. Try again.");
+      say(words && words[code] ? words[code] : err && err.status === 429 ? "That’s a lot today. Try again later."
+        : err && !err.status ? "That didn’t work: check your connection, then try again." : "That didn’t work. Try again.");
       push();
     }
 
@@ -359,7 +359,7 @@ const PlanFace = (() => {
       }
       if (F.undoable) {  // only with nothing waiting: the changes waiting were made on the plan it undoes
         const what = F.sent ? `Undo your send of ${F.sent[0]} (${pl(F.sent[1], "change")})` : "Undo your last save";
-        es.push({ label: F.changes.length ? `${what}: send or discard what's waiting first` : what, what: ["undo"], on: !F.busy && !F.changes.length });
+        es.push({ label: F.changes.length ? `${what}: send or discard what’s waiting first` : what, what: ["undo"], on: !F.busy && !F.changes.length });
       }
       if (!es.length) es.push({ label: "Nothing of yours to undo here", what: null, on: false });
       es.push({ label: "History: every save…", what: ["history"], on: true });
@@ -445,7 +445,7 @@ const PlanFace = (() => {
     function weekWords(a, mine = author()) {
       if (!a) return ["", false];
       const r = Reviews.about(a.reviews);
-      if (a.over) return [`${a.top.toLocaleString()} new a day (over ${mine ? "your" : "the plan's"} ${a.cap.toLocaleString()}), ${r} reviews`, true];
+      if (a.over) return [`${a.top.toLocaleString()} new a day (over ${mine ? "your" : "the plan’s"} ${a.cap.toLocaleString()}), ${r} reviews`, true];
       if (!a.new && r === "0") return ["", false];
       return [`${a.new.toLocaleString()} new, ${r} reviews a day`, false];
     }
@@ -696,7 +696,7 @@ const PlanFace = (() => {
           const opened = Math.min(p[0], p[2]), shut = p[2] - opened;
           bits.push(shut ? `${opened.toLocaleString()} open, ${shut.toLocaleString()} still suspended` : `all ${opened.toLocaleString()} open`, `${Math.min(p[1], p[2]).toLocaleString()} seen`);
         }
-      } else if (!tree()) bits.push(`the deck's tags come from your Anki (Due Crew sends them once ${B.doc.deck || "the deck"} has a plan there)`);
+      } else if (!tree()) bits.push(`the deck’s tags come from your Anki (Due Crew sends them once ${B.doc.deck || "the deck"} has a plan there)`);
       else if (n) {
         bits.push(`${pl(n, "card")}`);
         const [x, y] = Sched.win(B.doc, u, 0);
@@ -719,7 +719,7 @@ const PlanFace = (() => {
         }
         if (u.due && u.due > u.opens) more.push({ label: `Spread its cards evenly to ${fmt(u.due)}`, on: !!u.even, cmd: "op", args: { op: { op: "set_even", date: u.id, on: !u.even } } });
         else more.push({ label: "Spread its cards evenly (give it a finish-by day first)", off: true });
-        more.push({ sep: true }, { label: "Copy the set's search", cmd: "copy_search" }, { sep: true }, { label: "Delete this set…", cmd: "delete", bad: true });
+        more.push({ sep: true }, { label: "Copy the set’s search", cmd: "copy_search" }, { sep: true }, { label: "Delete this set…", cmd: "delete", bad: true });
         out.more = more;
       }
       // notes are on the plan's day (everyone's): a follower's set on a day of their own reads and writes its plan day's
@@ -738,7 +738,7 @@ const PlanFace = (() => {
       const [, seen, has] = mine(us);
       const counted = a ? (tree() ? ` · ${pl(cards, "card")}` : "") : has ? ` · ${pl(cards, "card")}, ${seen.toLocaleString()} seen` : "";
       const out = { kind: "event", eid: e.id, name: String(e.name || ""), day: e.day, title: `${fmt(e.day)} · ${e.name || "?"}`, author: a, items, n: us.length, exam: e.kind === "exam",
-        said: us.length ? `Tests ${pl(us.length, "set")}${counted}` : a ? "No set leads up to it yet: pick it as a set's Leads up to." : "No set leads up to it yet." };
+        said: us.length ? `Tests ${pl(us.length, "set")}${counted}` : a ? "No set leads up to it yet: pick it as a set’s Leads up to." : "No set leads up to it yet." };
       return a ? Object.assign(out, eventPicks(e)) : out;
     }
     /** webmodel.event_picks: every set by its day, ticked when it leads up to it; since: the ones since the quiz before, not ticked */
@@ -756,7 +756,7 @@ const PlanFace = (() => {
       const us = reviewUnits(r), a = unit(r.from), b = unit(r.to);
       const names = `${(a || {}).name || "?"}${b && b !== a ? ` – ${b.name || "?"}` : ""}`;
       return { kind: "review", day: r.day, title: `${dw(r.day)} · Review · ${names}`, author: author(),
-        said: `That morning, followers get a Due Crew deck of what they've seen from these ${pl(us.length, "set")}, most missed first.` };
+        said: `That morning, followers get a Due Crew deck of what they’ve seen from these ${pl(us.length, "set")}, most missed first.` };
     }
     function panel(key) {
       const none = { kind: "none", words: "Pick a set on the left to see its cards here." };
@@ -812,7 +812,7 @@ const PlanFace = (() => {
       nodes.forEach(mark);
     }
     function deckPanel() {
-      if (!tree()) return { none: `This plan's deck (${B.doc.deck || "?"}) hasn't come from your Anki yet: open Due Crew there, and its tags come with it.` };
+      if (!tree()) return { none: `This plan’s deck (${B.doc.deck || "?"}) hasn’t come from your Anki yet: open Due Crew there, and its tags come with it.` };
       const st = F.deck, have = B.kindsBelow("root:tag");
       const views = VIEWS.slice(0, 2).filter(([k]) => have.has(k)).map(([key, label]) => ({ key, label }));
       const more = VIEWS.slice(2).filter(([k]) => (k === "other" ? have.has("other") : k === "deck" ? B.kidsOf("root:deck").length > 0 : B.ptags().length > 0))
@@ -876,7 +876,7 @@ const PlanFace = (() => {
         const fitEnd = ev ? addDays(end, -1) : end;
         const d1 = fitDaily(fitEnd) || daily;
         o.bad = true;
-        o.words = `At ${daily.toLocaleString()} a day they'd end ${fmt(fin)}, ${pl(Sched.diff(fin, end), "day")} after ${who}.`;
+        o.words = `At ${daily.toLocaleString()} a day they’d end ${fmt(fin)}, ${pl(Sched.diff(fin, end), "day")} after ${who}.`;
         o.go = { label: `Fit them before ${who}: ${d1.toLocaleString()} a day`, how: ["end", false, [fitEnd, ev ? ev.id : null]] };
         o.alt = { label: `Lay them out at ${daily.toLocaleString()} anyway`, how: ["daily", false, null] };
       } else if (end && fin) {
@@ -898,7 +898,7 @@ const PlanFace = (() => {
     // ---- Insights: the site's (the deck tree's counts; nobody's cards) ----
     function insights() {
       if (!units().length) return { none: "Nothing to count yet: the plan has no sets." };
-      if (author() && !tree()) return { none: `Nothing to count yet: ${B.doc.deck || "the deck"}'s tags come from your Anki.` };
+      if (author() && !tree()) return { none: `Nothing to count yet: ${B.doc.deck || "the deck"}’s tags come from your Anki.` };
       const asks = weekAsks(), t0 = today0(), work = workMap();
       const days = [...units().map((u) => u.opens), ...B.events().map((e) => e.day)].sort();
       const lastD = [B.lastDay(), B.doc.end || "", ...B.events().map((e) => e.day)].filter(Boolean).sort().pop();
@@ -925,7 +925,7 @@ const PlanFace = (() => {
         const cap = Math.max(...rowsW.map((x) => x.cap)), newTop = (Math.max(...rowsW.map((x) => x.new), cap) || 1) * 1.15, rvTop = Math.max(...rowsW.map((x) => x.reviews)) || 1;
         const pct = (v, whole) => (whole ? Math.max(0, Math.min(100, Math.round((10000 * v) / whole) / 100)) : 0);
         wk = { words, over: over.length ? `Over the pace: ${over.length === 1 ? `week ${over[0]}` : `weeks ${over.slice(0, -1).join(", ")} and ${over[over.length - 1]}`}` : "",
-          newHead: `New a study day${cap ? ` · the line, ${author() ? "your pace" : "the plan's pace"}: ${cap.toLocaleString()}` : ""}`, rvHead: "Reviews a day", line: cap ? pct(cap, newTop) : null,
+          newHead: `New a study day${cap ? ` · the line, ${author() ? "your pace" : "the plan’s pace"}: ${cap.toLocaleString()}` : ""}`, rvHead: "Reviews a day", line: cap ? pct(cap, newTop) : null,
           rows: rowsW.map((x) => ({ week: `Week ${x.n}${x.now ? ", this week" : ""}`, now: x.now, past: x.past, span: x.span, events: x.events.join(", "), tip: tip(x),
             new: pct(x.new, newTop), has: !!x.new, over: x.over, newWords: newW(x), rv: pct(x.reviews, rvTop), hasRv: x.reviews > 0, rvWords: rvW(x) })) };
       }
@@ -940,8 +940,8 @@ const PlanFace = (() => {
       if (has) {
         o.bar.push({ v: pct(all - seen, all), k: "soft", has: all > seen });
         o.tip = `${seen.toLocaleString()} of ${all.toLocaleString()} seen`;
-        o.key = `You've seen ${seen.toLocaleString()} of them; ${(all - seen).toLocaleString()} to go.`;
-      } else o.by = "Your Anki counts what you've seen at its next sync.";
+        o.key = `You’ve seen ${seen.toLocaleString()} of them; ${(all - seen).toLocaleString()} to go.`;
+      } else o.by = "Your Anki counts what you’ve seen at its next sync.";
       return o;
     }
     function deckInsight() {
@@ -953,8 +953,8 @@ const PlanFace = (() => {
       const pct = (v, w) => (w ? Math.max(0, Math.min(100, Math.round((10000 * v) / w) / 100)) : 0);
       const share = (v, w) => (!w || !v ? "none" : v >= w ? "all" : (v * 100) / w < 1 ? "<1%" : `${Math.min(99, Math.round((v * 100) / w))}%`);
       const name = String(B.doc.deck || "").split("::").pop();
-      const o = { words: whole ? `${held.toLocaleString()} of ${name}'s ${whole.toLocaleString()} tagged cards (${share(held, whole)})` : `${pl(held, "card")} on its sets`,
-        tip: whole ? `${held.toLocaleString()} of the deck's ${whole.toLocaleString()} tagged cards (${share(held, whole)})` : "",
+      const o = { words: whole ? `${held.toLocaleString()} of ${name}’s ${whole.toLocaleString()} tagged cards (${share(held, whole)})` : `${pl(held, "card")} on its sets`,
+        tip: whole ? `${held.toLocaleString()} of the deck’s ${whole.toLocaleString()} tagged cards (${share(held, whole)})` : "",
         bar: [{ v: pct(held, whole || held), k: "fill", has: held > 0 }] };
       // its parts: the tags just under the deck's own (a resource, a system), the plan's share of each
       const parts = (root ? B.kidsOf(root) : tops).filter((k) => B.n(k));
@@ -964,7 +964,7 @@ const PlanFace = (() => {
       const some = rowsP.filter((r) => r.held), none = rowsP.filter((r) => !r.held);
       if (some.length) {
         const shownR = some.slice(0, 12), scale = Math.max(...shownR.map((r) => r.total)) || 1;
-        o.by = root ? `By ${Tags.word(B.pathOf(root).split("::").pop())}'s parts` : "By its tags";
+        o.by = root ? `By ${Tags.word(B.pathOf(root).split("::").pop())}’s parts` : "By its tags";
         o.parts = { rows: shownR.map((r) => ({ name: r.name, fill: pct(r.held, scale), track: pct(r.total, scale), words: `${r.held.toLocaleString()} of ${r.total.toLocaleString()} · ${share(r.held, r.total)}` })),
           more: some.length > 12 ? `and ${(some.length - 12).toLocaleString()} smaller ones with some of their cards in it` : "",
           none: none.length ? `Not in it: ${none.slice(0, 4).map((r) => r.name).join(", ")}${none.length > 4 ? ` and ${(none.length - 4).toLocaleString()} more` : ""}` : "" };
@@ -981,8 +981,8 @@ const PlanFace = (() => {
       });
       const big = units().map((u) => [u, of(u)]).filter(([, n]) => n > 0).sort((a, b) => b[1] - a[1] || a[0].opens.localeCompare(b[0].opens)).slice(0, 5)
         .map(([u, n]) => ({ key: ["date", u.id], day: u.opens, dayw: dw(u.opens), name: String(u.name || "?"), words: pl(n, "card") }));
-      return { exams, big, lines: [author() ? "Counts are the deck's tags as your Anki last sent them; searches and picked cards are counted in Anki."
-        : "Counts are your Anki's, as it last synced; a set it hasn't counted yet shows the plan's count."] };
+      return { exams, big, lines: [author() ? "Counts are the deck’s tags as your Anki last sent them; searches and picked cards are counted in Anki."
+        : "Counts are your Anki’s, as it last synced; a set it hasn’t counted yet shows the plan’s count."] };
     }
 
     // ---- Settings: an author's ----
@@ -1058,7 +1058,7 @@ const PlanFace = (() => {
     /** Settings, a follower's: my follow (webtabs._follower), wired to PATCH /plans/{id}/follow as the old page and Anki send it */
     function mySettings() {
       const p = plan(), f = follow();
-      if (!f || !Object.keys(f).length) return { role: "follower", pid: p.id, gone: "You don't follow it on this account any more." };
+      if (!f || !Object.keys(f).length) return { role: "follower", pid: p.id, gone: "You don’t follow it on this account any more." };
       const shift = Number(f.shift || 0), own = String(f.own || ""), have = new Set(f.skipped || []);
       const names = new Map(((p.doc || {}).units || []).map((u) => [u.id, u]));
       const label = (u) => `${fmt(u.opens)} · ${u.name || "?"}`;
@@ -1070,7 +1070,7 @@ const PlanFace = (() => {
         ahead: [...names.values()].filter((u) => String(u.opens || "") >= t0 && !have.has(u.id)).sort((a, b) => String(a.opens).localeCompare(String(b.opens)))
           .slice(0, 20).map((u) => ({ uid: u.id, label: label(u) })),
         own, held: null, lesson: null,
-        squad: inTeam() ? "You're in it" : "Not in it", squadTip: inTeam() ? "Its squad sees that you showed up, never your numbers" : "",
+        squad: inTeam() ? "You’re in it" : "Not in it", squadTip: inTeam() ? "Its squad sees that you showed up, never your numbers" : "",
         team: inTeam() ? "Leave its squad" : "Join its squad",
         paused: !!f.paused, copy: !!(p.library || p.listed),
         early: [[0, "Off"], [1, "1 day"], [2, "2 days"], [3, "3 days"], [5, "5 days"], [7, "7 days"]].map(([k, lb]) => ({ n: k, label: lb, on: early === k })),
@@ -1092,11 +1092,11 @@ const PlanFace = (() => {
         urlTip: `On its link page and poster, and in Anki for anyone with no deck called ${d.deck || "?"}.`, shape: shapeView(),
         every: Every.clean(d.every || []).map((x) => `${Todo.LABEL[x.k] || "Do"}: ${x.t || ""}, ${Every.label(x.r)}`).join("; ") || "None",
         code: p.code || "none yet", hasCode: !!p.code, squads, squad: p.squad || null, audience: p.audience === "squad" ? "squad" : "code",
-        ownerOnly: own ? "" : p.audience === "squad" ? "Only people in a squad of its owner's can follow it. Its owner sets that." : "Anyone with the code can follow it. Its owner sets that.",
+        ownerOnly: own ? "" : p.audience === "squad" ? "Only people in a squad of its owner’s can follow it. Its owner sets that." : "Anyone with the code can follow it. Its owner sets that.",
         following: n ? `${n.toLocaleString()} following` : "Nobody follows it yet",
         coauthors: coas, canAsk: own && coas.length < 10, offered: own && !!offered, leave: !own,
         library: { shown: own && p.listed !== -1, on: p.listed === 1, off: !(own && !F.busy && (!why || p.listed === 1)),
-          said: p.listed === -1 ? `Taken out of the library. ${p.listedNote || ""} It stays yours, and its followers keep following. Send feedback if it's a mistake.`
+          said: p.listed === -1 ? `Taken out of the library. ${p.listedNote || ""} It stays yours, and its followers keep following. Send feedback if it’s a mistake.`
             : !own ? "Its owner lists it in the library." : why },
         ai: null, canCopy: !!Sched.start(d) || B.events().length > 0, delete: own,
         more: [{ label: "Its page: progress, poster ›", name: "its_page" }],
@@ -1158,7 +1158,7 @@ const PlanFace = (() => {
     function op(o) {
       if (!o || typeof o !== "object") return false;
       const u = o.date ? unit(o.date) : null;
-      if (o.date && !u) { say("That set isn't on the plan now."); push(); return false; }
+      if (o.date && !u) { say("That set isn’t on the plan now."); push(); return false; }
       switch (o.op) {
         case "set_due": return change(() => {
           const due = o.due && o.due >= u.opens ? o.due : null;
@@ -1182,7 +1182,7 @@ const PlanFace = (() => {
           }, () => setW(u, "Moved", `some of its cards to ${dw(t.opens)} · ${t.name || "?"}`), ["date", t.id]);
         }
         default:
-          say("That isn't something this page can do yet.");
+          say("That isn’t something this page can do yet.");
           push();
           return false;
       }
@@ -1234,7 +1234,7 @@ const PlanFace = (() => {
         took(r, "Undone.");
       } catch (err) {
         F.busy = false; F.undoable = null;
-        say(err && err.status === 409 ? "Someone saved this plan since, so there's nothing of yours to undo now." : "That didn't undo. Try again.");
+        say(err && err.status === 409 ? "Someone saved this plan since, so there’s nothing of yours to undo now." : "That didn’t undo. Try again.");
         push();
       }
     }
@@ -1380,7 +1380,7 @@ const PlanFace = (() => {
           if (rest > 0) items.push({ key: k, n: rest, rest: true, even: !!cap && rest > cap });
           const r = B.fill(items, u.opens, null, cap);
           const leftN = r.left.reduce((a, x) => a + x.n, 0);
-          B.note = `Spread over ${fmt(B.firstStudy(u.opens))} to ${fmt(r.lastD || u.opens)}.${leftN ? ` ${leftN.toLocaleString()} didn't fit: ${B.leftNames(r.left)}.` : ""}`;
+          B.note = `Spread over ${fmt(B.firstStudy(u.opens))} to ${fmt(r.lastD || u.opens)}.${leftN ? ` ${leftN.toLocaleString()} didn’t fit: ${B.leftNames(r.left)}.` : ""}`;
         }
         B.cleanup(); B.renameAll(); B.byOpens();
       }, ["Split", `${dw(u.opens)} · ${B.label(k, placed)}`, ""], ["date", u.id]);
@@ -1414,7 +1414,7 @@ const PlanFace = (() => {
       const [u, key] = sourceAt(i);
       if (!u) return;
       if (day === undefined || day === null) {
-        sheet({ title: "Move it to a day", words: "That day's set takes it, or it gets a set of its own there.",
+        sheet({ title: "Move it to a day", words: "That day’s set takes it, or it gets a set of its own there.",
           fields: [{ name: "day", type: "date", value: u.opens || "" }], yes: "Move it", cmd: "move_source_form", args: { i } });
         return;
       }
@@ -1440,16 +1440,16 @@ const PlanFace = (() => {
       if (!u) return;
       const q = sourceSearch(u, key);
       if (!q) { say("Its cards are picked one by one: in Anki, Browse finds them."); return; }
-      copy(q, "Copied: its search, for Anki's Browse.");
+      copy(q, "Copied: its search, for Anki’s Browse.");
     };
     C.copy_search = () => {
       const u = pickedUnit();
       if (!u) return;
       const parts = [...(u.tags || []).map((t) => Tags.ankiSearch("tag", t)), ...(u.decks || []).map((d) => Tags.ankiSearch("deck", d)), ...(u.search || []).map((q) => `(${q})`)];
       if (!parts.length) { say("Its cards are picked one by one: in Anki, Browse finds them."); return; }
-      copy(parts.length > 1 ? parts.join(" OR ") : parts[0], "Copied: its search, for Anki's Browse.");
+      copy(parts.length > 1 ? parts.join(" OR ") : parts[0], "Copied: its search, for Anki’s Browse.");
     };
-    const anki = () => say("That's done in Anki, where your cards are: Tools › Due Crew › Plans.");
+    const anki = () => say("That’s done in Anki, where your cards are: Tools › Due Crew › Plans.");
     C.browse = anki; C.study = anki; C.open_now = anki;
     C.delete = ({ sure } = {}) => {
       if (!author() || !F.picked) return;
@@ -1502,7 +1502,7 @@ const PlanFace = (() => {
       const u = pickedUnit();
       if (!u) return;
       if (text === undefined) {
-        sheet({ title: `Add cards to ${fmt(u.opens)}`, words: "An Anki search, note IDs, or notes:… or cards:… as Anki's browser copies them (Due Crew › Copy as plan selector). Your Anki counts them at its next refresh.",
+        sheet({ title: `Add cards to ${fmt(u.opens)}`, words: "An Anki search, note IDs, or notes:… or cards:… as Anki’s browser copies them (Due Crew › Copy as plan selector). Your Anki counts them at its next refresh.",
           fields: [{ name: "text", type: "area", max: 20000, value: "" }], yes: "Add them", cmd: "add_search" });
         return;
       }
@@ -1510,7 +1510,7 @@ const PlanFace = (() => {
       if (!t) return;
       if (/^(notes|cards):/i.test(t)) {
         const r = Picks.take(t.replace(/\s+/g, " "));
-        if (r.bad.length || !(r.notes.length || r.cards.length)) { say("That doesn't read as notes:… or cards:…"); return; }
+        if (r.bad.length || !(r.notes.length || r.cards.length)) { say("That doesn’t read as notes:… or cards:…"); return; }
         change(() => {
           const notes = [...new Set([...(u.notes || []), ...r.notes])];
           if (notes.length > 5000) { B.note = "A set takes up to 5,000 notes."; return false; }
@@ -1532,7 +1532,7 @@ const PlanFace = (() => {
         return;
       }
       if (t.length > 500) { say("A search is at most 500 characters."); return; }
-      if (PERSONAL.test(t)) { say("That finds different cards in each person's Anki. Use tags or decks."); return; }
+      if (PERSONAL.test(t)) { say("That finds different cards in each person’s Anki. Use tags or decks."); return; }
       change(() => { if (!B.addSearch(u, t)) return false; B.renameAll(); }, setW(u, "Changed", "a search added"), ["date", u.id]);
     };
     /** "watch: Lecture 14 https://…", one a line (builder.js's Todo) */
@@ -1620,7 +1620,7 @@ const PlanFace = (() => {
     };
     C.new_review_form = () => {
       if (!author()) return;
-      sheet({ title: "A review day", words: "The morning followers get a deck of what they've seen so far.",
+      sheet({ title: "A review day", words: "The morning followers get a deck of what they’ve seen so far.",
         fields: [{ name: "day", label: "Day", type: "date", value: afterPicked() }], yes: "Next", cmd: "review_day" });
     };
     C.review_day = ({ day, from, to }) => {
@@ -1688,7 +1688,7 @@ const PlanFace = (() => {
       const ev = upto ? eventOf(upto) : null;
       const until = fitting ? fitting[0] : ev ? addDays(ev.day, -1) : null;
       const wasEnd = B.doc.end, had = new Set(units().map((u) => u.id)), unitsWas = JSON.stringify(units());
-      const laid = () => { const us = byOpens().filter((u) => !had.has(u.id)); return us.length ? ["Laid out", pl(us.length, "new set"), `${fmt(us[0].opens)} to ${fmt(us[us.length - 1].due || us[us.length - 1].opens)}`] : ["Laid out", "What's ticked", ""]; };
+      const laid = () => { const us = byOpens().filter((u) => !had.has(u.id)); return us.length ? ["Laid out", pl(us.length, "new set"), `${fmt(us[0].opens)} to ${fmt(us[us.length - 1].due || us[us.length - 1].opens)}`] : ["Laid out", "What’s ticked", ""]; };
       if (change(() => {
         B.pace = { ...B.pace, mode: mode === "end" ? "end" : "daily" };
         if (until) { B.doc.end = until; B.aimFor = fitting ? fitting[1] : ev ? ev.id : null; }
@@ -1744,7 +1744,7 @@ const PlanFace = (() => {
       const v = norm(name).slice(0, 40);
       if (!v || v === t.name) return;
       const clash = B.ptagByName(v);
-      if (clash && clash !== t) { say(`There's a tag called ${clash.name} already.`); return; }
+      if (clash && clash !== t) { say(`There’s a tag called ${clash.name} already.`); return; }
       const path = B.ptagPath(t);
       const was = t.name;
       change(() => { t.name = v; B.retag(path, B.ptagPath(t)); }, ["Renamed", `The tag ${v}`, `was ${was}`]);
@@ -1767,7 +1767,7 @@ const PlanFace = (() => {
       const r = B.fromText(t, false);
       if (r.errors.length) { say(r.errors.slice(0, 2).join(" ")); return; }
       if (!(r.units.length || r.events.length || r.tags.length || r.remarks.length)) {
-        say("Nothing in that reads as plan lines: a set's line starts with its day (2026-11-02 | Cell injury | tag:…).");
+        say("Nothing in that reads as plan lines: a set’s line starts with its day (2026-11-02 | Cell injury | tag:…).");
         return;
       }
       if (!sure) {
@@ -1777,7 +1777,7 @@ const PlanFace = (() => {
           ...r.remarks.map((x) => `Note: ${x.text}`)];
         sheet({ kind: "read", title: "The changes these lines make",
           words: [`${pl(r.units.length, "set")}${r.events.length ? `, ${pl(r.events.length, "quiz or exam", "quizzes or exams")}` : ""}${r.tags.length ? `, ${pl(r.tags.length, "tag")}` : ""}.`,
-            r.missing.length ? `Not in your deck (they'd find nothing): ${r.missing.slice(0, 5).map((k) => B.pathOf(k)).join(", ")}${r.missing.length > 5 ? "…" : ""}` : "",
+            r.missing.length ? `Not in your deck (they’d find nothing): ${r.missing.slice(0, 5).map((k) => B.pathOf(k)).join(", ")}${r.missing.length > 5 ? "…" : ""}` : "",
             r.warns.slice(0, 2).join(" ")].filter(Boolean).join(" "),
           text: lines.join("\n"), yes: "Add to the plan", cmd: "paste", args: { text: t, sure: true } });
         return;
@@ -1824,18 +1824,18 @@ const PlanFace = (() => {
       if (out.download) out.download(url, Ics.fileName(p.name), text);
       say("Saved. Open the file to add the plan to your calendar.");
     };
-    C.text = () => sheet({ kind: "read", title: "The plan as text", words: "Every set, quiz and tag as plan lines (the builder's format: duecrew.com/plan-text).",
+    C.text = () => sheet({ kind: "read", title: "The plan as text", words: "Every set, quiz and tag as plan lines (the builder’s format: duecrew.com/plan-text).",
       text: B.toText(), yes: "Copy it", cmd: "copy_text" });
     C.copy_text = () => copy(B.toText(), "Copied: the plan as text.");
     const promptText = (which) => (!tree() ? null : which === "plan" ? B.aiPrompt() : B.tagPrompt());
     C.prompt = ({ which }) => {
       const t = promptText(which);
-      if (!t) { say("The plan's deck hasn't come from your Anki yet: a prompt needs its tags."); return; }
-      copy(t, "Copied. Paste it in your AI; paste what it answers in the box below, then Show the changes. It has the deck's tag names and counts, never a card.");
+      if (!t) { say("The plan’s deck hasn’t come from your Anki yet: a prompt needs its tags."); return; }
+      copy(t, "Copied. Paste it in your AI; paste what it answers in the box below, then Show the changes. It has the deck’s tag names and counts, never a card.");
     };
     C.see_prompt = ({ which }) => {
       const t = promptText(which);
-      if (!t) { say("The plan's deck hasn't come from your Anki yet: a prompt needs its tags."); return; }
+      if (!t) { say("The plan’s deck hasn’t come from your Anki yet: a prompt needs its tags."); return; }
       sheet({ kind: "read", title: "The prompt, as your AI gets it", text: t, yes: "Copy it", cmd: "prompt", args: { which } });
     };
 
@@ -1848,13 +1848,13 @@ const PlanFace = (() => {
         B.notes = [...(B.notes || []), { id: r.id, uid: me && me.uid, name: "You", day, text: r.text || t, at: Date.now() / 1000, mine: true, remove: true }];
         push();
       } catch (err) {
-        failed(err, { too_many_notes: "That's as many notes as this plan holds from you. Remove one first.", authors_only: "On a plan in the library, only its authors write notes." });
+        failed(err, { too_many_notes: "That’s as many notes as this plan holds from you. Remove one first.", authors_only: "On a plan in the library, only its authors write notes." });
       }
     };
     C.note_off = async ({ nid }) => {
       const x = (B.notes || []).find((y) => y.id === nid);
       if (!x || !x.remove) return;
-      try { await api("DELETE", `/plans/${B.id}/notes/${nid}`); B.notes = B.notes.filter((y) => y !== x); push(); } catch { say("That note didn't go. Try again."); }
+      try { await api("DELETE", `/plans/${B.id}/notes/${nid}`); B.notes = B.notes.filter((y) => y !== x); push(); } catch { say("That note didn’t go. Try again."); }
     };
 
     // ---- Insights' and Settings' own clicks (webtabs.c_<name>, the page's tabcmd) ----
@@ -1886,7 +1886,7 @@ const PlanFace = (() => {
     T.shape_save = () => {
       const [base, v, changed] = shapeEdits();
       if (!changed || F.busy) return;
-      if (change(() => { applyShape(base, v); }, ["Changed", "The plan's dates and pace"])) { F.shape = {}; push(); }
+      if (change(() => { applyShape(base, v); }, ["Changed", "The plan’s dates and pace"])) { F.shape = {}; push(); }
     };
     /** "watch: Practice questions | Mon, Wed": a line a row (builder.js's Every) */
     const everyLines = (text) => String(text || "").split("\n").map((l) => {
@@ -1907,7 +1907,7 @@ const PlanFace = (() => {
         return;
       }
       const lines = Every.clean(everyLines(text));
-      change(() => { if (lines.length) B.doc.every = lines; else delete B.doc.every; }, ["Changed", "Every week's lines"]);
+      change(() => { if (lines.length) B.doc.every = lines; else delete B.doc.every; }, ["Changed", "Every week’s lines"]);
     };
     /** a settings change that's the plan's own (PUT /plans/{id}, the version it read): saved now.
      *  Someone saved since (409): what I changed, field by field, goes on their plan, no doc with it;
@@ -1928,8 +1928,8 @@ const PlanFace = (() => {
         took(r, said);
       } catch (err) {
         F.busy = false;
-        failed(err, { bad_name: "A plan needs a name.", bad_line: "The plan's one line is too long.", bad_squad: "You're not in that squad any more. Pick another.",
-          not_owner: "Only the plan's owner changes who can follow it.", slow_down: "That's a lot of saves today. Try again tomorrow." });
+        failed(err, { bad_name: "A plan needs a name.", bad_line: "The plan’s one line is too long.", bad_squad: "You’re not in that squad any more. Pick another.",
+          not_owner: "Only the plan’s owner changes who can follow it.", slow_down: "That’s a lot of saves today. Try again tomorrow." });
       }
     }
     T.meta = ({ name, line }) => {
@@ -1966,19 +1966,19 @@ const PlanFace = (() => {
       if (!author()) return;
       say("Loading…");
       try { F.posts = (await api("GET", `/plans/${B.id}/posts`)).posts || []; say(""); postsSheet(F.posts, said); }
-      catch { say("Couldn't load the updates."); }
+      catch { say("Couldn’t load the updates."); }
     };
     T.post = async ({ text }) => {
       const t = norm(text).slice(0, 200);
       if (!author() || !t || F.postBusy) return;
       F.postBusy = true; say("Posting…");
       try { await api("POST", `/plans/${B.id}/posts`, { text: t }); F.postBusy = false; T.posts({ said: "Posted. Followers see it in Anki and on their home page." }); }
-      catch (err) { F.postBusy = false; const why = err && err.status === 429 ? "Five posts a day per plan. Try tomorrow." : "That didn't post. Try again."; say(why); postsSheet(F.posts, why, t); }
+      catch (err) { F.postBusy = false; const why = err && err.status === 429 ? "Five posts a day per plan. Try tomorrow." : "That didn’t post. Try again."; say(why); postsSheet(F.posts, why, t); }
     };
     T.unpost = async ({ id }) => {
       const x = F.posts.find((p) => p.id === id && p.remove);
       if (!x) return;
-      try { await api("DELETE", `/plans/${B.id}/posts/${x.id}`); T.posts(); } catch { postsSheet(F.posts, "That didn't work. Try again."); }
+      try { await api("DELETE", `/plans/${B.id}/posts/${x.id}`); T.posts(); } catch { postsSheet(F.posts, "That didn’t work. Try again."); }
     };
     T.history = async () => {
       if (!author()) return;
@@ -1990,7 +1990,7 @@ const PlanFace = (() => {
           rows: log.map((x) => ({ who: me && x.uid === me.uid ? "You" : String(x.name || "?"), text: String(x.summary || ""), ago: ago(x.at) })),
           yes: u0 ? "Undo the latest" : null, no: "Close", tip: "Puts back what the latest save changed, for everyone",
           cmd: "tabcmd", args: { name: "history_undo", version: u0 ? u0.version : null } });
-      } catch { say("Couldn't load the history."); }
+      } catch { say("Couldn’t load the history."); }
     };
     T.history_undo = ({ version }) => {
       if (!author() || version === null || version === undefined) return;
@@ -2001,7 +2001,7 @@ const PlanFace = (() => {
       if (!owner() || F.busy) return;
       const have = new Set([plan().owner, ...(plan().editors || []).map((e) => e.uid)]);
       let crew;
-      try { crew = ((await api("GET", "/friends")).friends || []).filter((f) => f.mutual && !have.has(f.uid)); } catch { say("Couldn't load your crew. Try again."); return; }
+      try { crew = ((await api("GET", "/friends")).friends || []).filter((f) => f.mutual && !have.has(f.uid)); } catch { say("Couldn’t load your crew. Try again."); return; }
       if (!crew.length) { say("Co-authors come from your crew: you add each other."); return; }
       const seen = new Map();
       F.crew = new Map(crew.map((f) => [f.uid, f.name || "?"]));
@@ -2011,14 +2011,14 @@ const PlanFace = (() => {
     };
     T.coauthor_add = async ({ uid }) => {
       if (!owner() || !F.crew || !F.crew.has(uid)) return;
-      try { const r = await api("POST", `/plans/${B.id}/editors`, { uid }); took({ ...plan(), editors: r.editors || plan().editors }, `Asked ${F.crew.get(uid)}. They'll see it on their home page and in Anki.`); }
+      try { const r = await api("POST", `/plans/${B.id}/editors`, { uid }); took({ ...plan(), editors: r.editors || plan().editors }, `Asked ${F.crew.get(uid)}. They’ll see it on their home page and in Anki.`); }
       catch (err) { failed(err, { too_many_editors: "A plan has up to 10 co-authors.", not_crew: "Co-authors come from your crew: you add each other." }); }
     };
     async function offer(uid) {
       try {
         const r = await api("POST", `/plans/${B.id}/owner`, { uid });
         took({ ...plan(), editors: (r && r.editors) || plan().editors, handover: r && "handover" in r ? r.handover : uid },
-          uid ? "They'll see it on their home page and in Anki. It's theirs once they say yes." : "Taken back.");
+          uid ? "They’ll see it on their home page and in Anki. It’s theirs once they say yes." : "Taken back.");
       } catch (err) { failed(err, { not_coauthor: "Only a co-author who said yes can be handed it." }); }
     }
     const ed = (uid) => (plan().editors || []).find((e) => String(e.uid) === String(uid));
@@ -2035,7 +2035,7 @@ const PlanFace = (() => {
     T.leave = async ({ sure } = {}) => {
       if (!author() || owner()) return;
       if (!sure) { sheet({ title: `Leave ${plan().name || "this plan"}?`, words: "You stop co-writing it. Its tags stay on your notes until you take them off.", yes: "Leave", cmd: "tabcmd", args: { name: "leave", sure: true } }); return; }
-      try { await api("DELETE", `/plans/${B.id}/editors/${me.uid}`); goTo("/plans"); } catch { say("That didn't work. Try again."); }
+      try { await api("DELETE", `/plans/${B.id}/editors/${me.uid}`); goTo("/plans"); } catch { say("That didn’t work. Try again."); }
     };
     T.listed = async ({ on }) => {
       if (!owner() || F.busy || plan().listed === -1) return;
@@ -2044,7 +2044,7 @@ const PlanFace = (() => {
     };
     T.next_year = async () => {
       if (!author() || F.busy) return;
-      if (F.changes.length) { say("Send or discard your changes first, so the copy is the plan as it's saved."); return; }
+      if (F.changes.length) { say("Send or discard your changes first, so the copy is the plan as it’s saved."); return; }
       const firstOf = (d) => [...(d.units || []).map((u) => u.opens), ...(d.events || []).map((e) => e.day)].filter(Boolean).sort()[0];
       const named = (n) => { let b = String(n || "").replace(/\s*\((?:next year|copy)\)\s*$/i, "").trim(); if (b.length > 48) { b = b.slice(0, 48); const sp = b.lastIndexOf(" "); if (sp > 24) b = b.slice(0, sp); } return `${b.trimEnd()} (next year)`; };
       F.busy = true; say("Copying…"); push();
@@ -2069,10 +2069,10 @@ const PlanFace = (() => {
     };
     T.delete_plan = async ({ sure } = {}) => {
       if (!owner() || F.busy) return;
-      if (!sure) { sheet({ title: `Delete ${plan().name || "this plan"}?`, words: "It's gone for everyone. Followers keep every card they have open; nothing is suspended.", yes: "Delete it", danger: true, cmd: "tabcmd", args: { name: "delete_plan", sure: true } }); return; }
-      try { await api("DELETE", `/plans/${B.id}`); F.changes = []; window.onbeforeunload = null; goTo("/plans"); } catch { say("That didn't work. Try again."); }
+      if (!sure) { sheet({ title: `Delete ${plan().name || "this plan"}?`, words: "It’s gone for everyone. Followers keep every card they have open; nothing is suspended.", yes: "Delete it", danger: true, cmd: "tabcmd", args: { name: "delete_plan", sure: true } }); return; }
+      try { await api("DELETE", `/plans/${B.id}`); F.changes = []; window.onbeforeunload = null; goTo("/plans"); } catch { say("That didn’t work. Try again."); }
     };
-    T.ai_app = () => say("Your AI app is the add-on's, on your computer: in Anki, Your plans › Settings.");
+    T.ai_app = () => say("Your AI app is the add-on’s, on your computer: in Anki, Your plans › Settings.");
     // the plan's own page (builder.js's, as it was): its followers' progress by set, the poster, the calendar menu
     T.its_page = () => goTo(`/plans/${B.id}?page`);
     // ---- a follower's: my follow (webtabs.c_<name>, plan_flow's steps), one PATCH /plans/{id}/follow a click ----
@@ -2086,7 +2086,7 @@ const PlanFace = (() => {
         return true;
       } catch (err) {
         F.busy = false;
-        failed(err, { not_following: "You don't follow it on this account any more.", bad_follow: "That didn't change. Try again." });
+        failed(err, { not_following: "You don’t follow it on this account any more.", bad_follow: "That didn’t change. Try again." });
         return false;
       }
     }
@@ -2106,25 +2106,25 @@ const PlanFace = (() => {
     T.shift = ({ later, days } = {}) => {
       if (!followsIt()) return;
       const was = Number(follow().shift || 0);
-      if (!later) { if (was) patchFollow({ shift: 0 }, "Back on the plan's days."); else push(); return; }
+      if (!later) { if (was) patchFollow({ shift: 0 }, "Back on the plan’s days."); else push(); return; }
       if (days === undefined || days === null) {
-        sheet({ title: "My sets, some days later", words: "How many days after the plan's your sets open (up to 365). Quizzes and exams stay on their days.",
+        sheet({ title: "My sets, some days later", words: "How many days after the plan’s your sets open (up to 365). Quizzes and exams stay on their days.",
           fields: [{ name: "days", label: "Days later", type: "number", value: String(was || 7) }], yes: "Move my sets", cmd: "tabcmd", args: { name: "shift", later: true } });
         return;
       }
       const n = Math.max(0, Math.min(365, Math.round(Number(days) || 0)));
-      if (n !== was) patchFollow({ shift: n }, n ? `Your sets open ${pl(n, "day")} after the plan's.` : "Back on the plan's days.");
+      if (n !== was) patchFollow({ shift: n }, n ? `Your sets open ${pl(n, "day")} after the plan’s.` : "Back on the plan’s days.");
     };
     T.skip = ({ uid, on = true }) => {
       const f = follow(), had = f.skipped || [];
       if (!followsIt() || typeof uid !== "string") return;
       if (on && !((plan().doc || {}).units || []).some((u) => u.id === uid)) return;
       if (!on && !had.includes(uid)) return;
-      patchFollow({ skipped: [...had.filter((x) => x !== uid), ...(on ? [uid] : [])] }, on ? "Skipped: it's not on your days now." : "Back on your days.");
+      patchFollow({ skipped: [...had.filter((x) => x !== uid), ...(on ? [uid] : [])] }, on ? "Skipped: it’s not on your days now." : "Back on your days.");
     };
     T.own = ({ own }) => {
       const v = own === "ready" ? "ready" : "";
-      if (followsIt() && String(follow().own || "") !== v) patchFollow({ own: v || null }, v ? "Its cards open when you're ready: Up next on the board in Anki." : "Its cards open each morning, on their days.");
+      if (followsIt() && String(follow().own || "") !== v) patchFollow({ own: v || null }, v ? "Its cards open when you’re ready: Up next on the board in Anki." : "Its cards open each morning, on their days.");
       else push();
     };
     T.own_next = ({ on }) => { if (followsIt() && follow().own) patchFollow({ own: on ? "next" : "ready" }); };
@@ -2148,7 +2148,7 @@ const PlanFace = (() => {
         return;
       }
       if (until === undefined) {
-        sheet({ title: "Pause until…", words: "Nothing opens till then; your Anki asks what to do when you're back.",
+        sheet({ title: "Pause until…", words: "Nothing opens till then; your Anki asks what to do when you’re back.",
           fields: [{ name: "until", label: "Until", type: "date", value: addDays(t0, 7) }], yes: "Pause", cmd: "tabcmd", args: { name: "pause" } });
         return;
       }
@@ -2162,7 +2162,7 @@ const PlanFace = (() => {
           yes: "Reset", cmd: "tabcmd", args: { name: "reset", sure: true } });
         return;
       }
-      patchFollow({ shift: 0, skipped: [], moved: {}, paused: false, until: null, since: null }, "Back to the plan's days.");
+      patchFollow({ shift: 0, skipped: [], moved: {}, paused: false, until: null, since: null }, "Back to the plan’s days.");
     };
     T.team = async () => {
       if (!followsIt() || F.busy) return;
@@ -2170,7 +2170,7 @@ const PlanFace = (() => {
       F.busy = true; push();
       try {
         await api(leaving ? "DELETE" : "POST", `/plans/${B.id}/team`);
-        await reread(leaving ? "You left its squad. Your questions and answers stay." : "You're in its squad: it's on the board's Squads tab.");
+        await reread(leaving ? "You left its squad. Your questions and answers stay." : "You’re in its squad: it’s on the board’s Squads tab.");
       } catch (err) { F.busy = false; failed(err, { team_full: "This squad is full." }); }
     };
     /** Start it here…: Anki's (the deck it runs on is there); the site never offers it */
@@ -2256,8 +2256,8 @@ const PlanFace = (() => {
         st.busy = false;
         st.said = code === "too_many_plans" ? "You have 50 plans, as many as an account keeps. Delete one first."
           : code === "plans_full" ? "Your plans hold as much as one account can. Delete one first."
-            : code === "bad_plan" ? "That deck's name is too long for a plan: 200 characters at most, with its parent decks."
-              : err && err.status === 429 ? "That's a lot of new plans. Try again in an hour." : "That didn't work. Try again.";
+            : code === "bad_plan" ? "That deck’s name is too long for a plan: 200 characters at most, with its parent decks."
+              : err && err.status === 429 ? "That’s a lot of new plans. Try again in an hour." : "That didn’t work. Try again.";
         push();
       }
     };

@@ -28,8 +28,8 @@ p { margin: 0 0 10px; }
 .small { font-size: 13px; }
 .warn { color: var(--warn); }
 .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
-button, .btn { font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; border: 1px solid var(--accent); border-radius: 8px;
-  padding: 7px 14px; background: var(--accent); color: var(--accent-ink); text-decoration: none; display: inline-block; }
+button, .btn { font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; border: 1px solid var(--accent); border-radius: 999px;
+  padding: 7px 16px; background: var(--accent); color: var(--accent-ink); text-decoration: none; display: inline-block; }
 button.ghost, .btn.ghost { background: transparent; color: var(--accent); }
 button.quiet { background: transparent; border-color: var(--line); color: var(--ink); font-weight: 500; }
 button.danger { background: transparent; border-color: var(--warn); color: var(--warn); }
@@ -159,7 +159,7 @@ label { display: block; font-size: 13px; color: var(--muted); margin: 10px 0 4px
 .brdt .cpill:hover, .brdt .cpill:focus-visible { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
 .sq { width: 14px; height: 14px; border-radius: 3px; background: var(--well); display: inline-block; } .sq.on { background: var(--accent); }
 .cheer-pop { position: absolute; right: 0; z-index: 5; display: flex; gap: 2px; padding: 4px; background: var(--card); border: 1px solid var(--line); border-radius: 10px; box-shadow: 0 6px 18px rgba(0,0,0,0.12); }
-.cheer-pop button { font-size: 18px; padding: 2px 5px; }
+.cheer-pop button { font-size: 18px; padding: 2px 5px; border-radius: 8px; }
 .brd .foot { display: flex; justify-content: space-between; gap: 10px; flex-wrap: wrap; font-size: 13px; padding-top: 10px; border-top: 1px solid var(--line); }
 .brd .foot button.linkish { font-size: 13px; }
 .note-inline { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; font-size: 13px; background: var(--well); border-radius: 8px; padding: 8px 10px; }
@@ -407,7 +407,7 @@ label.inline { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; ma
 .calmenu > summary::after { content: " ▾"; }
 .calpop { position: absolute; right: 0; top: 1.8em; z-index: 5; background: var(--card); border: 1px solid var(--line); border-radius: 10px;
   box-shadow: 0 8px 24px rgba(0,0,0,.12); display: grid; min-width: 220px; padding: 4px 0; text-align: left; }
-.calpop a, .calpop button { padding: 7px 14px; text-decoration: none; color: var(--ink); font-size: 13.5px; text-align: left; font-weight: 500; }
+.calpop a, .calpop button { padding: 7px 14px; border-radius: 8px; text-decoration: none; color: var(--ink); font-size: 13.5px; text-align: left; font-weight: 500; }
 .calpop a:hover, .calpop button:hover { background: var(--well); }
 main:not(.wide) .calmenu .calpop { left: 0; right: auto; }
 .lcmore .calpop, main:not(.wide) .lcmore .calpop { left: auto; right: 0; }  /* a library card's ⋯ sits at its right end */
@@ -458,7 +458,7 @@ details.fmt > summary { cursor: pointer; color: var(--muted); }
 /* the builder, calmer (B1-B8) */
 .bsub { margin: 2px 0 0; }
 .sharemenu { position: relative; }
-.sharemenu > summary { list-style: none; cursor: pointer; border: 1.5px solid var(--accent); color: var(--accent); border-radius: 8px; padding: 6px 14px; font-weight: 600; font-size: 14px; }
+.sharemenu > summary { list-style: none; cursor: pointer; border: 1.5px solid var(--accent); color: var(--accent); border-radius: 999px; padding: 6px 16px; font-weight: 600; font-size: 14px; }
 .sharemenu > summary::-webkit-details-marker { display: none; }
 .sharemenu > summary::after { content: " ▾"; }
 .sharepop { position: absolute; right: 0; top: calc(100% + 6px); width: 320px; max-width: calc(100vw - 32px); z-index: 15; background: var(--card); border: 1px solid var(--line); border-radius: 12px;
@@ -793,7 +793,7 @@ details summary { cursor: pointer; color: var(--accent); font-weight: 600; }
 .brd .foot .ico { font-size: 15px; color: var(--muted); font-weight: 400; }
 .pillw { font: inherit; font-size: 12px; font-weight: 700; color: var(--warn); background: transparent; border: 0; padding: 1px 0; }  /* 3.8.0: board.py's footer, one pill */
 .crew-pop { left: 0; right: auto; bottom: 26px; flex-direction: column; align-items: stretch; min-width: 150px; }
-.crew-pop button { font-size: 13px !important; text-align: left; padding: 5px 9px !important; }
+.crew-pop button { border-radius: 8px; font-size: 13px !important; text-align: left; padding: 5px 9px !important; }
 .crew-pop .hd { font-size: 11px; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; color: var(--muted); padding: 6px 9px 2px; }
 .solo { border: 1px dashed var(--line); border-radius: 10px; padding: 12px 14px; display: grid; gap: 8px; margin-top: 6px; }
 .solo .codepill { background: var(--well); border-radius: 6px; padding: 3px 9px; font-weight: 700; }

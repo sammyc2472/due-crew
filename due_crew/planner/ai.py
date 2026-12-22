@@ -174,7 +174,7 @@ def clean_op(o):
         return None, _t("A change is an object with its op.")
     name = o.get("op")
     if not isinstance(name, str) or name not in O.REG:
-        return None, _t("There's no change called {name}.", name=name) if name else _t("That change has no op.")
+        return None, _t("There’s no change called {name}.", name=name) if name else _t("That change has no op.")
     fields = VOCAB.get(name, ("", {}, {}))[1]
     return {k: copy.deepcopy(v) for k, v in o.items() if k == "op" or k in fields}, ""
 
@@ -190,7 +190,7 @@ def try_ops(ops_list, doc, ctx, most=O.OPS_MAX):
     kept, refused, cur = [], [], doc
     for i, raw in enumerate(ops_list if isinstance(ops_list, list) else []):
         if i >= most:
-            refused.append((raw, _t("More than {n} changes at once: this one wasn't tried.", n=f"{most:,}")))
+            refused.append((raw, _t("More than {n} changes at once: this one wasn’t tried.", n=f"{most:,}")))
             continue
         o, why = clean_op(raw)
         if o is None:
@@ -203,7 +203,7 @@ def try_ops(ops_list, doc, ctx, most=O.OPS_MAX):
             refused.append((o, str(e)))
             continue
         except Exception:  # an op whose fields aren't what its kind takes: said, never applied
-            refused.append((o, _t("That change doesn't fit this plan.")))
+            refused.append((o, _t("That change doesn’t fit this plan.")))
             continue
         if _same(after, cur):
             refused.append((o, _t("Nothing to change: the plan has that already.")))

@@ -357,7 +357,7 @@ def chip_view(info, local_tips, names, asks=(), mine=False, pips=None, hidden=No
         first = tips[0]
         who = first["name"].split(" ")[0]
         # 3.9.11: on the card a tip is a hook (the same line, now left without being asked)
-        view = {"kind": "tip", "text": f"\U0001F4A1 {who}: {first['text']}", "short": "\U0001F4A1 " + _t("{who}'s tip", who=who),
+        view = {"kind": "tip", "text": f"\U0001F4A1 {who}: {first['text']}", "short": "\U0001F4A1 " + _t("{who}’s tip", who=who),
                 "title": first["text"], "cmd": "knowstip"}
         if len(tips) > 1:
             view["more"] = len(tips) - 1
@@ -1227,7 +1227,7 @@ def ask(card=None, to=None):
         from .ui import ask_text
         line, ok = ask_text(mw, _t("Ask your crew about this card"),
                             _t("Goes to everyone in your crew who has this card.") + lead + " "
-                            + (_t("You've asked. Change your line, or leave it as it is.") if asked else _t("One line, optional.")),
+                            + (_t("You’ve asked. Change your line, or leave it as it is.") if asked else _t("One line, optional.")),
                             (asked or {}).get("q") or "")
         if not ok:
             return
@@ -1370,7 +1370,7 @@ def helped(guid, from_uid, on=True):
 
     def done(ok):
         if not ok:
-            tooltip(_t("Couldn't reach Due Crew. Check your connection."))
+            tooltip(_t("Couldn’t reach Due Crew. Check your connection."))
             return
         # remembered here too, so the bar says so at once and next time
         for t in ((cl.session.get("cards") or {}).get(guid) or {}).get("tips") or []:

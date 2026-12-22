@@ -143,7 +143,7 @@ def join(key):
         if r and room_model.cmd_key(r) == key and not room_model.is_over(r, _now()):
             from .bingo_flow import bump
             bump("rm")  # 3.6
-            _set_room(dict(r), _t("You're in {room}.", room=html.escape(room_model.title(_state['entries'], r))))  # a crewmate's name
+            _set_room(dict(r), _t("You’re in {room}.", room=html.escape(room_model.title(_state['entries'], r))))  # a crewmate's name
             return
     tooltip(_t("That room has ended."))
 

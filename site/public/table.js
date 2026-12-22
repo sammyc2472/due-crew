@@ -37,7 +37,7 @@ const clone = (v) => (v === undefined ? undefined : JSON.parse(JSON.stringify(v)
 const merge = (obj, patch) => { const o = Object.assign({}, obj); for (const [k, v] of Object.entries(patch)) { if (v === null) delete o[k]; else o[k] = clone(v); } return o; };
 const you = (n) => n === "You";
 const says = (n, mine, theirs) => (you(n) ? mine : `${n} ${theirs}`);  // says("Maya", "You have", "has") is "Maya has"
-const Poss = (n) => (you(n) ? "Your" : `${n}'s`);
+const Poss = (n) => (you(n) ? "Your" : `${n}’s`);
 const frag = (...kids) => h("div", { class: "stack" }, ...kids);
 const btn = (label, fn, cls) => h("button", { type: "button", class: "btn" + (cls ? " " + cls : ""), onclick: fn }, label);
 const warn = (e) => console.warn("pip party:", e && (e.code || e.message || e));
@@ -68,7 +68,7 @@ const seatTone = (i) => { const pr = SEAT_COLORS[((i % SEAT_COLORS.length) + SEA
 const seated = (peers) => (peers || []).filter((p) => !p.wait && p.presence && p.presence.r === "p" && typeof p.presence.n === "string")
   .sort((a, b) => (Number(a.presence.t) || 0) - (Number(b.presence.t) || 0) || (a.peer < b.peer ? -1 : 1));
 // a player named with their Pip, in their seat's colour
-const who = (i, name) => [seatPip(i, `${name}'s Pip`), name];
+const who = (i, name) => [seatPip(i, `${name}’s Pip`), name];
 const REACTS = ["🎉", "😂", "😮", "👏", "❤️"];
 
 // ---------- trivia's shapes ----------
@@ -85,8 +85,8 @@ const seatsBut = (c, i) => c.seats.map((_, k) => k).filter((k) => k !== i);
 
 const Imposter = {
   id: "imposter", name: "Imposter", kind: "Find the odd one out", min: 3, max: 8,
-  line: "Every phone shows the topic but the imposter's. A word each round the room, then vote.",
-  learn: "A topic in one word, and what it's easy to mix up with.",
+  line: "Every phone shows the topic but the imposter’s. A word each round the room, then vote.",
+  learn: "A topic in one word, and what it’s easy to mix up with.",
   start(c) {
     // a pair whose topics nobody's seen tonight, else one not played yet, else all of them again; the likeliest mix-ups come first
     const ts = Seen.of("topics"), ps = Seen.of("twins"), key = (t) => norm(t.a.t) + "|" + norm(t.b.t);
@@ -157,7 +157,7 @@ const Imposter = {
           onclick: () => { Imposter.laps = n; c.set(Object.assign({}, S, { laps: n })); } }, label))),
           h("button", { type: "button", class: "btn", "data-next": "", onclick: () => c.go(Imposter.force(S, c)) }, "Vote")));
     }
-    if (S.ph === "vote") return frag(head, h("div", { class: "h" }, "Who's the imposter?"), status((a) => Number.isInteger(a.v)));
+    if (S.ph === "vote") return frag(head, h("div", { class: "h" }, "Who’s the imposter?"), status((a) => Number.isInteger(a.v)));
     const imp = nm(S.imp);
     if (S.ph === "last") return frag(head, h("div", { class: "h" }, `Caught: ${you(imp) ? "you" : imp}.`), h("p", { class: "lead" }, `${says(imp, "You get", "gets")} one guess at the topic.`));
     const named = S.caught && norm(S.last) === norm(S.a);
@@ -174,17 +174,17 @@ const Imposter = {
   phone(x, seat, p) {
     const me = p.me, mine = p.mine();
     if (!me || (!me.top && !me.imp)) return h("p", { class: "small" }, "…");
-    const card = me.imp ? h("div", { class: "secret imp" }, h("div", { class: "big" }, "You're the imposter"))
+    const card = me.imp ? h("div", { class: "secret imp" }, h("div", { class: "big" }, "You’re the imposter"))
       : h("div", { class: "secret" }, h("div", { class: "small" }, "The topic"), h("div", { class: "big" }, me.top));
     if (x.ph === "clue") return card;
     if (x.ph === "vote") {
       if (mine) return frag(h("div", { class: "big" }, `You voted ${p.name(mine.v)}.`));
-      return frag(h("div", { class: "who" }, "Who's the imposter?"), h("div", { class: "vote" }, p.seats.map((_, i) => (i === seat ? null : h("button", { type: "button", onclick: () => p.answer({ v: i }) }, who(i, p.name(i)))))), card);
+      return frag(h("div", { class: "who" }, "Who’s the imposter?"), h("div", { class: "vote" }, p.seats.map((_, i) => (i === seat ? null : h("button", { type: "button", onclick: () => p.answer({ v: i }) }, who(i, p.name(i)))))), card);
     }
     if (x.ph === "last") {
       if (seat !== x.imp) return frag(h("div", { class: "big" }, `Caught: ${p.name(x.imp)}.`), h("p", { class: "small" }, "One guess left for them."));
       if (mine) return frag(h("div", { class: "big" }, `You guessed ${mine.g}.`));
-      return frag(h("div", { class: "who" }, "Caught"), h("div", { class: "big" }, "What's the topic?"),
+      return frag(h("div", { class: "who" }, "Caught"), h("div", { class: "big" }, "What’s the topic?"),
         h("div", { class: "vote" }, (x.opts || []).map((o) => h("button", { type: "button", onclick: () => p.answer({ g: o }) }, o))));
     }
     return frag(h("div", { class: "who" }, me.imp ? "You were the imposter" : `${p.name(x.imp)} was the imposter`), h("div", { class: "small" }, "The topic"), h("div", { class: "big" }, x.a));
@@ -248,7 +248,7 @@ const Trivia = {
   },
   tv(S, c) {
     if (S.ph === "topic") {
-      return frag(h("div", { class: "sub" }, "Trivia · tonight's topics"), h("div", { class: "h" }, "Pick a topic"),
+      return frag(h("div", { class: "sub" }, "Trivia · tonight’s topics"), h("div", { class: "h" }, "Pick a topic"),
         h("div", { class: "topics" }, btn("Mixed", () => c.go(Trivia.block(null))),
           S.ts.map(([t, n]) => h("button", { type: "button", class: "btn plain", onclick: () => c.go(Trivia.block(t)) }, t, h("small", {}, ` ${n}`)))));
     }
@@ -292,7 +292,7 @@ const Trivia = {
       return frag(h("div", { class: "who" }, `Question ${x.k + 1} of ${x.n}`), h("div", { class: "shapes" }, [0, 1, 2, 3].map((i) => s(i, true))));
     }
     const my = x.picks ? x.picks[seat] : -1;
-    return frag(h("div", { class: "big" }, my < 0 ? "Time's up." : my === x.ans ? "Right." : "Not this one."), h("div", { class: "shapes" }, [0, 1, 2, 3].map((i) => s(i, false))));
+    return frag(h("div", { class: "big" }, my < 0 ? "Time’s up." : my === x.ans ? "Right." : "Not this one."), h("div", { class: "shapes" }, [0, 1, 2, 3].map((i) => s(i, false))));
   },
   mood(S, c) {
     if (S.ph === "topic") return "ready";
@@ -401,7 +401,7 @@ const Links = {
   },
   // the clue giver's key: the board's places in their colours, the words on the TV
   blocks(x, key) {
-    const say = { g: "Green", p: "Purple", n: "Nobody's", x: "Code blue" };
+    const say = { g: "Green", p: "Purple", n: "Nobody’s", x: "Code blue" };
     return h("div", { class: "key5" }, key.map((k, i) => h("i", { class: `k-${k}${x.shown[i] ? " done" : ""}`, role: "img", "aria-label": `${x.tiles[i]}: ${say[k]}` })));
   },
   names(x, c, t) { return x.teams.map((tt, i) => (tt === t ? i : -1)).filter((i) => i >= 0).map((i) => [i, c.name(i) + (x.givers[t] === i ? " · clues" : "")]); },
@@ -415,15 +415,15 @@ const Links = {
           h("span", { class: "seg" }, Links.TIMERS.map((s) => h("button", { type: "button", "aria-pressed": String(S.timer === s), onclick: () => c.set(Object.assign({}, S, { timer: s })) }, s ? `${s}s` : "No timer")))),
         h("div", { class: "row" }, btn("Start", () => c.go(Links.play(S)))));
     }
-    const lastLine = S.last ? (S.last.pass ? `${c.name(S.last.by)} ended the turn.` : S.last.time ? "Time." : `${S.tiles[S.last.t]}: ${S.last.kind === "x" ? "Code blue." : S.last.kind === "n" ? "nobody's." : TEAM[S.last.kind] + "'s."}`) : "";
+    const lastLine = S.last ? (S.last.pass ? `${c.name(S.last.by)} ended the turn.` : S.last.time ? "Time." : `${S.tiles[S.last.t]}: ${S.last.kind === "x" ? "Code blue." : S.last.kind === "n" ? "nobody’s." : TEAM[S.last.kind] + "'s."}`) : "";
     const turn = S.ph === "end"
       ? h("div", { class: "turn5" }, h("b", {}, S.result.blue ? `Code blue. ${TEAM[S.result.win]} takes it.` : `${TEAM[S.result.win]} found all theirs.`))
-      : h("div", { class: "turn5" }, h("b", { class: S.turn }, `${TEAM[S.turn]}'s turn`), S.clue ? h("span", { class: "clue5" }, "Clue for ", h("i", {}, String(S.clue.n)), ` · ${S.left} left`) : h("span", { class: "clue5" }, `${Poss(c.name(S.givers[S.turn]))} clue…`),
+      : h("div", { class: "turn5" }, h("b", { class: S.turn }, `${TEAM[S.turn]}’s turn`), S.clue ? h("span", { class: "clue5" }, "Clue for ", h("i", {}, String(S.clue.n)), ` · ${S.left} left`) : h("span", { class: "clue5" }, `${Poss(c.name(S.givers[S.turn]))} clue…`),
         S.ends ? h("span", { class: "tm", "data-end": S.ends }) : null);
     return frag(h("div", { class: "head5" }, box("g"), turn, box("p")), lastLine ? h("p", { class: "lead" }, lastLine) : null,
       Links.grid(x, { key: S.ph === "end" ? S.key : null, tap: S.ph === "guess" ? (k) => c.go(Links.tap(S, k, -1)) : null }),  // the team picks on the TV
       S.ph === "end" ? h("div", { class: "row" }, btn("New board", () => c.go(Links.play(Object.assign({}, S, Links.board())))), btn("Back to games", () => c.lobby(), "plain"))
-        : S.ph === "guess" ? h("div", { class: "row" }, btn(`End ${TEAM[S.turn]}'s turn`, () => c.go(Links.endTurn(S)), "plain")) : null);
+        : S.ph === "guess" ? h("div", { class: "row" }, btn(`End ${TEAM[S.turn]}’s turn`, () => c.go(Links.endTurn(S)), "plain")) : null);
   },
   // a phone: its team and what the team has found; the clue giver's, the key
   // in colours (found places empty) and how many their clue's for, the word said out
@@ -433,20 +433,20 @@ const Links = {
     const chip = h("div", { class: `who team-${t}` }, `${TEAM[t]}${giver ? " · you give the clues" : ""}`);
     if (x.ph === "teams") {
       return frag(chip, h("div", { class: "row" }, ["g", "p"].map((tt) => h("button", { type: "button", class: `btn ${tt === t ? "" : "plain"}`, onclick: () => p.answer({ team: tt }) }, TEAM[tt])),
-        giver ? null : btn("I'll give the clues", () => p.answer({ giver: 1 }), "plain")));
+        giver ? null : btn("I’ll give the clues", () => p.answer({ giver: 1 }), "plain")));
     }
     const words = (list, cls) => (list.length ? h("div", { class: "words5" }, list.map((w) => h("span", { class: cls }, w))) : h("p", { class: "small" }, "None yet."));
     const found = (team) => x.tiles.filter((_, k) => x.shown[k] === team);
     const foundOf = (team) => frag(h("div", { class: "lbl" }, `Found · ${found(team).length} of ${team === x.first ? 9 : 8}`), words(found(team), `w-${team}`));
     if (x.ph === "end") return frag(chip, h("div", { class: "big" }, x.result.blue ? `Code blue. ${TEAM[x.result.win]} takes it.` : `${TEAM[x.result.win]} found all theirs.`), foundOf(t));
     const ours = x.turn === t;
-    const status = ours ? (x.clue ? `Clue for ${x.clue.n}` : giver ? "Your clue" : `${p.name(x.givers[t])}'s clue…`) : `${TEAM[x.turn]}'s turn`;
+    const status = ours ? (x.clue ? `Clue for ${x.clue.n}` : giver ? "Your clue" : `${p.name(x.givers[t])}’s clue…`) : `${TEAM[x.turn]}’s turn`;
     const sub = ours && x.clue ? h("p", { class: "small" }, `${x.left} left`) : null;
     if (giver && key) {
       const grid = Links.blocks(x, key);
       if (x.ph === "clue" && ours && !mine) {
         return frag(chip, h("div", { class: "big" }, "Your clue. How many?"),
-          h("div", { class: "nums", role: "group", "aria-label": "How many it's for" }, [1, 2, 3, 4, 5].map((n) => h("button", { type: "button", onclick: () => p.answer({ n }) }, String(n)))), grid);
+          h("div", { class: "nums", role: "group", "aria-label": "How many it’s for" }, [1, 2, 3, 4, 5].map((n) => h("button", { type: "button", onclick: () => p.answer({ n }) }, String(n)))), grid);
       }
       return frag(chip, h("div", { class: "big" }, mine && x.ph === "clue" ? `Clue for ${mine.n}` : status), sub, grid);
     }
@@ -736,9 +736,9 @@ function TV(root, client, opt) {
         h("div", { class: "stack" }, h("div", { class: "letters" }, opt.code), h("p", { class: "lead" }, h("b", {}, `${location.host}/t/${opt.code}`))),
         typeof QR !== "undefined" ? QR.svg(`${location.origin}/t/${opt.code}`, 112) : null),
       ALL && ALL.n ? h("p", { class: "sub" }, `${Number(ALL.n).toLocaleString("en-US")} of your cards`) : null);
-    const people = h("div", { class: "ppl big" }, ps.length ? ps.map((p, i) => h("span", { class: "ok" }, seatPip(i, `${clip(p.presence.n, 16) || "Someone"}'s Pip`), clip(p.presence.n, 16) || "Someone",
+    const people = h("div", { class: "ppl big" }, ps.length ? ps.map((p, i) => h("span", { class: "ok" }, seatPip(i, `${clip(p.presence.n, 16) || "Someone"}’s Pip`), clip(p.presence.n, 16) || "Someone",
       p.crew ? h("i", { title: `Signed in as ${clip(p.crew, 40)}` }, " crew") : null,
-      client.door ? h("button", { type: "button", class: "x", "aria-label": `Turn ${clip(p.presence.n, 16) || "them"} away`, onclick: () => { T.sure = p.peer; draw(true); } }, "×") : null)) : h("span", {}, "Nobody's here yet."));
+      client.door ? h("button", { type: "button", class: "x", "aria-label": `Turn ${clip(p.presence.n, 16) || "them"} away`, onclick: () => { T.sure = p.peer; draw(true); } }, "×") : null)) : h("span", {}, "Nobody’s here yet."));
     const tiles = h("div", { class: "tiles" }, ORDER.map((gid) => {
       const gg = GAMES[gid], ok = ready(gg), u = UNITS[gid];
       return h("button", { type: "button", class: "tile" + (gid === id ? " on" : "") + (ok ? "" : " thin"), disabled: !ok, "aria-pressed": String(gid === id), onclick: () => { T.chosen = gid; publish(); draw(true); } },
@@ -770,7 +770,7 @@ function TV(root, client, opt) {
         return h("button", { type: "button", class: "vt" + (sel ? " on" : ""), "aria-pressed": String(sel), style: `flex:${Math.max(1, n)} 1 ${120 + Math.round(110 * n / big)}px`, onclick: () => tap(x.name) },
           h("b", {}, clip(x.name, 36)), h("span", { class: "vn" }, plural(n, "card", "cards")),
           voters.length ? h("span", { class: "vv", "aria-label": `Votes: ${voters.map(([p]) => clip(p.presence.n, 16) || "Someone").join(", ")}` },
-            voters.map(([p, i]) => seatPip(i, `${clip(p.presence.n, 16) || "Someone"}'s Pip`))) : null);
+            voters.map(([p, i]) => seatPip(i, `${clip(p.presence.n, 16) || "Someone"}’s Pip`))) : null);
       })));
   }
   // the door, the host's alone: who gets in, the lock, who's waiting
@@ -852,7 +852,7 @@ function Phone(root, client, name) {
   function lobby(pub) {
     const subs = Array.isArray(pub.subs) ? pub.subs.filter((x) => typeof x === "string").slice(0, 16) : [];
     const vote = (n) => { P.votes = P.votes.includes(n) ? P.votes.filter((x) => x !== n) : P.votes.concat(n); client.presence({ v: P.votes }).catch(warn); draw(true); };
-    return frag(h("div", { class: "big" }, you(name) ? "You're in." : `You're in, ${name}.`),
+    return frag(h("div", { class: "big" }, you(name) ? "You’re in." : `You’re in, ${name}.`),
       subs.length > 1 ? h("div", { class: "stack" }, h("div", { class: "say" }, "What should we play on?"),
         h("div", { class: "vlist" }, subs.map((n) => h("button", { type: "button", "aria-pressed": String(P.votes.includes(n)), onclick: () => vote(n) }, clip(n, 36))))) : null,
       GAMES[pub.gm] ? h("p", { class: "small" }, `Up next: ${GAMES[pub.gm].name}`) : null);
@@ -875,7 +875,7 @@ function Phone(root, client, name) {
     else if (!tv) body = frag(h("div", { class: "big" }, "Looking for the TV…"));
     else if (pub.m !== "game") { body = lobby(pub); mood = "hello"; }
     else if (!GAMES[pub.gm]) body = h("p", {}, "…");
-    else if (seat < 0) body = frag(h("div", { class: "big" }, "This one started without you."), h("p", { class: "small" }, "You're in the next one."));
+    else if (seat < 0) body = frag(h("div", { class: "big" }, "This one started without you."), h("p", { class: "small" }, "You’re in the next one."));
     else {
       try { body = GAMES[pub.gm].phone(pub.x, seat, pc(pub, seat)); } catch (e) { warn(e); body = h("p", { class: "small" }, "Waiting for the TV…"); }
       try { mood = (GAMES[pub.gm].pmood && GAMES[pub.gm].pmood(pub.x, seat)) || "idle"; } catch (e) { mood = "idle"; }
@@ -927,13 +927,13 @@ let leaving = null;
 const joinOnly = /^\/t\//.test(location.pathname);  // a join link: a phone's page, nothing to host from
 function bye() { if (leaving) { try { leaving(); } catch (_) { /* fine */ } leaving = null; } conn.textContent = ""; }
 const back = () => (joinOnly ? document.createTextNode("") : h("button", { type: "button", class: "back", onclick: () => { bye(); history.replaceState(null, "", "/table"); home(); } }, "← Pip Party"));
-const STATES = { open: "", waiting: "", reconnecting: "Reconnecting…", closed: "The table closed.", elsewhere: "This seat is open in another tab.", another: "This table's TV is open on another screen.", gone: "Lost the table. Check your connection, then join again." };
+const STATES = { open: "", waiting: "", reconnecting: "Reconnecting…", closed: "The table closed.", elsewhere: "This seat is open in another tab.", another: "This table’s TV is open on another screen.", gone: "Lost the table. Check your connection, then join again." };
 // why a table sent a phone off, as the phone says it
 const SHUT = {
   away: ["Not tonight.", "The host turned this phone away."],
-  crewonly: ["Crew only.", "This table is for the host's crew now. Sign in to Due Crew on this phone, then join again."],
-  locked: ["The table's locked.", "The host locked it once everyone was in."],
-  full: ["That table's full.", "Try again when someone leaves."],
+  crewonly: ["Crew only.", "This table is for the host’s crew now. Sign in to Due Crew on this phone, then join again."],
+  locked: ["The table’s locked.", "The host locked it once everyone was in."],
+  full: ["That table’s full.", "Try again when someone leaves."],
   closed: ["The table closed.", "Thanks for playing."],
   elsewhere: ["Open somewhere else.", "This seat moved to another tab or screen."],
   gone: ["Lost the table.", "Check your connection, then join again."],
@@ -975,7 +975,7 @@ function joinView(pre) {
   bye();
   app.className = "join";
   const nm = h("input", { id: "j-name", type: "text", maxlength: 16, placeholder: "Your name", "aria-label": "Your name", value: store.get("gn-name"), autocomplete: "nickname" });
-  const cd = h("input", { id: "j-code", type: "text", maxlength: 4, placeholder: "Code", "aria-label": "The TV's code", autocomplete: "off", autocapitalize: "characters", class: "codein", value: pre || "" });
+  const cd = h("input", { id: "j-code", type: "text", maxlength: 4, placeholder: "Code", "aria-label": "The TV’s code", autocomplete: "off", autocapitalize: "characters", class: "codein", value: pre || "" });
   // from the TV's link or its QR the code's in hand: a name and Join (a remembered name, Join alone)
   const linked = codeOf(pre || "").length === 4;
   const lbl = h("div", { class: "lbl" }, linked ? `Join table ${codeOf(pre)}` : "Join a game");
@@ -995,11 +995,11 @@ function joinView(pre) {
     said.textContent = "Finding the table…";
     const r = await apiCall("GET", `/table/${code}`).catch(() => ({ status: 0 }));
     if (r.status === 404) { typeIt(); said.textContent = "No table with that code. Check the TV."; return; }
-    if (r.status === 429) { said.textContent = "That's a lot of tries. Wait a little, then try again."; return; }
-    if (r.status !== 200) { said.textContent = "Couldn't reach the table. Check your connection."; return; }
-    if (r.body && r.body.full) { said.textContent = "That table's full."; return; }
+    if (r.status === 429) { said.textContent = "That’s a lot of tries. Wait a little, then try again."; return; }
+    if (r.status !== 200) { said.textContent = "Couldn’t reach the table. Check your connection."; return; }
+    if (r.body && r.body.full) { said.textContent = "That table’s full."; return; }
     if (r.body && r.body.door === "crew" && !r.body.crew) {
-      said.replaceChildren("This table is for the host's crew. ", h("a", { href: `/sign-in?next=${encodeURIComponent("/t/" + code)}` }, "Sign in"), " on this phone, then join.");
+      said.replaceChildren("This table is for the host’s crew. ", h("a", { href: `/sign-in?next=${encodeURIComponent("/t/" + code)}` }, "Sign in"), " on this phone, then join.");
       foot.hidden = true;
       return;
     }

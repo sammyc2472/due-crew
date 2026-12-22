@@ -81,6 +81,8 @@ const DAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 const iso = (d) => d.toISOString().slice(0, 10);
 const parseIso = (s) => new Date(`${s}T00:00:00Z`);
 const addDays = (s, n) => { const d = parseIso(s); d.setUTCDate(d.getUTCDate() + n); return iso(d); };
+/** words.length: a length of time where it stands alone, "45m" or "1h 05m". */
+const hm = (min) => { const m = Math.max(0, Math.round(min)); return m < 60 ? `${m}m` : `${Math.floor(m / 60)}h ${String(m % 60).padStart(2, "0")}m`; };
 const pretty = (s) => { const d = parseIso(s); return `${DAYS[d.getUTCDay()]} ${d.getUTCDate()} ${MONTHS[d.getUTCMonth()]}`; };
 // 3.8.0: my Anki day, which rolls over at the hour my Anki says (/auth/me), not at midnight
 let rollover = 0;
@@ -150,7 +152,7 @@ function copyInvite(friendCode, btn) {
   const text = api("POST", "/invites").then((r) => r.code, () => friendCode)
     .then((code) => `Study with me on Due Crew: duecrew.com/i/${code}`);
   const done = (ok) => {
-    btn.textContent = ok ? "Copied. Send one per friend." : "Couldn't copy";
+    btn.textContent = ok ? "Copied. Send one per friend." : "Couldn’t copy";
     setTimeout(() => { btn.textContent = "Copy invite"; }, 2400);
   };
   try {
@@ -239,9 +241,9 @@ function needSignIn() {
 function codeTrouble(err) {
   const e = err?.body?.error;
   if (err?.status === 429) return (err.body?.retryAfter || 0) > 3600 ? "Too many codes today. Try again tomorrow." : "Too many codes for now. Try again in an hour.";
-  if (e === "bad_email") return "That doesn't look like an email address.";
-  if (e === "mail_unavailable" || e === "mail_failed") return "The email didn't go out. Your address is fine: try again in a minute.";
-  return "Couldn't reach Due Crew just now. Check your connection and try again.";
+  if (e === "bad_email") return "That doesn’t look like an email address.";
+  if (e === "mail_unavailable" || e === "mail_failed") return "The email didn’t go out. Your address is fine: try again in a minute.";
+  return "Couldn’t reach Due Crew just now. Check your connection and try again.";
 }
 
 function signIn() {
@@ -261,7 +263,7 @@ function signIn() {
   const send = h("button", { type: "submit" }, "Send code");
   const form = h("form", { class: "stack", novalidate: true },
     title,
-    h("p", { class: "muted" }, "We'll email you a code."),
+    h("p", { class: "muted" }, "We’ll email you a code."),
     h("label", { for: "email" }, "Email"), email,
     h("div", {}, send), status);
   form.addEventListener("submit", async (e) => {
@@ -315,9 +317,9 @@ function codeStep(address, next) {
       go(next);
     } catch (err) {
       status.className = "status bad";
-      status.textContent = { wrong_code: "That code isn't right.", expired: "That code has expired. Send a new one.",
+      status.textContent = { wrong_code: "That code isn’t right.", expired: "That code has expired. Send a new one.",
         locked: "Too many tries. Try again in an hour." }[err.body?.error] || (err.status === 429 ? "Too many tries. Try again in an hour."
-        : err.status ? "That didn't work. Try again." : "Couldn't reach Due Crew just now. Check your connection and try again.");
+        : err.status ? "That didn’t work. Try again." : "Couldn’t reach Due Crew just now. Check your connection and try again.");
     }
   });
   m.append(form);
@@ -336,7 +338,7 @@ function nameStep(next) {
     e.preventDefault();
     if (!name.value.trim()) return;
     try { await api("POST", "/sync", { profile: { name: name.value.trim() } }); await whoami(); go(next); }
-    catch { status.className = "status bad"; status.textContent = "That didn't save. Try again."; }
+    catch { status.className = "status bad"; status.textContent = "That didn’t save. Try again."; }
   });
   m.append(form);
   name.focus();
@@ -353,18 +355,18 @@ async function plansList() {
   const span = (p) => { const u = Sched.units(p.doc); return u.length ? `${pretty(u[0].opens)} – ${pretty(u[u.length - 1].due || u[u.length - 1].opens)}` : "no sets yet"; };
   const row = (p) => h("a", { class: "plan-row", href: `/plans/${p.id}`, "data-go": "" },
     h("b", {}, p.name), h("small", { class: "fol" }, `${p.followers} following`),
-    h("small", {}, [writes(p) ? (p.role === "editor" ? `with ${p.ownerName}` : null) : `${p.ownerName}'s plan`,
+    h("small", {}, [writes(p) ? (p.role === "editor" ? `with ${p.ownerName}` : null) : `${p.ownerName}’s plan`,
       p.doc.deck !== p.name ? p.doc.deck : null, planDays(p.doc), span(p)].filter(Boolean).join(" · ")));
   const how = h("p", { class: "muted small", hidden: true }, "Start it in Anki: Tools › Due Crew › Plans › New plan… It shows up here.");
   page(
-    phead("Plans", "A deck's cards in sets, on days; your Anki opens each set on its day.",
+    phead("Plans", "A deck’s cards in sets, on days; your Anki opens each set on its day.",
       h("button", { onclick: () => { how.hidden = !how.hidden; } }, "New plan")), how,
     h("h2", {}, "Yours"),
     mineP.length ? h("div", { class: "plans" }, mineP.map(row))
       : h("p", { class: "muted" }, "None yet."),
     h("h2", {}, "Following"),
     followed.length ? h("div", { class: "plans" }, followed.map(row))
-      : h("p", { class: "muted" }, "None yet. A plan's code goes in the box below."),
+      : h("p", { class: "muted" }, "None yet. A plan’s code goes in the box below."),
     h("div", { class: "agrid2", style: "margin-top:20px" },
       h("section", { class: "panel" }, codeBox()),
       h("section", { class: "panel" }, h("h4", {}, "Find one to follow"),
@@ -375,11 +377,11 @@ async function plansList() {
 // ---- 3.5, B: the library ----
 
 /** "Jordan's plan", or the copy's credit: "based on Step 1 in 8 weeks, Jordan's". */
-const credit = (b) => (b ? `based on ${b.name}${b.owner && b.owner !== "?" ? `, ${b.owner}'s` : ""}` : null);
+const credit = (b) => (b ? `based on ${b.name}${b.owner && b.owner !== "?" ? `, ${b.owner}’s` : ""}` : null);
 
 /** Copy a plan into one of my own: its first date on the day I pick. */
 function copyForm(p, done) {
-  const start = h("input", { type: "date", value: nextMonday(), "aria-label": "Its first set's day" });
+  const start = h("input", { type: "date", value: nextMonday(), "aria-label": "Its first set’s day" });
   const status = h("span", { class: "status", role: "status" });
   const btn = h("button", { onclick: async () => {
     if (!start.value) return;
@@ -390,7 +392,7 @@ function copyForm(p, done) {
     } catch (err) {
       btn.disabled = false; status.className = "status bad";
       status.textContent = err.body?.error === "too_many_plans" ? "You have 50 plans. Delete one first."
-        : err.body?.error === "plans_full" ? "Your plans hold as much as one account can. Delete one first." : err.status === 429 ? "That's a lot of new plans. Try again in an hour." : "That didn't work. Try again.";
+        : err.body?.error === "plans_full" ? "Your plans hold as much as one account can. Delete one first." : err.status === 429 ? "That’s a lot of new plans. Try again in an hour." : "That didn’t work. Try again.";
     }
   } }, "Copy");
   return h("div", { class: "copyform" }, h("span", { class: "muted small" }, "Starting"), start, btn,
@@ -406,7 +408,7 @@ function reportForm(p, done) {
   const send = h("button", { class: "ghost", onclick: async () => {
     send.disabled = true;
     try { await api("POST", `/plans/${p.id}/report`, { reason: why.value, note: note.value.trim() || null }); status.textContent = "Sent. Thanks."; setTimeout(done, 1400); }
-    catch { send.disabled = false; status.className = "status bad"; status.textContent = "That didn't send. Try again."; }
+    catch { send.disabled = false; status.className = "status bad"; status.textContent = "That didn’t send. Try again."; }
   } }, "Send");
   return h("div", { class: "copyform" }, why, note, send, h("button", { class: "linkish", onclick: done }, "Cancel"), status);
 }
@@ -427,7 +429,7 @@ async function libraryPage() {
     const extra = h("div");
     const el = h("div", { class: "lc" },
       h("a", { href: `/plans/${p.id}`, "data-go": "", class: "lcname" }, p.name),
-      h("span", { class: "muted small" }, [`${p.ownerName}'s plan`, p.deck, credit(p.basedOn)].filter(Boolean).join(" · ")),
+      h("span", { class: "muted small" }, [`${p.ownerName}’s plan`, p.deck, credit(p.basedOn)].filter(Boolean).join(" · ")),
       p.line ? h("span", { class: "small" }, p.line) : null,
       h("div", { class: "lctags" }, tags(p).map((t) => h("span", {}, t))),
       h("span", { class: "muted small" }, `${p.followers.toLocaleString()} following`),
@@ -442,7 +444,7 @@ async function libraryPage() {
             me.admin ? h("button", { class: "linkish warn", onclick: async () => {
               const note = prompt("Take it out of the library. Its author reads why:", "Not a study plan");
               if (!note) return;
-              try { await api("POST", `/admin/library/${p.id}`, { note }); el.remove(); } catch { alert("That didn't work."); }
+              try { await api("POST", `/admin/library/${p.id}`, { note }); el.remove(); } catch { alert("That didn’t work."); }
             } }, "Take out…") : null))),
       extra);
     return el;
@@ -457,7 +459,7 @@ async function libraryPage() {
     here = location.pathname + location.search;
     qs.set("page", pg);
     let r;
-    try { r = await api("GET", `/library?${qs}`); } catch { empty.hidden = false; empty.textContent = "Couldn't load the library. Try again."; return; }
+    try { r = await api("GET", `/library?${qs}`); } catch { empty.hidden = false; empty.textContent = "Couldn’t load the library. Try again."; return; }
     filters.replaceChildren(
       ...r.decks.map(([d]) => pill("deck", d, d)),
       r.decks.length ? h("span", { class: "muted" }, "·") : null,
@@ -496,7 +498,7 @@ async function newPlan() {
   status.textContent = "Loading…";
   let plans;
   try { ({ plans } = await api("GET", "/plans/mine")); }
-  catch (err) { if (err.status === 401) throw err; status.className = "status bad"; status.textContent = "Couldn't load your plans. Reload the page."; return; }
+  catch (err) { if (err.status === 401) throw err; status.className = "status bad"; status.textContent = "Couldn’t load your plans. Reload the page."; return; }
   const same = plans.filter((p) => (p.role === "owner" || p.role === "editor") && p.doc.deck === deck);
   async function make() {
     again.hidden = true; status.className = "status"; status.textContent = "Making the plan…";
@@ -509,9 +511,9 @@ async function newPlan() {
       status.className = "status bad";
       status.replaceChildren(...(code === "too_many_plans" ? ["You have 50 plans, as many as an account keeps. Delete one in ", link("/plans", "Your plans"), " first."]
         : [code === "plans_full" ? "Your plans hold as much as one account can. Delete one first."
-          : code === "bad_plan" ? "That deck's name is too long for a plan: 200 characters at most, with its parent decks. Rename it in Anki, then try again."
-          : err.status === 429 ? "That's a lot of new plans. Try again in an hour."
-          : !err.status ? "No connection. Try again." : "That didn't work. Try again."]));
+          : code === "bad_plan" ? "That deck’s name is too long for a plan: 200 characters at most, with its parent decks. Rename it in Anki, then try again."
+          : err.status === 429 ? "That’s a lot of new plans. Try again in an hour."
+          : !err.status ? "No connection. Try again." : "That didn’t work. Try again."]));
       again.hidden = code === "too_many_plans" || code === "plans_full" || code === "bad_plan";
     }
   }
@@ -556,7 +558,7 @@ async function squadToSettings(sq) {
 /** 3.4 review, H1: any code someone sent: a friend's (6), a plan's or a
  *  squad's (8). It says what it is before anything happens. */
 function codeBox() {
-  const input = h("input", { id: "anycode", placeholder: "A friend's, a plan's or a squad's code", "aria-label": "A code", autocomplete: "off" });
+  const input = h("input", { id: "anycode", placeholder: "A friend’s, a plan’s or a squad’s code", "aria-label": "A code", autocomplete: "off" });
   const out = h("div", { class: "codeout", role: "status" });
   const say = (cls, ...kids) => out.replaceChildren(h("div", { class: `res ${cls}` }, ...kids));
   const code = () => {
@@ -571,7 +573,7 @@ function codeBox() {
   const done = (text) => { say("ok", h("span", {}, text)); input.value = ""; };
   async function look() {
     const c = code();
-    if (!c) { say("bad", h("span", {}, "That doesn't look like a code. Pasting the whole invite works too.")); return; }
+    if (!c) { say("bad", h("span", {}, "That doesn’t look like a code. Pasting the whole invite works too.")); return; }
     say("", h("span", { class: "muted" }, "Looking…"));
     try {
       if (c.length === 10) {
@@ -580,18 +582,18 @@ function codeBox() {
         return say("", h("b", {}, who), h("span", { class: "muted" }, "an invite"), h("button", { onclick: async () => {
           try {
             const r = await api("POST", `/invites/${c}/redeem`);
-            done(r.mutual ? `You and ${r.name} are crew.` : r.knocked ? `Added ${r.name}. You're crew once they add you back.` : `${r.name} isn't in your crew now.`);
-          } catch (err) { say("bad", h("span", {}, err.status === 400 ? "That's your own invite." : "That didn't work. Try again.")); }
+            done(r.mutual ? `You and ${r.name} are crew.` : r.knocked ? `Added ${r.name}. You’re crew once they add you back.` : `${r.name} isn’t in your crew now.`);
+          } catch (err) { say("bad", h("span", {}, err.status === 400 ? "That’s your own invite." : "That didn’t work. Try again.")); }
         } }, `Add ${inv.name}`));
       }
       if (c.length === 6) {
         const f = await api("GET", `/codes/${c}`);
         const who = `${f.emoji ? `${f.emoji} ` : ""}${f.name}`;
-        if (f.mine) return say("bad", h("span", {}, "That's your own code."));
+        if (f.mine) return say("bad", h("span", {}, "That’s your own code."));
         if (f.added) return say("", h("b", {}, who), h("span", { class: "muted" }, "already in your crew"));
-        return say("", h("b", {}, who), h("span", { class: "muted" }, "a friend's code"), h("button", { onclick: async () => {
-          try { const r = await api("POST", `/codes/${c}/add`); done(r.mutual ? `You and ${r.name} are crew.` : `Added ${r.name}. You're crew once they add you back.`); }
-          catch { say("bad", h("span", {}, "That didn't work. Try again.")); }
+        return say("", h("b", {}, who), h("span", { class: "muted" }, "a friend’s code"), h("button", { onclick: async () => {
+          try { const r = await api("POST", `/codes/${c}/add`); done(r.mutual ? `You and ${r.name} are crew.` : `Added ${r.name}. You’re crew once they add you back.`); }
+          catch { say("bad", h("span", {}, "That didn’t work. Try again.")); }
         } }, `Add ${f.name}`));
       }
       let plan = null;
@@ -599,9 +601,9 @@ function codeBox() {
       try { plan = await api("GET", `/plans/peek?code=${c}`); } catch (err) { if (err.status !== 404) throw err; }
       if (plan) {
         if (plan.following) return say("", h("b", {}, plan.name), h("span", { class: "muted" }, "you follow it"), link(`/plans/${plan.id}`, "Open"));
-        return say("", h("b", {}, plan.name), h("span", { class: "muted" }, `${plan.ownerName}'s plan · ${planDays(plan.doc)}`), h("button", { onclick: async () => {
-          try { await api("POST", "/plans/follow", { code: c }); done("Following. Each set's cards open in Anki on its day; the first time, Anki asks about holding later ones back."); }
-          catch { say("bad", h("span", {}, "That didn't work. Try again.")); }
+        return say("", h("b", {}, plan.name), h("span", { class: "muted" }, `${plan.ownerName}’s plan · ${planDays(plan.doc)}`), h("button", { onclick: async () => {
+          try { await api("POST", "/plans/follow", { code: c }); done("Following. Each set’s cards open in Anki on its day; the first time, Anki asks about holding later ones back."); }
+          catch { say("bad", h("span", {}, "That didn’t work. Try again.")); }
         } }, "Follow"));
       }
       const sq = await api("GET", `/squads/peek?code=${c}`);
@@ -609,16 +611,16 @@ function codeBox() {
         try {
           await api("POST", `/squads/${sq.id}/join`, { code: c });
           await squadToSettings(sq);
-          done(`You're in ${sq.name}. It shows in Anki's Squads next time Anki opens.`);
+          done(`You’re in ${sq.name}. It shows in Anki’s Squads next time Anki opens.`);
         } catch (err) {
-          say("bad", h("span", {}, err.body?.error === "too_many_squads" ? "You're in 20 squads. Leave one to join another."
-            : err.status === 429 ? "That's a lot of tries. Try again in an hour." : "That didn't work. The squad may have just closed."));
+          say("bad", h("span", {}, err.body?.error === "too_many_squads" ? "You’re in 20 squads. Leave one to join another."
+            : err.status === 429 ? "That’s a lot of tries. Try again in an hour." : "That didn’t work. The squad may have just closed."));
         }
       } }, "Join") : null);
     } catch (err) {
-      say("bad", h("span", {}, err.status === 429 ? "That's a lot of codes. Try again in an hour."
-        : err.status === 404 || err.status === 400 ? "That code doesn't match a friend, a plan or a squad."
-        : "Couldn't look that up just now. Try again in a minute."));
+      say("bad", h("span", {}, err.status === 429 ? "That’s a lot of codes. Try again in an hour."
+        : err.status === 404 || err.status === 400 ? "That code doesn’t match a friend, a plan or a squad."
+        : "Couldn’t look that up just now. Try again in a minute."));
     }
   }
   input.addEventListener("keydown", (e) => { if (e.key === "Enter") look(); });
@@ -645,11 +647,11 @@ function emailMe(path) {
     if (!email.value.trim()) return;
     send.disabled = true; status.className = "status"; status.textContent = "Sending…";
     try { await api("POST", "/links/email", { email: email.value, path }); status.textContent = `Sent. Open it on your computer.`; email.value = ""; }
-    catch (err) { status.className = "status bad"; status.textContent = err.status === 429 ? "That's a few already. Try again later." : "That doesn't look like an email address."; }
+    catch (err) { status.className = "status bad"; status.textContent = err.status === 429 ? "That’s a few already. Try again later." : "That doesn’t look like an email address."; }
     finally { send.disabled = false; }
   } }, "Email it");
   return h("div", { class: "phone-only mailme" },
-    h("p", {}, "It's for Anki on a computer. Send yourself the link:"),
+    h("p", {}, "It’s for Anki on a computer. Send yourself the link:"),
     h("div", { class: "row" }, email, send),
     h("p", { class: "muted small" }, "One email with this link. No account, nothing else."), status);
 }
@@ -661,7 +663,7 @@ function planIntro(p) {
   const last = u.length ? u[u.length - 1] : null;
   const shown = u.slice(0, 4);
   return [h("h1", {}, p.name),
-    h("p", { class: "muted" }, `${p.ownerName}'s plan · ${u.length} set${u.length === 1 ? "" : "s"}${u.length ? `, ${pretty(u[0].opens)} to ${pretty(last.due || last.opens)}` : ""} · ${p.followers} following`),
+    h("p", { class: "muted" }, `${p.ownerName}’s plan · ${u.length} set${u.length === 1 ? "" : "s"}${u.length ? `, ${pretty(u[0].opens)} to ${pretty(last.due || last.opens)}` : ""} · ${p.followers} following`),
     p.line ? h("p", {}, p.line) : null,
     u.length ? h("div", { class: "pdates" }, shown.map((x) => h("div", {}, h("small", {}, pretty(x.opens)), h("span", {}, x.name), h("small", {}, x.n ? `${x.n.toLocaleString()} card${x.n === 1 ? "" : "s"}` : ""))),
       u.length > shown.length ? h("div", {}, h("small", {}), h("span", { class: "muted" }, `and ${u.length - shown.length} more, to ${pretty(last.due || last.opens)}`), h("small", {})) : null) : null];
@@ -672,20 +674,20 @@ function planIntro(p) {
  *  the way to it instead. */
 function followBox(p, code, followed) {
   const open = p.id ? link(`/plans/${p.id}`, "Open the plan ›") : null;
-  if (p.author) return h("section", { class: "panel followbox" }, h("p", {}, h("b", {}, "It's your plan. "), open));
+  if (p.author) return h("section", { class: "panel followbox" }, h("p", {}, h("b", {}, "It’s your plan. "), open));
   if (p.following) return h("section", { class: "panel followbox" }, h("p", {}, h("b", {}, "You follow it. "), open));
   const out = h("p", { class: "status", role: "status" });
   const btn = h("button", { onclick: async () => {
     btn.disabled = true; out.className = "status"; out.textContent = "";
     try {
       await api("POST", "/plans/follow", { code });
-      box.replaceChildren(h("p", {}, h("b", {}, "Following. "), "Due Crew in your Anki picks it up at its next refresh and opens each set's cards on its day. The first time, it asks about holding later ones back. ", open));
+      box.replaceChildren(h("p", {}, h("b", {}, "Following. "), "Due Crew in your Anki picks it up at its next refresh and opens each set’s cards on its day. The first time, it asks about holding later ones back. ", open));
       followed?.();
     } catch (err) {
       btn.disabled = false; out.className = "status bad";
       out.textContent = err.body?.error === "too_many_plans" ? "You follow 20 plans. Stop one first."
-        : err.status === 429 ? "That's a lot of codes. Try again in an hour."
-        : err.status === 404 ? "This plan isn't open to you any more." : "That didn't work. Try again.";
+        : err.status === 429 ? "That’s a lot of codes. Try again in an hour."
+        : err.status === 404 ? "This plan isn’t open to you any more." : "That didn’t work. Try again.";
     }
   } }, "Follow");
   const box = h("section", { class: "panel followbox" },
@@ -715,13 +717,13 @@ async function codePage(code) {
   } catch { p = null; }
   if (!p) {
     page(h("h1", {}, "No plan with that code"), h("p", { class: "muted" }, "Check the code with whoever sent it. A plan for one squad only opens for its members."),
-      me ? null : h("p", { class: "muted small" }, link(`/sign-in?next=${encodeURIComponent(`/p/${code}`)}`, "Sign in"), " if it's your squad's."));
+      me ? null : h("p", { class: "muted small" }, link(`/sign-in?next=${encodeURIComponent(`/p/${code}`)}`, "Sign in"), " if it’s your squad’s."));
     reading();
     return;
   }
   const cal = p.audience === "squad" ? null : calMenu(code);
   const card = h("section", { class: "panel stepcard" }, h("h4", {}, me ? "Or in Anki" : "Follow it in Anki"), steps(p.deck, true, p.deckUrl),
-    me ? null : h("p", { class: "muted small" }, "Each morning, that day's cards open in your deck."));
+    me ? null : h("p", { class: "muted small" }, "Each morning, that day’s cards open in your deck."));
   // followed here: the card is only how to get Due Crew into Anki, signed in as me
   const followed = () => card.replaceChildren(h("h4", {}, "No Due Crew in your Anki yet?"), steps(p.deck, false, p.deckUrl),
     h("p", { class: "muted small" }, "Then sign in with the same email, and the plan is there."));
@@ -731,7 +733,7 @@ async function codePage(code) {
     emailMe(`/p/${code}`),
     card,
     cal ? h("div", { class: "wide-only" }, calMenu(code)) : null,
-    me ? null : h("p", { class: "muted small" }, "Due Crew opens a plan's cards in your Anki on their days, and puts friends' studying next to yours. Free. ", h("a", { href: "/" }, "What's Due Crew?")));
+    me ? null : h("p", { class: "muted small" }, "Due Crew opens a plan’s cards in your Anki on their days, and puts friends’ studying next to yours. Free. ", h("a", { href: "/" }, "What’s Due Crew?")));
   reading();
 }
 
@@ -743,7 +745,7 @@ async function invitePage(code) {
   if (!inv || inv === "slow") {
     page(h("h1", {}, inv ? "Too many tries" : "No invite with that code"),
       h("p", { class: "muted" }, inv ? "Try again in an hour." : "Check the link with whoever sent it."),
-      h("p", { class: "muted small" }, h("a", { href: "/" }, "What's Due Crew?")));
+      h("p", { class: "muted small" }, h("a", { href: "/" }, "What’s Due Crew?")));
     reading();
     return;
   }
@@ -758,14 +760,14 @@ async function invitePage(code) {
       btn.disabled = true;
       try {
         const r = inv.kind === "invite" ? await api("POST", `/invites/${code}/redeem`) : await api("POST", `/codes/${code}/add`);
-        out.textContent = r.mutual ? `You and ${r.name} are crew.` : r.knocked === false ? `${r.name} isn't in your crew now.`
-          : `Added ${r.name}. You're crew once they add you back.`;
+        out.textContent = r.mutual ? `You and ${r.name} are crew.` : r.knocked === false ? `${r.name} isn’t in your crew now.`
+          : `Added ${r.name}. You’re crew once they add you back.`;
         btn.hidden = true;
       } catch (err) {
         btn.disabled = false;
         out.className = "status bad";
-        out.textContent = err.status === 400 ? "That's your own invite." : err.status === 409 ? `${inv.name} is already in your crew.`
-          : "That didn't work. Try again.";
+        out.textContent = err.status === 400 ? "That’s your own invite." : err.status === 409 ? `${inv.name} is already in your crew.`
+          : "That didn’t work. Try again.";
       }
     } }, `Add ${inv.name}`);
     page(head, h("div", { class: "row" }, btn, link("/home", "Home", "btn quiet")), out);
@@ -775,16 +777,16 @@ async function invitePage(code) {
   const copyBtn = (text) => h("button", { class: "quiet", onclick: (e) => copy(text, e.target) }, "Copy");
   const shown = code.length === 10 ? `${code.slice(0, 5)} ${code.slice(5)}` : code;
   page(head,
-    h("p", { class: "muted" }, "Due Crew puts friends' studying next to yours on Anki's Decks screen. Free."),
+    h("p", { class: "muted" }, "Due Crew puts friends’ studying next to yours on Anki’s Decks screen. Free."),
     emailMe(`/i/${code}`),
     h("section", { class: "panel stepcard wide-only" }, h("ol", { class: "steps" },
       h("li", {}, h("b", {}, "Add Due Crew to Anki. "), "Tools › Add-ons › Get Add-ons, paste ", h("b", { class: "mono" }, "2035408484"), " ",
         copyBtn("2035408484"), ", then restart Anki.", h("br"),
         h("span", { class: "muted small" }, "No Anki yet? ", h("a", { href: "https://apps.ankiweb.net" }, "Get it free"))),
-      h("li", {}, h("b", {}, "Start with your email. "), "On Anki's Decks screen. We'll email you a code."),
-      h("li", {}, h("b", {}, `Paste ${inv.name}'s code `), h("b", { class: "mono" }, shown), " ", copyBtn(code),
-        once ? " on the welcome screen, and you're crew." : ` on the welcome screen. You're crew once ${inv.name} adds you back.`))),
-    h("p", { class: "muted small" }, "Only people you add see your studying. ", h("a", { href: "/" }, "What's Due Crew?")));
+      h("li", {}, h("b", {}, "Start with your email. "), "On Anki’s Decks screen. We’ll email you a code."),
+      h("li", {}, h("b", {}, `Paste ${inv.name}’s code `), h("b", { class: "mono" }, shown), " ", copyBtn(code),
+        once ? " on the welcome screen, and you’re crew." : ` on the welcome screen. You’re crew once ${inv.name} adds you back.`))),
+    h("p", { class: "muted small" }, "Only people you add see your studying. ", h("a", { href: "/" }, "What’s Due Crew?")));
   reading();
 }
 
@@ -832,7 +834,7 @@ function yourData(lg, set) {
       const a = h("a", { href: url, download: `due-crew-data-${new Date().toISOString().slice(0, 10)}.json` });
       document.body.append(a); a.click(); a.remove();
       setTimeout(() => URL.revokeObjectURL(url), 1000);
-    } catch (err) { dl.textContent = err.status === 429 ? "Enough for today" : "Couldn't download"; }
+    } catch (err) { dl.textContent = err.status === 429 ? "Enough for today" : "Couldn’t download"; }
     dl.disabled = false;
   } }, "Download");
   // Delete…, then the question and its two answers where the row was
@@ -844,7 +846,7 @@ function yourData(lg, set) {
           h("button", { class: "danger", onclick: async (e) => {
             e.target.disabled = true;
             try { await api("DELETE", path); box.replaceChildren(row(title, after)); }
-            catch { e.target.disabled = false; e.target.textContent = "Couldn't. Try again"; }
+            catch { e.target.disabled = false; e.target.textContent = "Couldn’t. Try again"; }
           } }, sure),
           h("button", { class: "quiet", onclick: show }, "Keep it")))) }, "Delete…")));
     show();
@@ -853,11 +855,11 @@ function yourData(lg, set) {
   return h("div", { class: "ydata" },
     row("Everything Due Crew has about you", "One file: your profile, settings, week, log, to-dos, plans and follows.", dl),
     days.length && first ? ask("Your log", `${days.length.toLocaleString()} day${days.length === 1 ? "" : "s"}, from ${when(first)}.`,
-      ["Delete your log?", "Your year, your all-time card and the Log page start again from this past week. Your crew sees nothing different. Anki keeps your reviews; it won't send the old years again."],
+      ["Delete your log?", "Your year, your all-time card and the Log page start again from this past week. Your crew sees nothing different. Anki keeps your reviews; it won’t send the old years again."],
       "Delete my log", "/log", "Deleted. It starts again from this past week.")
       : row("Your log", "Nothing yet."),
     items.length || ticks ? ask("Your to-dos", `${open} open, ${items.length - open} ticked.`,
-      ["Delete your to-dos?", "Your own to-dos and ticks, on every computer at its next refresh. A plan's sets stay on your list."],
+      ["Delete your to-dos?", "Your own to-dos and ticks, on every computer at its next refresh. A plan’s sets stay on your list."],
       "Delete my to-dos", "/account/todos", "Deleted. Anki takes it at its next refresh.")
       : row("Your to-dos", "None."));
 }
@@ -935,7 +937,7 @@ const Board = (() => {
   const HEADS = [["reviews", "Reviews"], ["time", "Time"], ["retention", "Retention"], ["streak", "Streak"]];
   const SQUAD_HEADS = [...HEADS, ["week", "7 days"]];
   const QUICK = ["🎉", "💪", "🔥", "👏", "🚀", "☕"];
-  const fmtTime = (ms) => { const m = Math.floor(ms / 60000); return m >= 60 ? `${Math.floor(m / 60)}h ${String(m % 60).padStart(2, "0")}m` : `${m}m`; };
+  const fmtTime = (ms) => hm(Math.floor(ms / 60000));
   const store = (k, v) => { try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); } catch { return null; } return v; };
   function ago(ts) {
     if (!ts) return ["", "faded"];
@@ -964,7 +966,7 @@ const Board = (() => {
     if (d === 0) return "exam today";
     if (d === 1) return "exam tomorrow";
     const x = parseIso(iso);
-    return d < 7 ? `exam ${DAYS[x.getUTCDay()]}` : `exam ${MONTHS[x.getUTCMonth()]} ${x.getUTCDate()}`;
+    return d < 7 ? `exam ${DAYS[x.getUTCDay()]}` : `exam ${x.getUTCDate()} ${MONTHS[x.getUTCMonth()]}`;
   }
   /** board.py _away_text: when they're back, from a day flagged away. */
   function awayText(awayTo, today) {
@@ -973,7 +975,7 @@ const Board = (() => {
     if (back <= today) return "away";
     if (back === addDays(today, 1)) return "back tomorrow";
     const d = parseIso(back);
-    return `back ${MONTHS[d.getUTCMonth()]} ${d.getUTCDate()}`;
+    return `back ${d.getUTCDate()} ${MONTHS[d.getUTCMonth()]}`;
   }
   /** A day's doc, with the away spell flagged on the days inside it, as the
    *  add-on reads a week (shapes._week_days). */
@@ -1040,7 +1042,7 @@ const Board = (() => {
     const pop = h("div", { class: "cheer-pop", role: "menu" }, QUICK.map((e) => h("button", { class: "linkish", title: `Send ${e}`, onclick: async () => {
       pop.remove();
       try { await api("POST", `/cheers/${uid}`, { emoji: e }); anchor.textContent = "✓"; anchor.title = "Cheered"; window.dcMotion?.cheer(uid, e); }
-      catch { anchor.title = "Couldn't send. Try again."; }
+      catch { anchor.title = "Couldn’t send. Try again."; }
     } }, e)));
     // 3.8.0: on the page, not in the table's scroll box (which clipped it), opening up near the bottom
     document.body.append(pop);
@@ -1095,6 +1097,14 @@ const Board = (() => {
     + '<rect x="10.9" y="1" width="2.6" height="2.6" rx="1" opacity="0.55" transform="rotate(-10 12.2 2.3)"/>'
     + '<rect x="20.3" y="14.1" width="2.6" height="2.6" rx="1" opacity="0.55" transform="rotate(12 21.6 15.4)"/>'
     + '</svg>';
+  /** board/crew.py's cheer_pill, with_pill: the Cheer pill after a crewmate's name, on Crew, a squad's table and
+   *  the days-only view alike; the line gives way (.nmt) in a narrow window, the pill never does. */
+  const cheerPill = (uid, name) => {
+    const pill = h("button", { class: "linkish cpill", title: "Send a cheer", "aria-label": `Cheer ${name}`, onclick: (e) => cheerMenu(uid, e.currentTarget) });
+    pill.innerHTML = CHEER_IC;  // our own drawing, nobody's words
+    return pill;
+  };
+  const withPill = (kids, pill) => h("span", { class: "nml" }, h("span", { class: "nmt" }, kids), pill);
   function nameCell(r, period) {
     const p = r.p;
     // board.py 3.11.8: the line gives way (.nmt), the cheer's pill after it never does; mine has no pill
@@ -1120,11 +1130,7 @@ const Board = (() => {
     else if (r.showup && r.daysWk) cell.append(h("span", { class: "ago faded" }, ` · ${r.daysWk} day${r.daysWk === 1 ? "" : "s"} this week`));
     // board.py 3.9.1: the cheer is a pill after the name (and its line). 3.11.8: always there, drawn
     const line = h("span", { class: "nml" }, cell);
-    if (!r.you) {
-      const pill = h("button", { class: "linkish cpill", title: "Send a cheer", "aria-label": `Cheer ${p.name}`, onclick: (e) => cheerMenu(p.uid, e.currentTarget) });
-      pill.innerHTML = CHEER_IC;  // our own drawing, nobody's words
-      line.append(pill);
-    }
+    if (!r.you) line.append(cheerPill(p.uid, p.name));
     const td = h("td", { class: "nm" }, line);
     if (r.status) {
       // 2.10: a status that starts with a number is a plan, ticked by the day's reviews
@@ -1188,7 +1194,7 @@ const Board = (() => {
     return h("div", {}, h("div", { class: "scrollx" }, h("table", { class: "brdt" },
       h("thead", {}, h("tr", {}, picker ? corner(picker) : h("th", { class: "lt", colspan: 2 }, said), wk.map((l) => h("th", { class: l === today ? "sqh on" : "sqh" }, "MTWTFSS"[(parseIso(l).getUTCDay() + 6) % 7])))),
       h("tbody", {}, [...fresh, ...dormant].map((r) => h("tr", { class: [r.you ? "you" : "", r.paused || r.quiet || r.stale ? "dim" : ""].join(" ").trim() },
-        h("td", { class: "rk" }), h("td", { class: "nm" }, who(r.p), note(r)),
+        h("td", { class: "rk" }), h("td", { class: "nm" }, r.you ? [who(r.p), note(r)] : withPill([who(r.p), note(r)], cheerPill(r.p.uid, r.p.name))),
         wk.map((l) => { const d = dayOf(r.p.week || {}, l); return h("td", { class: "sqc" }, h("i", { class: `sq${showed(d) ? " on" : d?.away ? " away" : ""}` })); })))))),
       picker ? h("p", { class: "muted small sum" }, said) : null);
   }
@@ -1281,8 +1287,9 @@ const Board = (() => {
         h("td", { class: "n k-time" }, r.studyTimeMs != null ? fmtTime(r.studyTimeMs) : "—"),
         h("td", { class: "n k-retention" }, r.accuracy != null ? `${r.accuracy.toFixed(1)}%` : "—"),
         h("td", { class: "n" }, r.streak != null ? String(r.streak) : "—"), wk7];
+      const name = h("span", { class: "who" }, squadPip(r, pips) || (r.emoji ? r.emoji + " " : ""), r.name);
       return h("tr", { class: [you ? "you" : "", today && !nyet ? "" : "dim"].join(" ").trim() },
-        h("td", { class: "rk" }, rank), h("td", { class: "nm" }, h("span", { class: "who" }, squadPip(r, pips) || (r.emoji ? r.emoji + " " : ""), r.name), notes), cells);
+        h("td", { class: "rk" }, rank), h("td", { class: "nm" }, !you && crewUids.has(r.uid) ? withPill([name, ...notes], cheerPill(r.uid, r.name)) : [name, ...notes]), cells);
     });
     // 3.6: the Squads tab's bingo card, as board.py bingo_card_html: the
     // grid small, how many stamped, what's closest to a line. The Worker
@@ -1434,7 +1441,7 @@ async function home() {
         try { await api("POST", `/plans/${x.id}/invite`, { yes, ...(x.kind === "coauthor" || x.kind === "owner" ? { kind: x.kind } : {}) }); }
         catch (err) {
           btn.parentNode.querySelectorAll("button").forEach((y) => { y.disabled = false; });
-          st.className = "status bad small"; st.textContent = err.body?.error === "no_invite" ? "That invite isn't there any more." : "That didn't work. Try again.";
+          st.className = "status bad small"; st.textContent = err.body?.error === "no_invite" ? "That invite isn’t there any more." : "That didn’t work. Try again.";
           return;
         }
         x.done = yes ? "yes" : "no";
@@ -1545,7 +1552,7 @@ async function home() {
     h("aside", { class: "rail" },
       m("nudge", yearNudge(logR.days || {}, t, logR.cheers || {})),
       m("week", h("section", { class: "panel" }, h("h4", {}, "This week", h("button", { class: "linkish", onclick: () => weekCard() }, "Share ›")),
-        h("div", { class: "row" }, squares(my, mon), h("span", { class: "muted small" }, `${studied} day${studied === 1 ? "" : "s"} · ${Math.floor(minutes / 60)}h ${Math.round(minutes % 60)}m`)))),
+        h("div", { class: "row" }, squares(my, mon), h("span", { class: "muted small" }, `${studied} day${studied === 1 ? "" : "s"} · ${hm(minutes)}`)))),
       m("due", duePanel(followed, sett?.settings || {}, t)),
       m("feed", sinceYouWereHere(b, crew, t)),
       m("plans", plansPanel()),
@@ -1766,13 +1773,13 @@ function luckSent(uid, day) { try { return !!localStorage.getItem(luckKey(uid, d
 function markLuck(uid, day) { try { localStorage.setItem(luckKey(uid, day), "1"); } catch { /* no storage: it asks again */ } }
 
 function luckForm(f, done, sent) {
-  const line = h("input", { maxlength: 80, placeholder: `A line for ${f.name.split(" ")[0]}'s exam morning`, "aria-label": "Your line" });
+  const line = h("input", { maxlength: 80, placeholder: `A line for ${f.name.split(" ")[0]}’s exam morning`, "aria-label": "Your line" });
   const status = h("span", { class: "status", role: "status" });
   const send = h("button", { class: "ghost", onclick: async () => {
     if (!line.value.trim()) return;
     send.disabled = true;
     try { await api("POST", `/cheers/${f.uid}`, { emoji: "🍀", note: line.value.trim(), luck: true }); status.textContent = "Sent. They see it when they open Anki that morning."; line.remove(); send.remove(); cancel.remove(); if (sent) sent(); }
-    catch { send.disabled = false; status.className = "status bad"; status.textContent = "That didn't send. Try again."; }
+    catch { send.disabled = false; status.className = "status bad"; status.textContent = "That didn’t send. Try again."; }
   } }, "Send");
   const cancel = h("button", { class: "linkish", onclick: done }, "Cancel");
   return h("div", { class: "copyform" }, line, send, cancel, status);
@@ -1887,7 +1894,7 @@ function yearHeat(days, y = null) {
   const say = (d) => {
     const r = days[d];
     const bits = !r ? [d < start ? "before your log" : "no study"]
-      : [`${r[0]} min`, `${r[1].toLocaleString()} reviews`, r[2] ? `${r[2].toLocaleString()} new` : "", r[3] != null ? `${r[3]}% right` : ""].filter(Boolean);
+      : [hm(r[0]), `${r[1].toLocaleString()} reviews`, r[2] ? `${r[2].toLocaleString()} new` : "", r[3] != null ? `${r[3]}% right` : ""].filter(Boolean);
     read.replaceChildren(h("b", {}, d === t ? "Today" : pretty(d)), ` · ${bits.join(" · ")}`);
   };
   let picked = null;
@@ -1968,7 +1975,7 @@ function logInsights(days) {
   return h("div", { class: "insights" },
     secs.length >= 2 ? card("Seconds a card", `${s1.toFixed(1)}s`, s0 && Math.abs(s0 - s1) >= 0.1 ? `${s1 < s0 ? "down" : "up"} from ${s0.toFixed(1)}` : "steady", lineChart(secs, (v) => `${v.toFixed(1)}s a card`), "By month") : null,
     rets.length >= 2 ? card("Retention", `${Math.round(r1)}%`, r0 && Math.abs(r1 - r0) >= 1 ? `${r1 > r0 ? "up" : "down"} from ${Math.round(r0)}%` : "steady", lineChart(rets, (v) => `${v.toFixed(1)}% right`), "On reviews, by month") : null,
-    card("Your week", DOW[top], "your biggest day", barChart(wavg.map((v) => Math.round(v)), ["M", "T", "W", "T", "F", "S", "S"], (v, j) => `${DOW[j]}: ${v} min on average`), "Minutes on days you studied"),
+    card("Your week", DOW[top], "your biggest day", barChart(wavg.map((v) => Math.round(v)), ["M", "T", "W", "T", "F", "S", "S"], (v, j) => `${DOW[j]}: ${hm(v)} on average`), "Minutes on days you studied"),
     card("New cards", `${share}%`, "of reviews, last 30 days", barChart(weeks.map(([, v]) => v), null, (v, j) => `Week of ${pretty(weeks[j][0])}: ${v.toLocaleString()} new`), "A week, last 26 weeks"));
 }
 
@@ -2110,7 +2117,7 @@ function loadMore(p, x) {
     h("b", {}, { watch: "▶ Watch", read: "Read", do: "Do" }[t.k] || "Do"), " · ",
     t.url && /^https:\/\//.test(t.url) ? h("a", { href: t.url, target: "_blank", rel: "noopener" }, t.t) : t.t))));
   const ev = u.for ? (p.doc.events || []).find((e) => e.id === u.for) : null;
-  out.push(h("small", { class: "muted" }, ev ? `for ${ev.name} · ` : "", x.day !== u.opens ? `plan's day ${pretty(u.opens)} · ` : "", link(`/plans/${p.id}`, "Plan ›")));
+  out.push(h("small", { class: "muted" }, ev ? `for ${ev.name} · ` : "", x.day !== u.opens ? `plan’s day ${pretty(u.opens)} · ` : "", link(`/plans/${p.id}`, "Plan ›")));
   return out;
 }
 
@@ -2155,7 +2162,7 @@ function onTrackChart(p) {
   svg.append(dot, s("text", { x: x(ti) + 8, y: y(seen) + 4, class: "lab" }, `You ${seen.toLocaleString()}`));
   return h("div", {}, h("div", { class: "key" }, h("span", {}, h("i", { class: "k-you" }), "you"),
     hist.length > 1 ? [h("span", {}, h("i", { class: "k-seen" }), "seen"), h("span", {}, h("i", { class: "k-open" }), "opened for you")] : null,
-    h("span", {}, h("i", { class: "k-plan" }), sched ? "your schedule" : "the plan's sets")), svg);
+    h("span", {}, h("i", { class: "k-plan" }), sched ? "your schedule" : "the plan’s sets")), svg);
 }
 
 function barChart(values, labels, cap, unit) {
@@ -2176,7 +2183,7 @@ function barChart(values, labels, cap, unit) {
     r.append(s("title", {}, `${labels[i]}: ${v} ${unit}`));
     svg.append(r, s("text", { x: x0 + bw / 2, y: H - 6, class: "tick", "text-anchor": "middle" }, labels[i]));
   });
-  if (cap) svg.append(s("line", { x1: L, x2: W - R, y1: y(cap), y2: y(cap), class: "cap" }), s("text", { x: W - R, y: y(cap) - 5, class: "capl", "text-anchor": "end" }, `your ${cap} min`));
+  if (cap) svg.append(s("line", { x1: L, x2: W - R, y1: y(cap), y2: y(cap), class: "cap" }), s("text", { x: W - R, y: y(cap) - 5, class: "capl", "text-anchor": "end" }, `your ${hm(cap)}`));
   return svg;
 }
 
@@ -2216,7 +2223,6 @@ async function logPage() {
   const week = range(mon, t);
   const lastSoFar = range(addDays(mon, -7), addDays(mon, dow - 7));
   const byDay = DAYS[parseIso(t).getUTCDay()];
-  const hm = (m) => `${Math.floor(m / 60)}h ${String(Math.round(m % 60)).padStart(2, "0")}m`;
   const last30 = range(addDays(t, -29), t);
   const studied30 = last30.filter(([, r]) => r[0] || r[1]);
   const tile = (big, small, extra) => h("div", {}, h("b", {}, big), h("small", {}, small), extra ? h("small", { class: "muted" }, extra) : null);
@@ -2242,7 +2248,7 @@ async function logPage() {
       const m0 = addDays(mon, -7 * w);
       vals.push(Math.round(sum(range(m0, addDays(m0, 6)), 0) / 7));
       const d = parseIso(m0);
-      labels.push(w % 3 === 0 || w === 11 ? `${MONTHS[d.getUTCMonth()]} ${d.getUTCDate()}` : "");
+      labels.push(w % 3 === 0 || w === 11 ? `${d.getUTCDate()} ${MONTHS[d.getUTCMonth()]}` : "");
     }
     weeks.replaceChildren(barChart(vals, labels, minutesPlan, "minutes a day"));
   };
@@ -2345,14 +2351,14 @@ function hbars(rows, grey) {
     h("b", {}, n.toLocaleString())]));
 }
 
-const ago = (t) => { const m = Math.round((Date.now() / 1000 - t) / 60); return m < 1 ? "just now" : m < 60 ? `${m} min ago` : m < 1440 ? `${Math.round(m / 60)} h ago` : `${Math.round(m / 1440)} days ago`; };
+const ago = (t) => { const m = Math.round((Date.now() / 1000 - t) / 60); return m < 1 ? "just now" : m < 60 ? `${m}m ago` : m < 1440 ? `${Math.round(m / 60)}h ago` : `${Math.round(m / 1440)}d ago`; };
 
 /** The admin's account lookup: one person at a time (never a list of
  *  everyone, never how anyone studies), with sign-in help, a note of mine
  *  and what I've done there. */
 function peoplePanel(nav) {
   const when = (t) => (t ? new Date(t * 1000).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" }) : "never");
-  const seen = (t) => (t ? new Date(t * 1000).toLocaleString(undefined, { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" }) : "not yet");
+  const seen = (t) => (t ? new Date(t * 1000).toLocaleString(undefined, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }) : "not yet");
   const offset = (m) => (m === null || m === undefined ? "" : ` · UTC${m < 0 ? "−" : "+"}${Math.floor(Math.abs(m) / 60)}${Math.abs(m) % 60 ? `:${String(Math.abs(m) % 60).padStart(2, "0")}` : ""}`);
   const q = h("input", { type: "search", placeholder: "An email, a name, a friend code, a squad code or a uid", "aria-label": "Look up an account or a squad", style: "flex:1 1 220px" });
   const hits = h("div", { class: "hits" });
@@ -2362,7 +2368,7 @@ function peoplePanel(nav) {
   async function open(uid) {
     one.replaceChildren(h("p", { class: "muted small" }, "Loading…"));
     let p;
-    try { p = await api("GET", `/admin/people/${encodeURIComponent(uid)}`); } catch { one.replaceChildren(h("p", { class: "status bad" }, "Couldn't open that account.")); return; }
+    try { p = await api("GET", `/admin/people/${encodeURIComponent(uid)}`); } catch { one.replaceChildren(h("p", { class: "status bad" }, "Couldn’t open that account.")); return; }
     const base = `/admin/people/${encodeURIComponent(p.uid)}`;
     const copyBtn = h("button", { class: "quiet", onclick: () => copy(p.uid, copyBtn) }, "Copy uid");
     const outStatus = h("span", { class: "muted small", role: "status" });
@@ -2370,7 +2376,7 @@ function peoplePanel(nav) {
       const b = h("button", { class: cls, onclick: async () => {
         b.disabled = true; outStatus.textContent = "…";
         try { const r = await api(method, path); outStatus.textContent = done(r); setTimeout(() => open(p.uid), 1200); }
-        catch (e) { outStatus.textContent = e.status === 502 ? "The mail didn't go. Try again." : "That didn't work."; b.disabled = false; }
+        catch (e) { outStatus.textContent = e.status === 502 ? "The mail didn’t go. Try again." : "That didn’t work."; b.disabled = false; }
       } }, label);
       return b;
     };
@@ -2388,8 +2394,8 @@ function peoplePanel(nav) {
         try { await api("PUT", `${base}/email`, { email: newEmail.value }); open(p.uid); }
         catch (err) {
           e.target.disabled = false;
-          emailStatus.textContent = err.body?.error === "taken" ? "Another account has that address." : err.body?.error === "same" ? "That's their address now."
-            : err.body?.error === "bad_email" ? "That isn't an email address." : "That didn't work.";
+          emailStatus.textContent = err.body?.error === "taken" ? "Another account has that address." : err.body?.error === "same" ? "That’s their address now."
+            : err.body?.error === "bad_email" ? "That isn’t an email address." : "That didn’t work.";
         }
       } }, "Move it"), emailStatus),
       h("small", { class: "muted" }, "Both addresses get a line. It moves the first time they sign in with the new one, within a week; until then nothing changes."));
@@ -2413,10 +2419,10 @@ function peoplePanel(nav) {
     note.addEventListener("blur", async () => {
       if (note.value === saved) return;
       try { await api("PUT", `${base}/note`, { text: note.value }); saved = note.value; noteStatus.textContent = "Saved."; }
-      catch { noteStatus.textContent = "Couldn't save the note."; }
+      catch { noteStatus.textContent = "Couldn’t save the note."; }
     });
     const notes = h("section", { class: "box" }, h("h4", {}, "Your note"), note, noteStatus);
-    const done = h("section", { class: "box" }, h("h4", {}, "What's been done here"),
+    const done = h("section", { class: "box" }, h("h4", {}, "What’s been done here"),
       p.actions.length ? h("div", { class: "alog" }, p.actions.map((a) => h("div", {}, h("span", {}, a.action, a.squadName ? h("span", { class: "muted" }, ` · ${a.squadName}`) : null), h("small", { class: "muted" }, seen(a.at)))))
         : h("p", { class: "muted small" }, "Nothing yet."));
 
@@ -2428,12 +2434,12 @@ function peoplePanel(nav) {
     async function showCrew(btn) {
       btn.disabled = true;
       let r;
-      try { r = await api("GET", `${base}/crew`); } catch { btn.disabled = false; crewSay.textContent = "That didn't load."; return; }
+      try { r = await api("GET", `${base}/crew`); } catch { btn.disabled = false; crewSay.textContent = "That didn’t load."; return; }
       btn.remove();
       crewSay.textContent = r.crew.length ? `${r.crew.length} ${r.crew.length === 1 ? "person" : "people"} · looked at now, in the audit log` : "No one on either side.";
       crewList.replaceChildren(...r.crew.map((c) => {
         const what = c.mine && c.theirs ? `crew since ${month(Math.max(c.mine, c.theirs))}`
-          : c.mine ? `${p.name} added them ${month(c.mine)}; not added back` : `added ${p.name} ${month(c.theirs)}; ${p.name} hasn't added back`;
+          : c.mine ? `${p.name} added them ${month(c.mine)}; not added back` : `added ${p.name} ${month(c.theirs)}; ${p.name} hasn’t added back`;
         const conf = h("div", { class: "confirm", hidden: true });
         const ask = (side, label, says) => h("button", { class: "linkish warn", onclick: () => {
           conf.replaceChildren(h("b", {}, `${label}?`), h("span", {}, says),
@@ -2441,30 +2447,30 @@ function peoplePanel(nav) {
               h("button", { class: "danger", onclick: async (e) => {
                 e.target.disabled = true;
                 try { await api("DELETE", `${base}/crew/${c.uid}?side=${side}`); crewSay.textContent = `Done. ${p.name} got one email saying so.`; conf.hidden = true; showCrew(h("button")); }
-                catch { e.target.disabled = false; crewSay.textContent = "That didn't work."; }
+                catch { e.target.disabled = false; crewSay.textContent = "That didn’t work."; }
               } }, "Remove")));
           conf.hidden = false;
         } }, `${label}…`);
         return h("div", { class: "crow" },
           h("span", {}, c.emoji ? `${c.emoji} ` : "", h("b", {}, c.name), h("small", { class: "muted" }, ` · ${what}`)),
           h("span", { class: "row" }, h("button", { class: "linkish", onclick: () => nav.person(c.uid) }, "Open"),
-            c.mine ? ask("mine", `Take ${c.name} off ${p.name}'s list`, `What ${p.name}'s own Remove does: ${c.name} stops showing up for them. ${p.name} gets one email saying so.`) : null,
-            c.theirs ? ask("theirs", `Take ${p.name} off ${c.name}'s list`, `For someone who added ${p.name} and shouldn't have: ${p.name} drops off ${c.name}'s list. ${c.name} isn't emailed; ${p.name} gets one email saying so.`) : null),
+            c.mine ? ask("mine", `Take ${c.name} off ${p.name}’s list`, `What ${p.name}’s own Remove does: ${c.name} stops showing up for them. ${p.name} gets one email saying so.`) : null,
+            c.theirs ? ask("theirs", `Take ${p.name} off ${c.name}’s list`, `For someone who added ${p.name} and shouldn’t have: ${p.name} drops off ${c.name}’s list. ${c.name} isn’t emailed; ${p.name} gets one email saying so.`) : null),
           conf);
       }));
     }
-    const crewBox = h("section", { class: "box" }, h("h4", {}, "Crew", h("button", { class: "quiet", onclick: (e) => showCrew(e.currentTarget) }, "Show who's on their crew")),
+    const crewBox = h("section", { class: "box" }, h("h4", {}, "Crew", h("button", { class: "quiet", onclick: (e) => showCrew(e.currentTarget) }, "Show who’s on their crew")),
       crewList, crewSay);
 
     const confirmBox = h("div", { class: "confirm", hidden: true });
     const typed = h("input", { type: "email", placeholder: p.email, "aria-label": "Type their email to confirm", style: "width:100%" });
     const delBtn = h("button", { class: "danger", onclick: async () => {
       delBtn.disabled = true;
-      try { await api("DELETE", base, { email: typed.value }); one.replaceChildren(h("p", { class: "status" }, `${p.name}'s account is deleted.`)); hits.replaceChildren(); }
-      catch (e) { delBtn.disabled = false; outStatus.textContent = e.body?.error === "confirm" ? "That isn't their email." : "That didn't work."; }
+      try { await api("DELETE", base, { email: typed.value }); one.replaceChildren(h("p", { class: "status" }, `${p.name}’s account is deleted.`)); hits.replaceChildren(); }
+      catch (e) { delBtn.disabled = false; outStatus.textContent = e.body?.error === "confirm" ? "That isn’t their email." : "That didn’t work."; }
     } }, "Delete");
-    confirmBox.append(h("b", {}, `Delete ${p.name}'s account?`),
-      h("span", {}, "Everything of theirs goes, as when they delete it themselves. It can't be undone, and they aren't told."),
+    confirmBox.append(h("b", {}, `Delete ${p.name}’s account?`),
+      h("span", {}, "Everything of theirs goes, as when they delete it themselves. It can’t be undone, and they aren’t told."),
       h("label", {}, h("span", {}, "Type ", h("b", {}, p.email), " to confirm"), typed),
       h("div", { class: "row" }, h("button", { class: "quiet", onclick: () => { confirmBox.hidden = true; } }, "Cancel"), delBtn));
     const list = (title, rows) => h("div", { class: "plist" }, h("span", { class: "lbl" }, title),
@@ -2490,7 +2496,7 @@ function peoplePanel(nav) {
           h("small", { class: "muted" }, `${x.members} member${x.members === 1 ? "" : "s"}${x.founder ? " · founder" : ""}`)))),
         list("Plans", [...p.made.map((x) => h("div", {}, h("span", {}, x.name, " ", h("span", { class: "madetag" }, "made")),
           h("small", { class: "muted" }, `${x.audience === "squad" ? "squad" : "code"} · ${x.followers} following${x.listed ? " · in the library" : ""}`))),
-          ...p.following.map((x) => h("div", {}, h("span", {}, x.name), h("small", { class: "muted" }, `following · ${x.owner}'s${x.paused ? " · paused" : ""}${x.listed ? " · in the library" : ""}`)))])),
+          ...p.following.map((x) => h("div", {}, h("span", {}, x.name), h("small", { class: "muted" }, `following · ${x.owner}’s${x.paused ? " · paused" : ""}${x.listed ? " · in the library" : ""}`)))])),
       h("div", { class: "row" },
         act("Sign out everywhere", "POST", `${base}/signout`, (r) => `Signed out of ${r.ended} place${r.ended === 1 ? "" : "s"}.`),
         copyBtn, h("span", { style: "flex:1" }),
@@ -2503,7 +2509,7 @@ function peoplePanel(nav) {
     if (text.length < 3) { status.textContent = "At least 3 characters."; hits.replaceChildren(); return; }
     status.textContent = "Looking…";
     let r;
-    try { r = await api("GET", `/admin/people?q=${encodeURIComponent(text)}`); } catch { status.textContent = "That didn't work."; return; }
+    try { r = await api("GET", `/admin/people?q=${encodeURIComponent(text)}`); } catch { status.textContent = "That didn’t work."; return; }
     const n = r.people.length + (r.squad ? 1 : 0);
     status.textContent = n ? `${n} match${n === 1 ? "" : "es"}` : "No one found.";
     const sq = r.squad ? [h("button", { class: "hit", onclick: () => nav.squad(r.squad.id) },
@@ -2526,8 +2532,8 @@ function peoplePanel(nav) {
 function squadPanel(nav) {
   const el = h("section", { class: "panel people" });
   const when = (t) => new Date(t * 1000).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" });
-  const seen = (t) => new Date(t * 1000).toLocaleString(undefined, { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
-  const q = h("input", { type: "search", placeholder: "A squad's code", "aria-label": "A squad's code", style: "flex:1 1 200px" });
+  const seen = (t) => new Date(t * 1000).toLocaleString(undefined, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
+  const q = h("input", { type: "search", placeholder: "A squad’s code", "aria-label": "A squad’s code", style: "flex:1 1 200px" });
   const status = h("p", { class: "muted small", role: "status" });
   const body = h("div");
   async function find() {
@@ -2535,16 +2541,16 @@ function squadPanel(nav) {
     try {
       const r = await api("GET", `/admin/people?q=${encodeURIComponent(q.value.trim())}`);
       if (r.squad) { status.textContent = ""; open(r.squad.id); } else status.textContent = "No squad has that code.";
-    } catch { status.textContent = q.value.trim().length < 3 ? "That's not a squad code." : "That didn't work."; }
+    } catch { status.textContent = q.value.trim().length < 3 ? "That’s not a squad code." : "That didn’t work."; }
   }
   q.addEventListener("keydown", (e) => { if (e.key === "Enter") find(); });
   async function open(id) {
     body.replaceChildren(h("p", { class: "muted small" }, "Loading…"));
     let s;
-    try { s = await api("GET", `/admin/squads/${encodeURIComponent(id)}`); } catch { body.replaceChildren(h("p", { class: "status bad" }, "Couldn't open that squad.")); return; }
+    try { s = await api("GET", `/admin/squads/${encodeURIComponent(id)}`); } catch { body.replaceChildren(h("p", { class: "status bad" }, "Couldn’t open that squad.")); return; }
     const base = `/admin/squads/${encodeURIComponent(s.id)}`;
     const out = h("span", { class: "muted small", role: "status" });
-    const fail = (e) => (e.body?.error === "not_member" ? "They aren't in the squad." : e.body?.error === "confirm" ? "That isn't its name." : e.body?.error === "bad_name" ? "Give it a name, up to 24 characters." : "That didn't work.");
+    const fail = (e) => (e.body?.error === "not_member" ? "They aren’t in the squad." : e.body?.error === "confirm" ? "That isn’t its name." : e.body?.error === "bad_name" ? "Give it a name, up to 24 characters." : "That didn’t work.");
     const patch = async (b, btn) => {
       btn.disabled = true;
       try { await api("PATCH", base, b); open(s.id); } catch (e) { btn.disabled = false; out.textContent = fail(e); }
@@ -2553,23 +2559,23 @@ function squadPanel(nav) {
     // a new code: asks once, shows the code once
     const codeBox = h("div", { class: "confirm", hidden: true },
       h("b", {}, `New code for ${s.name}?`),
-      h("span", {}, "The old code stops working. Everyone in it stays; anyone with the old code can't join. The founder gets the new one by email."),
+      h("span", {}, "The old code stops working. Everyone in it stays; anyone with the old code can’t join. The founder gets the new one by email."),
       h("div", { class: "row" }, h("button", { class: "quiet", onclick: () => { codeBox.hidden = true; } }, "Cancel"),
         h("button", { onclick: async (e) => {
           e.target.disabled = true;
           try {
             const r = await api("POST", `${base}/code`);
             codeBox.replaceChildren(h("span", { class: "bigcode" }, `${r.code.slice(0, 4)} ${r.code.slice(4)}`),
-              h("small", { class: "muted" }, r.told ? `Shown once. ${s.founderName} has it by email too.` : "Shown once, and the email to the founder didn't go: send it yourself."));
+              h("small", { class: "muted" }, r.told ? `Shown once. ${s.founderName} has it by email too.` : "Shown once, and the email to the founder didn’t go: send it yourself."));
           } catch (err) { e.target.disabled = false; out.textContent = fail(err); }
         } }, "Make a new code")));
     const nameIn = h("input", { value: s.name, maxlength: 24, "aria-label": "Squad name", style: "flex:1 1 200px" });
     const renameBox = h("div", { class: "row", hidden: true }, nameIn, h("button", { onclick: (e) => patch({ name: nameIn.value }, e.target) }, "Rename"));
     const founderSel = h("select", { "aria-label": "New founder" }, s.members.filter((m) => m.uid !== s.founder).map((m) => h("option", { value: m.uid }, m.name)));
     const founderBox = h("div", { class: "row", hidden: true }, founderSel, h("button", { onclick: (e) => patch({ founder: founderSel.value }, e.target) }, "Make founder"));
-    const typed = h("input", { placeholder: s.name, "aria-label": "Type the squad's name to confirm", style: "width:100%" });
+    const typed = h("input", { placeholder: s.name, "aria-label": "Type the squad’s name to confirm", style: "width:100%" });
     const delBox = h("div", { class: "confirm", hidden: true }, h("b", {}, `Delete ${s.name}?`),
-      h("span", {}, "The squad goes for everyone. Friendships stay. The founder is told. It can't be undone."),
+      h("span", {}, "The squad goes for everyone. Friendships stay. The founder is told. It can’t be undone."),
       h("label", {}, h("span", {}, "Type ", h("b", {}, s.name), " to confirm"), typed),
       h("div", { class: "row" }, h("button", { class: "quiet", onclick: () => { delBox.hidden = true; } }, "Cancel"),
         h("button", { class: "danger", onclick: async (e) => {
@@ -2583,7 +2589,7 @@ function squadPanel(nav) {
     const member = (m) => {
       const why = h("input", { placeholder: "Why (only the founder sees it; optional)", maxlength: 300, "aria-label": `Why remove ${m.name}`, style: "flex:1 1 200px" });
       const rm = h("div", { class: "confirm", hidden: true }, h("b", {}, `Remove ${m.name}?`),
-        h("span", {}, "They leave the squad and can't rejoin with its code. The founder is told."), why,
+        h("span", {}, "They leave the squad and can’t rejoin with its code. The founder is told."), why,
         h("div", { class: "row" }, h("button", { class: "quiet", onclick: () => { rm.hidden = true; } }, "Cancel"),
           h("button", { class: "danger", onclick: async (e) => {
             e.target.disabled = true;
@@ -2611,7 +2617,7 @@ function squadPanel(nav) {
       codeBox, renameBox, founderBox, delBox, out,
       h("div", { class: "agrid2" },
         h("div", { class: "plist" }, h("span", { class: "lbl" }, `Members · ${s.members.length}`), s.members.map(member)),
-        h("div", { class: "plist" }, h("span", { class: "lbl" }, "What's been done here"),
+        h("div", { class: "plist" }, h("span", { class: "lbl" }, "What’s been done here"),
           s.actions.length ? s.actions.map((a) => h("div", {}, h("span", {}, a.action, a.who ? h("span", { class: "muted" }, ` · ${a.who}`) : null), h("small", { class: "muted" }, seen(a.at))))
             : h("span", { class: "muted small" }, "Nothing yet.")))));
   }
@@ -2642,10 +2648,10 @@ function needsYou(s, show) {
 function auditPanel(nav) {
   const list = h("div", { class: "alog" });
   const more = h("button", { class: "quiet", hidden: true }, "Older");
-  const seen = (t) => new Date(t * 1000).toLocaleString(undefined, { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
+  const seen = (t) => new Date(t * 1000).toLocaleString(undefined, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
   async function load(before) {
     let r;
-    try { r = await api("GET", `/admin/actions${before ? `?before=${before}` : ""}`); } catch { list.append(h("p", { class: "status bad" }, "Couldn't load the log.")); return; }
+    try { r = await api("GET", `/admin/actions${before ? `?before=${before}` : ""}`); } catch { list.append(h("p", { class: "status bad" }, "Couldn’t load the log.")); return; }
     if (!before && !r.actions.length) list.replaceChildren(h("p", { class: "muted small" }, "Nothing yet. Everything you do from this page shows here."));
     for (const a of r.actions) {
       list.append(h("div", {}, h("span", {}, a.action,
@@ -2674,8 +2680,8 @@ function bingoPanel() {
   const box = h("section", { class: "panel" }, h("h4", {}, "Squad bingo", h("span", { class: "muted" }, "loading…")));
   let data = null;
   const status = h("p", { class: "status", role: "status" });
-  const errText = (e) => ({ bad_rule: "The rule's numbers don't fit its type.", bad_icon: "The icon must be one emoji.", bad_season: "A season needs from and to as MM-DD.",
-    bad_goal: "The goal is a number, all, half, third or quarter.", bad_entry: "Something in it isn't allowed.", bad_title: "It needs a title.", bad_name: "It needs a name.", bad_detail: "Say exactly what counts.", kind: "That id is already the other kind." }[e] || "That didn't save.");
+  const errText = (e) => ({ bad_rule: "The rule’s numbers don’t fit its type.", bad_icon: "The icon must be one emoji.", bad_season: "A season needs from and to as MM-DD.",
+    bad_goal: "The goal is a number, all, half, third or quarter.", bad_entry: "Something in it isn’t allowed.", bad_title: "It needs a title.", bad_name: "It needs a name.", bad_detail: "Say exactly what counts.", kind: "That id is already the other kind." }[e] || "That didn’t save.");
   // last week's rate for an entry: the share of playing squads it was done in
   const rateOf = (id) => {
     for (const c of data.cards) {
@@ -2723,7 +2729,7 @@ function bingoPanel() {
       save.disabled = true;
       try {
         await api("PUT", `/admin/bingo/${key}`, { kind: item.kind, entry, enabled: en.checked });
-        status.className = "status"; status.textContent = "Saved. It shows from next week's card.";
+        status.className = "status"; status.textContent = "Saved. It shows from next week’s card.";
         await load();
       } catch (err) { msg.textContent = errText(err.body?.error); save.disabled = false; }
     } }, "Save");
@@ -2774,10 +2780,10 @@ function bingoPanel() {
       status,
       h("h3", {}, "Squares"), table("square"), add("square"),
       h("h3", {}, "The middle"), table("middle"), add("middle"),
-      h("small", { class: "muted" }, "A card already drawn keeps what it was drawn with; an edit or a new entry shows from next week. A season's middle comes first in any week its dates touch."));
+      h("small", { class: "muted" }, "A card already drawn keeps what it was drawn with; an edit or a new entry shows from next week. A season’s middle comes first in any week its dates touch."));
   }
   async function load() {
-    try { data = await api("GET", "/admin/bingo"); draw(); } catch { box.replaceChildren(h("h4", {}, "Squad bingo"), h("p", { class: "muted small" }, "Couldn't load the pool.")); }
+    try { data = await api("GET", "/admin/bingo"); draw(); } catch { box.replaceChildren(h("h4", {}, "Squad bingo"), h("p", { class: "muted small" }, "Couldn’t load the pool.")); }
   }
   load();
   return box;
@@ -2826,7 +2832,7 @@ async function adminPage() {
       back.disabled = true;
       try { await api("DELETE", `/admin/library/${p.id}`); drawLib((await api("GET", "/admin/library")).plans); } catch { back.disabled = false; back.textContent = "Try again"; }
     } }, "Put back");
-    return h("div", { class: "plan-row" }, h("b", {}, p.name), back, h("small", {}, `${p.ownerName}'s · taken out: “${p.note}”`));
+    return h("div", { class: "plan-row" }, h("b", {}, p.name), back, h("small", {}, `${p.ownerName}’s · taken out: “${p.note}”`));
   }) : [h("p", { class: "muted small" }, "Nothing taken out.")]));
   drawLib(out.plans);
   const library = h("section", { class: "panel" }, h("h4", {}, "The library", h("span", { class: "muted" }, `${s.listed} listed · ${s.takenOut} taken out`)),
@@ -2862,16 +2868,16 @@ async function adminPage() {
     try {
       await api("POST", "/admin/notices", { text: text.value, link: nlink.value.trim() || null, below: below.value.trim() || null, days: Number(days.value) || 14 });
       text.value = ""; nlink.value = ""; count.textContent = "0 / 200";
-      status.textContent = "Posted. It shows at each board's next refresh.";
+      status.textContent = "Posted. It shows at each board’s next refresh.";
       drawList((await api("GET", "/admin/notices?all=1")).notices);
     } catch (err) {
       status.className = "status bad";
       status.textContent = err.body?.error === "bad_link" ? "The link must start with https://."
-        : err.body?.error === "bad_below" ? "The version looks like 3.2.1." : "That didn't post. Try again.";
+        : err.body?.error === "bad_below" ? "The version looks like 3.2.1." : "That didn’t post. Try again.";
     }
   }
   const notices = h("section", { class: "panel" }, h("h4", {}, "Notices", h("button", { class: "linkish", onclick: () => { form.hidden = !form.hidden; } }, "New notice")),
-    h("p", { class: "muted small" }, "One line at the top of everyone's board in Anki (3.2.1 and later) until they dismiss it. The newest one shows."),
+    h("p", { class: "muted small" }, "One line at the top of everyone’s board in Anki (3.2.1 and later) until they dismiss it. The newest one shows."),
     form, list);
 
   const versions = h("section", { class: "panel" }, h("h4", {}, "Versions", h("span", { class: "muted" }, "accounts by the add-on they last used")),
@@ -2919,7 +2925,7 @@ async function adminPage() {
  *  admin sees the name and can write back by mail, never the address. */
 function feedbackPage() {
   const from = (new URLSearchParams(location.search).get("from") || "").replace(/[^A-Za-z0-9/_-]/g, "").slice(0, 80);
-  const box = h("textarea", { rows: 7, maxlength: 2000, "aria-label": "Your feedback", placeholder: "What's working, what isn't, what you'd add…", style: "font-family:inherit;font-size:15px" });
+  const box = h("textarea", { rows: 7, maxlength: 2000, "aria-label": "Your feedback", placeholder: "What’s working, what isn’t, what you’d add…", style: "font-family:inherit;font-size:15px" });
   const status = h("p", { class: "status", role: "status" });
   const send = h("button", { onclick: async () => {
     const text = box.value.trim();
@@ -2931,12 +2937,12 @@ function feedbackPage() {
       return;
     } catch (err) {
       status.className = "status bad";
-      status.textContent = err.status === 429 ? "That's five today. Send more tomorrow." : "That didn't send. Try again.";
+      status.textContent = err.status === 429 ? "That’s five today. Send more tomorrow." : "That didn’t send. Try again.";
     }
     send.disabled = false;
   } }, "Send");
   const form = h("div", { class: "stack" }, box, h("div", { class: "row" }, send, h("span", { class: "muted small" }, from ? `Sent with the page you were on (${from}).` : "")), status);
-  page(phead("Send feedback", "What's working, what isn't, what you'd add. Every one is read, with your name, and we can write back to your email. Nobody else sees it."), form);
+  page(phead("Send feedback", "What’s working, what isn’t, what you’d add. Every one is read, with your name, and we can write back to your email. Nobody else sees it."), form);
   reading();
 }
 
@@ -2951,7 +2957,7 @@ function fieldPanel() {
   const day = (iso) => { const d = new Date(`${iso}T00:00:00Z`); return `${DAYS[d.getUTCDay()]} ${d.getUTCDate()} ${MONTHS[d.getUTCMonth()]}`; };
   async function load() {
     let r;
-    try { r = await api("GET", "/admin/field"); } catch { box.replaceChildren(head(""), h("p", { class: "status bad" }, "Couldn't load the counts.")); return; }
+    try { r = await api("GET", "/admin/field"); } catch { box.replaceChildren(head(""), h("p", { class: "status bad" }, "Couldn’t load the counts.")); return; }
     const fresh = !r.rows.length ? null
       : !r.beforeCodes ? h("p", { class: "muted small" }, `Nothing came in for ${day(r.before)}, so nothing to compare with.`)
       : r.new.length ? h("p", { class: "small" }, h("b", {}, `New since ${day(r.before)}: `), r.new.join(" · "))
@@ -2984,7 +2990,7 @@ function usePanel() {
   const pct = (a, b) => (b ? Math.min(100, Math.round(100 * a / b)) : 0);
   async function load() {
     let r;
-    try { r = await api("GET", "/admin/use"); } catch { box.replaceChildren(head(""), h("p", { class: "status bad" }, "Couldn't load what gets used.")); return; }
+    try { r = await api("GET", "/admin/use"); } catch { box.replaceChildren(head(""), h("p", { class: "status bad" }, "Couldn’t load what gets used.")); return; }
     const table = (title, rows, setUp) => !rows.length ? null : h("div", { class: "used" }, h("h4", {}, title),
       h("div", { class: "field" },
         h("span", { class: "hd" }, "Part"), h("span", { class: "hd n" }, "Days"), h("span", { class: "hd n" }, "Share"),
@@ -2997,9 +3003,9 @@ function usePanel() {
     for (const [name, has] of Object.entries(r.has)) if (!had.has(name)) did.push({ name, people: 0, has });
     const saw = r.parts.filter((x) => x.part.startsWith("see.")).map((x) => ({ name: x.part.slice(4), people: x.people }));
     box.replaceChildren(...[head(`last ${r.days} days · ${r.board.toLocaleString()} days with the board up`),
-      r.board ? null : h("p", { class: "muted small" }, "Nothing yet: these come from 3.11.8 on, a day's with the first sync after it ends."),
+      r.board ? null : h("p", { class: "muted small" }, "Nothing yet: these come from 3.11.8 on, a day’s with the first sync after it ends."),
       table("Done there", did, true), table("Tabs opened", saw, false),
-      h("small", { class: "muted" }, `Days: a part counts once a day a person. Only from people who've put the note about it away, with the switch on: ${r.told} of the ${r.active} here this week. Set up is everyone's.`)]
+      h("small", { class: "muted" }, `Days: a part counts once a day a person. Only from people who’ve put the note about it away, with the switch on: ${r.told} of the ${r.active} here this week. Set up is everyone’s.`)]
       .filter(Boolean));
   }
   load();
@@ -3013,13 +3019,13 @@ function reportsPanel(nav) {
   let state = "new";
   const list = h("div", { class: "fb" });
   const seg = h("span", { class: "seg" });
-  const ago = (t) => new Date(t * 1000).toLocaleString(undefined, { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
+  const ago = (t) => new Date(t * 1000).toLocaleString(undefined, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
   const WHY = { cheers: "Unwanted cheers or knocks", name: "Their name or emoji", other: "Something else",
                 spam: "Not a study plan", copied: "Copied without credit" };
   const who = (p) => [p.emoji ? `${p.emoji} ` : "", h("b", {}, p.name)];
   async function draw() {
     let r;
-    try { r = await api("GET", `/admin/reports?state=${state}`); } catch { list.replaceChildren(h("p", { class: "status bad" }, "Couldn't load reports.")); return; }
+    try { r = await api("GET", `/admin/reports?state=${state}`); } catch { list.replaceChildren(h("p", { class: "status bad" }, "Couldn’t load reports.")); return; }
     seg.replaceChildren(...[["new", `New · ${r.open}`], ["done", "Done"], ["all", "All"]].map(([k, t]) =>
       h("button", { class: state === k ? "on" : "", "aria-pressed": String(state === k), onclick: () => { state = k; draw(); } }, t)));
     if (!r.reports.length) { list.replaceChildren(h("p", { class: "muted small" }, state === "new" ? "Nothing new." : "None.")); return; }
@@ -3030,7 +3036,7 @@ function reportsPanel(nav) {
       h("div", { class: "meta" }, h("span", {}, ago(x.at))),
       h("div", { class: "acts" },
         h("button", { class: "linkish", onclick: async () => { await api("PATCH", `/admin/reports/${x.id}`, { done: !x.done }).catch(() => null); draw(); } }, x.done ? "Mark new" : "Mark done"),
-        x.kind === "person" ? h("button", { class: "linkish", onclick: () => nav.person(x.target.uid) }, `${x.target.name}'s account`) : null,
+        x.kind === "person" ? h("button", { class: "linkish", onclick: () => nav.person(x.target.uid) }, `${x.target.name}’s account`) : null,
         x.kind === "plan" && x.target.code ? link(`/p/${x.target.code}`, "The plan") : null,
         h("button", { class: "linkish", onclick: () => nav.person(x.by.uid) }, "Reporter"),
         h("button", { class: "linkish", onclick: async () => { await api("DELETE", `/admin/reports/${x.id}`).catch(() => null); draw(); } }, "Delete")))));
@@ -3045,10 +3051,10 @@ function feedbackPanel(nav) {
   let state = "new";
   const list = h("div", { class: "fb" });
   const seg = h("span", { class: "seg" });
-  const ago = (t) => new Date(t * 1000).toLocaleString(undefined, { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
+  const ago = (t) => new Date(t * 1000).toLocaleString(undefined, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
   async function draw() {
     let r;
-    try { r = await api("GET", `/admin/feedback?state=${state}`); } catch { list.replaceChildren(h("p", { class: "status bad" }, "Couldn't load feedback.")); return; }
+    try { r = await api("GET", `/admin/feedback?state=${state}`); } catch { list.replaceChildren(h("p", { class: "status bad" }, "Couldn’t load feedback.")); return; }
     seg.replaceChildren(...[["new", `New · ${r.open}`], ["done", "Done"], ["all", "All"]].map(([k, t]) =>
       h("button", { class: state === k ? "on" : "", "aria-pressed": String(state === k), onclick: () => { state = k; draw(); } }, t)));
     if (!r.feedback.length) { list.replaceChildren(h("p", { class: "muted small" }, state === "new" ? "Nothing new." : "None.")); return; }
@@ -3060,7 +3066,7 @@ function feedbackPanel(nav) {
         if (!ta.value.trim()) return;
         e.target.disabled = true; st.textContent = "Sending…";
         try { await api("POST", `/admin/feedback/${f.id}/reply`, { text: ta.value }); st.textContent = "Sent."; setTimeout(draw, 800); }
-        catch { st.textContent = "That didn't send."; e.target.disabled = false; }
+        catch { st.textContent = "That didn’t send."; e.target.disabled = false; }
       } }, "Send reply"), st), h("small", { class: "muted" }, "It goes from Due Crew to their email, with what they wrote quoted."));
       return h("div", { class: `item${f.done ? "" : " new"}` },
         h("span", { style: "white-space:pre-wrap" }, f.text),
@@ -3107,7 +3113,7 @@ async function route() {
     if (err.status === 401) { me = null; renderNav(); return needSignIn(); }
     if (!err.status) console.error(err);  // the page's own error, for the console (an API's says itself)
     page(h("h1", {}, err.status === 404 ? "Not found" : "Something went wrong"),
-      h("p", { class: "muted" }, err.status === 404 ? "It may have been deleted, or it isn't yours to see." : "Try again in a moment."));
+      h("p", { class: "muted" }, err.status === 404 ? "It may have been deleted, or it isn’t yours to see." : "Try again in a moment."));
   }
 }
 

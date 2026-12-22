@@ -165,7 +165,7 @@ def send_luck_line(uid):
         if line:
             _send_cheer(uid, entry["name"], LUCK_EMOJI, line, luck=True)
     # plain text: the words hold a crewmate's name
-    sheets.ask_text(_t("Good-luck card"), _t("A line for {name}'s exam morning. They see it when they open Anki that day, with everyone else's.",
+    sheets.ask_text(_t("Good-luck card"), _t("A line for {name}’s exam morning. They see it when they open Anki that day, with everyone else’s.",
                                              name=first), go, yes=_t("Send"))
 
 

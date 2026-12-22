@@ -81,7 +81,7 @@ class RoomDialog(QDialog):
         rounds, length, brk = self._choice()
         self.note.setText(_t("About {time}. "
                              "Your crew sees it on their board and can join any time. "
-                             "A break waits until you finish the card you're on.", time=duration_text(rounds * length + (rounds - 1) * brk)))
+                             "A break waits until you finish the card you’re on.", time=duration_text(rounds * length + (rounds - 1) * brk)))
 
     def _open(self):
         from ..rooms import start_at

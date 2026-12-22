@@ -207,7 +207,7 @@ def from_text(doc, tree, text, whole=False, start="", plan_name="", new_id=None)
             r = B.remark_take(nl.group(1))
             if not r or r.get("bad"):
                 errors.append(f"Line {i + 1}: a note is note | tag:PATH | your words, or note | card:ID:N | your words "
-                              "(N the card's number from 1).")
+                              "(N the card’s number from 1).")
                 continue
             words = B.remark_clean(r["text"])
             if not words:
@@ -217,7 +217,7 @@ def from_text(doc, tree, text, whole=False, start="", plan_name="", new_id=None)
                 warns.append(f"Line {i + 1}: a note is cut to {B.REMARK_TEXT} characters.")
             x = {"card": r["card"]} if r.get("card") else {"tag": B.path_of(plan_tag_key(r["tag"]) or keys.find("tag", r["tag"]))}
             if "tag" in x and (not x["tag"] or _u16(x["tag"]) > 200):
-                errors.append(f"Line {i + 1}: a note's tag is up to 200 characters.")
+                errors.append(f"Line {i + 1}: a note’s tag is up to 200 characters.")
                 continue
             x["text"] = words[:B.REMARK_TEXT]
             had = next((k for k, y in enumerate(remarks_in) if B.remark_same(x, y)), -1)
@@ -238,7 +238,7 @@ def from_text(doc, tree, text, whole=False, start="", plan_name="", new_id=None)
             full = parts[1].strip()
             tname = E._cut(full, 40).strip()
             if _u16(full) > 40:
-                warns.append(f"Line {i + 1}: a tag's name is cut to 40 characters.")
+                warns.append(f"Line {i + 1}: a tag’s name is cut to 40 characters.")
             tg, dk, sq, bad = [], [], [], False
             for part in parts[2:]:
                 if re.match(r"search:", part, re.I):
@@ -252,11 +252,11 @@ def from_text(doc, tree, text, whole=False, start="", plan_name="", new_id=None)
             if bad:
                 continue
             if picks and picks["bad"]:
-                errors.append(f"Line {i + 1}: \"{picks['bad'][0][:30]}\" isn't a note's ID from Anki (cards: takes ID:N, "
-                              "N the card's number from 1).")
+                errors.append(f"Line {i + 1}: \"{picks['bad'][0][:30]}\" isn’t a note’s ID from Anki (cards: takes ID:N, "
+                              "N the card’s number from 1).")
                 continue
             if any(PERSONAL.search(q) for q in sq):
-                errors.append(f"Line {i + 1}: that search finds different cards in each person's Anki; use tags.")
+                errors.append(f"Line {i + 1}: that search finds different cards in each person’s Anki; use tags.")
                 continue
             gs, cs = (picks["notes"], picks["cards"]) if picks else ([], [])
             if not tname or not (gs or cs or tg or dk or sq):
@@ -281,11 +281,11 @@ def from_text(doc, tree, text, whole=False, start="", plan_name="", new_id=None)
         if len(parts) >= 3 and _DAY.fullmatch(parts[0]) and re.fullmatch(r"event|exam", parts[1], re.I):
             full = " ".join(parts[2:])
             if not _real_day(parts[0]):
-                errors.append(f"Line {i + 1}: {parts[0]} isn't a day on the calendar.")
+                errors.append(f"Line {i + 1}: {parts[0]} isn’t a day on the calendar.")
                 continue
             name = E._cut(full, 60)
             if _u16(full) > 60:
-                warns.append(f"Line {i + 1}: the event's name is cut to 60 characters.")
+                warns.append(f"Line {i + 1}: the event’s name is cut to 60 characters.")
             old = next((x for x in _events(doc) if str(x.get("name")).lower() == name.lower()), None)
             evs.append(dict({"id": old["id"] if old else uid8(), "day": parts[0], "name": name},
                             **({"kind": "exam"} if parts[1].lower() == "exam" else {})))
@@ -325,11 +325,11 @@ def from_text(doc, tree, text, whole=False, start="", plan_name="", new_id=None)
             errors.append(f"Line {i + 1}: starts with a date (2026-10-05) or \"week 3\".")
             continue
         if any(PERSONAL.search(q) for q in e["searches"]):
-            errors.append(f"Line {i + 1}: that search finds different cards in each person's Anki; use tags.")
+            errors.append(f"Line {i + 1}: that search finds different cards in each person’s Anki; use tags.")
             continue
         if pk["bad"]:
-            errors.append(f"Line {i + 1}: \"{pk['bad'][0][:30]}\" isn't a note's ID from Anki (cards: takes ID:N, "
-                          "N the card's number from 1).")
+            errors.append(f"Line {i + 1}: \"{pk['bad'][0][:30]}\" isn’t a note’s ID from Anki (cards: takes ID:N, "
+                          "N the card’s number from 1).")
             continue
         if not (e["tags"] or e["cuts"] or e["decks"] or e["searches"] or e["nids"] or e["cids"] or pk["notes"] or pk["cards"]
                 or e["keep_cards"]):
@@ -340,7 +340,7 @@ def from_text(doc, tree, text, whole=False, start="", plan_name="", new_id=None)
             continue
         bad_day = next((d for d in (e["opens"], e["due"]) if d and not _real_day(d)), None)
         if bad_day:
-            errors.append(f"Line {i + 1}: {bad_day} isn't a day on the calendar.")
+            errors.append(f"Line {i + 1}: {bad_day} isn’t a day on the calendar.")
             continue
         if e["due"] and e["due"] < e["opens"]:
             errors.append(f"Line {i + 1}: due is before it opens.")
@@ -492,8 +492,8 @@ def from_text(doc, tree, text, whole=False, start="", plan_name="", new_id=None)
         else:
             errors.append(f"\"for {n}\": no event by that name. Add a line like 2026-10-15 | event | {n}")
     if local_ids:
-        warns.append(f"{local_ids} set{' uses' if local_ids == 1 else 's use'} nids: or cids:, your Anki's own numbers. "
-                     "Open Anki after you save, and they'll work in everyone's copy.")
+        warns.append(f"{local_ids} set{' uses' if local_ids == 1 else 's use'} nids: or cids:, your Anki’s own numbers. "
+                     "Open Anki after you save, and they’ll work in everyone’s copy.")
     if len(tags_in) + len([t for t in P.plan_tags(doc) if not any(x["id"] == t.get("id") for x in tags_in)]) > TAGS_MAX:
         errors.append(f"A plan holds up to {TAGS_MAX} tags.")
     rm_n = len(remarks_in) if whole else len([y for y in _remarks(doc) if not any(B.remark_same(x, y) for x in remarks_in)]) + len(remarks_in)
@@ -567,7 +567,7 @@ def using(doc, r, whole, plan_name=""):
         ts = _uses(doc, u, gone_tags, plan_name)
         if not ts:
             continue
-        only = [f"only what's in {t['name']}" for c in u.get("cut") or [] for t in ts if t.get("id") == c.get("in")]
+        only = [f"only what’s in {t['name']}" for c in u.get("cut") or [] for t in ts if t.get("id") == c.get("in")]
         names = [t.get("name") for t in ts if not any(c.get("in") == t.get("id") for c in u.get("cut") or [])]
         left = copy.deepcopy(u)
         take_off(doc, left, ts, plan_name)

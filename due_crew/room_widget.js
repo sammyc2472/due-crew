@@ -46,7 +46,7 @@
     }
     return {state: 'done', round: D.rounds, left: 0, until: t, total: 1};
   }
-  function hm(ms) { return new Date(ms).toLocaleTimeString([], {hour: '2-digit', minute: '2-digit'}); }
+  function hm(ms) { return new Date(ms).toLocaleTimeString([], {hour: '2-digit', minute: '2-digit', hourCycle: 'h23'}); }
   function mins(ms) { return Math.max(1, Math.ceil(ms / 60000)); }
   function mmss(ms) { var s = Math.max(0, Math.round(ms / 1000)); return Math.floor(s / 60) + ':' + ('0' + s % 60).slice(-2); }
   // 3.9.6: a button's look is the widget's own, never Anki's (a margin, a pressed shadow) or macOS's (Liquid Glass)

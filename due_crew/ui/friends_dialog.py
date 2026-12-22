@@ -74,14 +74,14 @@ class FriendsDialog(QDialog):
         code_row.addWidget(self.new_btn)
         code_row.addStretch()
         root.addLayout(code_row)
-        root.addWidget(note(QLabel(_t("You're crew once you've both added each other's codes."))))
+        root.addWidget(note(QLabel(_t("You’re crew once you’ve both added each other’s codes."))))
 
         root.addSpacing(8)
         root.addWidget(role(QLabel(_t("Add a friend")), "head"))
         add_row = QHBoxLayout()
         self.code_input = QLineEdit()
         # 2.9: the whole invite pastes in; the code is taken from it
-        self.code_input.setPlaceholderText(_t("Their code, or paste their invite"))
+        self.code_input.setPlaceholderText(_t("Code, or paste the invite"))
         self.code_input.returnPressed.connect(self._add)
         add_row.addWidget(self.code_input)
         self.add_btn = QPushButton(_t("Add"))
@@ -139,7 +139,7 @@ class FriendsDialog(QDialog):
         def done(result, err):
             if err or result is None:
                 self.list.clear()
-                self.list.addItem(_t("Couldn't load your crew. "
+                self.list.addItem(_t("Couldn’t load your crew. "
                                      "Check your connection and retry."))
                 self.retry_btn.show()
                 return
@@ -201,7 +201,7 @@ class FriendsDialog(QDialog):
         def done(ok, err):
             self._set_writable(True)
             if err or not ok:
-                tooltip(_t("Couldn't save. Try again."))
+                tooltip(_t("Couldn’t save. Try again."))
                 return
             # they knocked, so I'm already in their list: instantly mutual
             self.friends.append((kuid, kname, True))
@@ -273,7 +273,7 @@ class FriendsDialog(QDialog):
         def done(result, err):
             self.new_btn.setEnabled(self.loaded)
             if err or result is None:
-                tooltip(_t("Couldn't reach Due Crew. Your code is unchanged."))
+                tooltip(_t("Couldn’t reach Due Crew. Your code is unchanged."))
                 return
             code, problem = result
             if code:
@@ -289,10 +289,10 @@ class FriendsDialog(QDialog):
         invite = invite_code_from(self.code_input.text())
         code = "" if invite else friend_code_from(self.code_input.text())
         if not code and not invite:
-            tooltip(_t("That doesn't look like a code. Pasting the whole invite works too."))
+            tooltip(_t("That doesn’t look like a code. Pasting the whole invite works too."))
             return
         if self.code and code == self.code:
-            tooltip(_t("That's your own code."))
+            tooltip(_t("That’s your own code."))
             return
         self._set_writable(False)
         self.add_btn.setText(_t("Adding…"))
@@ -302,7 +302,7 @@ class FriendsDialog(QDialog):
             self._set_writable(True)
             friend, add_err = result if result else (None, None)
             if not friend:
-                tooltip(html.escape(add_err or _t("Couldn't add. Check your connection.")))
+                tooltip(html.escape(add_err or _t("Couldn’t add. Check your connection.")))
                 return
             self.friends = [f for f in self.friends if f[0] != friend["user_id"]]
             self.friends.append((friend["user_id"], friend["name"], friend["mutual"]))
@@ -311,12 +311,12 @@ class FriendsDialog(QDialog):
             self._render_list()
             name = html.escape(friend["name"])
             if invite and not friend["mutual"] and not friend.get("knocked"):
-                tooltip(_t("{name} isn't in your crew now.", name=name))
+                tooltip(_t("{name} isn’t in your crew now.", name=name))
             elif friend["mutual"]:
                 tooltip(_t("You and {name} are crew.", name=name))
             elif friend.get("knocked"):
                 # 2.9: the add knocked; their board offers Add back
-                tooltip(_t("Added {name}. They'll see it on their board.", name=name))
+                tooltip(_t("Added {name}. They’ll see it on their board.", name=name))
             else:
                 tooltip(_t("Added {name}. Send them your code to finish.", name=name))
 
@@ -340,7 +340,7 @@ class FriendsDialog(QDialog):
         def done(ok, err):
             self._set_writable(True)
             if err or not ok:
-                tooltip(_t("Couldn't save. Try again."))
+                tooltip(_t("Couldn’t save. Try again."))
                 return
             self.friends = [t for t in self.friends if t[0] != fid]
             self.changed = True

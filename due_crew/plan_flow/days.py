@@ -62,7 +62,7 @@ def browse_tags(pid):
     path = next(iter((st.get("tags") or {}).values()), "")
     parts = str(path).split("::")
     if len(parts) < 3:
-        tooltip(_t("Its tags aren't in your Anki yet."))
+        tooltip(_t("Its tags aren’t in your Anki yet."))
         return
     got = _plan_idx(pid)
     if got and any(t.get("cards") for t in P.plan_tags(got[2])):

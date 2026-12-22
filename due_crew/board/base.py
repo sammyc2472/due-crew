@@ -12,7 +12,7 @@ from datetime import date as _date, datetime, timezone
 
 from .. import room_model
 from ..stats.decks import sig_match
-from ..words import later as _later, month as _month, t as _t, weekday as _weekday
+from ..words import later as _later, length as _length, month as _month, t as _t, weekday as _weekday
 
 
 LIGHT = {
@@ -66,6 +66,45 @@ BUTTON_CORE = ("-webkit-appearance: none; appearance: none; margin: 0; box-shado
 def button_reset(selector, extra=""):
     """The reset for the buttons `selector` names, as one CSS rule; extra: a part's own declarations after it."""
     return f"{selector} {{ {BUTTON_CORE}{' ' + extra if extra else ''} }}"
+
+
+# 3.11.8 (the consistency round): one main button, one box to type in. The main button is a pill in the accent, in two
+# sizes: small in a row of other things, big on its own (a window's foot, Party's Host); one beside it that isn't
+# the main one is the same pill in outline. A box is white, one corner, one height, the big button's. The board's
+# are listed here by where they are and drawn once (control_css); a part's own styles only place them. The
+# windows over the board wear the same through dcPop (windows.POP_JS's button.go, button.no, input.tx).
+PILL = {"small": "font-size: 12px; line-height: 16px; padding: 2px 12px;",
+        "big": "font-size: 13px; line-height: 18px; padding: 5px 18px;"}
+PILL_CORE = ("display: inline-block; box-sizing: border-box; border: 1px solid var(--dc-accent); border-radius: 99px; "
+             "font-weight: 700; text-decoration: none; white-space: nowrap; cursor: pointer;")
+PILL_ON = "background: var(--dc-accent); color: var(--dc-accent-ink);"
+PILL_OFF = "background: transparent; color: var(--dc-accent);"
+BOX = ("box-sizing: border-box; height: 30px; padding: 0 10px; border: 1px solid var(--dc-line); border-radius: 8px; "
+       "background-color: var(--dc-bg); color: var(--dc-ink); font: inherit; font-size: 12.5px; color-scheme: light dark;")
+MAIN_BUTTONS = {
+    "small": (".dc-ai a.bt", ".dc-room .go", ".dc-pc .nx a.bt", ".irdy a.bt", ".dc-ins a.bt", ".dc-ins a.sl-bt"),
+    "big": (".tjoin a.bt", ".dc-ins .ihero:not(.irdy) a.bt", ".pp-host"),
+}
+# in outline; the one that leads in a row of them is .on, filled
+SIDE_BUTTONS = {
+    "small": (".dc-empty a.bt", ".dc-pc .plr a.go", ".dc-pc .nx a.bt2", ".dc-pc .pk .acts a.pbt", ".dc-ins a.sl-bt.tip"),
+    "big": (".dc-pways a.pbt",),
+}
+BOXES = (".dc-empty input", ".dc-pways input", ".tqa input", ".du-add input", ".du-add select", ".st-in", ".st-find input",
+         "#pp-find", ".pp-srch input", ".iexam input:not(.ixd)")
+
+
+def control_css(root="#due-crew"):
+    """The board's main buttons, the ones beside them and its boxes, each named once above."""
+    def names(those, tail=""):
+        return ", ".join(f"{root} {s}{tail}" for s in those)
+    out = []
+    for size, rule in PILL.items():
+        out.append(f"{names(MAIN_BUTTONS[size])} {{ {PILL_CORE} {rule} {PILL_ON} }}")
+        out.append(f"{names(SIDE_BUTTONS[size])} {{ {PILL_CORE} {rule} {PILL_OFF} }}")
+        out.append(f"{names(SIDE_BUTTONS[size], '.on')} {{ {PILL_ON} }}")
+    out.append(f"{names(BOXES)} {{ {BOX} }}")
+    return "\n    ".join(out)
 
 
 # The same for a page of its own (Magic search's .dcm, the plan window's .dcp): its files carry this text
@@ -157,8 +196,7 @@ def _theme_css(cfg):
 
 
 def _fmt_time(ms):
-    m = int(ms) // 60000
-    return f"{m // 60}h {m % 60:02d}m" if m >= 60 else f"{m}m"
+    return _length(int(ms) // 60000)
 
 
 def _ago_secs(secs):
@@ -239,9 +277,9 @@ def _quiet_fold(rows):
     except Exception:
         since = ""
     if len(rows) == 1:
-        said = _t("{who} hasn't been here since {month}", who=who, month=since) if since else _t("{who} hasn't been here in months", who=who)
+        said = _t("{who} hasn’t been here since {month}", who=who, month=since) if since else _t("{who} hasn’t been here in months", who=who)
     else:
-        said = _t("{who} haven't been here since {month}", who=who, month=since) if since else _t("{who} haven't been here in months", who=who)
+        said = _t("{who} haven’t been here since {month}", who=who, month=since) if since else _t("{who} haven’t been here in months", who=who)
     return (f'<tr class="qfold"><td class="rk"></td><td class="nm" colspan="{len(HEADERS) + 1}">'
             f'<a href="#" onclick="this.closest(\'table\').classList.toggle(\'qopen\');return false;">'
             f'&#9656; {_t("{n} quiet", n=len(rows))}</a> <span class="dc-note">&middot; {said}</span></td></tr>')
@@ -318,7 +356,7 @@ def _exam_text(iso, today_label):
         return _t("exam tomorrow")
     if delta < 7:
         return _t("exam {day}", day=_weekday(d.weekday()))
-    return _t("exam {month} {day}", month=_month(d.month), day=d.day)
+    return _t("exam {day} {month}", month=_month(d.month), day=d.day)
 
 
 def live_now(until, now=None):
@@ -376,7 +414,7 @@ def _away_text(doc, today_lb):
         return "away"  # (the bare word is a mark here; crew.py says it in the language in use)
     if back == today + _dt.timedelta(days=1):
         return _t("back tomorrow")
-    return _t("back {month} {day}", month=_month(back.month), day=back.day)
+    return _t("back {day} {month}", month=_month(back.month), day=back.day)
 
 
 def _day_flags(doc, today_lb):

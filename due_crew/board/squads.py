@@ -16,7 +16,7 @@ from .base import (HEADERS, QUIET_FOLD_DAYS, _NW_ROOM, _by_theme, _cell, _even_r
     _label, _pycmd, _quiet_fold, _reviews_cell, _week_span, face, headers, sort_key)
 from .style import _css
 from .pip import BINGO_PIP_CSS, squad_pip, stamp_pip
-from .crew import _corner, _scroll
+from .crew import _corner, _scroll, cheer_pill, with_pill
 from .plancards import _team_ago
 
 
@@ -63,7 +63,7 @@ def _plan_squad_html(pid, tabs, people=None, cfg=None):
                         for c in range(9))
         out += (f'<style>{BINGO_CSS}</style><div class="bg-card" style="margin-top:8px"><span class="bg-mini">{cells}</span>'
                 f'<span class="bg-t"><b>{_t("Squad bingo")}</b><span>{e(bingo_line(ev))}</span></span>'
-                f'<a href="#" onclick="{_pycmd(f"planteambingo:{pid}")}">{_t("Open")}</a></div>')
+                f'<a href="#" onclick="{_pycmd(f"planteambingo:{pid}")}">{_t("Show")}</a></div>')
     draft = e(str(tabs.get("draft") or ""), quote=True)
     send = (f"var v=document.getElementById('dc-tqa-{_re.sub(r'[^A-Za-z0-9]', '', pid)}').value;"
             f"if(v.trim())pycmd('duecrew:planteamask:{pid}:'+encodeURIComponent(v.slice(0,280))+'|'+window.dcBK);return false;")
@@ -184,7 +184,7 @@ def _squad_week_line(rows, day):
 
 def _squads_html(view, cfg, crew_by=None):
     """A squad board: everyone here holds the same invite. No places (3.9.9), no
-    medals, no cheers; these aren't necessarily people you know. Add lives
+    medals; these aren't necessarily people you know (a crewmate's row has its Cheer pill, 3.11.8). Add lives
     on the person's card (click a name), not on the row. crew_by (3.8.21): my
     crew by uid, so a crewmate's Pip wears their colour and look."""
     state = view.get("state")
@@ -290,18 +290,19 @@ def _squads_html(view, cfg, crew_by=None):
             note += ' <span class="la faded">&#10003;</span>'  # showed up: counted, not ranked (3.9.10: in the name's line)
         else:
             rank = ""  # 3.9.9: the order says it, as on Crew
+        line = with_pill(link + note, cheer_pill(uid, r["name"]) if r.get("crew") and not r.get("you") else "")
         if show_up:
             body += (f'<tr class="{cls.strip()}"><td class="rk">{rank}</td>'
-                     f'<td class="nm">{link}{note}</td>'
+                     f'<td class="nm">{line}</td>'
                      f'<td class="n">{_cell(r.get("week"), lambda v: f"{v}/7")}</td></tr>')
             continue
         if r.get("day") == day and zero(r):
             body += (f'<tr class="{cls.strip()}"><td class="rk">{rank}</td>'
-                     f'<td class="nm">{link}{note}</td>'
+                     f'<td class="nm">{line}</td>'
                      f'<td class="n">{_NW_ROOM}&mdash;{_NW_ROOM}</td>' + '<td class="n">&mdash;</td>' * 3 + '</tr>')
             continue
         body += (f'<tr class="{cls.strip()}"><td class="rk">{rank}</td>'
-                 f'<td class="nm">{link}{note}</td>'
+                 f'<td class="nm">{line}</td>'
                  f'<td class="n">{_reviews_cell(r.get("reviews"), r.get("new_cards"))}</td>'
                  f'<td class="n">{_cell(r.get("time_ms"), _fmt_time)}</td>'
                  f'<td class="n">{_cell(r.get("retention"), lambda v: f"{v:.1f}%")}</td>'
@@ -416,7 +417,7 @@ def bingo_card_html(bv):
         line = f'{_t("{n} of 9", n=stamps)} &middot; {state}'
     return (f'<div class="bg-card"><span class="bg-mini">{cells}</span>'
             f'<span class="bg-t"><b>{_t("Squad bingo")}</b><span>{line}</span></span>'
-            f'<a href="#" onclick="{_pycmd("bingo")}">{_t("Open the card")}</a></div>')
+            f'<a href="#" onclick="{_pycmd("bingo")}">{_t("Show")}</a></div>')
 
 
 CELLS_BINGO = (0, 1, 2, 3, 5, 6, 7, 8)
