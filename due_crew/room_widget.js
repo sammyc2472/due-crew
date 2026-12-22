@@ -341,27 +341,6 @@
     update = function (p) {
       if (p.state !== 'ask' && !gone) { gone = true; send('roombreakend'); }
     };
-  } else if (KIND === 'start' && D.sit) {
-    // 3.9.5, the Fifteen at 35 (only when my own log shows the slide): in ▶ Fifteen?'s place,
-    // in the accent; Take five starts a fifteen in its break, × waves it off for this sitting
-    root = el('div', 'position:fixed;__SIDE__:10px;top:50%;transform:translateY(-50%);height:26px;display:flex;align-items:center;gap:6px;' +
-      'padding:0 5px 0 11px;border:1px solid ' + c.a + ';border-radius:14px;background:' + c.a + ';color:' + c.bg +
-      ';font:600 12px -apple-system,Segoe UI,sans-serif;z-index:99;white-space:nowrap;');
-    root.appendChild(el('span', '', W('{n} min in ·', {n: D.sit})));
-    var five = el('a', 'color:inherit;text-decoration:underline;cursor:pointer;', W('Take five'));
-    five.title = W('Five minutes off, then a fifteen');
-    var no = el('a', 'color:inherit;opacity:.85;cursor:pointer;font-size:15px;line-height:1;padding:0 4px;', '×');
-    no.title = W('Not this time');
-    [[five, 'room15sit'], [no, 'room15sitx']].forEach(function (p) {
-      p[0].setAttribute('role', 'button'); p[0].tabIndex = 0;
-      p[0].onclick = function () { send(p[1]); };
-      p[0].onkeydown = function (ev) { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); send(p[1]); } };
-    });
-    no.setAttribute('aria-label', W('Not this time'));
-    root.appendChild(five); root.appendChild(no);
-    root.id = 'dc-room-start';
-    document.body.appendChild(root);
-    return;
   } else if (KIND === 'start') {
     // 3.8.1: ▶ Fifteen? in the top bar, at the chip's end, whenever I'm in no room
     root = el('div', 'position:fixed;__SIDE__:10px;top:50%;transform:translateY(-50%);height:26px;display:flex;align-items:center;gap:6px;' +

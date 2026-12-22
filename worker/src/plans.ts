@@ -1852,8 +1852,7 @@ export const FOLLOWED = `SELECT f.plan FROM plan_follows f JOIN plans fp ON fp.i
  *  them; they're most of a big plan), and everything else in a few queries,
  *  however many plans. What a date's pasted ids are (`idr`), its notes and
  *  the plan tags' notes and cards stay: the add-on reads them from here for
- *  a plan it doesn't follow (Export cards for my AI's "what the dates open",
- *  the Browse tag dialog's notes on a tag), and the site counts a date's notes. */
+ *  a plan it doesn't follow (the Browse tag dialog's notes on a tag), and the site counts a date's notes. */
 export async function mine(s: Session, env: Env): Promise<Response> {
   const rows = await env.DB.prepare(
     `SELECT p.id, p.code, p.owner, p.name, p.line, p.audience, p.squad, p.version, p.updated_at, u.name AS owner_name,

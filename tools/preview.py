@@ -534,12 +534,11 @@ sections.append("<h3>3.8.0: a plan's squad on the Squads tab</h3>" + board.rende
 # 3.7.9: Insights, with the numbers of the maintainer's own snapshot (Wed 7 Oct)
 _INS = {"target": 90, "right": {"now": [1308, 1519], "before": [1590, 1836],
                                 "days": [84, 80, 88, 89, 85, 75, 94, 79, 82, 88, 91, 84, 94, 88][::-1]},
-        "aim": {"day": "2026-10-13", "name": "KSA F3-3", "in": 6, "scoped": True}, "hero": list(range(53)), "behind": 0,
+        "aim": {"day": "2026-10-13", "name": "KSA F3-3", "in": 6, "scoped": True}, "hero": list(range(53)),
         "rows": [{"name": "Direct Sympathomimetics", "src": "Video Series › Autonomic System", "of": 27, "stuck": 9, "forgot": 0, "cids": [1]},
                  {"name": "Sympathomimetics", "src": "Picture Series › Sympathetic", "of": 44, "stuck": 8, "forgot": 2, "cids": [1]},
                  {"name": "Cholinomimetics", "src": "Picture Series › Parasympathetic", "of": 31, "stuck": 6, "forgot": 0, "cids": [1]},
-                 {"name": "Muscarinic antagonists", "src": "Picture Series › Parasympathetic", "of": 47, "stuck": 4, "forgot": 0, "cids": [1]}],
-        "fsrs": {"right": 85, "n": 486, "target": 90}}
+                 {"name": "Muscarinic antagonists", "src": "Picture Series › Parasympathetic", "of": 47, "stuck": 4, "forgot": 0, "cids": [1]}]}
 
 
 def _ahead(pace, batch, exam_in, off=None, seed=5, unlocked=300, left=4000, done=46, trust=True, secs=9.0):
@@ -619,14 +618,14 @@ _PLAN_INS = {"decks": _DECKS, "did": 10, "exam": True, "plan": {"id": "p1", "nam
                                     {"key": "y", "name": "HighYield", "on": False}, {"key": "~decks", "name": "Subdecks", "on": False}])}
 sections.append("<h3>3.8.0: You › Insights, a deck with my plan on it (a real deck's numbers)</h3>" + board.render(
     DATA, {"period": "today"}, now_ts - 60, plans=PLANS, due=_DV, you=_YOU("insights", insights=_PLAN_INS)))
-_DECK_INS = dict(_INS, did=20, behind=0, leeches=0, fsrs=None,
+_DECK_INS = dict(_INS, did=20, leeches=0,
                  aim={"day": "2026-10-14", "name": "Your exam", "in": 7, "scoped": False, "kind": "exam"},
                  rows=[{"name": "Subjunctive", "src": "Grammar", "of": 41, "stuck": 7, "forgot": 3, "cids": [1]},
                        {"name": "Preterite", "src": "Grammar", "of": 63, "stuck": 5, "forgot": 1, "cids": [1]}],
                  ahead=_AHEAD_SP, deck_name="Spanish")
 sections.append("<h3>3.8.0: You › Insights, the map opened on Cardio</h3>" + board.render(
     DATA, {"period": "today"}, now_ts - 60, plans=PLANS, due=_DV,
-    you=_YOU("insights", insights=dict(_PLAN_INS, view=dict(_PLAN_INS["view"], map_at=["cardio · physiology"])))))
+    you=_YOU("insights", insights=dict(_PLAN_INS, view=dict(_PLAN_INS["view"], map_at=["cardio · physiology"], ahead_open=True)))))
 sections.append("<h3>3.8.0: You › Insights, a deck with no plan (my exam date, its tags), Due off</h3>" + board.render(
     DATA, {"period": "today", "due_show": False}, now_ts - 60, plans=PLANS,
     you=_YOU("insights", insights={"decks": _DECKS, "did": 20, "exam": True, "plan": None, "view": _DECK_INS})))
@@ -746,14 +745,14 @@ for _h, _pv in (("by Systems, nothing picked: the whole deck, the tiles the tabl
         DATA, {"period": "today"}, now_ts - 60, plans=PLANS, due=_DV, you=_YOU("party", party=_pv, party_on=True)))
 sections.append("<h3>3.9.5: You › Pip Party, Due off</h3>" + board.render(
     DATA, {"period": "today", "due_show": False}, now_ts - 60, plans=PLANS, you=_YOU("party", party=_PARTY, party_on=True)))
-sections.append("<h3>3.9.2: Reviews ahead, new cards stopped till the exam (Turn back on)</h3>" + board.render(
+sections.append("<h3>3.9.2: Reviews ahead, new cards stopped till the exam (3.12.0: its chart opened)</h3>" + board.render(
     DATA, {"period": "today", "due_show": False}, now_ts - 60, plans=PLANS,
     you=_YOU("insights", insights={"decks": _DECKS, "did": 20, "exam": "2026-10-14", "plan": None,
-                                   "view": dict(_DECK_INS, ahead=_ahead(20, False, 7, seed=9, unlocked=2400, left=2400, off=(0, 7)))})))
+                                   "view": dict(_DECK_INS, ahead_open=True, ahead=_ahead(20, False, 7, seed=9, unlocked=2400, left=2400, off=(0, 7)))})))
 sections.append("<h3>3.9.2: Reviews ahead, no exam, a batch person (only what's unlocked), a typical curve</h3>" + board.render(
     DATA, {"period": "today", "due_show": False}, now_ts - 60, plans=PLANS,
     you=_YOU("insights", insights={"decks": _DECKS, "did": 10, "exam": "", "plan": None,
-                                   "view": dict(_DECK_INS, aim={}, hero=[], ahead=dict(_ahead(40, True, None, unlocked=120, left=9000),
+                                   "view": dict(_DECK_INS, ahead_open=True, aim={}, hero=[], ahead=dict(_ahead(40, True, None, unlocked=120, left=9000),
                                                                                         own=False, trust=None))})))
 _LEECH = {"n_gone": 14, "n_near": 9, "out": 2, "gone": [
     {"cid": 1, "front": "La fiesta ____ en mi casa (ser/estar)", "topic": "Ser vs estar", "lapses": 10, "at": 1791000000000, "secs": 9,
@@ -785,7 +784,7 @@ _STARTED = _TM.started_tiles(_FIRST, _TAGS, _KNOW, set(range(1180)), "2026-10-18
 sections.append("<h3>3.9.2: the map by when you started them, and the exam's scope in its box</h3>" + board.render(
     DATA, {"period": "today", "due_show": False}, now_ts - 60, plans=PLANS,
     you=_YOU("insights", insights={"decks": _DECKS, "did": 10, "exam": "2026-10-13", "plan": None,
-                                   "view": dict(_INS, rows=[], ahead=None, behind=0, fsrs=None, map=_STARTED, map_by="right",
+                                   "view": dict(_INS, rows=[], ahead=None, map=_STARTED, map_by="right",
                                                 aim={"day": "2026-10-13", "name": "Your exam", "in": 6, "scoped": False, "kind": "exam",
                                                      "since": "2026-09-05", "since_why": "last", "since_n": 1240, "since_pick": ""},
                                                 map_ways=[{"key": "s", "name": "Systems", "on": False},
@@ -814,8 +813,7 @@ sections.append("<h3>3.8.0: Due off, folded: Plans and Insights on one line</h3>
     DATA, {"period": "today", "due_show": False}, now_ts - 60, plans=PLANS, you=_YOU("plans", folded=True)))
 # 3.5.0: Settings in the board, each tab, and a Decks tab with asks both ways
 SET_VIEW = {"signed_in": True, "name": "Sammy", "emoji": "\U0001F98A", "status": "coffee, then 400 cards",
-            "sync": "sam@school.edu · Synced 2m ago · v3.5.0", "crew": 6, "squads": ["Orca crew", "Block 3"],
-            "decks": ["Big Step 1"]}
+            "sync": "sam@school.edu · Synced 2m ago · v3.5.0"}
 SET_CFG = {"accent": "green", "hidden_tabs": ["squads"], "crew_label": "orca", "exam_date": "2026-10-14"}
 for tab in ("you", "board", "study", "privacy"):
     sections.append(f"<h3>3.5.0: Settings, {tab}</h3>" + board.settings_html(dict(SET_VIEW, tab=tab), SET_CFG))

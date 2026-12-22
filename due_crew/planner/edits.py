@@ -33,6 +33,7 @@ NAME_MAX = 60      # validate.ts NAME_MAX
 PATH_MAX = 200     # plans.ts PATH_MAX
 EVENTS_MAX = B.CEILINGS["events"]   # plans.ts EVENTS_MAX
 REVIEWS_MAX = B.CEILINGS["reviews"]  # plans.ts REVIEWS_MAX
+EVENT_KINDS = ("quiz", "exam")  # a session that's one of the plan's events; the rest are its dates
 _ALPHABET = "abcdefghijkmnpqrstuvwxyz23456789"  # app.js uid8
 
 
@@ -304,32 +305,6 @@ def prep_for(doc, chosen=None):
     return doc
 
 
-def from_sessions(doc, sessions, picks, scopes=None, rng=random):
-    """A block's sessions onto a plan: a quiz or exam an event, every other
-    session with tags picked a date on its day named as it is, each date
-    prepping for the next event (or the one whose scope names it). picks:
-    {session index: [tag]}; scopes: {session index of an event: [session
-    index it covers]}. (doc, {session index: unit id}, {session index:
-    event id}); a session nothing was picked for isn't put on."""
-    from .reading import EVENT_KINDS
-    units, events = {}, {}
-    for i, s in enumerate(sessions):
-        if s.get("kind") in EVENT_KINDS:
-            doc, events[i] = add_event(doc, s["date"], s.get("title") or s["kind"].capitalize(), rng)
-    for i, s in enumerate(sessions):
-        tags = [t for t in (picks or {}).get(i) or [] if t]
-        if s.get("kind") in EVENT_KINDS or not tags:
-            continue
-        doc, units[i] = add_date(doc, s["date"], tags[:SOURCES_MAX], name=s.get("title"), rng=rng)
-    chosen = {}
-    for ei, covered in (scopes or {}).items():
-        if ei in events:
-            for i in covered:
-                if i in units:
-                    chosen.setdefault(units[i], []).append(events[ei])
-    return prep_for(doc, chosen), units, events
-
-
 def new_plan_doc(deck, sessions, end_name, end_day):
     """A new plan's doc: each session a date on its day named as it is,
     with no cards (the author puts them on: nothing is picked for them),
@@ -338,7 +313,6 @@ def new_plan_doc(deck, sessions, end_name, end_day):
     what's ticked to the end. Round five's New plan (new_plan.py), the
     add-on's own: the builder starts a plan from its deck on the site.
     (doc, [date ids])."""
-    from .reading import EVENT_KINDS
     doc, uids = {"deck": deck, "units": []}, []
     have = set()
     for s in sessions:

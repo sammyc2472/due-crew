@@ -13,8 +13,8 @@ Round five: every change is an op (ops.py, pure), waiting under the plan
 till it's sent when anyone follows it (draft.py, pure); view.py works out
 what the Plan tab shows; prompts.py is builder.js's Prompts; ai.py the AI
 hooks, mcp.py a local server an AI app on this computer may use (off by
-default), mcp_host.py and mcp_dialog.py its glue. model.py, qids.py,
-edits.py and reading.py are pure; actions.py is the one collection step
+default), mcp_host.py and mcp_dialog.py its glue. model.py, qids.py and
+edits.py are pure; actions.py is the one collection step
 it adds; remote.py its requests (routes the builder uses already); flow.py
 the glue; web.py the plan window (a page: webface.py, webmodel.py,
 webtabs.py, webnew.py, page/; the Qt one went in 3.9.9); text_tab.py,
@@ -51,11 +51,7 @@ def plans_menu(parent):
     from ..words import t as _t
     menu = QMenu(_t("Plans"), parent)
     for item in ((_t("Your plans…"), flow.open_plans), (_t("New plan…"), flow.open_new),
-                 (_t("Follow a plan…"), plan_flow.open_follow), None,
-                 (_t("Export cards for my AI…"), plan_flow.open_export)):
-        if item is None:
-            menu.addSeparator()
-            continue
+                 (_t("Follow a plan…"), plan_flow.open_follow)):
         label, fn = item
         menu.addAction(label).triggered.connect(lambda _=False, fn=fn: fn())
     return menu

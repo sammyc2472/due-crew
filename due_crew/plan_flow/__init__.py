@@ -26,7 +26,7 @@ plans.json, per profile:
   aside_ok               {plan id: [leeches, missing]} as last OK'd
   fallback_ok            {plan id: true}: its renamed-tags note OK'd
   lesson_next            {plan id: true}: Today's lesson B, chosen before the plan runs here (the last 50)
-  due, team_seen, map_snaps, ins_fsrs_hide, ins_hard_hide: due_flow's and team_flow's
+  due, team_seen, map_snaps: due_flow's and team_flow's
 
 plans[plan id], one plan on this computer:
   deck_id, swap          the deck it runs on here, and the tag swap ([theirs, mine]) or None

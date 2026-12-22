@@ -1,27 +1,22 @@
-"""Game night from Anki (3.9.5): tonight's cards as the six games' pack.
+"""Game night from Anki (3.9.5): tonight's cards as the games' pack.
 
 Pure: a pack from rows of cards (the glue, gamenight_flow.py, reads them
 from the collection and works out the picks). The TV is a window in Anki
 (ui/game_night_tv.py) that the add-on hands this pack; it never goes to
 duecrew.com. What reaches phones through the table is the games'
 business (site/public/table.js): Trivia sends none of a card's words,
-Rounds sends each hand its answers, Links' board short answers
-when the topics run short, and the rest send topic names, which plans
-already send.
+Links' board short answers when the topics run short, and the rest
+send topic names, which plans already send.
 
-A pack: {name, n, qs, blacks, whites, words, prompts, twins, draws, scales}
+A pack: {name, n, qs, words, prompts, twins}
   qs      Trivia: {q, a, tag, opts (four), ans (the right one's place), sub}
-  blacks  Rounds' black cards: {q, a, full, tag}, and written ones (w: 1,
-          no answer); whites: answers
   words   Links' board: topic names, then (short of WORDS_MIN) short answers
-  prompts Draw it, Somewhere between, Imposter's guesses: topic names
+  prompts Imposter's guesses: topic names
   twins   Imposter: {part, a: {t, facts}, b: {t, facts}}, look-alike topics
-  draws   Draw it's written prompts ("Renal pharm on its day off")
-  scales  Somewhere between's written ends ([left, right])
   wsubs   {word: its pick}: with each question's and pair's sub, what the
           table's vote keeps (round three: the vote filters the pack)
-Questions, black cards and twins come from tonight's cards; wrong answers,
-white cards and topic names also from the cards around them (`near`), so
+Questions and twins come from tonight's cards; wrong answers
+and topic names also from the cards around them (`near`), so
 a small scope still plays.
 
 A card's topic is the name most of its tags agree on (topic_of): a shared
@@ -42,11 +37,11 @@ import re
 Q_MAX = 200        # a question, as the TV shows it
 A_MAX = 40         # an answer: a card with a longer one isn't a question
 EXTRA_MAX = 220    # a card's Extra, on the TV after the reveal
+FACT_WORDS_MAX = 32  # an answer short enough to stand for a topic's fact
 FACT_MAX = 120     # a card's sentence among Imposter's "what tells them apart"
-WHITE_MAX = 32     # a white card in a hand
 WORD_MAX = 18      # a Links tile
 TOPIC_MAX = 36
-CAPS = {"qs": 150, "blacks": 150, "whites": 300, "words": 80, "prompts": 80, "twins": 30, "draws": 10, "scales": 6}
+CAPS = {"qs": 150, "words": 80, "prompts": 80, "twins": 30}
 READ_MAX = 1500    # cards read for a pack: a big scope is sampled
 QS_MIN = 30        # Trivia's questions: tonight's cards, then (fewer than this) the cards around them
 # a pack over several picks or subjects (the table votes on them): enough of each for a game of its own
@@ -54,65 +49,15 @@ PER_SUB = {"qs": 30, "words": 25, "twins": 4}
 SUB_CAPS = {"qs": 400, "words": 300, "twins": 80}
 SUBS_MAX = 16      # the picks (or subjects) the TV's vote shows, the most carded first
 NEAR_MAX = 600     # and around it, for answer choices
-WHITES_MIN = 120   # a hand's cards: tonight's, and at least this many more from around them
 WORDS_MIN = 40     # Links' board: topic names, then (fewer than this) short answers
 TWINS_MIN = 6
 BLANK = "____"
 # what each game needs from a pack before its tile lights up
-NEEDS = {"trivia": ("qs", 10), "rounds": ("blacks", 1), "links": ("words", 25), "imposter": ("twins", 1),
-         "draw": ("prompts", 1), "between": ("prompts", 1)}
+NEEDS = {"trivia": ("qs", 10), "links": ("words", 25), "imposter": ("twins", 1)}
 SKIP_TAGS = ("leech", "marked")
-# the six, as the lobby, the window and You › Pip Party name them
-# what's on the menu: Trivia, Imposter and Links. Rounds, Draw it and
-# Somewhere between are off it, their code kept (table.js's ORDER is this)
+# the menu, as the lobby, the window and You › Pip Party name them (table.js's ORDER is this).
+# 3.12.0: Rounds, Draw it and Somewhere between, off it since 3.9.5, are gone
 GAMES = (("trivia", "Trivia"), ("imposter", "Imposter"), ("links", "Links"))
-# Rounds' written cards (3.9.5's last round): about one black card in four,
-# each {topic} one of tonight's. No answer of their own: the Attending's
-# pick is the round. Alone, nobody picks, so table.js leaves them out.
-WRITTEN = (
-    "What the attending actually wanted on {topic}: ____",
-    "{topic}, explained in one card: ____",
-    "The real reason I keep missing {topic}: ____",
-    "My mnemonic for {topic}: ____",
-    "{topic} would be easy if not for ____",
-    "The card I'd suspend from {topic}: ____",
-    "What I wrote on the {topic} quiz: ____",
-    "Day three of {topic}, running on ____",
-    "Overheard in the library, about {topic}: ____",
-    "The one thing from {topic} I'll never forget: ____",
-    "{topic} has a new leech: ____",
-    "If {topic} were a person, it would be ____",
-    "My study group's new name: ____",
-    "What got me through the last block: ____",
-    "Tomorrow's me will thank today's me for ____",
-    "The last thing I see before I sleep: ____",
-)
-WRITTEN_TAG = "Pip Party"  # where a written card says it's from
-# Draw it's written prompts: a quarter of a round's chains start from one
-# (table.js mixes them in), each {topic} one of tonight's
-DRAWS = (
-    "{topic} as a superhero",
-    "{topic} at 3am",
-    "{topic} on its day off",
-    "{topic} as a monster",
-    "{topic} on a first date",
-    "{topic} at the gym",
-    "{topic} as a movie poster",
-    "{topic}, but tiny",
-    "{topic} running late",
-    "{topic} on vacation",
-)
-# Somewhere between's written ends, about study life, beside table.js's
-# fixed ones (a quarter of the dial's ends); the clue is still a topic
-SCALES = (
-    ("Forget it by Friday", "Know it forever"),
-    ("Skim it", "Make a card for it"),
-    ("A one-card topic", "A whole deck"),
-    ("Fun to explain", "Please don't ask me"),
-    ("Learned it today", "Learned it years ago"),
-    ("Easy to draw", "Impossible to draw"),
-)
-SCALES_IN = 4  # of SCALES in a pack: table.js has twelve of its own
 
 _CLOZE = re.compile(r"\{\{c(\d+)::(.*?)(?:::(.*?))?\}\}", re.S)
 
@@ -226,7 +171,7 @@ one two three four five six seven eight nine ten single multiple several many fe
 
 
 def empty(a):
-    """An answer too thin to be a card's answer, a white card or a tile: a
+    """An answer too thin to be a card's answer or a tile: a
     word from EMPTY, a letter or two, a lone symbol."""
     t = re.sub(r"[^a-z0-9 ]+", " ", re.sub(r"\([^)]*\)", " ", str(a).lower())).split()
     return not t or (len(t) == 1 and (t[0] in EMPTY or len(t[0]) < 2)) or all(w in EMPTY for w in t)
@@ -672,14 +617,14 @@ def _cased(a, like):
 
 
 def _card(a, top):
-    """An answer good on its own, as a white card, a tile or a prompt: not
+    """An answer good on its own, as a tile or a prompt: not
     a number or value, not too thin, at most `top` long."""
     return len(a) <= top and not empty(a) and _shape(a)[0] != "n" and len(re.findall(r"[A-Za-z]", a)) >= 3 and not (
         " " in a and a.isupper())
 
 
 def _plain(name):
-    """A topic's name short and plain enough to draw or to set a dial by:
+    """A topic's name short and plain enough to say out loud:
     three words at most, no "&", brackets or "of"."""
     return len(name.split()) <= 3 and not re.search(r"[&()/]|\bof\b", name, re.I)
 
@@ -720,7 +665,7 @@ def _topics(items):
 def build(rows, name="", n=None, seed=None, near=(), subs=None):
     """The pack for rows of cards (item's rows); n: how many cards the scope
     has (the rows may be a sample of it). near: rows of cards around the
-    scope (gamenight_flow.near): answer choices and white cards, and when
+    scope (gamenight_flow.near): answer choices, and when
     the scope's run short, Trivia's questions and the Links board and
     prompts. subs: {cid: the pick it's from}, for the table's vote; without
     it, each question's subject (its round) is what's voted on. Every
@@ -761,14 +706,6 @@ def build(rows, name="", n=None, seed=None, near=(), subs=None):
             if len(qs) >= QS_MIN:
                 break
             ask(j)
-    blacks = [{"q": it["q"] if BLANK in it["q"] else f"{it['q']} {BLANK}", "a": it["a"], "full": it["full"], "tag": it["where"]}
-              for it in items if _card(it["a"], WHITE_MAX)]
-    # a hand: tonight's answers and as many from around them, so a small
-    # scope still deals full, varied hands
-    mine = _unique(it["a"] for it in items if _card(it["a"], WHITE_MAX))
-    have = {norm(x) for x in mine}
-    theirs = [a for a in _unique(it["a"] for it in others if _card(it["a"], WHITE_MAX)) if norm(a) not in have]
-    whites = _unique(mine + theirs[:max(len(mine), WHITES_MIN)])
     topics, named = _topics(items)
     near_topics, near_named = _topics(others)
     # what reaches every phone: topic names (plans send those already);
@@ -779,7 +716,6 @@ def build(rows, name="", n=None, seed=None, near=(), subs=None):
     if len(words) < WORDS_MIN:
         words = _apart(_unique(words + short(items, WORD_MAX) + short(others, WORD_MAX)), WORDS_MIN)
     prompts = _unique([t for t in topics + near_topics if _plain(t)])
-    blacks = mixed(blacks, topics, rng)
     rounds(qs, asked)
     # what the table votes on: the picks, or (none) each question's subject
     tsub = _topic_subs(asked if subs else [dict(it, sub=q.get("round") or "") for q, it in zip(qs, asked)])
@@ -794,8 +730,8 @@ def build(rows, name="", n=None, seed=None, near=(), subs=None):
     for p in pairs:
         p["sub"] = tsub.get(norm(p["a"]["t"])) or tsub.get(norm(p["b"]["t"])) or ""
     pack = {"name": str(name)[:60], "n": len(rows) if n is None else int(n),
-            "qs": qs, "blacks": blacks, "whites": whites, "words": words, "prompts": prompts,
-            "twins": pairs, "draws": draws([t for t in topics if _plain(t)], rng), "scales": [list(x) for x in rng.sample(SCALES, SCALES_IN)] if topics else []}
+            "qs": qs, "words": words, "prompts": prompts,
+            "twins": pairs}
     for k, cap in caps.items():
         pack[k] = pack[k][:cap]
     pack["wsubs"] = {w: tsub[norm(w)] for w in pack["words"] if tsub.get(norm(w))}
@@ -832,35 +768,6 @@ def _topic_subs(items):
     return {t: max(c, key=lambda k: (c[k], k)) for t, c in by.items()}
 
 
-def written(topics, k, rng):
-    """k of Rounds' written cards, each its own, a {topic} one of tonight's;
-    none without topics."""
-    if not topics or k <= 0:
-        return []
-    out = []
-    for t in rng.sample(WRITTEN, min(k, len(WRITTEN))):
-        q = t.format(topic=rng.choice(topics)) if "{topic}" in t else t
-        out.append({"q": q[0].upper() + q[1:], "a": "", "full": "", "tag": WRITTEN_TAG, "w": 1})
-    return out
-
-
-def draws(topics, rng, k=8):
-    """Draw it's written prompts, k of them, each its own, filled with
-    tonight's topics (each used once while they last); none without topics."""
-    if not topics:
-        return []
-    names = rng.sample(topics, min(k, len(topics)))
-    return [t.format(topic=names[i % len(names)]) for i, t in enumerate(rng.sample(DRAWS, min(k, len(DRAWS))))]
-
-
-def mixed(blacks, topics, rng):
-    """Tonight's black cards with the written ones among them, one in four."""
-    out = list(blacks)
-    for b in written(topics, (len(blacks) + 1) // 3, rng):
-        out.insert(rng.randrange(len(out) + 1), b)
-    return out
-
-
 def names(tags):
     """{tag: its topic name}: the last part, or with its parent's in front
     where two tags end the same ("Renal pharm", "Neuro pharm")."""
@@ -893,7 +800,7 @@ def twins(items, rng, named=None):
             t = name.setdefault(norm(it["topic"]), it["topic"])  # one topic, however it's capitalised
             by.setdefault(t, []).append(it)
             path.setdefault(t, it["tag"])
-    facts = {t: [x for x in its if _card(x["a"], WHITE_MAX)] for t, its in by.items()}
+    facts = {t: [x for x in its if _card(x["a"], FACT_WORDS_MAX)] for t, its in by.items()}
     ts = sorted(t for t, its in by.items() if len(its) >= 2 and facts[t] and _concept(t) and _plain(t))
     pairs = []
     for i, a in enumerate(ts):
@@ -997,3 +904,31 @@ def fit(pack):
     menu's (GAMES) can't run."""
     have = {g: len((pack or {}).get(k) or []) for g, (k, _n) in NEEDS.items()}
     return have, sorted(g for g, _l in GAMES if have[g] < NEEDS[g][1])
+
+
+# ---- slow but right (3.9.5), a way to pick whose cards tonight's are ----
+
+SLOW_WEEKS, SLOW_DAYS = 8, 7   # a card's usual time is read from this many weeks; its slow answer is in these days
+SLOW_FROM, SLOW_TO = 1.5, 3.0  # times its usual; past three, likely stepped away
+USUAL_MIN = 3                  # right answers before a card has a usual
+
+
+def slow_right(rows, since):
+    """The cards whose latest review answer was right, at or after since
+    (ms), and took 1.5 to 3 times their usual (the median of their right
+    answers): slowest first. rows: (revlog id, card, ease, time), oldest
+    first."""
+    by = {}
+    for i, cid, ease, t in rows:
+        by.setdefault(int(cid), []).append((int(i), int(ease), max(0, int(t or 0))))
+    out = []
+    for cid, xs in by.items():
+        i, ease, t = xs[-1]
+        rights = sorted(x[2] for x in xs if x[1] > 1)
+        n = len(rights)
+        if ease <= 1 or i < since or n < USUAL_MIN:
+            continue
+        usual = rights[n // 2] if n % 2 else (rights[n // 2 - 1] + rights[n // 2]) / 2
+        if usual > 0 and SLOW_FROM <= t / usual < SLOW_TO:
+            out.append((-t / usual, cid))
+    return [cid for _r, cid in sorted(out)]

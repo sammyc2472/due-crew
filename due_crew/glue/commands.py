@@ -63,6 +63,7 @@ def _on_js(handled, message, context):
     if message == "duecrew:lookopen" and type(context).__name__ in ("DeckBrowserBottomBar", "OverviewBottomBar"):
         # 3.11.4: the Look button in the Decks and Overview bars (Anki's own pages: no card's or deck's script runs there)
         from .. import backdrop_flow
+        errs.used("look")
         backdrop_flow.open_look()
         return (True, None)
     if message.startswith("duecrew:hm") and type(context).__name__ == "Overview":
@@ -99,6 +100,7 @@ def _on_js(handled, message, context):
         try:
             parts = message.split(":")
             crew_cards.on_message(parts[1], parts, from_card_page=card_page)
+            errs.used(errs.use_of(parts[1]))
         except Exception:
             oops()
         return (True, None)
@@ -106,7 +108,7 @@ def _on_js(handled, message, context):
         # 2.12: study rooms answer from the top bar and the review screen too
         parts = message.split(":")
         try:
-            errs.used("fifteen" if "fifteen" in parts[1] else "rooms")
+            errs.used(errs.use_of(parts[1]))
             done = rooms.on_message(parts[1], parts)
         except Exception:
             oops()
@@ -125,7 +127,7 @@ def _on_js(handled, message, context):
         errs.count(errs.cmd_code(cmd, BOARD_CMDS))
     else:
         run(cfg(), parts)
-        errs.used(errs.use_of(cmd))  # 3.9.9: which part was opened today (once a day; Privacy's switch)
+        errs.used(errs.use_of(cmd, parts[2] if len(parts) > 2 else ""))  # 3.9.9: which part was opened today (once a day; Privacy's switch)
     return (True, None)
 
 

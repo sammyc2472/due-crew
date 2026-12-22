@@ -2250,9 +2250,9 @@ def test_cheer_pill_and_window_v391():
 def test_two_buttons_v391():
     """3.9.1, two buttons: Again and Good alone,
     every deck, 2, 3 and 4 count as Good, FSRS off allowed with a note; a
-    switch in Settings › Board › Reviewing, and Try two buttons on Insights'
-    Hard habit line, with its Undo there. Two of Anki's hooks; nothing sent."""
-    from due_crew import two_buttons as TB, account, rooms, settings_model as SM, team_flow as TF
+    switch in Settings › Study › Reviewing (3.12.0: Insights' Hard line, which
+    offered it, went). Two of Anki's hooks; nothing sent."""
+    from due_crew import two_buttons as TB, account, rooms, settings_model as SM
     from due_crew.app import _state
     four = ((1, "Again"), (2, "Hard"), (3, "Good"), (4, "Easy"))
     check("the bar: Again and Good with it on, in Anki's own words; off, or not Anki's four: as it came",
@@ -2310,34 +2310,6 @@ def test_two_buttons_v391():
     ix = board.settings_index(view, {})
     found = [x for x in ix if x["f"] == "set:two_buttons:"]
     check("Find a setting: hard, easy or buttons finds it", found and all(w in found[0]["k"] for w in ("hard", "easy", "buttons")), found)
-    # Insights' Hard habit line
-    hh = board._insights_html(10, {"hard": {"pct": 22, "n": 640}, "two": ""})
-    tried = board._insights_html(10, {"hard": {"pct": 22, "n": 640}, "two": "tried"})
-    check("the Hard habit line offers Try two buttons beside Not now; tried: it's on, with Undo; on: there's no Hard to press",
-          "instwo" not in hh and "Try two buttons" not in hh and "You press Hard" in hh
-          and "instwono" not in tried
-          and "You press Hard" not in board._insights_html(10, {"hard": {"pct": 22, "n": 640}, "two": "on"}))
-    # the clicks, as the board sends them
-    import due_crew as dc
-    from aqt.deckbrowser import DeckBrowser
-    if "aqt.reviewer" not in sys.modules:
-        sys.modules["aqt.reviewer"] = types.SimpleNamespace(Reviewer=type("Reviewer", (), {}))
-    mine = {}
-    saved = (TF.cfg, TF.save_cfg, appmod.swap)
-    swaps = []
-    TF.cfg = lambda: mine
-    TF.save_cfg = lambda c, **k: mine.update(c)
-    appmod.swap = lambda c, **k: swaps.append(1)
-    try:
-        dc._on_js(False, as_board("duecrew:instwo:10"), DeckBrowser())
-        tried_on = (mine.get("two_buttons"), _state.get("two_tried"))
-        dc._on_js(False, as_board("duecrew:instwono:10"), DeckBrowser())
-        undone = (mine.get("two_buttons"), _state.get("two_tried"))
-    finally:
-        TF.cfg, TF.save_cfg, appmod.swap = saved
-        _state["two_tried"] = False
-    check("Try two buttons turns it on (saved as Settings saves it) and says so; Undo turns it off, back to the line",
-          tried_on == (True, True) and undone == (False, False) and len(swaps) == 2, (tried_on, undone))
 
 
 def test_efficiency_review_screen_v391():
@@ -3489,14 +3461,19 @@ def test_reviews_ahead_392():
           tr[0] < min(due_only), (tr[0], due_only))
     # ---- the board ----
     s0 = _ahead_sample(exam_in=10)
-    html = board._ins_ahead(10, s0, "<b>Spanish")
+    html = board._ins_ahead(10, s0, "<b>Spanish", True)
     check("board: Reviews ahead is its line and its chart (3.9.10: no ways to pick, no Do it, nothing under it)",
           html.count('class="ahw"') == 1 and " hidden>" not in html and 'data-k="pace">' in html
           and 'role="radiogroup"' not in html and "Your pace &middot;" not in html and "Stop new" not in html
           and "insaheadoff" not in html and "Counted from" not in html and "xact" not in html, html[:1500])
     check("board: data first: the cards I've started first, what new ones add at my pace, this week, the time; the exam week against my pace",
           "Next 2 weeks: <b>" in html and "a day from cards you&rsquo;ve started, <b>+" in html and "new at your pace" in html
-          and " a day &middot; this week 100</div>" in html and "new at your pace, about " in html, html)
+          and " a day &middot; this week 100 &middot; <a" in html and "new at your pace, about " in html, html)
+    shut = board._ins_ahead(10, s0, "Spanish")
+    check("board: 3.12.0, folded: the line and See six weeks, no chart, key or pattern; open: the chart and its way back",
+          "Next 2 weeks: <b>" in shut and "See six weeks" in shut and "duecrew:insaheadsee:10:1" in shut
+          and "<svg" not in shut and "ikey" not in shut and 'aria-expanded="false"' in shut
+          and "Hide the chart" in html and "duecrew:insaheadsee:10:0" in html and "See six weeks" not in html, shut)
     check("board: a stop says what it holds back and when they start again (a real deck: the cost was unsaid)",
           "new cards wait till" not in html, html)  # (3.9.10: only a running stop says it: `paused`, below)
     hv = A.view(A.existing([(1, 10)] * 20, *A.habits([])), A.GENERIC, [20.0] * 7, 0, 900, 100, [50] * 7, exam_in=10,
@@ -3505,7 +3482,7 @@ def test_reviews_ahead_392():
     check("ahead: a stop's held cards, a plan's dates in it among them; the pace holds none",
           hw["now"]["held"] == 150 and hw["now"]["plan_held"] == 50 and hw["week"]["plan_held"] == 0
           and "held" not in hw["pace"], {k: (w.get("held"), w.get("plan_held")) for k, w in hw.items()})
-    hh = board._ins_ahead(10, dict(_ahead_sample(exam_in=10), ways=hv["ways"]), "Step")
+    hh = board._ins_ahead(10, dict(_ahead_sample(exam_in=10), ways=hv["ways"]), "Step", True)
     check("board: a plan's share of what waits (the day with its month)",
           "insaheadoff" not in hh and "plan&rsquo;s sets" not in hh, hh)  # (3.9.10: no stop is offered to say it of)
     check("ahead: new cards named the climb's cause only when they're it (200 in two weeks, twice the two before)",
@@ -3518,7 +3495,7 @@ def test_reviews_ahead_392():
     check("board: the track record, and each bar's band from it", "within 9% a week" not in html and "&ndash;" in html)
     check("board: the exam on its day; the last 7 days, today, then by week", ">Exam<" in html and ">today<" in html
           and ">by week<" in html and "Week of " in html, html)
-    paused = board._ins_ahead(10, _ahead_sample(exam_in=10, off=(0, 10)), "Spanish")
+    paused = board._ins_ahead(10, _ahead_sample(exam_in=10, off=(0, 10)), "Spanish", True)
     check("board: paused: its way on, Turn new cards back on in Do it's place",
           'class="ahw" data-k="now"' in paused and paused.count('class="ahw"') == 1 and "new cards wait till" in paused
           and "insaheadon" not in paused
@@ -3526,7 +3503,7 @@ def test_reviews_ahead_392():
           and "New cards stopped in Sp&lt;i&gt;" in board.settings_html({"tab": "study", "signed_in": True, "new_stops": [(10, "Sp<i>")]}, {})
           and "New cards stopped" not in board.settings_html({"tab": "study", "signed_in": True}, {})
           and "duecrew:insaheadoff:10:now" not in paused and "No new cards in Spanish till your exam" in paused, paused[-2500:])
-    generic = board._ins_ahead(10, dict(_ahead_sample(), own=False, trust=None), "Spanish")
+    generic = board._ins_ahead(10, dict(_ahead_sample(), own=False, trust=None), "Spanish", True)
     check("board: no exam: stop for good; a typical curve said; no track record yet",
           "insaheadoff" not in generic and "typical curve" not in generic and "within" not in generic, generic[-1500:])
     rh = board.render({"entries": [], "labels": ["2026-09-01"], "tomorrow": "", "pending": []}, {}, 0, ahead={"did": 10, "name": "<i>Spanish", "day": "2026-09-08", "n": 330, "week": 250})
@@ -3694,11 +3671,11 @@ def test_ahead_audit_v392():
     tr = A.trust(res)
     check("track record: a week off is a whole miss, never 400% of one", tr and all(e <= 1.0 for e in tr[1]) and tr[0] <= 1.0, tr)
     sample = _ahead_sample
-    exam_today = board._ins_ahead(10, sample(exam_in=0), "Spanish")
-    passed = board._ins_ahead(10, sample(exam_in=-4), "Spanish")
-    far = board._ins_ahead(10, sample(exam_in=60, off=(0, 60), pause={"kind": "now", "exam": True, "from": 0}), "Spanish")
-    later = board._ins_ahead(10, sample(exam_in=10, off=(0, 10), pause={"kind": "now", "exam": False, "from": 0}), "Spanish")
-    week = board._ins_ahead(10, sample(exam_in=10, off=(3, 10), pause={"kind": "week", "exam": True, "from": 3}), "Spanish")
+    exam_today = board._ins_ahead(10, sample(exam_in=0), "Spanish", True)
+    passed = board._ins_ahead(10, sample(exam_in=-4), "Spanish", True)
+    far = board._ins_ahead(10, sample(exam_in=60, off=(0, 60), pause={"kind": "now", "exam": True, "from": 0}), "Spanish", True)
+    later = board._ins_ahead(10, sample(exam_in=10, off=(0, 10), pause={"kind": "now", "exam": False, "from": 0}), "Spanish", True)
+    week = board._ins_ahead(10, sample(exam_in=10, off=(3, 10), pause={"kind": "week", "exam": True, "from": 3}), "Spanish", True)
     check("board: an exam today: Stop new now, till I turn them back on (never 'to the exam')",
           "to the exam" not in exam_today and "insaheadoff" not in exam_today, exam_today[-1800:])
     check("board: an exam passed: the same", "to the exam" not in passed and "till your exam" not in passed, passed[-1800:])
@@ -3881,8 +3858,8 @@ def test_leeches_392():
         dc._on_js(False, as_board("duecrew:insleech:10:shut:0"), DeckBrowser())
         check("glue: Insights › takes the view away", not LF.is_open(10))
         line = board._insights_html(10, {"leeches": 3, "near": 2})
-        check("board: Insights' line: suspended and one miss away, See them",
-              "<b>3</b> leeches Anki stopped showing you &middot; <b>2</b> one miss away" in line and "duecrew:insleeches:10" in line, line)
+        check("board: Insights' line: suspended and one miss away, one count (3.12.0), See them",
+              "<b>5</b> leeches or close to it" in line and "duecrew:insleeches:10" in line, line)
     finally:
         (F._pcfg, F._psave, F._after_change, F._browse, mw.col, LF.tooltip, LF.app.swap, LF.app.sync, _state["entries"],
          _state["leech_view"], _state["leech_open"], sess) = saved

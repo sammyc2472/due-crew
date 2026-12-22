@@ -788,7 +788,7 @@ def test_plan_words_v381():
     check("browse: someone who writes no plan gets why, open these and put on a day (3.9.7); an author the writing ones too",
           reader == ["Due Crew: why isn't it showing?", "Due Crew: open these…", "Due Crew: put on a day…"]
           and writer == reader + ["Due Crew: add to a plan…", "Due Crew: tag for a plan…",
-                                  "Due Crew: copy as plan selector", "Due Crew: export for my AI…"], (reader, writer))
+                                  "Due Crew: copy as plan selector"], (reader, writer))
 
 
 def test_builder_tags_keep_up_v381():
@@ -1188,72 +1188,6 @@ def test_change_note_round_three_v381():
           P.change_note("Dre", before, tags) is None and seg(before, renamed) == "Dre updated Fri 16 Oct.")
     check("change: nothing changed, no note", P.change_note("Dre", old, doc) is None
           and P.change_note("Dre", {"a": ["Friday's date", "2026-10-16"], "b": ["Renal", "2026-10-17"]}, doc) is None)
-
-
-def test_export_with_the_plan_v381():
-    """3.8.1, plans round three (8): Export cards for my AI, with a plan
-    picked, starts with the plan as comment lines after Anki's header lines:
-    each date as the plan's text writes it, with its cards here and how many
-    of them another date has too; its events; its tags (name, full path,
-    cards here); its notes. Names, tags, ids, counts and the authors' own
-    words: never a card's text."""
-    from due_crew import plans as P
-    col = _labels_col()
-    R = "#Big_Step1_v12"
-    doc = shapes.clean_plan_doc({"deck": "Big Step 1", "tagroot": "Block_1", "units": [
-        {"id": "a", "name": "Viruses", "opens": "2026-10-05", "due": "2026-10-09", "tags": [f"{R}::#Video_Series::05_Micro::Viruses"],
-         "decks": [], "for": "q", "todo": [{"k": "watch", "t": "lecture 14", "url": "https://example.com/l14"}]},
-        {"id": "b", "name": "Herpes again", "opens": "2026-10-06", "tags": [], "decks": [], "cards": [["guid000001", 0], ["guid000002", 0]],
-         "notes": ["guid000010"], "search": ['"tag:DueCrew::Block_1::SLG_12" "tag:Step1::Renal"'],
-         "cut": [{"tag": "Step1::Renal", "in": "t1", "q": '"tag:DueCrew::Block_1::SLG_12" "tag:Step1::Renal"'}]}],
-        "events": [{"id": "q", "day": "2026-10-09", "name": "Micro quiz"}],
-        "tags": [{"id": "t1", "name": "SLG 12", "notes": ["guid000010", "guid000003"]}],
-        "remarks": [{"id": "r1", "tag": f"{R}::#Video_Series", "text": "Watch at 1.5x"},
-                    {"id": "r2", "card": ["guid000005", 1], "text": "The second cloze"}]})
-    lines = P.export_plan_lines(P.DeckIndex(col, 10), doc, "Block 1")
-    check("export: the plan's lines, each a comment", lines and all(x.startswith("# ") for x in lines), lines)
-    check("export: a set as its text writes it, with its cards here and what another set has too",
-          f"# 2026-10-05 | Viruses | tag:{R}::#Video_Series::05_Micro::Viruses | due 2026-10-09 | for Micro quiz | "
-          "watch: lecture 14 https://example.com/l14 | 8 cards here, 2 also on another set" in lines, lines)
-    check("export: picks as the text writes them (cards numbered from 1), a cut by its tag's name",
-          "# 2026-10-06 | Herpes again | tag:Step1::Renal in SLG 12 | notes:guid000010 | cards:guid000001:1 guid000002:1 | "
-          "3 cards here, 2 also on another set" in lines, lines)
-    check("export: events, the plan's tags with their path and cards here, the authors' notes",
-          "# 2026-10-09 | event | Micro quiz" in lines and "# tag | SLG 12 | DueCrew::Block_1::SLG_12 | 2 cards here" in lines
-          and f"# note | tag:{R}::#Video_Series | Watch at 1.5x" in lines and "# note | card:guid000005:2 | The second cloze" in lines,
-          lines)
-    check("export: never a card's text in the plan's lines", "SECRET" not in "\n".join(lines))
-    text, n = P.export_notes(col, {1, 6}, plan_lines=lines)
-    rows = text.split("\n")
-    check("export: the lines come after Anki's header lines, then the cards by #guid and #cards",
-          rows[:7] == ["#separator:tab", "#html:false", "#guid column:1", "#notetype column:2", "#deck column:3", "#tags column:4",
-                       "#cards column:5"] and rows[7:7 + len(lines)] == lines and n == 2 and rows[7 + len(lines)].startswith("guid000001\t"),
-          rows[:12])
-    check("export: without the plan, as before", P.export_notes(col, {1, 6})[0].split("\n")[7].startswith("guid000001\t"))
-    src = open(os.path.join(REPO, "due_crew", "ui", "export_dialog.py"), encoding="utf-8").read()
-    check("export: the box, on by default, only with a plan picked; the plan itself, not my days",
-          'QCheckBox(_t("With the plan (its sets, tags, notes and what overlaps)"))' in src and "self.with_plan.setChecked(True)" in src
-          and "self.with_plan.setVisible(bool(p))" in src and 'p.get("plan_doc") or p["doc"]' in src)
-
-
-def test_export_reads_an_authored_plan_whole_v381():
-    """3.8.1 (found in the plans review): /plans/mine leaves a date's single
-    cards and note ids out, so Export cards for my AI, for a plan I write but
-    don't follow, asks for that plan whole (one request, on picking it)."""
-    store = world({"dre": "Dre"})
-    pid, _code = store.add_plan("dre", "Block 1", "Step 1", [
-        {"id": "hf", "name": "Heart failure", "opens": "2026-09-01", "tags": ["Step1::Cardio"], "decks": [],
-         "cards": [["guid000001", 0]]}])
-    dre = new_client(store, "dre", "Dre")
-    lean = dre.my_plans()[0]["doc"]["units"][0]
-    whole = dre.plan(pid)["doc"]["units"][0]
-    check("export: the plan list is lean (no single cards), as plans.ts mine; the plan itself is whole",
-          "cards" not in lean or not lean["cards"], lean)
-    check("export: ...and one GET /plans/{id} has them", whole.get("cards") == [["guid000001", 0]]
-          and store.log[-1] == ("GET", f"/plans/{pid}", 200), whole)
-    src = open(os.path.join(REPO, "due_crew", "ui", "export_dialog.py"), encoding="utf-8").read()
-    check("export: a plan from the list is fetched whole once, when picked",
-          'dict(p, _lean=True)' in src and 'self.client.plan(pid)' in src and 'p["_lean"] = False' in src)
 
 
 def _away_units():
@@ -1879,9 +1813,9 @@ def test_plan_tags_builder_v381():
     check("r2 site: the whole plan's text names the dates a removed tag is still on, and offers both ways",
           '"Take them off those sets too"' in builder and '"Keep the tags"' in builder and '"Replace anyway"' in builder
           and "What these sets already opened stays open." in builder)
-    check("r2 site: the tagging prompt gives the root, the tags as they stand and the #cards rule",
+    check("r2 site: the tagging prompt gives the root, the tags as they stand and how a card is numbered (3.12.0: Anki's own export has no column for it)",
           "In Anki each one becomes the tag DueCrew::${a.root}::NAME" in builder and "root: tagRootNow()" in builder
-          and "This plan's tags now, as they stand" in builder and "#cards column" in builder
+          and "This plan's tags now, as they stand" in builder and "for a cloze, its number)." in builder and "Export cards for my AI" not in builder
           and "if (ids + m <= 2000)" in builder)
     check("r2 site: a plan tag's tag inside a search is matched whole (renaming SLG 1 leaves SLG 12), as plans.ts reroot bounds it",
           '(?=::|$|[\\\\s")])`, flags);' in builder and "if (!tagRe(oldPath).test(q)) continue;" in builder

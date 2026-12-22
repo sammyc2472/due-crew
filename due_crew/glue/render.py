@@ -489,6 +489,7 @@ def _you(c, due, plans):
     """3.8.0, the You bubble over the board: its tab, folded or not, and the
     Plans or Insights it draws. Only the one on screen is worked out."""
     from .. import team_flow
+    errs.used("any")  # 3.9.9: the board was up today, a share's whole (3.12.0: a tab left open is no longer its part's; a press is)
     _calm_check(c, plans)
     hidden = board.hidden_tabs(c)
     you = {"tab": due_flow.you_tab(c), "folded": due_flow.folded(c, due), "plans": plans, "insights": None,
@@ -501,8 +502,6 @@ def _you(c, due, plans):
     keys = ((["today", "upcoming", "later"] if due else []) + [k for k, _l in board.YOU_MORE if k not in hidden]
             + ([board.PARTY_TAB[0]] if you["party_on"] else []) + (["ai"] if you["ai_on"] else []))
     shown = you["tab"] if you["tab"] in keys else (keys[0] if keys else None)
-    if shown:
-        errs.used(shown if shown in ("plans", "insights", "party") else "due")  # 3.9.9: the tab on screen, once a day
     try:
         if shown == "plans":
             team_flow.plan_lines(plans.get("cards"))  # the next exam's cards at risk, a line a plan
@@ -605,8 +604,6 @@ def _on_did_render(deck_browser):
     if not _run.closing:
         from aqt.qt import QTimer
         QTimer.singleShot(1500, ahead_flow.check)  # 3.9.2: once a day, the board's line when reviews climb
-        from .. import habits_flow
-        QTimer.singleShot(2500, habits_flow.check)  # 3.9.5: once a day, How you study (and the Fifteen at 35)
     sheets.redraw()  # 3.9.1: a question that was open goes back up on the page drawn anew
     rooms.refresh_widgets()
     if not _run.closing and not _state.get("wrapped_open") and not _state.get("board_loading"):

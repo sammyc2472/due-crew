@@ -185,7 +185,7 @@ the lean `authored` docs carry each date's searches. `GET
 it at `/p/CODE.ics` (1,000 an hour an address). `POST /plans/follow`
 shares peek's 60 an hour. `GET /plans/mine` leaves each date's single
 cards and note ids out (`cards`, `ids`; its `idr`, `notes` and the plan
-tags' lists stay: Export cards for my AI, Tag for a plan and the log page
+tags' lists stay: Tag for a plan and the log page
 read them); `GET /plans/{id}/progress` is for co-authors too.
 The UI review: `GET /plans/public?code=` (no sign-in, code plans only) is
 what a plan's link shows before signing in: `{name, ownerName, line,

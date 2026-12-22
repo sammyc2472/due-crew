@@ -390,23 +390,12 @@ def widget_data(room, entries, accent_pair, compact=False, side="right", sev=Tru
             "cards": cards, "total": total})
 
 
-def start_data(accent_pair, side="right", sev=True, nap=False, compact=False, look=(), sit=0):
+def start_data(accent_pair, side="right", sev=True, nap=False, compact=False, look=()):
     """3.8.1: ▶ Fifteen? in the top bar, whenever I'm in no room. look
-    (3.8.2): what my Pip has on from the closet. sit (3.9.5, the Fifteen
-    at 35): the minutes a sitting has passed, and in its place the chip
-    says so with Take five (habits_flow.sit_chip); 0, as before."""
-    sevs, css, _turns = _sevs(("idle", "nap"), sev and not sit, look=look)
+    (3.8.2): what my Pip has on from the closet."""
+    sevs, css, _turns = _sevs(("idle", "nap"), sev, look=look)
     return _worded({"accent": list(accent_pair), "side": chip_side(side), "compact": bool(compact),
-                    "nap": bool(nap), "sev": sevs, "sevcss": css, "slot": list(_sev.SLOT), "sit": max(0, int(sit or 0))})
-
-
-def fifteen_in_break(host, now=None):
-    """3.9.5, the Fifteen at 35's Take five: a fifteen already in its break,
-    its first fifteen counted as just ended (the sitting so far stands in
-    for it); then the break's countdown, a fifteen and its question, as
-    after any first fifteen."""
-    now = _now(now)
-    return clean_room(dict(make_fifteen(host, now - datetime.timedelta(minutes=FIFTEEN)), rounds=2))
+                    "nap": bool(nap), "sev": sevs, "sevcss": css, "slot": list(_sev.SLOT)})
 
 
 SQUARES = ('<svg viewBox="0 27.7 484 48.3" style="display:block;width:100%;height:auto" aria-hidden="true">'

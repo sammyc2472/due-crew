@@ -12,7 +12,6 @@
 let D = null;  // tonight's pack, from Anki (in the lobby and a game, the vote's part of it)
 let ALL = null;  // the whole of it
 const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
-const NS = "http://www.w3.org/2000/svg";
 
 // ---------- helpers ----------
 function h(tag, attrs, ...kids) {
@@ -27,7 +26,6 @@ function h(tag, attrs, ...kids) {
   for (const c of kids.flat(Infinity)) if (c != null && c !== false && c !== "") e.append(c instanceof Node ? c : document.createTextNode(String(c)));
   return e;
 }
-function svgEl(tag, attrs) { const e = document.createElementNS(NS, tag); for (const [k, v] of Object.entries(attrs || {})) e.setAttribute(k, String(v)); return e; }
 const rnd = () => Math.random();
 const int = (n) => Math.floor(rnd() * n);
 const pick = (a) => a[int(a.length)];
@@ -39,7 +37,6 @@ const clone = (v) => (v === undefined ? undefined : JSON.parse(JSON.stringify(v)
 const merge = (obj, patch) => { const o = Object.assign({}, obj); for (const [k, v] of Object.entries(patch)) { if (v === null) delete o[k]; else o[k] = clone(v); } return o; };
 const you = (n) => n === "You";
 const says = (n, mine, theirs) => (you(n) ? mine : `${n} ${theirs}`);  // says("Maya", "You have", "has") is "Maya has"
-const poss = (n) => (you(n) ? "your" : `${n}'s`);
 const Poss = (n) => (you(n) ? "Your" : `${n}'s`);
 const frag = (...kids) => h("div", { class: "stack" }, ...kids);
 const btn = (label, fn, cls) => h("button", { type: "button", class: "btn" + (cls ? " " + cls : ""), onclick: fn }, label);
@@ -73,82 +70,6 @@ const seated = (peers) => (peers || []).filter((p) => !p.wait && p.presence && p
 // a player named with their Pip, in their seat's colour
 const who = (i, name) => [seatPip(i, `${name}'s Pip`), name];
 const REACTS = ["🎉", "😂", "😮", "👏", "❤️"];
-
-// ---------- drawings: strokes as text, two characters a point ----------
-const ALPHA = (() => { let s = ""; for (let c = 33; c <= 126; c++) if (c !== 34 && c !== 92) s += String.fromCharCode(c); return s; })();
-const G = ALPHA.length - 1;
-const enc = (x, y) => ALPHA[x] + ALPHA[y];
-function decode(strokes) {
-  return (Array.isArray(strokes) ? strokes : []).filter((s) => typeof s === "string").map((s) => {
-    const pts = [];
-    for (let i = 0; i + 1 < s.length; i += 2) { const x = ALPHA.indexOf(s[i]), y = ALPHA.indexOf(s[i + 1]); if (x >= 0 && y >= 0) pts.push([x, y]); }
-    return pts;
-  });
-}
-function drawingSvg(strokes, cls) {
-  const svg = svgEl("svg", { viewBox: `-3 -3 ${G + 6} ${G + 6}`, class: cls || "dw", role: "img", "aria-label": "A drawing" });
-  for (const pts of decode(strokes)) {
-    if (!pts.length) continue;
-    if (pts.length === 1) svg.append(svgEl("circle", { cx: pts[0][0], cy: pts[0][1], r: 1.2 }));
-    else svg.append(svgEl("polyline", { points: pts.map((p) => p.join(",")).join(" ") }));
-  }
-  return svg;
-}
-function pad(onChange) {
-  const MAX = 2800, strokes = [];
-  let cur = null, last = null;
-  const cv = h("canvas", { class: "pad", width: 600, height: 600, "aria-label": "Draw here" });
-  const g = cv.getContext("2d");
-  const used = () => strokes.reduce((n, s) => n + s.length, 0) + (cur ? cur.length : 0);
-  let color = "";
-  const pen = () => { g.lineWidth = 10; g.lineCap = "round"; g.lineJoin = "round"; g.strokeStyle = color || (color = getComputedStyle(cv).color || "#222"); };
-  const px = (v) => (v / G) * 600;
-  function piece(a, b) { pen(); g.beginPath(); g.moveTo(px(a[0]), px(a[1])); g.lineTo(px(b[0]) + (a === b ? 0.5 : 0), px(b[1])); g.stroke(); }
-  function paint() {
-    g.clearRect(0, 0, 600, 600);
-    color = "";
-    pen();
-    for (const s of cur ? strokes.concat([cur]) : strokes) {
-      const pts = decode([s])[0];
-      if (!pts.length) continue;
-      g.beginPath();
-      pts.forEach(([x, y], i) => { const X = (x / G) * 600, Y = (y / G) * 600; if (i) g.lineTo(X, Y); else g.moveTo(X, Y); });
-      if (pts.length === 1) g.lineTo((pts[0][0] / G) * 600 + 0.5, (pts[0][1] / G) * 600);
-      g.stroke();
-    }
-  }
-  const at = (e) => { const r = cv.getBoundingClientRect(); const f = (v, a, b) => Math.max(0, Math.min(G, Math.round(((v - a) / b) * G))); return [f(e.clientX, r.left, r.width), f(e.clientY, r.top, r.height)]; };
-  cv.addEventListener("pointerdown", (e) => { if (used() + 2 > MAX) return; e.preventDefault(); try { cv.setPointerCapture(e.pointerId); } catch (_) { /* fine */ } const [x, y] = at(e); cur = enc(x, y); last = [x, y]; piece(last, last); onChange(); });
-  cv.addEventListener("pointermove", (e) => {
-    if (cur == null) return;
-    const [x, y] = at(e);
-    if (Math.abs(x - last[0]) + Math.abs(y - last[1]) < 2 || used() + 2 > MAX) return;
-    const was = last;
-    cur += enc(x, y); last = [x, y];
-    if (cur.length >= 996) { strokes.push(cur); cur = enc(x, y); }
-    piece(was, last); onChange();  // only the new piece; undo and clear paint it all
-  });
-  const end = () => { if (cur != null) { strokes.push(cur); cur = null; onChange(); } };
-  cv.addEventListener("pointerup", end);
-  cv.addEventListener("pointercancel", end);
-  return { el: cv, strokes: () => strokes.slice(0, 12), undo() { strokes.pop(); paint(); onChange(); }, clear() { strokes.length = 0; paint(); onChange(); }, left: () => Math.max(0, 1 - used() / MAX), repaint: paint };
-}
-
-// ---------- the dial (Somewhere between) ----------
-function dial(o) {
-  const cx = 180, cy = 176, R = 146;
-  const pt = (v, r) => { const a = Math.PI * (1 - v / 100); return [cx + r * Math.cos(a), cy - r * Math.sin(a)]; };
-  const arc = (v1, v2, r) => { const [x1, y1] = pt(v1, r), [x2, y2] = pt(v2, r); return `M${x1.toFixed(1)} ${y1.toFixed(1)} A ${r} ${r} 0 0 1 ${x2.toFixed(1)} ${y2.toFixed(1)}`; };
-  const svg = svgEl("svg", { viewBox: "0 0 360 196", class: "dial", role: "img", "aria-label": o.target != null ? `Target at ${o.target} of 100` : "The dial" });
-  svg.append(svgEl("path", { d: arc(0, 100, R), class: "d-base" }));
-  if (o.target != null) {
-    for (const [w, cls] of [[15, "d-b2"], [9, "d-b3"], [4, "d-b4"]]) svg.append(svgEl("path", { d: arc(Math.max(0, o.target - w), Math.min(100, o.target + w), R), class: cls }));
-  }
-  for (const [v, name] of o.dots || []) { const [x, y] = pt(v, R); const c = svgEl("circle", { cx: x.toFixed(1), cy: y.toFixed(1), r: 6, class: "d-dot" }); const t = svgEl("title", {}); t.textContent = `${name}: ${v}`; c.append(t); svg.append(c); }
-  if (o.needle != null) { const [x, y] = pt(o.needle, R - 10); svg.append(svgEl("line", { x1: cx, y1: cy, x2: x.toFixed(1), y2: y.toFixed(1), class: "d-needle" })); }
-  svg.append(svgEl("circle", { cx, cy, r: 8, class: "d-hub" }));
-  return h("div", { class: "dialw" }, svg, h("div", { class: "ends" }, h("span", {}, o.L), h("span", {}, o.R)));
-}
 
 // ---------- trivia's shapes ----------
 const SHAPES = ['<path d="M12 3 L22 20 L2 20 Z"/>', '<path d="M12 2 L22 12 L12 22 L2 12 Z"/>', '<circle cx="12" cy="12" r="10"/>', '<rect x="3" y="3" width="18" height="18" rx="2"/>'];
@@ -276,133 +197,6 @@ const Imposter = {
   },
 };
 
-function fixRound(S) {
-  const ans = D.blacks[S.order[S.bi]].a;
-  if (!ans) return Object.assign({}, S);  // a written card: no answer to deal
-  const hands = S.hands.map((hd) => hd.slice());
-  const deck = S.deck.filter((x) => norm(x) !== norm(ans));
-  const ai = S.att >= 0 ? hands[S.att].findIndex((x) => norm(x) === norm(ans)) : -1;
-  if (ai >= 0) hands[S.att].splice(ai, 1, ...deck.splice(0, 1));  // the Attending doesn't play it; next round refills
-  const holders = hands.map((hd, i) => (i !== S.att && hd.some((x) => norm(x) === norm(ans)) ? i : -1)).filter((i) => i >= 0);
-  if (!holders.length) {
-    const j = pick(hands.map((_, i) => i).filter((i) => i !== S.att));
-    if (j != null && hands[j].length) {
-      const k = int(hands[j].length);
-      deck.push(hands[j][k]);
-      hands[j][k] = ans;
-    }
-  }
-  return Object.assign({}, S, { hands, deck });
-}
-const Rounds = {
-  id: "rounds", name: "Rounds", kind: "Fill in the blank", min: 3, max: 8, HAND: 7,
-  line: "One of your cards with its answer blanked, or one of Pip's. Everyone plays an answer from your other cards. The Attending picks a favorite, then the card says what it really was.",
-  learn: "A wrong card is only funny if you know why it's wrong.",
-  // a hand's size: seven, or an even share of a small pack's cards
-  per(N) { return Math.max(1, Math.min(Rounds.HAND, Math.floor(D.whites.length / Math.max(1, N)))); },
-  start(c) {
-    const deck = shuffle(D.whites);
-    const per = Rounds.per(c.N);
-    const hands = c.seats.map(() => deck.splice(0, per));
-    // a written card (w) has no answer: only an Attending's pick makes it a round, so alone there are none
-    const order = shuffle(D.blacks.map((_, i) => i).filter((i) => c.N > 1 || !D.blacks[i].w));
-    return fixRound({ per, ph: "play", att: c.N > 1 ? 1 % c.N : -1, order, bi: 0, hands, deck, played: null, flip: null, fseat: null, fav: null });
-  },
-  pub(S) {
-    const b = D.blacks[S.order[S.bi]];
-    const x = { ph: S.ph, att: S.att, black: b.q };
-    if (S.ph !== "play") x.flip = S.flip;
-    if (S.ph === "chart") Object.assign(x, { fav: S.fav, fseat: S.fseat, ans: b.a, w: b.w ? 1 : 0 });
-    return x;
-  },
-  secrets(S, c) { return c.seats.map((_, i) => ({ hand: S.hands[i] || [] })); },
-  collect(S, A, c) {
-    if (S.ph === "play" && c.seats.every((_, i) => i === S.att || !c.here(i) || (A[i] && typeof A[i].c === "string"))) return Rounds.force(S, c);
-    if (S.ph === "pick" && A[S.att] && Number.isInteger(A[S.att].f)) return Rounds.force(S, c);
-    return null;
-  },
-  force(S, c) {
-    const A = c.A;
-    if (S.ph === "play") {
-      const seats = c.seats.map((_, i) => i).filter((i) => i !== S.att && A[i] && typeof A[i].c === "string" && S.hands[i].includes(A[i].c));
-      if (!seats.length) return null;
-      const fseat = shuffle(seats);
-      const played = c.seats.map((_, i) => (seats.includes(i) ? A[i].c : null));
-      return Object.assign({}, S, { ph: S.att < 0 ? "chart" : "pick", played, fseat, flip: fseat.map((i) => played[i]) });
-    }
-    if (S.ph === "pick") {
-      const a = A[S.att];
-      const f = a && Number.isInteger(a.f) && a.f >= 0 && a.f < S.flip.length ? a.f : int(S.flip.length);
-      return Object.assign({}, S, { ph: "chart", fav: f });
-    }
-    return null;
-  },
-  next(S, c) {
-    let deck = S.deck.slice();
-    const hands = S.hands.map((hd, i) => hd.filter((x) => x !== (S.played && S.played[i])));
-    const held = new Set(hands.flat().map(norm));  // no card twice, in a hand or across them
-    for (const keep of hands) {
-      while (keep.length < (S.per || Rounds.HAND)) {
-        if (!deck.length) deck = shuffle(D.whites.filter((x) => !held.has(norm(x))));
-        if (!deck.length) break;
-        const x = deck.shift();
-        if (held.has(norm(x))) continue;
-        held.add(norm(x));
-        keep.push(x);
-      }
-    }
-    return fixRound(Object.assign({}, S, { ph: "play", att: S.att < 0 ? -1 : (S.att + 1) % c.N, bi: (S.bi + 1) % S.order.length, hands, deck, played: null, flip: null, fseat: null, fav: null }));
-  },
-  tv(S, c) {
-    const b = D.blacks[S.order[S.bi]], att = c.name(S.att), A = c.A, alone = S.att < 0;
-    const black = h("div", { class: "black" }, h("p", {}, b.q), h("small", {}, alone ? b.tag : `${b.tag ? b.tag + " · " : ""}the Attending: ${att}`));
-    if (S.ph === "play") {
-      const others = c.seats.map((_, i) => i).filter((i) => i !== S.att);
-      return frag(black, h("p", { class: "lead" }, alone ? "Play a card." : `${you(att) ? "You read" : att + " reads"} it out. Everyone else, play a card.`),
-        h("div", { class: "whites" }, others.map((i) => { const ok = A[i] && A[i].c; return h("div", { class: "white down" + (ok ? " ok" : "") }, ok ? "Played" : "", h("small", {}, c.name(i))); })));
-    }
-    const right = (card) => norm(card) === norm(b.a);
-    const cards = h("div", { class: "whites" }, S.flip.map((card, k) => {
-      const fav = S.ph === "chart" && k === S.fav, ok = S.ph === "chart" && right(card);
-      return h("div", { class: ["white", fav ? "fav" : "", ok ? "right" : ""].join(" ") }, card, h("small", {}, S.ph === "chart" ? c.name(S.fseat[k]) : ""));
-    }));
-    if (S.ph === "pick") return frag(black, cards, h("p", { class: "lead" }, `${says(att, "You pick", "picks")} a favorite.`));
-    const rightBy = S.fseat.filter((_, k) => right(S.flip[k])).map(c.name);
-    return frag(black, cards,
-      alone ? null : h("div", { class: "honor" }, h("b", { class: "f" }, `${Poss(att)} pick:`), ` “${S.flip[S.fav]}”, ${you(c.name(S.fseat[S.fav])) ? "yours" : c.name(S.fseat[S.fav]) + "'s"}.`),
-      b.w ? null : h("div", { class: "honor" }, h("b", { class: "c" }, `The card says: ${b.a}.`), rightBy.length ? ` ${rightBy.join(" and ")} played it.` : " Nobody played it."),
-      b.full ? h("p", { class: "sub" }, b.full) : null,
-      h("div", { class: "row" }, btn(alone ? "Next round" : `Next round: ${you(c.name((S.att + 1) % c.N)) ? "you're" : c.name((S.att + 1) % c.N) + "'s"} the Attending`, () => c.go(Rounds.next(S, c))), btn("Back to games", () => c.lobby(), "plain")));
-  },
-  phone(x, seat, p) {
-    const mine = p.mine(), att = p.name(x.att), hand = (p.me && p.me.hand) || [];
-    const black = h("div", { class: "black sm" }, h("p", {}, x.black));
-    const card = (t, extra, fn) => h(fn ? "button" : "div", Object.assign({ class: "white" + (extra || "") }, fn ? { type: "button", onclick: fn } : {}), t);
-    if (x.ph === "play") {
-      if (seat === x.att) return frag(h("div", { class: "who" }, "You're the Attending"), black, h("p", { class: "small" }, "Read it out. You pick a favorite once the cards are in."));
-      if (mine) return frag(h("div", { class: "who" }, "Played"), card(mine.c));
-      return frag(h("div", { class: "who" }, x.att < 0 ? "Play a card" : `${att}'s the Attending`), black, h("div", { class: "hand" }, hand.map((t) => card(t, "", () => p.answer({ c: t })))));
-    }
-    if (x.ph === "pick") {
-      if (seat !== x.att) return frag(h("div", { class: "big" }, `${att}'s picking.`));
-      if (mine) return frag(h("div", { class: "big" }, "Picked."));
-      return frag(h("div", { class: "who" }, "Pick a favorite"), black, h("div", { class: "hand" }, (x.flip || []).map((t, k) => card(t, "", () => p.answer({ f: k })))));
-    }
-    const k = (x.fseat || []).indexOf(seat), myCard = k >= 0 ? x.flip[k] : null, ok = myCard && !x.w && norm(myCard) === norm(x.ans);
-    const lines = [];
-    if (myCard && k === x.fav && x.att >= 0) lines.push(`${att} picked yours.`);
-    if (ok) lines.push("That's the card's answer.");
-    const top = x.w ? (seat === x.att ? `You picked “${(x.flip || [])[x.fav] || ""}”` : `${Poss(att)} pick: “${(x.flip || [])[x.fav] || ""}”`) : `The card says: ${x.ans}`;
-    return frag(h("div", { class: "who" }, top), myCard ? card(myCard, (k === x.fav ? " fav" : "") + (ok ? " right" : "")) : null, lines.length ? h("p", { class: "small" }, lines.join(" ")) : null);
-  },
-  mood(S) { if (S.ph !== "chart") return "focus"; const b = D.blacks[S.order[S.bi]]; return b.w || S.flip.some((card) => norm(card) === norm(b.a)) ? "hop" : "peek"; },
-  bot(x, seat, b) {
-    if (x.ph === "play" && seat !== x.att) { const hand = (b.me && b.me.hand) || []; return hand.length ? { a: { c: pick(hand) } } : null; }
-    if (x.ph === "pick" && seat === x.att) return { a: { f: int((x.flip || [0]).length) } };
-    return null;
-  },
-};
-
 const Trivia = {
   id: "trivia", name: "Trivia", kind: "Quiz", min: 1, max: 8, SECS: 20,
   line: "Your cards on the TV, four shapes on every phone. Most of you right on 7 of 10 clears the block.",
@@ -509,197 +303,6 @@ const Trivia = {
   pmood(x, seat) { return x.ph === "show" && x.picks && x.picks[seat] === x.ans ? "hop" : null; },
   bot(x) { return x.ph === "ask" ? { a: { o: int(4) } } : null; },
   botDelay: () => 1500 + int(5000),
-};
-
-const DrawIt = {
-  id: "draw", name: "Draw it", kind: "Draw, guess, pass it on", min: 3, max: 8, DRAW: 75, GUESS: 35,
-  line: "One of your topics goes round the phones: draw it, the next one guesses from the drawing, the next draws the guess. The reveal is every chain.",
-  learn: "Drawing a thing means knowing what it looks like.",
-  chainOf: (i, st, N) => (((i - st) % N) + N) % N,
-  // a chain's start: tonight's topics and answers, and about one in four a written prompt (D.draws)
-  starts(N) {
-    const k = Math.min((D.draws || []).length, Math.round(N / 4));
-    const own = shuffle(D.prompts).slice(0, N - k);
-    while (own.length < N - k) own.push(pick(D.prompts));
-    return shuffle(shuffle(D.draws || []).slice(0, k).concat(own));
-  },
-  start(c) {
-    const prompts = DrawIt.starts(c.N);
-    const T = c.N >= 4 ? 4 : c.N;
-    return { ph: "step", st: 0, T, chains: prompts.map((t, i) => [{ k: "p", t, by: i }]), ends: Date.now() + DrawIt.DRAW * 1000, rc: 0, ri: 0 };
-  },
-  text(ch) { for (let k = ch.length - 1; k >= 0; k--) if (ch[k].t && ch[k].t !== "(no guess)") return ch[k].t; return "?"; },
-  pub(S) { return { ph: S.ph, st: S.st, T: S.T, kind: S.st % 2 === 0 ? "draw" : "guess" }; },
-  secrets(S, c) { return c.seats.map((_, i) => (S.ph === "step" && S.st % 2 === 0 ? { text: DrawIt.text(S.chains[DrawIt.chainOf(i, S.st, c.N)]), st: S.st } : {})); },
-  done(S, A, c, i) {
-    const a = A[i];
-    if (!a) return false;
-    if (S.st % 2 === 0) { const d = c.pres(i).d; return a.ok === 1 && !!d && d.s === a.s; }
-    return typeof a.g === "string";
-  },
-  collect(S, A, c) { return S.ph === "step" && c.seats.every((_, i) => DrawIt.done(S, A, c, i) || !c.here(i)) ? DrawIt.force(S, c) : null; },
-  timeout(S, A, c) { return S.ph === "step" && Date.now() > S.ends ? DrawIt.force(S, c) : null; },
-  force(S, c) {
-    if (S.ph !== "step") return null;
-    const draw = S.st % 2 === 0, chains = S.chains.map((ch) => ch.slice());
-    c.seats.forEach((_, i) => {
-      const ci = DrawIt.chainOf(i, S.st, c.N), a = c.A[i];
-      if (draw) {
-        const d = c.pres(i).d;
-        const k = a && a.ok === 1 && d && d.s === a.s && Array.isArray(d.k) ? d.k.filter((s) => typeof s === "string").slice(0, 12).map((s) => s.slice(0, 1000)) : [];
-        chains[ci].push({ k: "d", d: k, by: i });
-      } else {
-        chains[ci].push({ k: "g", t: a && typeof a.g === "string" && clip(a.g, 40) ? clip(a.g, 40) : "(no guess)", by: i });
-      }
-    });
-    const st = S.st + 1;
-    if (st >= S.T) return Object.assign({}, S, { chains, st, ph: "reveal", rc: 0, ri: 0 });
-    return Object.assign({}, S, { chains, st, ends: Date.now() + (st % 2 === 0 ? DrawIt.DRAW : DrawIt.GUESS) * 1000 });
-  },
-  tv(S, c) {
-    if (S.ph === "step") {
-      const draw = S.st % 2 === 0;
-      return frag(h("div", { class: "sub" }, `Draw it · step ${S.st + 1} of ${S.T}`),
-        h("div", { class: "h" }, draw ? (S.st === 0 ? "Draw your topic." : "Draw what you were given.") : "What did they draw?"),
-        h("p", { class: "lead" }, draw ? "No letters, no numbers." : "Type a guess."),
-        h("div", { class: "row" }, h("span", { class: "tm", "data-end": S.ends }), h("div", { class: "ppl" }, c.seats.map((_, i) => { const ok = DrawIt.done(S, c.A, c, i); return h("span", { class: ok ? "ok" : "" }, c.name(i), ok ? " ✓" : ""); }))));
-    }
-    const ch = S.chains[S.rc], shown = ch.slice(0, S.ri + 1);
-    const lastChain = S.rc + 1 >= S.chains.length, lastItem = S.ri + 1 >= ch.length;
-    const step = () => c.set(Object.assign({}, S, lastItem ? { rc: S.rc + 1, ri: 0 } : { ri: S.ri + 1 }));
-    return frag(h("div", { class: "sub" }, `Draw it · ${Poss(c.name(S.rc))} chain, ${S.rc + 1} of ${S.chains.length}`),
-      h("div", { class: "chain2" }, shown.map((e) => (e.k === "d"
-        ? h("div", { class: "cl d" }, e.d.length ? drawingSvg(e.d, "dw") : h("span", { class: "sub" }, "(no drawing)"), h("small", {}, `${c.name(e.by)} drew`))
-        : h("div", { class: "cl t" + (e.k === "p" ? " p" : "") }, h("b", {}, e.t), h("small", {}, e.k === "p" ? "the topic" : `${c.name(e.by)} guessed`))))),
-      h("div", { class: "row" },
-        lastChain && lastItem ? btn("Another round", () => c.again()) : btn(lastItem ? `Next: ${poss(c.name(S.rc + 1))} chain` : "Show the next", step),
-        btn("Back to games", () => c.lobby(), "plain")));
-  },
-  mood(S) { return S.ph === "reveal" ? "hello" : "focus"; },
-  phoneDeps(x, seat, p) {
-    if (x.ph !== "step" || x.kind !== "guess") return 0;
-    const d = p.pres((seat - 1 + p.seats.length) % p.seats.length).d;
-    return d && d.s === p.s - 1 ? [d.s, (d.k || []).length] : null;
-  },
-  phone(x, seat, p) {
-    const mine = p.mine(), N = p.seats.length, prev = (seat - 1 + N) % N;
-    if (x.ph === "reveal") return frag(h("div", { class: "big" }, "Watch the TV."));
-    if (x.kind === "draw") {
-      if (mine) return frag(h("div", { class: "big" }, "Sent."));
-      const text = p.me && p.me.st === x.st ? p.me.text : null;
-      if (!text) return h("p", { class: "small" }, "…");
-      const ink = h("i");
-      const pd = pad(() => { ink.style.width = Math.round(pd.left() * 100) + "%"; });
-      requestAnimationFrame(() => pd.repaint());
-      return frag(h("div", { class: "who" }, x.st === 0 ? "Draw your topic" : `Draw what ${p.name(prev)} guessed`), h("div", { class: "big" }, text), pd.el,
-        h("div", { class: "ink", "aria-label": "Ink left" }, ink),
-        h("div", { class: "row" }, btn("Undo", () => pd.undo(), "plain"), btn("Clear", () => pd.clear(), "plain"), btn("Send", () => p.answer({ ok: 1 }, { d: { s: p.s, k: pd.strokes() } }))));
-    }
-    if (mine) return frag(h("div", { class: "big" }, `You guessed: ${mine.g}`));
-    const d = p.pres(prev).d, got = d && d.s === p.s - 1 ? d.k : null;
-    const inp = p.draft("g", h("input", { type: "text", maxlength: 40, placeholder: "What is it?", "aria-label": "Your guess", autocomplete: "off" }));
-    return frag(h("div", { class: "who" }, `${p.name(prev)} drew this`), got ? drawingSvg(got, "dw big") : h("p", { class: "small" }, "Waiting for the drawing…"),
-      h("form", { class: "f", onsubmit: (e) => { e.preventDefault(); const g = clip(inp.value, 40); if (g) p.answer({ g }); } }, inp, h("button", { class: "btn", type: "submit" }, "Send")));
-  },
-  bot(x, seat, b) {
-    if (x.ph !== "step") return null;
-    if (x.kind === "draw") {
-      const k = [];
-      for (let s = 0; s < 3; s++) { let px = 10 + int(G - 20), py = 10 + int(G - 20), str = ""; for (let j = 0; j < 18; j++) { px = Math.max(0, Math.min(G, px + int(11) - 5)); py = Math.max(0, Math.min(G, py + int(11) - 5)); str += enc(px, py); } k.push(str); }
-      return { a: { ok: 1 }, d: { k } };
-    }
-    const d = b.pres((seat - 1 + b.N) % b.N).d;
-    if (!d || d.s !== b.s - 1) return null;
-    return { a: { g: pick(D.prompts) } };
-  },
-  botDelay: () => 2000 + int(3000),
-};
-
-// the dial's ends: what a topic is placed between; the pack adds a few about study life (D.scales)
-const SCALES = [["Rare", "Common"], ["Harmless", "Deadly"], ["Comes on slowly", "Comes on suddenly"], ["Cheap", "Pricey"],
-  ["Easy to remember", "Impossible to remember"], ["Mild", "Severe"], ["In kids", "In old age"], ["Boring", "Fascinating"],
-  ["Never asked", "On every exam"], ["Treat at home", "Straight to the ICU"], ["Clinic", "Emergency"], ["Ancient", "Brand new"]];
-const Between = {
-  id: "between", name: "Somewhere between", kind: "Read the dial", min: 2, max: 8,
-  line: "One person sees where a hidden target sits between two ends and names something there, from tonight's topics or their own. Everyone turns their dial; the table's dial is the average.",
-  learn: "How bad, how common, how fast: putting what you know on a scale.",
-  pts: (d) => (d <= 4 ? 4 : d <= 9 ? 3 : d <= 15 ? 2 : 0),
-  sugg: () => shuffle(D.prompts).slice(0, 6),
-  ends: () => SCALES.concat((D.scales || []).filter((x) => Array.isArray(x) && x.length === 2)),
-  start() { const ends = shuffle(Between.ends()); return { ph: "clue", psy: 0, ends, wi: 0, target: 6 + int(89), clue: null, score: 0, rounds: 0, res: null, sugg: Between.sugg() }; },
-  pub(S) {
-    const [L, R] = S.ends[S.wi];
-    const x = { ph: S.ph, psy: S.psy, L, R, score: S.score, rounds: S.rounds };
-    if (S.clue) x.clue = S.clue;
-    if (S.res) Object.assign(x, { res: S.res, target: S.target });
-    return x;
-  },
-  secrets(S, c) { return c.seats.map((_, i) => (i === S.psy && S.ph !== "show" ? { target: S.target, sugg: S.sugg, r: S.rounds } : {})); },
-  collect(S, A, c) {
-    if (S.ph === "clue" && A[S.psy] && typeof A[S.psy].c === "string" && A[S.psy].c.trim()) return Between.force(S, c);
-    if (S.ph === "guess" && c.seats.every((_, i) => i === S.psy || !c.here(i) || (A[i] && A[i].lock === 1))) return Between.force(S, c);
-    return null;
-  },
-  force(S, c) {
-    if (S.ph === "clue") { const a = c.A[S.psy]; return Object.assign({}, S, { ph: "guess", clue: clip(a && a.c, 40) || "(no clue)" }); }
-    if (S.ph === "guess") {
-      const g = c.A.map((a, i) => (i !== S.psy && a && typeof a.g === "number" && isFinite(a.g) ? Math.max(0, Math.min(100, Math.round(a.g))) : -1));
-      const vals = g.filter((v) => v >= 0);
-      const avg = vals.length ? Math.round(vals.reduce((s, v) => s + v, 0) / vals.length) : 50;
-      const pts = Between.pts(Math.abs(avg - S.target));
-      return Object.assign({}, S, { ph: "show", res: { g, avg, pts }, score: S.score + pts, rounds: S.rounds + 1 });
-    }
-    return null;
-  },
-  tv(S, c) {
-    const [L, R] = S.ends[S.wi], psy = c.name(S.psy), A = c.A;
-    const head = h("div", { class: "row sp" }, h("span", { class: "sub" }, `Somewhere between · ${says(psy, "you have", "has")} the dial`), h("span", { class: "sub" }, `The table: ${plural(S.score, "point", "points")}`));
-    if (S.ph === "clue") return frag(head, h("div", { class: "h" }, `${says(psy, "You're", "is")} picking a clue.`), dial({ L, R }));
-    if (S.ph === "guess") {
-      const live = A.map((a, i) => (i !== S.psy && a && typeof a.g === "number" ? a.g : null)).filter((v) => v != null);
-      const avg = live.length ? live.reduce((s, v) => s + v, 0) / live.length : 50;
-      const locked = A.filter((a, i) => i !== S.psy && a && a.lock === 1).length;
-      return frag(head, h("div", { class: "h q" }, `“${S.clue}”`), dial({ L, R, needle: avg }),
-        h("div", { class: "row" }, h("span", { class: "sub" }, `${locked} of ${c.N - 1} locked in`), btn("Reveal now", () => c.go(Between.force(S, c)), "plain")));
-    }
-    const r = S.res, words = { 4: "Bullseye.", 3: "Close.", 2: "In the zone.", 0: "Missed it." }[r.pts];
-    const last = S.rounds >= c.N, nxt = (S.psy + 1) % c.N;
-    return frag(head, h("div", { class: "h q" }, `“${S.clue}”`),
-      dial({ L, R, needle: r.avg, target: S.target, dots: r.g.map((v, i) => (v >= 0 ? [v, c.name(i)] : null)).filter(Boolean) }),
-      h("div", { class: "say" }, `${words} ${r.pts ? "+" + r.pts : "No points"}, and the table has ${plural(S.score, "point", "points")}.`),
-      last ? h("p", { class: "sub" }, `Everyone's had the dial: ${plural(S.score, "point", "points")} in ${plural(S.rounds, "round", "rounds")}.`) : null,
-      h("div", { class: "row" }, last ? btn("Play again", () => c.again()) : btn(`Next: ${says(c.name(nxt), "you have", "has")} the dial`, () => c.go(Object.assign({}, S, { ph: "clue", psy: nxt, wi: (S.wi + 1) % S.ends.length, target: 6 + int(89), clue: null, res: null, sugg: Between.sugg() }))),
-        btn("Back to games", () => c.lobby(), "plain")));
-  },
-  phone(x, seat, p) {
-    const psy = seat === x.psy, mine = p.mine();
-    const ends = h("div", { class: "ends" }, h("span", {}, x.L), h("span", {}, x.R));
-    if (x.ph === "clue") {
-      if (!psy) return frag(h("div", { class: "big" }, `${p.name(x.psy)} has the dial.`), ends);
-      if (mine) return frag(h("div", { class: "big" }, `Your clue: ${mine.c}`));
-      if (!p.me || p.me.target == null) return h("p", { class: "small" }, "…");
-      const inp = p.draft("c", h("input", { type: "text", maxlength: 40, placeholder: "Or your own", "aria-label": "Your clue", autocomplete: "off" }));
-      return frag(h("div", { class: "who" }, "Only you see the target"), dial({ L: x.L, R: x.R, target: p.me.target }),
-        h("div", { class: "vote" }, (p.me.sugg || []).map((t) => h("button", { type: "button", onclick: () => p.answer({ c: t }) }, t))),
-        h("form", { class: "f", onsubmit: (e) => { e.preventDefault(); const cl = clip(inp.value, 40); if (cl) p.answer({ c: cl }); } }, inp, h("button", { class: "btn", type: "submit" }, "Send")));
-    }
-    if (x.ph === "guess") {
-      if (psy) return frag(h("div", { class: "big" }, "Keep a straight face."), h("p", { class: "small" }, `Your clue: “${x.clue}”`));
-      if (mine && mine.lock === 1) return frag(h("div", { class: "big" }, "Locked in."));
-      const out = h("output", {}, "50");
-      const rng = h("input", { type: "range", min: 0, max: 100, value: 50, "aria-label": "Your dial", class: "rng" });
-      rng.addEventListener("input", () => { out.textContent = rng.value; p.live({ g: Number(rng.value) }); });
-      return frag(h("div", { class: "who" }, `“${x.clue}”`), rng, ends, h("div", { class: "row sp" }, out, btn("Lock in", () => p.answer({ g: Number(rng.value), lock: 1 }))));
-    }
-    const my = x.res && x.res.g ? x.res.g[seat] : -1;
-    return frag(h("div", { class: "big" }, x.res && x.res.pts ? `+${x.res.pts} for the table` : "No points this time"), h("p", { class: "small" }, !psy && my >= 0 ? `You said ${my}. The target was ${x.target}.` : `The target was ${x.target}.`));
-  },
-  mood(S) { return S.ph === "clue" ? "peek" : S.ph === "guess" ? "focus" : S.res.pts >= 3 ? "hop" : S.res.pts ? "ready" : "again"; },
-  bot(x, seat, b) {
-    if (x.ph === "clue" && seat === x.psy) { const s = b.me && b.me.sugg; return s && s.length ? { a: { c: pick(s) } } : null; }
-    if (x.ph === "guess" && seat !== x.psy) return { a: { g: 15 + int(70), lock: 1 } };
-    return null;
-  },
 };
 
 // Links: two teams on one board, a clue giver each. The key goes to the two
@@ -868,11 +471,11 @@ const Links = {
 const FEW = Infinity;
 const need = (g) => Math.min(g.min, FEW);
 // what each game needs from tonight's pack (gamenight.NEEDS, the twin: the suite checks)
-const NEEDS = { trivia: ["qs", 10], rounds: ["blacks", 1], links: ["words", 25], imposter: ["twins", 1], draw: ["prompts", 1], between: ["prompts", 1] };  // made by tools/gen_twins.py from gamenight.NEEDS
+const NEEDS = { trivia: ["qs", 10], links: ["words", 25], imposter: ["twins", 1] };  // made by tools/gen_twins.py from gamenight.NEEDS
 const ready = (g) => !!D && (D[NEEDS[g.id][0]] || []).length >= NEEDS[g.id][1];
 
-const GAMES = { imposter: Imposter, rounds: Rounds, trivia: Trivia, draw: DrawIt, between: Between, links: Links };
-// on the menu (gamenight.GAMES): Rounds, Draw it and Somewhere between are off it, their code kept
+const GAMES = { imposter: Imposter, trivia: Trivia, links: Links };
+// the menu's order (gamenight.GAMES)
 const ORDER = ["trivia", "imposter", "links"];
 const UNITS = { trivia: ["question", "questions"], imposter: ["topic", "topics"], links: ["word", "words"] };
 
@@ -1224,7 +827,7 @@ function TV(root, client, opt) {
 
 // ---------- a phone: answers in its own presence ----------
 function Phone(root, client, name) {
-  const P = { key: "", myA: null, drafts: {}, peers: [], mood: "", rxn: 0, rxAt: 0, votes: [] };
+  const P = { key: "", myA: null, peers: [], mood: "", rxn: 0, rxAt: 0, votes: [] };
   const top = h("div", { class: "ph-top" }), face = h("span", { class: "ph-pip", "aria-hidden": "true" }), box = h("div", { class: "ph-body" });
   const react = h("div", { class: "rxbar", role: "group", "aria-label": "React" }, REACTS.map((e, i) => h("button", { type: "button", "aria-label": `React ${e}`, onclick: () => {
     if (Date.now() - P.rxAt < 600) return;
@@ -1241,13 +844,8 @@ function Phone(root, client, name) {
       s: pub.s, seat, seats: pub.seats, name: (i) => (pub.seats[i] ? clip(pub.seats[i].n, 16) : "?"),
       me: client.secret && client.secret.gm === pub.gm ? client.secret : null,
       mine: () => (P.myA && P.myA.s === pub.s ? P.myA : null),
-      answer(fields, extra) { const a = Object.assign({ s: pub.s }, fields); P.myA = a; client.presence(Object.assign({ a }, extra || {})).catch(warn); draw(true); },
-      live(fields) {  // as it moves (a dial): about eight a second, its last place always sent
-        P.live = Object.assign({ s: pub.s }, fields);
-        if (!P.liveT) P.liveT = setTimeout(() => { P.liveT = null; client.presence({ a: P.live }).catch(() => {}); }, 120);
-      },
+      answer(fields) { const a = Object.assign({ s: pub.s }, fields); P.myA = a; client.presence({ a }).catch(warn); draw(true); },
       pres(i) { const s = pub.seats[i], p = s && P.peers.find((x) => x.peer === s.peer); return (p && p.presence) || {}; },
-      draft(id, el) { const k = pub.s + ":" + id; if (P.drafts[k] != null) el.value = P.drafts[k]; el.addEventListener("input", () => { P.drafts[k] = el.value; }); return el; },
     };
   }
   // the lobby: what should we play on? a tap's my vote (the TV shows it; the host has the say)
@@ -1261,14 +859,13 @@ function Phone(root, client, name) {
   }
   function draw(force) {
     const tv = tvOf(), pub = tv ? tv.presence.g : null, me = myPeer();
-    let seat = -1, deps = 0;
+    let seat = -1;
     if (pub && pub.m === "game" && Array.isArray(pub.seats)) {
       seat = pub.seats.findIndex((s) => s && s.peer === me);
       const g = GAMES[pub.gm];
-      if (g && g.phoneDeps && seat >= 0) { try { deps = g.phoneDeps(pub.x, seat, pc(pub, seat)); } catch (e) { deps = 0; } }
     }
     const sat = seated(P.peers).findIndex((x) => x.peer === me);  // where I sat down: my Pip's colour till a game seats me
-    const key = JSON.stringify([!!tv, pub, seat, P.myA, deps, !!client.waiting, client.shut || "", client.secret || null, P.votes, sat]);
+    const key = JSON.stringify([!!tv, pub, seat, P.myA, !!client.waiting, client.shut || "", client.secret || null, P.votes, sat]);
     if (!force && key === P.key) return;
     P.key = key;
     top.replaceChildren(face, h("b", {}, name), h("span", {}, client.shut ? "" : client.waiting ? "At the door" : tv ? `Pip Party · ${clip(tv.presence.code, 8)}` : "Looking for the TV"));

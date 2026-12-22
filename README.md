@@ -36,7 +36,7 @@ Thursday. Every change waits for your yes in Anki.
 
 ## Insights
 
-<img alt="You › Insights: what you know by topic, and your reviews for the weeks ahead" src="https://raw.githubusercontent.com/sammyc2472/due-crew/main/docs/images/insights.png?v=2" width="600">
+<img alt="You › Insights: what you know by topic, and your reviews for the weeks ahead" src="https://raw.githubusercontent.com/sammyc2472/due-crew/main/docs/images/insights.png?v=3" width="600">
 
 ## Pip Party
 

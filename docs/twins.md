@@ -31,7 +31,7 @@ same commit, each with its test:
 - `plans.reinforces` ↔ `afterEv` in builder.js (a date after its event is
   reinforcement, "after Heme quiz", 3.8.1)
 - `plans.topic_remarks` ↔ `remarkOn` in builder.js (a topic shows its tag's
-  note or the nearest parent's); `plans._date_line` (the export) ↔ a date's
+  note or the nearest parent's); `plans._date_line` (the plan as text) ↔ a date's
   line in builder.js `toText`; the picked row's "X · N picked" ↔ `picksText`
 - `room_model.phase` ↔ the room widget's JS (3.8.1: a fifteen's question too; `test_fifteen_js_phase_matches_v381`)
 - `sharecard.py` ↔ `site/public/cards.js` (the picture cards' layouts and words, 3.8.0)

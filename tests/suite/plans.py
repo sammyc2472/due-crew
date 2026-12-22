@@ -412,37 +412,6 @@ def test_plans_selector_365():
     check("selector: reads back to that card", idx.match({"cards": [[g, int(n) - 1]]}) == {6})
 
 
-def test_export_for_my_ai_365():
-    """3.6.5, P3: a plan's notes, or a deck's, in Anki's own plain-text
-    format with the unique identifier first, for the person's own AI. To
-    a file only; formatting and media out unless asked."""
-    from due_crew import plans as P
-    col = _plan_col()
-    col.db.conn.execute("UPDATE notes SET flds = ? WHERE id = 1", ("<b>Heart</b> failure\x1f{{c1::BNP}} rises<br>[sound:x.mp3]\tand \"so\"",))
-    idx = P.DeckIndex(col, 10)
-    doc = {"deck": "Step 1", "units": [{"id": "hf", "opens": "2026-10-05", "tags": ["Step1::Cardio::Heart_failure"], "decks": []}],
-           "pace": {"cover": ["tag:Step1::Cardio", "deck:Step 1::Extras"]}}
-    check("export: what the plan's dates open, as notes", P.export_scope(idx, doc, "dates") == {1, 2})
-    check("export: what the plan covers (the builder's ticks)", P.export_scope(idx, doc, "cover") == {1, 2, 3, 4})
-    check("export: the whole deck", P.export_scope(idx, doc, "deck") == {1, 2, 3, 4, 50, 8, 9})
-    text, n = P.export_notes(col, {1, 50})
-    lines = text.splitlines()
-    check("export: Anki's header, the guid column first", lines[:7] == ["#separator:tab", "#html:false", "#guid column:1",
-          "#notetype column:2", "#deck column:3", "#tags column:4", "#cards column:5"] and n == 2, str(lines[:7]))
-    row = next(x for x in lines if x.startswith("guid000001"))
-    cells = row.split("\t")
-    check("export: a row is guid, notetype, deck, tags, its card numbers (3.8.1), then the fields, as plain text",
-          cells[2] == "Step 1" and "Step1::Cardio::Heart_failure" in cells[3] and cells[4] == "1" and cells[5] == "Heart failure"
-          and cells[6] == '"{{c1::BNP}} rises and ""so"""', str(cells))
-    col.db.conn.execute("INSERT INTO cards (id, nid, did, odid, type, queue, ivl, ord, due, lapses) VALUES (777, 1, 10, 0, 0, 0, 0, 2, 0, 0)")
-    cells = next(x for x in P.export_notes(col, {1})[0].splitlines() if x.startswith("guid000001")).split("\t")
-    check("export: a note's card numbers are the ones it has (a cloze with c1 and c3: 1 3)", cells[4] == "1 3", str(cells[4]))
-    check("export: one line a note, no tabs inside a field", len(lines) == 9 and all(x.count("\t") >= 5 for x in lines[7:]))
-    raw, _ = P.export_notes(col, {1}, plain=False)
-    check("export: formatting kept when asked", "#html:true" in raw and "<b>Heart</b>" in raw)
-    check("export: a size estimate errs high", P.export_size(col, {1, 50}) >= len(text) - 200)
-
-
 def test_feedback_365():
     """3.6.5, P6: Send feedback, from Tools › Due Crew and Settings
     (the board's You tab, and the dialog), with the versions if ticked."""

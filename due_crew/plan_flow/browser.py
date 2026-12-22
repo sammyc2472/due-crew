@@ -1,7 +1,6 @@
 """Plans, the glue in Anki's browser: Show on my plan, Due's opens, open from Browse."""
 
 import html
-import os
 
 from aqt import mw
 from aqt.utils import tooltip
@@ -51,8 +50,6 @@ def browser_menu(browser, menu):
             note.triggered.connect(lambda: note_for_card(browser))
         copy = menu.addAction(_t("Due Crew: copy as plan selector"))
         copy.triggered.connect(lambda: copy_selector(browser))
-        out = menu.addAction(_t("Due Crew: export for my AI…"))
-        out.triggered.connect(lambda: export_selected(browser))
     if followed():
         where = menu.addAction(_t("Due Crew: show on my plan"))
         where.triggered.connect(lambda: show_on_plan(browser))
@@ -314,42 +311,6 @@ def jump_to(pid, day):
         mw.raise_()
     except Exception:
         pass
-
-
-def open_export():
-    """3.6.5, P3: Tools › Due Crew › Export cards for my AI…"""
-    if not mw.col:
-        return
-    from ..ui.export_dialog import ExportDialog
-    cl = client()
-    ExportDialog(mw, mw.col, cl if cl.signed_in else None, followed(), _state_cfg(), on_saved=_saved).exec()
-
-
-def _saved(n, path):
-    tooltip(P.tn("Saved {n} note to {file}. Attach it to your AI chat with the prompt.",
-                 "Saved {n} notes to {file}. Attach it to your AI chat with the prompt.", n, file=html.escape(os.path.basename(path))))
-
-
-def export_selected(browser):
-    """3.6.5, P3: the notes selected in the browser (their notes, in Cards
-    mode), to a file for my AI."""
-    if not mw.col:
-        return
-    try:
-        nids = browser.selected_notes() if hasattr(browser, "selected_notes") else browser.selectedNotes()
-    except Exception:
-        oops()
-        return
-    if not nids:
-        tooltip(_t("Select some notes first."))
-        return
-    from aqt.qt import QFileDialog
-    from ..ui.export_dialog import save
-    desk = os.path.join(os.path.expanduser("~"), "Desktop")
-    start = os.path.join(desk if os.path.isdir(desk) else os.path.expanduser("~"), "cards-for-my-ai.txt")
-    path, _ = QFileDialog.getSaveFileName(browser, _t("Export for my AI"), start, _t("Text") + " (*.txt)")
-    if path:
-        save(mw.col, nids, path, True, _saved)
 
 
 def copy_selector(browser):

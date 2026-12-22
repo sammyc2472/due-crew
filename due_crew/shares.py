@@ -38,8 +38,8 @@ def _share(kind):
         if text is None:
             tooltip("No reviews that month.")
             return
-    elif kind in ("shareyear", "yearcopy"):
-        text = _year_text(q, complete=(kind == "yearcopy"))
+    elif kind == "shareyear":
+        text = _year_text(q)
         if text is None:
             tooltip("No reviews that year.")
             return
@@ -158,12 +158,12 @@ def _month_text(q, last=False):
     return share.my_month(review, name, so_far=(not last and today < end))
 
 
-def _year_text(q, complete=False):
+def _year_text(q):
     from . import share
     today = datetime.date.fromisoformat(q.day_label(0))
-    year = today.year - 1 if (complete and today.month == 1) else today.year
+    year = today.year
     review = period_review(q, datetime.date(year, 1, 1), datetime.date(year, 12, 31))
-    so_far = not complete and today < datetime.date(year, 12, 31)
+    so_far = today < datetime.date(year, 12, 31)
     return share.my_year(review, year, so_far=so_far)
 
 
@@ -171,9 +171,9 @@ _review_cache = {"label": None, "banners": {}}
 
 
 def review_banners():
-    """Banners for the board, from the local revlog: last month's review
-    during the first week of a month, the year's from Dec 20 to Jan 7.
-    Each is dismissable (wrap.json) and computed once per day."""
+    """The board's banner from the local revlog: last month's review, in the
+    first week of a month; dismissable (wrap.json), computed once per day.
+    (3.12.0: the year's went; the scrapbook's line and Share › My year have it.)"""
     if not mw.col:
         return {}
     q = StatsQueries(mw.col)
@@ -188,11 +188,6 @@ def review_banners():
             if review and review["reviews"]:
                 banners["month"] = {"key": first.strftime("%Y-%m"), "name": name,
                                     "review": review}
-        if (today.month == 12 and today.day >= 20) or (today.month == 1 and today.day <= 7):
-            year = today.year if today.month == 12 else today.year - 1
-            review = period_review(q, datetime.date(year, 1, 1), datetime.date(year, 12, 31))
-            if review and review["reviews"]:
-                banners["year"] = {"key": str(year), "review": review}
         _review_cache.update(label=label, banners=banners)
     out = {}
     for kind, info in _review_cache["banners"].items():

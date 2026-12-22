@@ -556,9 +556,7 @@ def you_view(c):
     at = (_state.get("map_at") or {}).get(d["did"]) or []
     if view.get("map"):
         T.map_level(view["map"], at, view.get("_map_know") or {})  # what's on screen worked out
-    # 3.9.1: two buttons, for the Hard habit line: on, or just turned on from it (its Undo)
-    two = ("tried" if _state.get("two_tried") else "on") if c.get("two_buttons") else ""
-    out = {"decks": decks, "did": d["did"], "exam": exam, "view": dict(view, map_at=at, two=two)}
+    out = {"decks": decks, "did": d["did"], "exam": exam, "view": dict(view, map_at=at, ahead_open=bool((_state.get("ahead_open") or {}).get(d["did"])))}
     from . import leech_flow
     if mw.col and "leeches" in view:
         # 3.9.2's QoL pass: the line's counts as the collection is now (the view it opens is), not as
@@ -1001,13 +999,6 @@ def _work_steps(did, pid=None, exam=""):
     except Exception:
         oops()
 
-    # behind on the plan (its Catch up; nothing while a catch-up runs)
-    if p:
-        catch = st.get("catch") if str((st.get("catch") or {}).get("until") or "") >= today else None
-        out["behind"] = 0 if catch else sum(sum((ld.get(u["id"]) or [0, 0, 0])[1:]) for u in units
-                                           if str(u.get("opens") or "") < today)
-        out["pid"] = p["id"]
-
     yield
     # 3.11.6: Reviews ahead's read of the log is a step of its own (it was half of the longest one): kept for
     # the day by deck (ahead_flow._day_part), so the view after it starts from it
@@ -1029,25 +1020,6 @@ def _work_steps(did, pid=None, exam=""):
         oops()
 
     yield
-    # Optimize FSRS: my newest cards against my target (put away for 30 days)
-    hide = float((pf._pcfg().get("ins_fsrs_hide") or 0))
-    if _fsrs(col) and time.time() - hide > T.HIDE_DAYS * 86400:
-        try:
-            right, n = col.db.first(f"SELECT total(ease > 1), count() FROM revlog WHERE id >= ? AND type = 1 AND ease > 0 "
-                                    f"AND lastIvl BETWEEN 1 AND 3 AND cid IN ({deck})", since(28)) or (0, 0)
-            out["fsrs"] = T.fsrs_gap(int(right or 0), int(n or 0), target)
-        except Exception:
-            oops()
-
-    # the Hard habit (3.8.0): Hard is a pass; put away for 30 days as Optimize is
-    if time.time() - float(pf._pcfg().get("ins_hard_hide") or 0) > T.HIDE_DAYS * 86400:
-        try:
-            hard, n = col.db.first(f"SELECT total(ease = 2), count() FROM revlog WHERE id >= ? AND type = 1 AND ease > 0 "
-                                   f"AND cid IN ({deck})", since(28)) or (0, 0)
-            out["hard"] = T.hard_habit(int(hard or 0), int(n or 0))
-        except Exception:
-            oops()
-
     # the deck's leeches Anki suspended (from the plan card, 3.8.0); 3.9.2: the ones a miss from it, and
     # the ones Anki tagged and kept showing (Tag Only)
     from . import leech_flow
@@ -1417,37 +1389,14 @@ def dated(did):
 
 def exam_deck(did):
     """3.9.5, the exam box's Study: (cids, title, aim) of the
-    exam box's cards, and with my own exam, Slow but right's in the deck
-    that Anki won't show before it (FSRS doesn't see answer time); None
-    without a date (dated) or cards."""
+    exam box's cards, as many as its button says (3.12.0: slow ones no
+    longer join them unsaid); None without a date (dated) or cards."""
     view = ((_state.get("insights") or {}).get(did) or {}).get("view") or {}
     aim = view.get("aim") or {}
     if not aim.get("name") or not mw.col:
         return None
     cids, title = _pick(did, "h")
-    cids = list(cids)
-    if aim.get("kind") == "exam":
-        have = set(cids)
-        cids += [c for c in _slow_before(mw.col, did, int(aim.get("in") or 0)) if c not in have]
-    return (cids, title, aim) if cids else None
-
-
-def _slow_before(col, did, k):
-    """Slow but right's cards in this deck (and its subdecks) that Anki has
-    due k days out or later: it won't show them before then."""
-    from . import habits_flow
-    slow = habits_flow.slow_now()
-    if not slow:
-        return []
-    try:
-        tree = ",".join(str(int(d)) for d in col.decks.deck_and_child_ids(int(did)))
-        ids = ",".join(str(int(c)) for c in slow[:2000])
-        return [int(c) for c in col.db.list(
-            f"SELECT id FROM cards WHERE id IN ({ids}) AND did IN ({tree}) AND queue = 2 AND due - ? >= ?",
-            int(col.sched.today), int(k))]
-    except Exception:
-        oops()
-        return []
+    return (list(cids), title, aim) if cids else None
 
 
 def _until(aim):
@@ -1504,20 +1453,6 @@ def browse(did, key):
     _plans_flow()._browse(cids, empty=_t("Nothing to show."))
 
 
-def fsrs(did, open_it=True):
-    """Optimize FSRS: the deck's options (Anki's own button is there), or the
-    line put away for 30 days."""
-    if not open_it:
-        _put_away("ins_fsrs_hide")
-        return
-    if mw.col and mw.col.decks.get(did, default=False):
-        try:
-            from aqt.deckoptions import display_options_for_deck_id
-            display_options_for_deck_id(int(did))
-        except Exception:
-            oops()
-
-
 def pick_deck(did):
     """Insights' picker: a deck of mine, remembered on this computer."""
     if not any(d["did"] == did for d in you_decks()):
@@ -1528,8 +1463,15 @@ def pick_deck(did):
     app.swap(c)
 
 
+def see_ahead(did, on):
+    """3.12.0, Reviews ahead: See six weeks opens its chart under the line, Hide
+    the chart puts it away (this session's, by deck)."""
+    _state.setdefault("ahead_open", {})[did] = bool(on)
+    app.swap(cfg())
+
+
 def go_insights(did):
-    """You › Insights on a deck (from a plan's line, or Crew › Decks): the
+    """You › Insights on a deck (from the board's Reviews ahead line): the
     bubble opened on it, the deck picked."""
     c = cfg()
     c["due_tab"] = "insights"
@@ -1586,27 +1528,6 @@ def for_sync(c):
     return out or None
 
 
-def try_two(on):
-    """3.9.1: Try two buttons, from the Hard habit line: on (an account key,
-    saved and synced as Settings saves it), and the line says so with Undo,
-    which turns it off again and brings the line back."""
-    c = dict(cfg())
-    c["two_buttons"] = bool(on)
-    _state["two_tried"] = bool(on)
-    save_cfg(c)
-    app.swap(cfg())
-
-
-def _put_away(key):
-    """An Insights line's Not now: gone for 30 days, on every deck."""
-    pf = _plans_flow()
-    pc = pf._pcfg()
-    pc[key] = int(time.time())
-    pf._psave(pc)
-    _state["insights"] = {}
-    app.swap(cfg())
-
-
 # ---- the board's commands ----
 
 def on_message(cmd, parts):
@@ -1621,15 +1542,12 @@ def on_message(cmd, parts):
         if cmd == "insdeck":
             pick_deck(did)
         elif cmd == "youins":
+            _state.setdefault("ahead_open", {})[did] = True  # 3.12.0: See ahead (the board's line) asks for the chart
             go_insights(did)
         elif cmd == "insstudy" and (x.isdigit() or x == "h"):
             study(did, x)
         elif cmd == "insbrowse" and (x.isdigit() or x == "h"):
             browse(did, x)
-        elif cmd == "insfsrs":
-            fsrs(did)
-        elif cmd == "insfsrsno":
-            fsrs(did, open_it=False)
         elif cmd == "insmap" and x.isdigit():
             open_map(did, int(x))
         elif cmd == "insmapup" and x.isdigit():
@@ -1640,12 +1558,6 @@ def on_message(cmd, parts):
             pick_map(did, int(x))
         elif cmd == "insmapshare":
             share_map(did)
-        elif cmd == "inshardno":
-            _put_away("ins_hard_hide")
-        elif cmd == "instwo":
-            try_two(True)
-        elif cmd == "instwono":
-            try_two(False)
         elif cmd == "insleeches":
             from . import leech_flow
             leech_flow.open_view(did)  # 3.9.2: the leeches view in Insights' place (Browse is on it)
@@ -1658,6 +1570,8 @@ def on_message(cmd, parts):
         elif cmd == "insaheadon":
             from . import ahead_flow
             ahead_flow.start_new(did)
+        elif cmd == "insaheadsee" and x in ("0", "1"):
+            see_ahead(did, x == "1")
         elif cmd == "insaheadx":
             from . import ahead_flow
             ahead_flow.hide_line(did)

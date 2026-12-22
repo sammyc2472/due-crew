@@ -583,23 +583,6 @@ def main(out):
         if dlg.opened.isHidden():
             raise RuntimeError("add: an opened date doesn't say so")
         shoot(dlg, os.path.join(out, "plan-add-opened.png"))
-        # 3.6.5, P3: Export cards for my AI, a followed plan picked
-        from due_crew.ui.export_dialog import ExportDialog
-        fplan = {"id": "p1abcdefghij", "name": "Cardio block", "ownerName": "Dre", "doc": {"deck": "Big Step 1", "units": [
-            {"id": "u1", "name": "Cardio", "opens": today.isoformat(), "tags": [], "decks": ["Big Step 1::Cardio"], "cards": []}]}}
-        dlg = ExportDialog(None, aqt.mw.col, None, [fplan], {})
-        settle()
-        if "notes" not in dlg.size.text() or dlg.scope.count() != 2:
-            raise RuntimeError(f"export: {dlg.size.text()!r} {dlg.scope.count()}")
-        # 3.8.1: with a plan picked, the plan itself at the file's top, ticked by default; none for a whole deck
-        lines = dlg.plan_lines()
-        if dlg.with_plan.isHidden() or not dlg.with_plan.isChecked() or not lines or not all(x.startswith("# ") for x in lines):
-            raise RuntimeError(f"export with the plan: {lines!r}")
-        shoot(dlg, os.path.join(out, "export-for-ai.png"))
-        dlg.plan.setCurrentIndex(dlg.plan.count() - 1)
-        if not dlg.with_plan.isHidden() or dlg.plan_lines() is not None:
-            raise RuntimeError("export: a whole deck has no plan's lines")
-        dlg.close()
         # 3.8.1: Follow, when no deck here has the plan's deck's name and the plan says where to get it
         got_pid, got_code = STORE.add_plan("igk", "Elsewhere", "A deck not here", units[:1])
         STORE.plans[got_pid]["doc"]["deckUrl"] = "https://example.com/get-the-deck"
@@ -709,8 +692,7 @@ def main(out):
         # 3.9.3: Plans ▸, everything about plans, the plan windows among it
         plans = [a.menu() for a in subs[0].actions() if a.menu()]
         got = [a.text() or "—" for a in plans[0].actions()] if len(plans) == 1 else []
-        if got != ["Your plans…", "New plan…", "Follow a plan…", "—",
-                   "Export cards for my AI…"]:  # 3.9.7: QBank QIDs… went into Magic search
+        if got != ["Your plans…", "New plan…", "Follow a plan…"]:  # 3.9.7: QBank QIDs… went into Magic search
             raise RuntimeError(f"tools menu: Plans {got}")
         # 3.8.0: Study what's next carries Ctrl+Shift+S; Show on the Decks screen is a check
         acts = {a.text(): a for a in subs[0].actions()}

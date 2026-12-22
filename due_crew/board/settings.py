@@ -157,23 +157,8 @@ def _settings_you(view, cfg=None):
            f'<a class="st-lk" href="#" {_st_click("setemoji")}>{_t("Emoji&hellip;")}</a>'
            f'<a class="st-lk" href="#" {_st_click("setstatus")}>{_t("Status&hellip;")}</a></div>'
            f'<div class="st-note" style="margin:0 0 10px">{e(str(view.get("sync") or ""))}</div>')
-    crew = int(view.get("crew") or 0)
-    squads = [str(x) for x in view.get("squads") or []]
-    decks = [str(x) for x in view.get("decks") or []]
-
-    def names(xs, none):
-        if not xs:
-            return none
-        shown = ", ".join(e(x) for x in xs[:2])
-        return _t("{names} and {n} more", names=shown, n=len(xs) - 2) if len(xs) > 2 else shown
     if cfg is not None:  # 3.9.9: my dates are about me (they were under Privacy)
         out += f'<div class="st-h">{_t("Your dates")}</div><div class="st-box">' + _date_rows(cfg) + '</div>'
-    out += (f'<div class="st-h">{_t("Your people")}</div><div class="st-box">'
-            + _st_row(_t("Friends"), f'<a class="st-lk" href="#" {_st_click("friends")}>{_t("Open")}</a>',
-                      _t("{n} in your crew", n=crew) if crew else _t("Your code, and who's in your crew"))
-            + _st_row(_t("Squads"), f'<a class="st-lk" href="#" {_st_click("setsquads")}>{_t("Open")}</a>', names(squads, _t("None yet")))
-            + _st_row(_t("Shared decks"), f'<a class="st-lk" href="#" {_st_click("decks")}>{_t("Open")}</a>', names(decks, _t("None yet")))
-            + '</div>')
     # 3.6.5, P6: feedback, here as well as in Tools › Due Crew
     out += ('<div class="st-h">Due Crew</div><div class="st-box">'
             + _st_row(_t("Feedback"), f'<a class="st-lk" href="#" {_st_click("setfeedback")}>{_t("Send&hellip;")}</a>')
@@ -289,7 +274,6 @@ def _settings_study(cfg, fsrs=None, reach=None, stops=()):
             + f'</div><div class="st-h">{_t("Shortcuts")}</div><div class="st-box">'
             + _st_row(_t("Study what&rsquo;s next"), f'<kbd class="st-kbd">{STUDY_KBD}</kbd>', _t("From any Anki screen"))
             + _st_row(_t("Ask the squad about this card"), f'<kbd class="st-kbd">{ASK_KBD}</kbd>', _t("While reviewing"))
-            + _st_row(_t("Magic search"), f'<kbd class="st-kbd">{MAGIC_KBD}</kbd>', _t("From any Anki screen"))
             + '</div>'
             + f'<div class="st-foot"><span></span>'
               f'<a class="st-lk" href="#" {_st_click("setreset")}>{_t(RESET_WORDS)}</a></div>')
@@ -384,7 +368,7 @@ FIND_WORDS = {
     "set:share_reviews:": "cards numbers privacy private", "set:share_heatmap:": "year squares", "exam": "test date countdown",
     "af": "holiday vacation trip break", "setprivacy:paused": "pause break hide", "setprivacy:showup": "show up numbers squares",
     "setsignout": "log out", "setdelete": "remove erase", "setfeedback": "bug idea report", "label": "crew name group",
-    "setreset": "default", "friends": "crew code invite", "decks": "share deck",
+    "setreset": "default",
     # 3.8.1: the Fifteen and Pip
     "set:fifteen:": "timer pomodoro focus session nudge minutes", "set:sev:": "mascot character buddy animation",
     "set:sev_break:": "breathe stretch rest",
@@ -407,6 +391,10 @@ FIND_WORDS = {
 # 3.9.3: the plan windows aren't settings, but someone typing "calendar" or
 # "plan" into Find a setting is looking for them: (command, label, words)
 FIND_WINDOWS = (
+    # 3.12.0: the You tab's rows that only opened these went; a word still finds them (Tools › Due Crew has them too)
+    ("friends", _later("Friends"), "friend crew code invite add people"),
+    ("setsquads", _later("Squads"), "squad join group code people"),
+    ("decks", _later("Shared decks"), "share deck shared progress"),
     ("planyours", _later("Your plans"), "plan plans dates weeks schedule write edit author builder follow"),
     ("planstart", _later("New plan"), "new plan calendar syllabus block schedule file pdf word powerpoint slides import make deck"),
     # 3.9.7: Magic search, QBank QIDs' way since its round 2
@@ -438,8 +426,7 @@ def settings_index(view, cfg):
     tabs: [{t: tab, f: the control's data-f (its start), l: its label,
     w: where ("Board › Look"), k: words to match}]. Read from the
     tabs as they're drawn, so a new row is findable as soon as it's there.
-    Labels and headings are the add-on's own words; the people, squads and
-    decks the You tab names stay out."""
+    Labels and headings are the add-on's own words."""
     import html as H
     names = dict(SETTINGS_TABS)
     out, seen = [], set()
@@ -463,7 +450,7 @@ def settings_index(view, cfg):
                 end = rows[j + 1].start() if j + 1 < len(rows) else len(sec)
                 # a row's switch, when it has one (3.9.9: Send Sam what went wrong's comes after See what went)
                 f = _re.search(r'data-f="(set:[^"]+)"', sec[m.end():end]) or _re.search(r'data-f="([^"]+)"', sec[m.end():end])
-                sub = H.unescape(m.group(2) or "") if tab != "you" else ""  # the You tab's lines name people and squads
+                sub = H.unescape(m.group(2) or "")
                 if f:
                     add(tab, f.group(1), m.group(1), where, sub)
                 for pf, pt in _re.findall(r'<button class="st-pill[^"]*"[^>]*data-f="([^"]+)"[^>]*>(.*?)</button>', sec[m.end():end]):
@@ -484,7 +471,7 @@ def settings_index(view, cfg):
 
 def settings_html(view, cfg):
     """3.5.0: Settings in place of the board.
-    view: {tab, signed_in, name, emoji, status, sync, crew, squads, decks},
+    view: {tab, signed_in, name, emoji, status, sync},
     from the glue; every string in it is escaped here."""
     tab = view.get("tab") if view.get("tab") in dict(SETTINGS_TABS) else "you"
     pills = "".join(f'<a class="dc-pill{" on" if k == tab else ""}" href="#" {_st_click("settab:" + k)}>{_t(t)}</a>'

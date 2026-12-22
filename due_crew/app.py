@@ -123,7 +123,7 @@ _state = {
     "team_bingo_open": None,  # 3.7.3: the plan whose team bingo card is open in the board's place
     "insights": {},        # 3.8.0: {deck id: {at, view, key}}: Insights, worked out here, never sent
     "you_decks": None,     # 3.8.0: {at, list}: Insights' decks, as its picker shows them
-    "two_tried": False,    # 3.9.1: two buttons, just turned on from the Hard habit line (its Undo shows)
+    "ahead_open": {},      # 3.12.0: {deck id: open}: Reviews ahead's chart, opened with See six weeks
 }
 
 
@@ -337,9 +337,8 @@ def _reset_runtime(keep_sync=False):
                   team_bingo_open=None, insights={}, you_decks=None,
                   closet_open=None, closet_new=None,  # 3.8.2: Pip's closet, and what just came for it
                   wrapped_open=None,  # 3.9.0: your Wrapped, in the board's place
-                  two_tried=False,  # 3.9.1
                   # 3.9.2's audit: keyed by deck id, and the Default deck is 1 in every collection
-                  leech_view={}, leech_open={}, leech_line={}, map_at={}, ahead_day={}, ahead_line=None, ahead_asked=set(),
+                  leech_view={}, leech_open={}, leech_line={}, map_at={}, ahead_open={}, ahead_day={}, ahead_line=None, ahead_asked=set(),
                   # 3.11.6: the finish forecast's reads of this collection (for my AI app), and the AI tab's log
                   finish_cards={}, finish_day={}, finish_ex={}, ai_log=[], ai_store=None, ai_guide="", ai_met=False, ai_more=False, ai_making=None, ai_sync=None)
     _pending_cheers.clear()

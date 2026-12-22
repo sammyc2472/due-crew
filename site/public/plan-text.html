@@ -70,8 +70,8 @@
     <tr><td><code>tag:SLG 12</code></td><td>One of the plan's own tags, by its name (no <code>::</code>).</td></tr>
     <tr><td><code>tag:PATH in SLG 12</code></td><td>Only the cards of that tag that the plan's tag SLG 12 holds: a video or a chapter, kept to an objective. Shows as "Cephalosporins · SLG 12".</td></tr>
     <tr><td><code>search:…</code></td><td>An Anki search, as its own part: <code>search:tag:A -tag:B</code>. Up to 10 a date (with the <code>in</code> ones), each under 500 characters.</td></tr>
-    <tr><td><code>notes:ID ID</code></td><td>Exact notes, every card of each. IDs are the <code>#guid</code> column of Tools › Due Crew › Export cards for my AI, separated by spaces.</td></tr>
-    <tr><td><code>cards:ID:2 ID:1</code></td><td>Exact cards: card N of each note (1 is the first; for a cloze, its number). The export's <code>#cards</code> column lists each note's.</td></tr>
+    <tr><td><code>notes:ID ID</code></td><td>Exact notes, every card of each. IDs are the <code>#guid</code> column of Anki's own plain-text export (Browse › Notes › Export Notes, with Include unique identifier ticked), separated by spaces. Browse's Due Crew: copy as plan selector writes them for the notes you select.</td></tr>
+    <tr><td><code>cards:ID:2 ID:1</code></td><td>Exact cards: card N of each note (1 is the first; for a cloze, its number).</td></tr>
     <tr><td><code>nids:</code>, <code>cids:</code></td><td>Anki's own numbers, from one copy of the deck. They work for others only once the author's Anki has turned them into notes (after you save and open Anki).</td></tr>
     <tr><td><code>12 single cards</code></td><td>Written by the plan's own text: keeps the date's single cards as they are.</td></tr>
     <tr><td><code>due 2026-10-09</code></td><td>By when it's meant to be done (otherwise: before the next date opens).</td></tr>
@@ -133,7 +133,7 @@ note | card:Zq7!mN2pLk:2 | This one is on the quiz.</pre>
     <li>Edit the whole plan doesn't carry the weekly lines, review days, catch-up weeks or the pace: those stay as they are.</li>
     <li>Read it shows what the text does before anything changes; Save keeps it.</li>
   </ul>
-  <p class="muted">Drafting with an AI? A plan's Text tab has a prompt to copy (with your deck's tags and the plan so far) and, for your course's objectives, a tagging prompt. Tools › Due Crew › Export cards for my AI gives it your cards, on your computer only.</p>
+  <p class="muted">Drafting with an AI? A plan's Text tab has a prompt to copy (with your deck's tags and the plan so far) and, for your course's objectives, a tagging prompt. Anki's own plain-text export (Browse › Notes › Export Notes) gives it your cards.</p>
 
   <footer>
     <b>due crew</b> &middot; free for Anki &middot;

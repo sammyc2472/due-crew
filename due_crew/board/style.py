@@ -676,12 +676,9 @@ def _css(cfg):
     #due-crew .irdy .t b {{ font-weight: 700; font-variant-numeric: tabular-nums; }}
     #due-crew .irdy .rb {{ display: flex; height: 9px; border-radius: 5px; overflow: hidden; background: var(--dc-bg); }}
     #due-crew .irdy .rb i {{ display: block; height: 100%; }}
-    #due-crew .irdy .rb .a, #due-crew .irdy .rk .a::before {{ background: var(--dc-accent); }}
-    #due-crew .irdy .rb .b, #due-crew .irdy .rk .b::before {{ background: var(--dc-hours); }}
-    #due-crew .irdy .rb .c, #due-crew .irdy .rk .c::before {{ background: var(--dc-faded); }}
-    #due-crew .irdy .rk {{ display: flex; flex-wrap: wrap; gap: 2px 16px; font-size: 11.5px; color: var(--dc-muted); }}
-    #due-crew .irdy .rk b {{ color: var(--dc-ink); font-variant-numeric: tabular-nums; }}
-    #due-crew .irdy .rk span::before {{ content: ""; display: inline-block; width: 8px; height: 8px; border-radius: 2px; margin-right: 5px; }}
+    #due-crew .irdy .rb .a {{ background: var(--dc-accent); }}
+    #due-crew .irdy .rb .b {{ background: var(--dc-hours); }}
+    #due-crew .irdy .rb .c {{ background: var(--dc-faded); }}
     #due-crew .irdy .rr {{ display: flex; align-items: center; justify-content: space-between; gap: 6px 14px;
       border-top: 1px solid var(--dc-line); padding-top: 7px; }}
     #due-crew .irdy .rr > span {{ display: grid; gap: 1px; min-width: 0; }}

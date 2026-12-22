@@ -1820,7 +1820,7 @@ def test_exam_readiness_v3118():
     html = board._insights_html(20, v)
     check("board: the exam box says the three counts, a bar of them, Study for the slipping ones (the box's own deck) and when the "
           "not-seen ones are seen at my pace; no topics under it, whatever the view carries",
-          "<b>1,830</b> of 2,527 solid" in html and "<b>310</b> slipping" in html and "<b>387</b> not seen" in html
+          "<b>1,830</b> of 2,527 solid" in html and "class=\"rk\"" not in html  # (3.12.0: the key under the bar went)
           and "duecrew:insstudy:20:h" in html and "duecrew:insbrowse:20:h" in html and "About 45 min." in html
           and "At your pace, all seen by" in html and "2 Jan" in html and "duecrew:insstudy:20:r" not in html
           and "&lt;img" not in html and "onerror" not in html and "Weakest" not in html and "Study 96" not in html
@@ -1998,3 +1998,42 @@ def test_warm_only_where_used_v3118():
                 _state.pop(k, None)
             else:
                 _state[k] = x
+
+
+def test_slimmer_v3120():
+    """3.12.0, the cut list: Reviews ahead's chart opens and folds on the same screen, by deck, and the
+    board's own line opens it; no view carries what was cut; Settings' rows that went are found by a word;
+    Pip Party's slow but right cards are worked out by gamenight itself (habits.py went)."""
+    import due_crew as dc
+    from aqt.deckbrowser import DeckBrowser
+    from due_crew import gamenight as G, plans as P, team as T, team_flow as TF, views
+    from due_crew.app import _state
+    conf, swaps = {}, []
+    saved = (TF.app.swap, TF.cfg, TF.save_cfg, _state.get("ahead_open"))
+    TF.app.swap, TF.cfg, TF.save_cfg = (lambda *a, **k: swaps.append(1)), (lambda: conf), (lambda c, **k: None)
+    try:
+        _state["ahead_open"] = {}
+        dc._on_js(False, as_board("duecrew:insaheadsee:10:1"), DeckBrowser())
+        opened = dict(_state["ahead_open"])
+        dc._on_js(False, as_board("duecrew:insaheadsee:10:0"), DeckBrowser())
+        check("ahead: See six weeks opens that deck's chart, Hide the chart folds it; each a redraw",
+              opened == {10: True} and not _state["ahead_open"].get(10) and len(swaps) == 2, (opened, _state["ahead_open"], swaps))
+        for bad in ("insaheadsee:x:1", "insaheadsee:10:2", "insaheadsee:10"):
+            dc._on_js(False, as_board("duecrew:" + bad), DeckBrowser())
+        check("ahead: not a deck, or not open or shut: nothing", len(swaps) == 2 and not _state["ahead_open"].get(10), _state["ahead_open"])
+        dc._on_js(False, as_board("duecrew:youins:20"), DeckBrowser())
+        check("ahead: the board's own line (See ahead) opens Insights with the chart already open",
+              _state["ahead_open"].get(20) is True and conf.get("due_tab") == "insights", (_state["ahead_open"], conf))
+    finally:
+        TF.app.swap, TF.cfg, TF.save_cfg, _state["ahead_open"] = saved
+        _state["ahead_open"] = _state["ahead_open"] or {}
+    check("cut: Insights' view has no key for the lines that went, and nothing works them out",
+          not {"behind", "fsrs", "hard", "pid"} & set(views.INSIGHTS) and "ahead_open" in views.INSIGHTS
+          and not any(hasattr(T, f) for f in ("fsrs_gap", "hard_habit")) and not any(hasattr(P, f) for f in ("export_notes", "export_plan_lines")))
+    # (revlog id in ms, card, ease, time): a usual of 4 s, the last one slow (8 s), wrong, too slow, or before the week
+    day = 86400000
+    past = lambda c: [(day * k + c, c, 3, 4000) for k in range(1, 4)]  # noqa: E731
+    rows = sorted(past(1) + [(day * 50 + 1, 1, 3, 8000)] + past(2) + [(day * 50 + 2, 2, 1, 8000)] + past(3) + [(day * 50 + 3, 3, 3, 40000)]
+                  + past(4) + [(day * 20 + 4, 4, 3, 8000)] + [(day * 50 + 5, 5, 3, 9000)] + past(6) + [(day * 50 + 6, 6, 4, 10000)])
+    check("party: slow but right: its last answer right this week and 1.5 to 3 times the card's usual, slowest first; not one wrong, "
+          "one left open, one from before, or one with no usual yet", G.slow_right(rows, day * 45) == [6, 1], G.slow_right(rows, day * 45))

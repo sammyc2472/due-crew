@@ -902,13 +902,12 @@ def test_personal_reviews():
     first, end, name = shares._month_bounds(datetime.date(2026, 12, 5))
     check("month bounds: this month ends on the 31st across the year edge",
           (first, end, name) == (datetime.date(2026, 12, 1), datetime.date(2026, 12, 31), "December"))
-    banners = {"month": {"key": "2026-08", "name": "August", "review": sept},
-               "year": {"key": "2026", "review": year}}
+    banners = {"month": {"key": "2026-08", "name": "August", "review": sept}}
     html = board.render({"entries": [], "labels": [today.isoformat()], "tomorrow": "", "pending": []},
                         {"period": "today"}, 0, reviews=banners)
-    check("board: month and year banners with Copy and dismiss",
-          "Your August:" in html and "Your 2026:" in html and "monthcopy" in html
-          and "yeardismiss" in html and "&#128293; 3-day run" in html and "best day 3" in html)
+    check("board: the month's banner with Copy and dismiss (3.12.0: the year's went, the scrapbook has it)",
+          "Your August:" in html and "Your 2026" not in html and "monthcopy" in html
+          and "monthdismiss" in html and "yeardismiss" not in html and "best day" in html, html[:1500])
     js = board.profile_overlay_js({"name": "Sammy", "you": True, "cells": None})
     check("own card offers month and year", "duecrew:sharemonth" in js and "duecrew:shareyear" in js)
 
@@ -3021,12 +3020,11 @@ def test_settings_in_board_v341():
           reset["hidden_tabs"] == [] and reset["accent"] == "green"
           and not any(k.startswith("share_") or k in ("show_up", "paused", "exam_date") for k in reset))
     view = {"tab": "you", "signed_in": True, "name": "Sam <b>", "emoji": "🦊", "status": 'coffee "&" cards',
-            "sync": "sam@x.edu · Synced 2m ago · v3.5.0", "crew": 3, "squads": ["<i>ORCA</i>", "Block 3", "Lab"],
-            "decks": ["Big Deck"]}
+            "sync": "sam@x.edu · Synced 2m ago · v3.5.0"}
     you = board.settings_html(view, {"crew_label": "Crew"})
-    check("settings: You, escaped; three squads read as two and 1 more",
-          'id="due-crew"' in you and "Sam &lt;b&gt;" in you and "&lt;i&gt;ORCA&lt;/i&gt;, Block 3 and 1 more" in you
-          and "coffee &quot;&amp;&quot; cards" in you and "3 in your crew" in you and "<i>ORCA" not in you
+    check("settings: You, escaped; no rows for the crew, squads and decks (3.12.0: You › Friends and You › Decks have them)",
+          'id="due-crew"' in you and "Sam &lt;b&gt;" in you and "Your people" not in you
+          and "coffee &quot;&amp;&quot; cards" in you and "in your crew" not in you
           and "duecrew:setclose" in you and "Delete account" in you, you[-600:])
     bd = board.settings_html(dict(view, tab="board"), {"crew_label": 'a"><script>', "accent": "teal",
                                                          "hidden_tabs": ["decks"], "calm": False})
@@ -3237,11 +3235,11 @@ def test_every_widget_press_is_taken():
     fbreak = dict(rm.make_fifteen("sam", now - datetime.timedelta(minutes=17)), rounds=2)
     review = ("gutter", "break", "ask", "card")  # on the review screen: a card's own page
     cases = [(k, room) for k in ("chip", "bottom", "gutter", "card") for room in (before, going, fif)]
-    cases += [("break", resting), ("break", fbreak), ("ask", asking), ("start", None), ("start", "sit")]
+    cases += [("break", resting), ("break", fbreak), ("ask", asking), ("start", None)]
 
     def data(kind, room):
         if kind == "start":
-            return rm.start_data(acc, "right", True, nap=False, sit=35 if room == "sit" else 0)
+            return rm.start_data(acc, "right", True, nap=False)
         return rm.widget_data(room, [dict(e, room=room) for e in ents], acc, cards=12, total=40)
     dom = r"""
 class Sty { constructor() { this.cssText = ''; } setProperty(k, v) { this[k] = v; } }

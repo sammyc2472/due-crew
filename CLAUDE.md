@@ -78,10 +78,8 @@ add-on.
   hooks: `prompts.py` (the prompts for your own AI), `ai.py` (jobs whose
   requests carry names and counts, answers checked into ops), `mcp.py`
   (Your AI app: a local MCP server, off by default, 127.0.0.1 and a
-  bearer token, that puts changes under a plan and never sends). Labs
-  (this computer's `"labs": true`, no window sets it) keeps only Claude's
-  stand-in (`claude.py`, sends nothing), the calendar window session by
-  session, and What Claude would get. Routes the builder uses already;
+  bearer token, that puts changes under a plan and never sends; 3.12.0:
+  Claude's stand-in and the calendar reader behind it went). Routes the builder uses already;
   nothing new on the server. Its tests: `tests/test_planner.py`,
   `tests/test_plan_ops.py`.
 - `poc/course_mac/` — Course on a Mac, a separate add-on proof of concept
@@ -137,9 +135,8 @@ version (`docs/history.md` is its index). Read a feature's entry there before ch
 - Card text never leaves the computer: flags, asks, knows, plan picks,
   plan tags and plan squad questions carry a note guid and card number, and
   each reader's Anki reads its own copy. The one exception is Pip Party
-: Rounds' black card, hands and plays, and Links'
-  board when a scope's topics run short (both with answers from the cards
-  around the scope, `gamenight_flow.near`), pass through a table to phones
+: Links' board when a scope's topics run short (with answers from the cards
+  around the scope, `gamenight_flow.near`) passes through a table to phones
   in the room, never kept; Trivia's words stay on the TV (phones get shapes).
   3.11.6: Your AI app's cards switch (You › AI, off till the person turns
   it on) lets the AI app they connected read cards (and, asked a card at a time, their pictures and sound) from this computer over
@@ -190,7 +187,7 @@ version (`docs/history.md` is its index). Read a feature's entry there before ch
   3.9.2: Reviews ahead, its track record and the pause it asks for, and
   the leeches view (plans.json: `new_off`, `ahead_trust`, `ahead_line_x`,
   `leech_out`); my exam's scope rides my settings (`exam_last`, `exam_since`).
-  3.9.5: How you study's findings (the Fifteen at 35, the slow cards; its view left Insights in 3.11.8); Pip Party's kept picks (`game_night.json`).
+  3.9.5: Pip Party's kept picks (`game_night.json`).
   3.11.5: the heat map's days (`heat_days.json`: my answers by day, so the log isn't read whole at a launch) and the cards due ahead.
   3.11.6: `plan_searches.json` (what a plan's searches found here, card ids by deck, so a launch doesn't find them again).
   3.11.6 (Labs): `user_files/launch.json`, a launch's timings by function (`launch_log.py`), copied only by me.

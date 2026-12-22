@@ -45,12 +45,7 @@ def topic_list(doc):
 # collection): only what's counted, or Anki's own memory model, is said.
 
 STUCK_MIN = 20     # a topic shows with this many cards reviewed in the window
-FSRS_GAP = 3       # points under the target, on cards 1-3 days since their last review...
-FSRS_MIN = 300     # ...with this many answers behind it
 AIM_DAYS = 21      # the hero aims at the next event this close, else a week out
-HIDE_DAYS = 30     # Optimize FSRS (or the Hard habit), dismissed, stays away this long
-HARD_SHARE = 15    # % of review answers on Hard before Insights says so (3.8.0)...
-HARD_MIN = 200     # ...with this many answers behind it
 
 
 def recall(t, s, decay=0.5):
@@ -727,27 +722,6 @@ def missed_in(t, missed):
 def study_missed(n):
     """The map's Study, in words: "Study the 41 you missed"."""
     return _t("Study the one you missed") if n == 1 else _t("Study the {n} you missed", n=f"{n:,}")
-
-
-def fsrs_gap(right, n, target):
-    """{right, n, target} when my newest cards (1-3 days since their last
-    review) come back FSRS_GAP points or more under my target, with
-    FSRS_MIN answers behind it; else None."""
-    if n < FSRS_MIN or right is None:
-        return None
-    pct, tgt = int(round(100.0 * right / n)), int(round(100 * target))
-    return {"right": pct, "n": n, "target": tgt} if tgt - pct >= FSRS_GAP else None
-
-
-def hard_habit(hard, n):
-    """3.8.0: {pct, n} when Hard is HARD_SHARE% or more of my review answers
-    (4 weeks), with HARD_MIN answers behind it; else None. Anki counts Hard
-    as remembered, so a Hard that meant "forgot" schedules it as known.
-    Said, never changed: my history stays as it is."""
-    if n < HARD_MIN:
-        return None
-    pct = int(round(100.0 * hard / n))
-    return {"pct": pct, "n": n} if pct >= HARD_SHARE else None
 
 
 # ---- the team ----

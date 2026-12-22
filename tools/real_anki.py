@@ -237,23 +237,6 @@ def check(path):
     ok("copy as plan selector reads back", n_sel == len(set(pasted[:500])) and idx2.match({"notes": sel[6:].split(" ")}) ==
        idx2.match({"nids": pasted[:500]}), f"{len(sel)/1024:.0f} KB, {t_sel*1000:.0f} ms")
     ok("nid: and cid: aren't shareable searches", not P.shareable_search("nid:123") and not P.shareable_search("deck:x cid:1"))
-    t = tm(); nids_all = P.export_scope(idx2, doc, "deck"); text, n_out = P.export_notes(col, nids_all); t_exp = tm() - t
-    head = text.splitlines()[:6]
-    ok("export: the whole deck in Anki's own format, guid first", n_out == 35000 and head[2] == "#guid column:1",
-       f"{len(text)/1024/1024:.1f} MB, {t_exp*1000:.0f} ms")
-    row = next(x for x in text.splitlines() if not x.startswith("#")).split("\t")
-    ok("export: notetype and deck names from Anki; 3.8.1, each note's card numbers",
-       row[1] == "Basic" and row[2] == "Step Deck" and row[4] == "1" and "#cards column:5" in head + text.splitlines()[6:7], str(row[:5]))
-    est = P.export_size(col, nids_all)
-    ok("export: the size estimate errs high, not wildly", len(text) <= est <= 3 * len(text), f"{est/1024/1024:.1f} MB est")
-    t = tm(); dates = P.export_scope(idx2, doc, "dates"); t_scope = tm() - t
-    ok("export: what the plan's dates open", 0 < len(dates) < 35000, f"{len(dates):,} notes, {t_scope*1000:.0f} ms")
-    # 3.8.1, round three: the plan itself at the file's top, never a card's text
-    t = tm(); plines = P.export_plan_lines(idx2, doc, "Cardio"); t_pl = tm() - t
-    text2, _n2 = P.export_notes(col, list(nids_all)[:50], plan_lines=plines)
-    ok("export with the plan: its dates' lines after Anki's header, no card's text",
-       len(plines) == 32 and text2.splitlines()[7:7 + len(plines)] == plines and not any("card " in x and "front" in x for x in plines),
-       f"{len(plines)} lines, {t_pl*1000:.0f} ms")
     # 3.8.1, round three: a date's picked cards named by the deck tags they sit under (the
     # author's #lbl and a follower's topics): a lecture's picks by the lecture, never a question
     # id; fast for a date's picks and for the whole deck

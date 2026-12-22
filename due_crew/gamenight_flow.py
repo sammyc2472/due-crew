@@ -76,6 +76,23 @@ def find(search):
         return []
 
 
+def slow_right():
+    """Slow but right, the picks' last choice (G.slow_right): read when it's picked, from the
+    cards answered this week alone; not one suspended, buried or in a filtered deck."""
+    try:
+        col = _col()
+        cutoff = int(col.sched.day_cutoff)
+        since = (cutoff - G.SLOW_DAYS * 86400) * 1000
+        got = col.db.all(
+            "SELECT id, cid, ease, time FROM revlog WHERE id >= ? AND type = 1 AND ease > 0 AND +cid IN "
+            "(SELECT r.cid FROM revlog r JOIN cards c ON c.id = r.cid WHERE r.id >= ? AND r.type = 1 AND r.ease > 1 "
+            "AND c.queue >= 0 AND c.odid = 0) ORDER BY id", (cutoff - G.SLOW_WEEKS * 7 * 86400) * 1000, since)
+        return G.slow_right(got, since)
+    except Exception:
+        oops()
+        return []
+
+
 def rows(cids, cap=G.READ_MAX, rng=None):
     """item()'s rows for these cards, at most `cap` of them (a sample)."""
     cids = list(cids)
@@ -97,7 +114,7 @@ def rows(cids, cap=G.READ_MAX, rng=None):
 
 
 def near(got, cids, cap=G.NEAR_MAX, rng=None, slots=False):
-    """Cards around tonight's, for answer choices and white cards (never
+    """Cards around tonight's, for answer choices (never
     asked): two thirds from under their topics' parent tags, the rest from
     their decks, and from anywhere when those run short, for the odd
     pairing. slots (Host's pack): also cards whose blank sits before the
@@ -656,8 +673,7 @@ def _scope():
     cards = set(subs) - out
     of = next(o for o in OF if o[0] == TAB["of"])
     if of[0] == "slow":
-        from . import habits_flow
-        cards &= set(habits_flow.slow_now())
+        cards &= set(slow_right())
     elif of[2]:
         cards &= set(find(of[2]))
     return sorted(cards), {c: subs[c] for c in cards}, _sum_words(ins)

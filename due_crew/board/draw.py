@@ -81,27 +81,20 @@ def offline_html(fetched_at, now=None):
             f'<a class="wc" href="#" onclick="{_pycmd("refresh")}">{_t("Try now")}</a></div>')
 
 
-def _review_banner(kind, info):
-    """Personal month or year review, above the board. Local numbers only."""
+def _review_banner(info):
+    """Last month's review, above the board. Local numbers only."""
     r = info["review"]
-    if kind == "month":
-        icon, title = "&#128197;", _t("Your {period}:", period=_html.escape(str(info["name"])))
-        cmd_copy, cmd_x = "monthcopy", "monthdismiss"
-    else:
-        icon, title = "&#127881;", _t("Your {period}:", period=_html.escape(str(info["key"])))
-        cmd_copy, cmd_x = "yearcopy", "yeardismiss"
+    title = _t("Your {period}:", period=_html.escape(str(info["name"])))
     bits = [_t("{n} reviews", n=f'{int(r["reviews"]):,}'), _fmt_time(int(r["time_ms"] or 0)),
             _t("{n} of {of} days", n=int(r["days"]), of=int(r["span"]))]
-    if kind == "month" and r.get("best_day"):
+    if r.get("best_day"):
         bits.append(_t("best day {n}", n=f'{int(r["best_day"][1]):,}'))
-    if kind == "year" and int(r.get("longest_run") or 0) > 1:
-        bits.append("&#128293; " + _t("{n}-day run", n=int(r["longest_run"])))
-    return (f'<div class="dc-wrap"><span>{icon}</span>'
+    return (f'<div class="dc-wrap"><span>&#128197;</span>'
             f'<span><b>{title}</b> {" &middot; ".join(bits)}</span>'
             f'<a class="wc" href="#" title="{_t("Copy for the chat")}" '
-            f'onclick="{_pycmd(cmd_copy)}">{_t("Copy")}</a>'
+            f'onclick="{_pycmd("monthcopy")}">{_t("Copy")}</a>'
             f'<a class="wx" href="#" title="{_t("Dismiss")}" '
-            f'onclick="{_pycmd(cmd_x)}">&times;</a></div>')
+            f'onclick="{_pycmd("monthdismiss")}">&times;</a></div>')
 
 
 def share_menu_items(show_up, squad_ok=False):
@@ -377,9 +370,8 @@ def render(data, cfg, fetched_at, wrap=None, deltas=None, exam_eve=None,
                     f'onclick="{_pycmd("wrapcopy")}">{_t("Copy")}</a>'
                     f'<a class="wx" href="#" title="{_t("Dismiss")}" '
                     f'onclick="{_pycmd("wrapdismiss")}">&times;</a></div>')
-    for kind in ("month", "year"):
-        if reviews and reviews.get(kind):
-            bans.append(_review_banner(kind, reviews[kind]))
+    if reviews and reviews.get("month"):
+        bans.append(_review_banner(reviews["month"]))
     if period == "squads":
         bans += _split_wraps(_offer_banners((plans or {}).get("offers")))  # and on You's Plans
     body = ((offline_html(fetched_at) if offline else "") + (notice_html(notice) if notice else "")

@@ -206,11 +206,12 @@ def _ahead_weeks(xs):
     return weeks(xs)
 
 
-def _ins_ahead(did, a, deck_name=""):
+def _ins_ahead(did, a, deck_name="", seen=False):
     """3.9.2: the chart of
     the next six weeks and its line. 3.9.10: nothing under it (the ways to
     pick from and Do it went); a stop of new cards that's already running
-    keeps its chart, what it does, and Turn new cards back on.
+    keeps its chart, what it does, and Turn new cards back on. 3.12.0: its
+    line alone, the chart behind See six weeks (seen: it's open here).
     a: ahead_flow.deck_view."""
     e = _html.escape
     ways = [w for w in a.get("ways") or [] if isinstance(w, dict)]
@@ -278,8 +279,10 @@ def _ins_ahead(did, a, deck_name=""):
                     + (" &middot; " + _t("exam day about {n}", n=_ins_r(w["cards"][ex]))
                        if k != "unlocked" and ex is not None and 1 <= ex < 42 else ""))
         hid = "" if k == on else " hidden"
-        blocks += (f'<div class="ahw" data-k="{k}"{hid}><div class="xline">{line}</div>'
-                   f'<div class="iwk">{_ins_ahead_svg(did, a, w, uid)}</div></div>')
+        see = (f'<a class="wc" href="#" aria-expanded="{"true" if seen else "false"}" onclick="{_pycmd(f"insaheadsee:{did}:{0 if seen else 1}")}">'
+               f'{_t("Hide the chart") if seen else _t("See six weeks")}</a>')
+        blocks += (f'<div class="ahw" data-k="{k}"{hid}><div class="xline">{line} &middot; {see}</div>'
+                   + (f'<div class="iwk">{_ins_ahead_svg(did, a, w, uid)}</div>' if seen else "") + '</div>')
         # what pressing it does, said once, beside its button
         if k == on and k != "pace":
             to_exam = bool(pz and (pz.get("exam") or pz.get("kind") == "week") and exd)
@@ -299,10 +302,10 @@ def _ins_ahead(did, a, deck_name=""):
             acts += f'<div class="xact" data-k="{k}"{hid}>{act}</div>'
     defs = (f'<svg class="ahdefs" width="0" height="0" aria-hidden="true"><defs><pattern id="ah{uid}" width="6" height="6" '
             f'patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="6" height="6" class="h1"/>'
-            f'<rect width="3" height="6" class="h2"/></pattern></defs></svg>')
-    return (f'<div class="isec dc-ahead">{defs}<div class="ik">{_t("Reviews ahead")}<span>&nbsp;&middot; {_t("cards a day")}</span>'
-            f'<span class="ikey"><i class="sw ps"></i>{_t("done")} <i class="sw pm"></i>{_t("started")} '
-            f'<i class="sw hx"></i>{_t("new cards")}</span></div>'
+            f'<rect width="3" height="6" class="h2"/></pattern></defs></svg>') if seen else ""
+    key = (f'<span class="ikey"><i class="sw ps"></i>{_t("done")} <i class="sw pm"></i>{_t("started")} '
+           f'<i class="sw hx"></i>{_t("new cards")}</span>') if seen else ""
+    return (f'<div class="isec dc-ahead">{defs}<div class="ik">{_t("Reviews ahead")}<span>&nbsp;&middot; {_t("cards a day")}</span>{key}</div>'
             f'{blocks}{acts}</div>')
 
 
@@ -430,13 +433,9 @@ def _ins_ready(did, v, aim):
     if checked:
         tip = _t("Solid: started, and Anki shows them again before then or has them at your {pct}% or better by then (FSRS)", pct=target)
         head = _t("{n} of {of} solid", n=f"<b>{n(solid)}</b>", of=n(of))
-        key = (f'<span class="a">{_t("{n} solid", n=f"<b>{n(solid)}</b>")}</span>'
-               + (f'<span class="b">{_t("{n} slipping", n=f"<b>{n(slip)}</b>")}</span>' if slip else ""))
     else:
         tip = _t("Started: answered at least once")
         head = _t("{n} of {of} seen", n=f"<b>{n(solid)}</b>", of=n(of))
-        key = f'<span class="a">{_t("{n} seen", n=f"<b>{n(solid)}</b>")}</span>'
-    key += f'<span class="c">{_t("{n} not seen", n=f"<b>{n(unseen)}</b>")}</span>' if unseen else ""
     bar = (f'<div class="rb" role="img" aria-label="{_html.escape(_re.sub("<[^>]+>", "", head))}">'
            f'<i class="a" style="width:{pc(solid)}"></i><i class="b" style="width:{pc(slip)}"></i>'
            f'<i class="c" style="width:{pc(unseen)}"></i></div>')
@@ -465,7 +464,7 @@ def _ins_ready(did, v, aim):
     if not checked:
         rows += f'<div class="isc">{_t("With FSRS on in Anki, this also says which cards will slip by then.")}</div>'
     return (f'<div class="ihero irdy"><div class="k">{lab}</div><div class="t" title="{tip}">{head}</div>{bar}'
-            f'<div class="rk">{key}</div>{rows}{_ins_scope(aim) if mine else ""}</div>')
+            f'{rows}{_ins_scope(aim) if mine else ""}</div>')
 
 
 def _insights_html(did, v):
@@ -488,15 +487,15 @@ def _insights_html(did, v):
         pct = round(100 * now[0] / now[1])
         was = (f'<span class="m">{_t("{pct}% the 2 weeks before", pct=round(100 * before[0] / before[1]))}</span>' if before[1] >= 50 else "")
         hd_tip = _t("This deck, first answer of each card each day: {n} of {of} right in 2 weeks", n=f"{now[0]:,}", of=f"{now[1]:,}")
+        from ..team import right_split
+        sp = right_split(r)
+        if sp:  # 3.9.2 (a real deck): a week of new cards reads as forgetting; 3.12.0: said in the hover, not a line of its own
+            hd_tip += " &middot; " + (_t("{pct}% on the cards you started these 2 weeks ({n} reviews)", pct=sp[0], n=f"{sp[2]:,}")
+                                      + ", " + _t("{pct}% on the rest", pct=sp[1]))
         aims = " &middot; " + _t("Anki aims for {pct}%", pct=int(v.get("target") or 90)) if v.get("fsrs_on", True) else ""
         out += (f'<div class="ihd" title="{hd_tip}"><b>{pct}%</b><span>{_t("right")}{aims}'
                 f'{" &middot; " + was if was else ""}</span>'
                 f'{_ins_spark(r.get("days") or [])}</div>')
-        from ..team import right_split
-        sp = right_split(r)
-        if sp:  # 3.9.2 (a real deck): a week of new cards reads as forgetting; said apart
-            out += (f'<div class="tmt">{_t("{pct}% on the cards you started these 2 weeks ({n} reviews)", pct=sp[0], n=f"{sp[2]:,}")} '
-                    f'&middot; {_t("{pct}% on the rest", pct=sp[1])}</div>')
     aim = v.get("aim") or {}
     hero = v.get("hero") or []
     if isinstance(v.get("ready"), dict) and aim.get("name") and int(v["ready"].get("of") or 0):
@@ -533,8 +532,6 @@ def _insights_html(did, v):
         ex_day = _ins_dname(aim.get("day"), long=True)
         ex_said = _t("Your exam, {day}: nothing at risk", day=ex_day) if aim.get("checked") else _t("Your exam, {day}", day=ex_day)
         out += f'<div class="iline">{ex_said} &middot; {_ins_scope(aim)}</div>'
-    if int(v.get("behind") or 0) and v.get("pid"):
-        out += '<div class="iline">' + _t("{n} new cards behind", n=f'{int(v["behind"]):,}') + '</div>'  # (3.9.10: said; You › Plans has what to do)
     rows = v.get("rows") or []
     dated = bool((v.get("aim") or {}).get("name"))  # 3.9.5: a Study only before a date
     if rows:
@@ -557,21 +554,7 @@ def _insights_html(did, v):
         out += "</div>"
     out += _ins_map(did, v.get("map") or [], v.get("map_by"), v.get("map_at"), v.get("map_ways"))
     if v.get("ahead"):
-        out += _ins_ahead(did, v["ahead"], v.get("deck_name"))
-    f = v.get("fsrs")
-    if f:
-        f_tip = _t("Reviews of cards 1&ndash;3 days since their last review, 4 weeks: {pct}% right of {n}",
-                   pct=int(f["right"]), n=f'{int(f["n"]):,}')
-        f_said = _t("Newest cards {pct}% right, Anki aims for {target}%", pct=int(f["right"]), target=int(f["target"]))
-        out += f'<div class="iline" title="{f_tip}">{f_said}</div>'
-    h = v.get("hard")
-    two = v.get("two")
-    if h and two != "on":
-        # 3.8.0: the Hard habit; with two buttons on there's no Hard to press. 3.9.10: said, nothing to press here
-        # (Try two buttons is Settings › Study's)
-        h_tip = _t("{n} reviews in 4 weeks", n=f'{int(h["n"]):,}')
-        h_said = _t("You press Hard on {pct}% of reviews. Anki counts Hard as remembered.", pct=int(h["pct"]))
-        out += f'<div class="iline" title="{h_tip}">{h_said}</div>'
+        out += _ins_ahead(did, v["ahead"], v.get("deck_name"), bool(v.get("ahead_open")))
     lee, near, kept = int(v.get("leeches") or 0), int(v.get("near") or 0), int(v.get("kept") or 0)
     lout = int(v.get("leech_out") or 0)
     if not (lee or near or kept) and lout:
@@ -581,14 +564,12 @@ def _insights_html(did, v):
     elif lee or near or kept:
         # 3.8.0: from the plan card, a leech is the deck's; 3.9.2: and the ones a miss away, a view of their own,
         # and the ones Anki tagged and kept showing (Tag Only, its default since 23.10)
-        b = lambda n: f"<b>{n:,}</b>"  # noqa: E731
-        said = " &middot; ".join(x for x in (
-            _tn("{n} leech Anki stopped showing you", "{n} leeches Anki stopped showing you", lee, n=b(lee)) if lee else "",
-            (_t("{n} still in your reviews", n=b(kept)) if lee
-             else _tn("{n} leech still in your reviews", "{n} leeches still in your reviews", kept, n=b(kept))) if kept else "",
-            (_t("{n} one miss away", n=b(near)) if lee or kept  # alone, it says of what
-             else _tn("{n} card one miss from a leech", "{n} cards one miss from a leech", near, n=b(near))) if near else "") if x)
-        one = lee + near + kept == 1  # 3.9.3: one card is "it"
+        # 3.12.0: one count for the line (it said three); the view it opens tells them apart
+        n = lee + kept + near
+        said = (_tn("{n} card one miss from a leech", "{n} cards one miss from a leech", n, n=f"<b>{n:,}</b>") if n == near
+                else _t("{n} leeches or close to it", n=f"<b>{n:,}</b>") if near
+                else _tn("{n} leech", "{n} leeches", n, n=f"<b>{n:,}</b>"))
+        one = n == 1  # 3.9.3: one card is "it"
         out += f'<div class="iline">{said} &middot; <a href="#" onclick="{_pycmd(f"insleeches:{did}")}">{_t("See it") if one else _t("See them")}</a></div>'
     if not out:
         return f'<div class="tq0">{_t("Insights fill in after a week of reviews.")}</div>'

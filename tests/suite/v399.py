@@ -737,6 +737,12 @@ def test_what_gets_used_v399():
               == ["plansquad", "plans", "due", "insights", "insights", "squads", "songs", None, None, None])
         check("used: every code passes the server's rule, and a day's parts fit a day's codes",
               all(errs.clean_code("use:" + p) for p in errs.USE_PARTS) and len(errs.USE_PARTS) < errs.CODES_MAX - 10, errs.USE_PARTS)
+        check("used: 3.12.0, what was never counted has its part; a tab of You's is the part it opens; what a page sends by itself has none",
+              [errs.use_of(c) for c in ("hmday", "heatday", "lookopen", "deckdetail", "knowstip", "hooksave", "aiappon", "room15", "scrapopen")]
+              == ["heatmap", "heatmap", "look", "deckdetail", "tips", "tips", "aiapp", "fifteen", "scrapbook"]
+              and [errs.use_of("duetab", t) for t in ("insights", "plans", "party", "ai", "today", "")]
+              == ["insights", "plans", "party", "aiapp", "due", "due"]
+              and [errs.use_of(c) for c in ("dancebar", "roomtick", "roombreakend", "wrappedx")] == [None] * 4, errs.USE_PARTS)
         errs.switch(False)
         errs.used("magic")
         check("used: the switch off, nothing counted and what was is gone", t.days == {}, t.days)

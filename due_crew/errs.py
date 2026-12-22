@@ -343,17 +343,26 @@ def today(now=None):
 
 USE = (  # a board command's first letters -> its part (the longest first)
     ("planteam", "plansquad"), ("plan", "plans"), ("due", "due"), ("ins", "insights"), ("youins", "insights"),
-    ("closet", "closet"), ("wrapped", "wrapped"), ("party", "party"), ("magic", "magic"), ("song", "songs"),
+    ("closet", "closet"), ("scrap", "scrapbook"), ("party", "party"), ("magic", "magic"), ("song", "songs"),
     ("dance", "songs"), ("bingo", "bingo"), ("cheer", "cheers"), ("fridge", "fridge"), ("squad", "squads"),
-    ("knock", "squads"), ("room", "rooms"), ("knows", "knows"), ("settings", "settings"), ("friends", "friends"),
+    ("knock", "squads"), ("room", "rooms"), ("room15", "fifteen"), ("knows", "knows"),
+    ("knowstip", "tips"), ("hook", "tips"), ("aiapp", "aiapp"), ("hm", "heatmap"), ("heatday", "heatmap"), ("look", "look"),
+    ("deckdetail", "deckdetail"), ("settings", "settings"), ("friends", "friends"),
     ("profile", "profile"), ("sharemenu", "share"), ("decks", "crewdecks"),
 )
-USE_PARTS = tuple(sorted({p for _s, p in USE} | {"any", "planwin", "fifteen", "aiapp", "twobuttons"}))
+# 3.12.0: what a page sends by itself, or to put a thing away, is nobody opening a part
+USE_NOT = ("dancebar", "roomtick", "roombreakend", "wrapped")
+YOU_PARTS = {"plans": "plans", "insights": "insights", "party": "party", "ai": "aiapp"}  # You's tabs; the rest are Due's
+USE_PARTS = tuple(sorted({p for _s, p in USE} | {"any", "planwin", "twobuttons"}))
 
 
-def use_of(cmd):
-    """The part a board command belongs to, or None."""
+def use_of(cmd, arg=""):
+    """The part a command belongs to, or None. A tab of You's (duetab) is the part it opens (arg, 3.12.0: they were all Due's)."""
     cmd = str(cmd or "")
+    if cmd.startswith(USE_NOT):
+        return None
+    if cmd == "duetab":
+        return YOU_PARTS.get(str(arg or ""), "due")
     for start, part in sorted(USE, key=lambda x: -len(x[0])):
         if cmd.startswith(start):
             return part
@@ -366,7 +375,7 @@ def use_ok(on):
 
 
 def used(part):
-    """`part` was opened today: its code once, and use:any once. Never raises."""
+    """`part` was opened today: its code once, and use:any once ("any" alone: the board was up). Never raises."""
     try:
         if not part or part not in USE_PARTS or not _now["on"] or not _now.get("use_ok"):
             return

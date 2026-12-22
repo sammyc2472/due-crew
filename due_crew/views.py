@@ -93,14 +93,12 @@ INSIGHTS = {
     "map_prev": dict,      # the map a week ago, for the map's picture (team_flow's map card), kept on the view once it's made
     "map_since": str,      # and its day
     "ahead": dict,
+    "ahead_open": bool,    # 3.12.0: its chart is open here (See six weeks)
     "aim": dict,
     "bank": bool,
-    "behind": (int, float),
     "deck_name": str,
     "did": (int, float),
-    "fsrs": dict,
     "fsrs_on": bool,
-    "hard": dict,
     "hero": (list, tuple),
     "kept": (int, float),
     "leech": dict,
@@ -112,7 +110,6 @@ INSIGHTS = {
     "map_ways": (list, tuple),
     "near": (int, float),
     "open": (str, list, tuple, dict, bool, int, float),
-    "pid": str,
     "right": dict,
     "rows": (list, tuple),
     "target": (int, float),
