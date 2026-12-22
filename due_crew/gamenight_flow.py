@@ -29,7 +29,7 @@ import urllib.parse
 from aqt import mw
 from aqt.utils import tooltip
 
-from . import app
+from . import app, errs
 from . import gamenight as G
 from .app import _bg, _profile_files, cfg, client, save_cfg
 from .errs import oops
@@ -1020,6 +1020,8 @@ def host():
     def done(err):
         TAB["busy"] = False
         TAB["said"] = err or ""
+        if not err:
+            errs.used("partyhost")
         if err or not TAB.get("open"):
             _redraw()  # an open TV drew the tab already (its burst with it)
     _redraw()

@@ -489,7 +489,7 @@ def test_in_the_field_panel_v399():
     js = open(os.path.join(REPO, "site", "public", "app.js"), encoding="utf-8").read()
     src = (js[js.index("function h(tag, attrs, ...kids) {"):js.index("function page(")]
            + js[js.index("const MONTHS ="):js.index("\n", js.index("const DAYS ="))] + "\n"
-           + js[js.index("function fieldPanel() {"):js.index("/** 3.8.1 (the audit): reports, kept for the admin")])
+           + js[js.index("function fieldPanel() {"):js.index("/** 3.13.0: what gets used, four weeks")])
     dom = r"""
 class Node { constructor() { this.kids = []; }
   append(...k) { for (const x of k) this.kids.push(x instanceof Node ? x : new Text(String(x))); }
@@ -534,6 +534,94 @@ const text = (n) => n.textContent;
     check("in the field: what the server sends is text, never HTML (no element made from it); the Inbox opens with it",
           ok and "img" not in sum((g["tags"] for g in got), []) and full["tags"].count("code") == 2
           and "fieldPanel()" in js[js.index("inbox: ["):js.index("\n", js.index("inbox: ["))], got)
+
+
+def test_every_press_has_its_part():
+    """3.13.0: what gets used (uses.py): each command the add-on can send is named once, under the part it uses or
+    with why it's nobody's (put away, sent by the page), so a new button can't go uncounted or be counted as
+    another part's, as matching by first letters did. And what's counted away from the pages: the menus, a deck's
+    own heat map, an AI app's asks."""
+    import glob
+    import due_crew as dc
+    from due_crew import errs, uses
+    names = set(dc.BOARD_CMDS) | {"veiltap", "lookopen", "dancechip"}
+    src = {p: open(p, encoding="utf-8").read() for p in glob.glob(os.path.join(REPO, "due_crew", "**", "*.py"), recursive=True)}
+    for path, text in src.items():
+        if os.sep + os.path.join("planner", "") in path:
+            continue  # the plan window's own bridge (dcplan:): it counts as planwin, opened
+        for rx in (r'_pycmd\(\s*f?["\']([a-z0-9]+)', r'duecrew:([a-z0-9]+)', r'"(?:cmd|actcmd)":\s*f?"([a-z0-9]+)', r'\bcmd == "([a-z0-9]+)"'):
+            names |= set(re.findall(rx, text))
+        for group in re.findall(r'\bcmd in \(([^)]*)\)', text):
+            names |= set(re.findall(r'"([a-z0-9]+)"', group))
+    names -= {"plan", "room", "knows", "hm", "ins", "set"} - set(dc.BOARD_CMDS)  # a name built at run time: its first letters
+    names |= {"set"}
+    missing = sorted(n for n in names if not uses.known(n))
+    check("used: every press is named under its part or under why it has none", not missing and len(names) > 200, (missing, len(names)))
+    gone = sorted(c for c in list(uses._PART) + list(uses._NOT) if c not in names)
+    check("used: the table names nothing the add-on doesn't send, and nothing twice", not gone and not uses.twice(), (gone, uses.twice()))
+    check("used: putting a line away, folding, OK and a menu opening aren't using; a tab opened is a look, not a deed",
+          [uses.part_of(*c) for c in (("planofferx", "p"), ("planok", "p"), ("duefold",), ("duex", "x"), ("roomx", "u"), ("songaskoff",),
+                                      ("magichow", "ok"), ("sharemenu",), ("aiapp", "off"), ("dancefold", "1"), ("typing", "1"))] == [None] * 11
+          and [uses.part_of("duetab", v) for v in ("plans", "insights", "party", "ai", "today", "upcoming", "later")]
+          == ["see.plans", "see.insights", "see.party", "see.ai", "see.due", "see.upcoming", "see.later"]
+          and [uses.part_of("period", v) for v in ("today", "week", "decks", "squads")] == ["see.today", "see.week", "see.decks", "see.squads"],
+          uses.PARTS)
+    check("used: studying from a plan is its own part, apart from arranging one; the presses that had no part have one",
+          [uses.part_of(*c) for c in (("planstudy", "p"), ("planskip", "p"), ("duestudy",), ("status",), ("ecard", "u"), ("addcode",),
+                                      ("tricktip", "u", "0")[:2], ("exampick",), ("dancefold", "0"), ("room15",))]
+          == ["planstudy", "plans", "study", "status", "squads", "friends", "asks", "insights", "dance", "fifteen"], uses.PARTS)
+
+    class Overview:
+        pass
+    saved, went, heard = errs.used, [], []
+    from due_crew import heat_flow
+    was = heat_flow.on_message
+    try:
+        errs.used = went.append
+        heat_flow.on_message = lambda cmd, parts: heard.append(cmd)
+        dc._on_js((False, None), "duecrew:hmday:2026-11-02", Overview())
+    finally:
+        errs.used, heat_flow.on_message = saved, was
+    check("used: a day pressed on a deck's own heat map (Overview) counts too", went == ["heatmap"] and heard == ["hmday"], (went, heard))
+    tools = src[os.path.join(REPO, "due_crew", "glue", "profile.py")]
+    parts = set(re.findall(r'errs\.(?:used|on_press)\((?:\w+, )?"([a-z.]+)"', "\n".join(src.values()))) | set(
+        re.findall(r', "([a-z.]+)"\)', tools[tools.index("for item in"):tools.index("if item is None")]))
+    check("used: what's counted from a menu or a window is a part on the list", parts and parts <= set(uses.PARTS)
+          and {"study", "friends", "squads", "browse", "asks", "tips", "share", "aiasked", "partyhost", "any"} <= parts, parts)
+
+
+def test_what_gets_used_panel():
+    """3.13.0: the admin Inbox's What gets used (usePanel in site/public/app.js), run in node on a small DOM."""
+    import shutil
+    import subprocess
+    node = shutil.which("node")
+    if not node:
+        print("SKIP What gets used panel: no node")
+        return
+    js = open(os.path.join(REPO, "site", "public", "app.js"), encoding="utf-8").read()
+    src = (js[js.index("function h(tag, attrs, ...kids) {"):js.index("function page(")]
+           + js[js.index("function usePanel() {"):js.index("/** 3.8.1 (the audit): reports, kept for the admin")])
+    dom = r"""
+class Node { constructor() { this.kids = []; }
+  append(...k) { for (const x of k) this.kids.push(x instanceof Node ? x : new Text(String(x))); }
+  replaceChildren(...k) { this.kids = []; this.append(...k); }
+  get textContent() { return this.kids.map((c) => c.textContent).join(" "); } }
+class Text extends Node { constructor(t) { super(); this.t = t; } get textContent() { return this.t; } }
+class El extends Node { constructor(tag) { super(); this.tag = tag; } setAttribute() {} addEventListener() {} }
+globalThis.Node = Node; globalThis.document = { createElement: (t) => new El(t) };
+"""
+    full = {"from": "2026-11-01", "to": "2026-11-28", "days": 28, "active": 142, "told": 39, "board": 400,
+            "has": {"plans": 42, "tips": 9}, "parts": [{"part": "plans", "people": 100}, {"part": "see.plans", "people": 160}]}
+    prog = (dom + src + "\nconst cases = " + json.dumps([full, dict(full, board=0, parts=[], has={})]) + ";\n(async () => { const out = [];"
+            " for (const c of cases) { globalThis.api = async () => c; const box = usePanel();"
+            " await new Promise((r) => setTimeout(r, 0)); out.push(box.textContent); } console.log(JSON.stringify(out)); })();")
+    run = subprocess.run([node, "-e", prog], capture_output=True, text=True, timeout=60)
+    got = json.loads(run.stdout) if run.stdout.strip() else ["", ""]
+    words = " ".join(got[0].split())
+    check("what gets used: a part's days of the board's days, and who has it set up; a part set up and never used is there; tabs apart",
+          "plans 100 25% 42 of 142" in words and "tips 0 0% 9 of 142" in words and "Tabs opened" in words and "plans 160 40%" in words
+          and "39 of the 142" in words, (got, run.stderr[-300:]))
+    check("what gets used: nothing in yet says so", "Nothing yet" in got[1] and "null" not in got[1] and "undefined" not in "".join(got), got)
 
 
 def test_plan_exam_asked_once_v399():
@@ -711,10 +799,10 @@ def test_insights_only_when_something_changed_v399():
 
 def test_what_gets_used_v399():
     """3.9.9: which parts were opened today, on the error counts' own path:
-    "use:<part>" once a day however often, "use:any" beside it; nothing
+    "did:<part>" once a day however often, "did:any" beside it; nothing
     before the person has been told, nothing with the switch off, and no
     name on the switch."""
-    from due_crew import errs, errs_flow
+    from due_crew import errs, errs_flow, uses
     saved = dict(errs._now)
     try:
         t = errs.Tally()
@@ -725,24 +813,15 @@ def test_what_gets_used_v399():
         errs.use_ok(True)
         for _ in range(3):
             errs.used("insights")
-        errs.used(errs.use_of("planopen"))
-        errs.used(errs.use_of("cheersend"))
+        errs.used(uses.part_of("planskip"))
+        errs.used(uses.part_of("cheersend"))
         errs.used("not a part")
         errs.used(None)
         day = errs.today()
         check("used: nothing before being told; then a part once a day however often, use:any once, only parts on the list",
-              untold == {} and t.days[day] == {"use:any": 1, "use:insights": 1, "use:plans": 1, "use:cheers": 1}, (untold, t.days))
-        check("used: a command's part by its first letters, the longest first; none for a command with no part",
-              [errs.use_of(c) for c in ("planteamask", "plan", "duetab", "youins", "insmap", "squadkick", "songuse", "refresh", "css", "")]
-              == ["plansquad", "plans", "due", "insights", "insights", "squads", "songs", None, None, None])
+              untold == {} and t.days[day] == {"did:any": 1, "did:insights": 1, "did:plans": 1, "did:cheers": 1}, (untold, t.days))
         check("used: every code passes the server's rule, and a day's parts fit a day's codes",
-              all(errs.clean_code("use:" + p) for p in errs.USE_PARTS) and len(errs.USE_PARTS) < errs.CODES_MAX - 10, errs.USE_PARTS)
-        check("used: 3.12.0, what was never counted has its part; a tab of You's is the part it opens; what a page sends by itself has none",
-              [errs.use_of(c) for c in ("hmday", "heatday", "lookopen", "deckdetail", "knowstip", "hooksave", "aiappon", "room15", "scrapopen")]
-              == ["heatmap", "heatmap", "look", "deckdetail", "tips", "tips", "aiapp", "fifteen", "scrapbook"]
-              and [errs.use_of("duetab", t) for t in ("insights", "plans", "party", "ai", "today", "")]
-              == ["insights", "plans", "party", "aiapp", "due", "due"]
-              and [errs.use_of(c) for c in ("dancebar", "roomtick", "roombreakend", "wrappedx")] == [None] * 4, errs.USE_PARTS)
+              all(errs.clean_code(errs.CODE + p) for p in uses.PARTS) and len(uses.PARTS) < errs.CODES_MAX, uses.PARTS)
         errs.switch(False)
         errs.used("magic")
         check("used: the switch off, nothing counted and what was is gone", t.days == {}, t.days)
@@ -751,10 +830,10 @@ def test_what_gets_used_v399():
         from aqt.deckbrowser import DeckBrowser
         c = {"send_errs": True}
         line = board.draw._use_line(c)
-        words = line + errs.sheet_text({"v": "3.9.9", "days": {"2026-11-09": {"use:any": 1}}})
+        words = line + errs.sheet_text({"v": "3.9.9", "days": {"2026-11-09": {"did:any": 1}}})
         check("used: said once in a line at the board's foot (no window): what's new, Privacy and Got it; nobody named",
               "Sam" not in words and "counts which of its parts get opened" in line and "usesee" in line and "usetold" in line
-              and "use:any × 1" in words and board.draw._use_line({"send_errs": False}) == ""
+              and "did:any × 1" in words and board.draw._use_line({"send_errs": False}) == ""
               and board.draw._use_line({"send_errs": True, "use_told": True}) == "", line)
         was = (dc.cfg, dc.save_cfg, dc._swap, dc.open_settings, errs_flow.app.cfg, errs_flow.app.save_cfg)
         went = []
