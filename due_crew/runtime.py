@@ -87,7 +87,7 @@ WORKED_OUT = {
 
 SCREEN = {
     "hook_drew", "board_loading", "tree_only", "dance_view",   # this page of the Decks screen (glue/render.py)
-    "room_card", "share_card",                                 # a card or window that's out now
+    "room_card", "share_card", "map_card",                     # a card or window that's out now
     "due_toast", "back_timer", "study_walk",                   # a line on Due, its timer, Study today's walk
     "ins_job", "ins_warm", "line_job", "ahead_warm",           # work in steps: each stops at its own generation
     "ai_thumbs",                                               # a picture made small, by what's in it

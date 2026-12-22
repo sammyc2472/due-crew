@@ -873,7 +873,7 @@ def test_commands_have_handlers():
     html = (board._plan_card_html(_card()) + board._plans_empty_html({"cards": [], "exam": {"day": day(43), "days": 43}, "writes": True}))
     cmds = set(re.findall(r"duecrew:([a-z0-9]+)", html))
     src = "".join(srcs.due_src(f) for f in ("plan_flow.py", "__init__.py", "team_flow.py"))
-    handled = set(re.findall(r'cmd == "([a-z0-9]+)"', src))
+    handled = set(re.findall(r'cmd == "([a-z0-9]+)"', src)) | set(re.findall(r'"(plan[a-z]+)": \(', src))  # its table (PLAN_CMDS)
     new = {"planbehind", "planfollowcode", "planopennew"}
     check("commands: the new ones are on the tab, and every command on it has a handler",
           new <= cmds and not (cmds - handled - {"plan"}), sorted(cmds - handled))

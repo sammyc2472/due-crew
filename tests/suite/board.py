@@ -3101,6 +3101,7 @@ def test_every_board_command_has_a_handler():
         handled |= set(re.findall(r'cmd == "([a-z0-9]+)"', text)) | set(re.findall(r'message == "duecrew:([a-z0-9]+)"', text))
         for group in re.findall(r'cmd in \(([^)]*)\)', text):
             handled |= set(re.findall(r'"([a-z0-9]+)"', group))
+    handled |= set(dc.plan_flow.PLAN_CMDS)  # 3.13.0: the plans' table
     prefixes = {"plan", "room", "knows", "hm"}  # 'duecrew:' + a name built at run time
     missing = sorted(c for c in emitted - handled - prefixes)
     check("commands: every one the add-on emits has a handler", not missing and len(emitted) > 60, missing)
@@ -3119,6 +3120,68 @@ def test_every_board_command_has_a_handler():
           and dc._board_cmd("fridgemove", ["duecrew", "fridgemove", "a", "l", "-12", "40"]) is not None
           and dc._board_cmd("noticex", ["duecrew", "noticex", "7a"]) is None
           and dc._board_cmd("planopen", ["duecrew", "planopen"]) is not None)
+    says = dc.plan_flow.on_message
+    check("commands (3.13.0, the plans' table): a name it hasn't, a value missing, empty or refused by its check, is nothing",
+          [says(p[0], ["duecrew"] + p) for p in (["plannosuch", "p"], ["planskip", "p"], ["planskip", "", "u"], ["planstudy"],
+                                                 ["planmoveto", "p", "u", "x"], ["planpick", "a b"], ["planinvite", "p", "maybe"],
+                                                 ["planjump", "p", "today"], ["plansite", "a/b"])] == [False] * 9
+          and all(k.startswith("plan") and isinstance(need, int) and (ok is None or callable(ok)) and callable(run)
+                  for k, (need, ok, run) in dc.plan_flow.PLAN_CMDS.items()))
+
+
+def test_every_shared_value_is_declared():
+    """3.13.0: what Due Crew remembers while Anki is open (app._state) is named in runtime.py, in the group that says
+    how long it lasts, so a profile switch lets go of all that was the last profile's (28 days of a collection's
+    pace, a plan's turned-to week, a fifteen's day carried over until then)."""
+    import ast
+    import glob
+    from due_crew import app, runtime
+    known = set(runtime.MINE) | runtime.WORKED_OUT | runtime.SCREEN
+    used, odd = {}, []
+    for path in glob.glob(os.path.join(REPO, "due_crew", "**", "*.py"), recursive=True):
+        name = os.path.relpath(path, os.path.join(REPO, "due_crew"))
+        tree = ast.parse(open(path, encoding="utf-8").read())
+        if name in ("runtime.py", "words.py") or not any(  # words.py has a small _state of its own
+                isinstance(n, ast.Name) and n.id == "_state" or isinstance(n, ast.Attribute) and n.attr == "_state"
+                for n in ast.walk(tree)):
+            continue
+        is_it = lambda v: isinstance(v, ast.Name) and v.id == "_state" or isinstance(v, ast.Attribute) and v.attr == "_state"  # noqa: E731
+        for n in ast.walk(tree):
+            key = None
+            if isinstance(n, ast.Subscript) and is_it(n.value):
+                key = n.slice
+            elif isinstance(n, ast.Call) and isinstance(n.func, ast.Attribute) and is_it(n.func.value):
+                if n.func.attr in ("get", "pop", "setdefault") and n.args:
+                    key = n.args[0]
+                elif n.func.attr == "update":
+                    for k in n.keywords:
+                        used.setdefault(k.arg, name)
+            if isinstance(key, ast.Constant):
+                used.setdefault(key.value, name)
+            elif isinstance(key, ast.expr):
+                odd.append(f"{name}:{key.lineno}")  # a name worked out: a reader handed the key by its caller
+    missing = sorted(f"{k} ({w})" for k, w in used.items() if k not in known)
+    check("shared: every value app._state holds is declared in runtime.py", not missing and len(used) > 80, missing)
+    texts = "\n".join(open(p, encoding="utf-8").read() for p in glob.glob(os.path.join(REPO, "due_crew", "**", "*.py"), recursive=True)
+                      if not p.endswith("runtime.py"))
+    gone = sorted(k for k in known if f'"{k}"' not in texts and f"'{k}'" not in texts and k not in used)
+    check("shared: runtime.py declares nothing nobody reads, and each once", not gone
+          and len(known) == len(runtime.MINE) + len(runtime.WORKED_OUT) + len(runtime.SCREEN), (gone, odd))
+    was = dict(app._state)
+    try:
+        app._state.update({k: "the last profile's" for k in known})
+        app._reset_runtime()
+        left = sorted(k for k in known - runtime.SCREEN if app._state.get(k) == "the last profile's" and k != "anki_synced")
+        check("shared: another profile starts with none of the last one's", not left
+              and all(app._state[k] == make() for k, make in runtime.MINE.items() if k != "anki_synced")
+              and not any(k in app._state for k in runtime.WORKED_OUT), left)
+        app._state["entries"] = []
+        app._state["decks"]["x"] = 1
+        app._reset_runtime()
+        check("shared: a first value is made new each time, never one dict handed out twice", app._state["decks"] == {}, app._state["decks"])
+    finally:
+        app._state.clear()
+        app._state.update(was)
 
 
 def _takes(mod, fn, *args):
