@@ -7,6 +7,7 @@
 `--voice` stands in for the folder `voice_setup.py` makes: python/ (with the libraries), models/, and the ready mark.
 The recordings are `SAID` below, in order: one for each time it listens."""
 import argparse
+import json
 import os
 import shutil
 import sys
@@ -55,6 +56,7 @@ def main():
     ap.add_argument("--hands", action="store_true")
     ap.add_argument("--due-crew", action="store_true", help="with Due Crew installed beside it")
     ap.add_argument("--hide", action="store_true", help="the cards covered")
+    ap.add_argument("--over", action="store_true", help="headphones: they answer while Pip is still talking")
     ap.add_argument("--slow", action="store_true", help="Pip takes as long as it really does, a picture every 0.4 s")
     ap.add_argument("--limit", type=float, default=100)
     args = ap.parse_args()
@@ -65,8 +67,10 @@ def main():
     shutil.copytree(os.path.join(os.path.dirname(HERE), "out_loud"), dest, ignore=shutil.ignore_patterns("user_files", "__pycache__"))
     shutil.copy(os.path.join(HERE, "fake_sound.py"), dest)
     if args.due_crew:
-        shutil.copytree(os.path.join(HERE, "..", "..", "due_crew"), os.path.join(base, "addons21", "due_crew"),
-                        ignore=shutil.ignore_patterns("user_files", "__pycache__"))
+        theirs = os.path.join(base, "addons21", "due_crew")
+        shutil.copytree(os.path.join(HERE, "..", "..", "due_crew"), theirs, ignore=shutil.ignore_patterns("user_files", "__pycache__"))
+        with open(os.path.join(theirs, "meta.json"), "w") as f:       # a Pip of their own
+            json.dump({"config": {"accent": "blue", "sev_closet": {"bowtie": "2026-01-01"}, "sev_look": ["bowtie"]}}, f)
     os.environ.update(XDG_DATA_HOME=args.voice, OUT_LOUD_TEST=os.path.abspath(args.mic))
 
     from anki.collection import Collection
@@ -143,6 +147,8 @@ def main():
         aqt.mw.moveToState("overview")
         menu = sys.modules["due_crew_out_loud.menu"]
         menu._keep(hide=args.hide)
+        if args.over:
+            os.environ["OUT_LOUD_OVER"] = os.environ["OUT_LOUD_SLOW"] = "1"
         if args.slow:
             os.environ["OUT_LOUD_SLOW"] = "1"
             film()

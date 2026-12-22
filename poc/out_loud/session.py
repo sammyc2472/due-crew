@@ -10,8 +10,9 @@ from aqt import gui_hooks, mw
 from aqt.operations import CollectionOp
 from aqt.qt import QTimer
 from aqt.sound import av_player
+from aqt.theme import theme_manager
 
-from . import flow, judge, speech, teach
+from . import flow, judge, pip_art, speech, teach
 from .engine import Engine
 from .strip import Strip
 
@@ -351,7 +352,7 @@ class Session:
 
     def _cover(self, on):
         if on:
-            _page(f"outLoud.cover(true, {json.dumps(_art('listen'))}, 'Listen, then answer', 'Show this card')")
+            _page(f"outLoud.cover(true, {json.dumps(pip_art.art('listen', theme_manager.night_mode))}, 'Listen, then answer', 'Show this card')")
         elif mw.state == "review":
             _page("window.outLoud && outLoud.cover(false)")
 
@@ -385,11 +386,6 @@ def _refresh():
     """Anki waits to be the window in front before it shows what changed. Out loud, it often isn't."""
     if mw.state == "review":
         mw.reviewer.refresh_if_needed()
-
-
-def _art(name):
-    with open(os.path.join(HERE, "pip", name + ".svg"), encoding="utf-8") as f:
-        return f.read()
 
 
 def _page(js):

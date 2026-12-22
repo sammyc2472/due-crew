@@ -1,15 +1,14 @@
 """The strip under the card: Pip, what is happening, what was heard."""
-import os
-
 from aqt.qt import QByteArray, QFrame, QHBoxLayout, QLabel, QPainter, QPixmap, QPushButton, QSizePolicy, Qt, QVBoxLayout
 from aqt.theme import theme_manager
+
+from . import pip_art
 
 try:
     from PyQt6.QtSvg import QSvgRenderer
 except ImportError:
     QSvgRenderer = None
 
-HERE = os.path.dirname(os.path.abspath(__file__))
 
 
 class Strip(QFrame):
@@ -50,6 +49,7 @@ class Strip(QFrame):
                              "Just listen: the card stays covered till you answer.")
 
     def dress(self):
+        self.pose = None        # drawn again in the new theme, and in whatever Pip has put on since
         night = theme_manager.night_mode
         back, line, ink, soft = ("#1d2b22", "#34493b", "#e8f2e4", "#a9c4b0") if night else ("#eef4e2", "#cddcc4", "#17261e", "#46584d")
         button = "#2a3d31" if night else "#ffffff"
@@ -67,8 +67,7 @@ class Strip(QFrame):
             self.said.setToolTip(said if len(said) > 60 else "")
         if pose != self.pose and QSvgRenderer:
             self.pose = pose
-            with open(os.path.join(HERE, "pip", pose + ".svg"), "rb") as f:
-                art = QSvgRenderer(QByteArray(f.read()))
+            art = QSvgRenderer(QByteArray(pip_art.art(pose, theme_manager.night_mode).encode()))
             ratio = self.devicePixelRatioF()
             pix = QPixmap(int(40 * ratio), int(48 * ratio))
             pix.fill(Qt.GlobalColor.transparent)

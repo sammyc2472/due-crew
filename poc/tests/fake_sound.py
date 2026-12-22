@@ -14,6 +14,7 @@ class Sound:
 
     def __init__(self, folder, rate, frame):
         self.folder, self.rate, self.frame, self.n = folder, rate, frame, 0
+        self.cut = False
         self.left, self.on = np.zeros(0, "float32"), False
         self.rng = np.random.default_rng(1)
 
@@ -41,13 +42,15 @@ class Sound:
 
     def play(self, audio, began=lambda late: None):
         began(0)
-        if os.environ.get("OUT_LOUD_SLOW"):       # as long as it really takes
-            time.sleep(len(audio) / 24000)
+        self.cut = False
+        end = time.time() + len(audio) / 24000
+        while os.environ.get("OUT_LOUD_SLOW") and time.time() < end and not self.cut:       # as long as it really takes
+            time.sleep(0.02)
         with open(os.path.join(self.folder, "played.txt"), "a") as f:
-            f.write(f"{len(audio)}\n")
+            f.write(f"{len(audio)} {'cut' if self.cut else ''}\n")
 
     def hush(self):
-        pass
+        self.cut = True
 
     def rest(self):
         pass

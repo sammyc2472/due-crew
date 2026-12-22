@@ -274,6 +274,7 @@ class Worker:
         self.todo = queue.Queue()
         self.ahead = queue.Queue()
         self.hearing = threading.Lock()
+        self.so_far = ""         # the last words shown
         self.cut_in = None       # the message Pip was talking over when the person began
         self.now = 0             # goes up at every hush: work begun before it is dropped
         threading.Thread(target=self._prepare, daemon=True).start()
@@ -370,12 +371,15 @@ class Worker:
         began = ended = None      # in seconds of `audio`
         tried = ""
         tried_at, frames, shown = 0.0, 0, 0.0
+        self.so_far = ""
         over = threading.Event()
         if msg.get("first"):
             talking = threading.Thread(target=self._first, args=(msg, now, over), daemon=True)
             talking.start()
             if not self.sound.private:
                 talking.join()
+                if now != self.now:
+                    return None
         else:
             over.set()
         self.sound.listen(True)
@@ -427,6 +431,9 @@ class Worker:
                     if answers:
                         # Told what to expect, it can drop the words around it: heard once more without.
                         again = self.ears.text(cut, [], asked)
+                        # A short "skip" is easily lost among the answer's own words.
+                        if len(again.split()) < 4 and judge.command(self.so_far):
+                            again = self.so_far
                         if judge.command(again) and judge.verdict(tried, answers, extra, asked) != "right":
                             return again
                         tried = best((tried, again, f"{again} {tried}"), answers, extra, asked)
@@ -447,6 +454,7 @@ class Worker:
         try:
             text = self.ears.text(audio, [], asked)
             if text and now == self.now and not judge.thinking(text):
+                self.so_far = text
                 tell(hearing=ident, text=text.strip(" ."))
         finally:
             self.hearing.release()
