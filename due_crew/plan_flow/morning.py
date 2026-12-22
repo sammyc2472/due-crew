@@ -356,7 +356,7 @@ def maybe_morning(awaiting_sync, fresh=False, toast=True, update=False):
         line = opened_line(_open_now([p for p in plan_list if not p.get("paused")], toast=toast))
         if tagged:
             line = f"{line} {tagged}" if line else tagged
-            if toast and not _state.get("plans_opened_said"):
+            if toast:
                 tooltip(tagged, period=5000)
         backs = [p["id"] for p in plan_list if p.get("paused") and p.get("until") and str(p["until"]) < today]
         if backs:
