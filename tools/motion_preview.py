@@ -162,7 +162,7 @@ NAMES = {"tick": "1 A tick you can see (and 2, the bar)", "done": "3 Done for to
          "fifteendone.catch": "Pip: the session's line, steps under them",
          **{f"streak.{m}": f"Pip: a crewmate's 100-day streak ({m})" for m in SV.moves("hop")}}
 END, SAFE = "</", "<" + "\\" + "/"  # a script ends at </; inside one it is written <\\/
-init_js = B.keep_me_in_view_js().replace(END, SAFE)
+init_js = B.keep_me_in_view_js().replace("</script", "<" + "\\" + "/script")  # not every </: a pattern may hold one (/</g), and the page then ran no motion at all
 scen_js = json.dumps(out).replace(END, SAFE)
 profile_js = json.dumps(PV.profile_js).replace(END, SAFE)
 opts = "".join(f'<option value="{k}">{html.escape(NAMES.get(k, k))}</option>' for k in out)
