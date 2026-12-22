@@ -5,17 +5,18 @@ what is said is never written anywhere.
 
   in   {"id", "do": "say", "text", "lean", "names"}       which words to lean on; its abbreviations, in full
        {"id", "do": "listen", "answers", "hints", "limit", "extra"}
+       with "word": a long word that is the whole answer, listened to for where its weight falls
        with "first": say that first, listening over it when only the person can hear it (headphones)
        {"id", "do": "same" or "how_much", "question", "answer", "said"}     the Mac's own model, if there is one
        {"do": "said", "words": {word: sounds like}}      the person's own corrections
-       {"do": "ready", "text"}      make this recording ahead of time
+       {"do": "ready", "text"}      make this recording ahead of time; or "word", for that listening
        {"do": "tone", "grade"}      {"do": "hush"}      {"do": "voice", "name", "speed"}
        {"do": "rest"}               let go of the microphone till the next listen      {"do": "bye"}
   out  {"hearing": id, "text"}      what a "listen" has heard so far
        {"words": id, "at": [[which word, seconds from now], ...]}       as a sentence of a "say" starts
        {"turn": id}                     Pip has finished, it's the person's
        {"id", "thought"}                "yes", "no", ["part", what was missing], ... or null
-       {"id", "done": true}         {"id", "heard": text or null}
+       {"id", "done": true}         {"id", "heard": text or null, "after": seconds of quiet before it, "off": how "word" goes, if it was said wrong}
        {"status": text}             {"up": true, "mic", "speaker"}       {"error": text}       {"level": 0 to 1}
 """
 import hashlib
@@ -35,6 +36,7 @@ sys.path.insert(0, HERE)
 import judge    # noqa: E402
 import lexicon  # noqa: E402
 import sounds   # noqa: E402
+import stumble  # noqa: E402
 import think    # noqa: E402
 
 RATE = 16000             # what the recognizer hears
@@ -270,6 +272,8 @@ class Sound:
 class Worker:
     def __init__(self, voice, ears, sound):
         self.voice, self.ears, self.sound = voice, ears, sound
+        self.stumble = stumble.Stumble(voice, ears)
+        self.after, self.off = 0.0, ""       # of the last answer
         self.mind = think.Mind(sys.argv[1]) if len(sys.argv) > 1 else None
         self.todo = queue.Queue()
         self.ahead = queue.Queue()
@@ -286,7 +290,7 @@ class Worker:
             self.now += 1
             self.sound.hush()
         elif do == "ready":
-            self.ahead.put((msg["text"], (), msg.get("names")))
+            self.ahead.put((msg.get("text"), msg.get("word"), msg.get("names")))
         else:
             self.todo.put((self.now, msg))
 
@@ -318,7 +322,9 @@ class Worker:
                 elif do in ("same", "how_much"):
                     out = {"thought": getattr(self.mind, do)(msg["question"], msg["answer"], msg["said"]) if self.mind else None}
                 else:
+                    self.after, self.off = 0.0, ""
                     out = {"heard": self.listen(msg, now)}
+                    out.update(after=round(self.after, 1), off=self.off)
             except Exception as e:   # noqa: BLE001 - said on screen, and the next card still works
                 tell(error=f"{type(e).__name__}: {e}")
                 out = {"done": True} if do == "say" else {"thought": None} if do in ("same", "how_much") else {"heard": None}
@@ -352,10 +358,18 @@ class Worker:
             if now != self.now:
                 return
 
+    def _sounds(self, word):
+        with self.voice.lock:
+            return sounds.phonemes(word, self.voice.guess)
+
     def _prepare(self):
+        """The next readings, and a word's right and wrong ways, while nothing else is wanted."""
         while True:
             text, lean, names = self.ahead.get()
             try:
+                if not text:
+                    self.stumble.ready(lean, self._sounds(lean))
+                    continue
                 for part in pieces(text)[:2]:
                     self.voice.make(part, lean, names)
             except Exception:   # noqa: BLE001 - it will be tried again when it's said
@@ -372,6 +386,7 @@ class Worker:
         tried = ""
         tried_at, frames, shown = 0.0, 0, 0.0
         self.so_far = ""
+        gone, turn = 0.0, None         # seconds let go of, and when it became the person's turn
         over = threading.Event()
         if msg.get("first"):
             talking = threading.Thread(target=self._first, args=(msg, now, over), daemon=True)
@@ -390,12 +405,16 @@ class Worker:
                 except queue.Empty:
                     continue
                 frames += 1
+                if turn is None and over.is_set():
+                    turn = gone + len(audio) / RATE
                 if frames % 3:
                     continue
                 at = len(audio) / RATE
                 sure = self.ears.speaking(audio[-RATE:])
                 if len(sure) and max(sure[-6:]) > 0.5:
-                    began = at - 0.2 if began is None else began
+                    if began is None:
+                        began = at - 0.2
+                        self.after = max(0.0, gone + began - (gone + began if turn is None else turn))
                     ended = at
                 if began is not None and not over.is_set() and ended - began > 0.45:
                     # They've started: Pip stops, as anyone would.
@@ -412,7 +431,7 @@ class Worker:
                         return None
                     if at > 3:        # keep a little before the first word, not the whole wait
                         cut = len(audio) - RATE
-                        audio, limit = audio[cut:], limit - cut / RATE
+                        audio, limit, gone = audio[cut:], limit - cut / RATE, gone + cut / RATE
                     continue
                 quiet = at - ended
                 if quiet < 0.2 and at - began > 0.5 and at - shown > 0.4 and not self.hearing.locked():
@@ -421,6 +440,7 @@ class Worker:
                 if quiet >= SHORT_PAUSE and tried_at != ended:
                     tried, tried_at = self.ears.text(self._cut(audio, began, ended), hints), ended
                     if answers and judge.verdict(tried, answers, extra, asked) == "right" or judge.command(tried):
+                        self._weighed(msg, tried, self._cut(audio, began, ended), answers, asked)
                         return tried
                     if not answers and judge.grade(tried):
                         return tried
@@ -438,13 +458,26 @@ class Worker:
                             return again
                         tried = best((tried, again, f"{again} {tried}"), answers, extra, asked)
                     if tried:
+                        self._weighed(msg, tried, cut, answers, asked)
                         return tried
                     if self.cut_in == msg.get("id"):
                         return "repeat"      # it was a cough: Pip was cut off for nothing, and starts over
+                    gone += len(audio) / RATE
                     audio, began, ended = np.zeros(0, "float32"), None, None
             return None
         finally:
             self.sound.listen(False)
+
+    def _weighed(self, msg, tried, audio, answers, asked):
+        """Where they put the weight of the word, if it was that word and nothing else."""
+        word = msg.get("word")
+        if not word or len(tried.split()) != 1 or judge.verdict(tried, answers, asked=asked) != "right":
+            return
+        with self.hearing:       # not beside the words so far: both would be slower
+            how = self._sounds(word)
+            if self.stumble.has(word, how):
+                got = self.stumble.score(word, how, audio)
+                self.off = sounds.shown(how) if got is not None and got < stumble.CLEAR else ""
 
     def _so_far(self, ident, audio, now, asked):
         """The words so far, while they're still being said. Not told what to expect: it must never show the answer to

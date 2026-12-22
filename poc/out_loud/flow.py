@@ -2,7 +2,7 @@
 
   ("say", text[, words[, card]])        Pip speaks, leaning on `words`; sent None when done. `card`: whose words, when not this one's
   ("listen", answers, hints, seconds)   sent what was heard, or None if nothing was
-  ("ask", text, answers, hints, seconds)  the two together, so an answer can come before Pip has finished
+  ("ask", text, answers, hints, seconds[, card])  the two together, so an answer can come before Pip has finished
   ("same", said)                        does the Mac's model think it means the answer? sent "yes", "no" or None
   ("how_much", said)                    how much of a long answer it was: sent ["all"], ["part", what's missing], ["none"] or None
   ("flip",)                             show the answer
@@ -10,6 +10,9 @@
   ("answer", 1 to 4)                    grade this card; the flow ends there
   ("regrade", 1 to 4)                   change the last card's grade; the flow ends there, the card comes back after
   ("undo",)                             the same way, with no new grade
+  ("mixed", said)                       a miss, remembered. Sent None, or {"times", "name", "other": Spoken}: they mix these two up
+  ("pair", [[Spoken, shown], ...])      the two side by side, each with its answer once `shown`; [] takes them away
+  ("slower",)                           they said that wasn't slow: wait longer before asking again
   ("status", text)                      the line on screen
   ("note", said, counted)               remember that this was (or wasn't) this card's answer
   ("look",)                             uncover the card, when it's hidden
@@ -18,31 +21,54 @@
 import re
 
 from . import judge
+from .back import back as one_sentence
+
+PACE = 8       # seconds of quiet before an answer that make it a slow one
+
+
+class Heard(str):
+    """What was heard, with how long it took them to start, and how the word goes if they stumbled on it."""
+    after = 0.0
+    off = ""
+
 
 NAMES = {1: "Again", 2: "Hard", 3: "Good", 4: "Easy"}
 
 
-def card(s, you_grade=False, extra=(), blocked=(), before=None):
+def card(s, you_grade=False, extra=(), blocked=(), before=None, pace=PACE, guess=""):
     """`s`: speech.Spoken. `extra` and `blocked`: ways of saying it that a person has counted, or taken back.
-    `before`: the last card's Spoken, since "why?" comes once Pip has moved on."""
+    `before`: the last card's Spoken, since "why?" comes once Pip has moved on.
+    `pace`: seconds before an answer that make it slow. `guess`: Pip answers this one, wrongly, and is to be set straight."""
     hints = [f for a in s.answers for f in _hints(a)] if s.judged else _long_words(s.full)
     reading = s.read or "This one's a picture. Have a look."
+    if guess:
+        reading = "My turn. " + _guessed(s, guess)
     yield ("status", "")
-    said, helped, asked, quiet, read = "", False, False, 0, True
+    said, helped, asked, quiet, read, waited = "", False, False, 0, True, 0
     while True:
         what = (s.answers if s.judged else [], hints, 12 if not quiet else 25)
         heard = yield ("ask", reading, *what) if read else ("listen", *what)
         read = False
         if heard is None:
             quiet += 1
+            waited += what[2]
             if quiet == 1:
                 yield ("say", "Take your time. Say skip if you want the answer.")
             else:
                 yield ("say", "I'll wait. Say go when you're ready.")
                 yield from _wait()
-                quiet, read = 0, True
+                quiet, read, waited = 0, True, 0
             continue
+        waited += getattr(heard, "after", 0)
         cmd = judge.command(heard)
+        if guess and cmd in ("no", "yes"):
+            if cmd == "yes":
+                yield ("say", "It fooled me too.")
+                yield from _missed(s, "", you_grade)
+                return
+            yield ("say", "What is it, then?")
+            read = False
+            continue
         # An answer can also be a command's word ("low" never is, "stop codon" might start one): the card comes first.
         if cmd and not (s.judged and judge.verdict(heard, s.answers, asked=s.read) == "right"):
             if isinstance(cmd, tuple) or cmd == "undo":
@@ -54,10 +80,10 @@ def card(s, you_grade=False, extra=(), blocked=(), before=None):
             if cmd == "pause":
                 yield ("say", "Paused. Say go when you're ready.")
                 yield from _wait()
-                read = True
+                read, waited = True, 0
                 continue
             if cmd in ("repeat", "go"):
-                read = True
+                read, waited = True, 0
                 continue
             if cmd == "why":
                 yield _why(before)
@@ -78,12 +104,23 @@ def card(s, you_grade=False, extra=(), blocked=(), before=None):
             yield from _yours(s, you_grade, said=said)
             return
         v = "wrong" if judge.words(said) in [judge.words(b) for b in blocked] else judge.verdict(said, s.answers, extra, s.read)
+        if guess and v != "right" and judge.put_right(said, s.answers, s.read):
+            v = "right"
         if v == "right":
             g = 2 if helped else 3
             yield ("flip",)
+            slow = waited >= pace + 6 * s.picture or waited >= pace / 2 and judge.unsure(said)
+            if slow and not helped and not guess:
+                g = yield from _slow()
+                if not g:
+                    return
             yield ("tone", g)
             if helped:
                 yield ("say", "Hard, because I helped.")
+            elif guess:
+                yield ("say", s.answers[0] + ". Of course. Thanks.", s.lean)
+            elif g == 3 and getattr(heard, "off", ""):
+                yield from _stumbled(s, heard.off)
             yield ("note", said, None)
             yield ("answer", g)
             return
@@ -105,7 +142,7 @@ def card(s, you_grade=False, extra=(), blocked=(), before=None):
             helped = True
             yield ("say", "Not all of it. What else?")
             continue
-        yield from _missed(s, said, you_grade)
+        yield from _missed(s, said, you_grade, v == "wrong")
         return
 
 
@@ -151,15 +188,78 @@ def _long_words(text):
     return sorted({w for w in re.findall(r"[A-Za-z]{8,}", text)}, key=len, reverse=True)[:12]
 
 
-def _missed(s, said, you_grade):
+def _missed(s, said, you_grade, mixed=False):
     yield ("flip",)
     if you_grade:
         yield from _yours(s, True, flipped=True)
         return
     yield ("tone", 1)
-    yield ("say", _answer(s), s.lean)
+    pair = (yield ("mixed", said)) if mixed and said and len(s.answers) == 1 else None
+    if pair:
+        often = {2: "twice now", 3: "three times now"}.get(pair["times"], f"{pair['times']} times now")
+        yield ("say", f"{_answer(s)} You've mixed that up with {pair['name']} {often}. Want the two side by side?", s.lean)
+        if judge.command((yield ("listen", [], ["yes", "no"], 8)) or "") in ("yes", "go"):
+            if (yield from _side_by_side(pair["other"], s)) == "stop":
+                yield ("stop",)
+                return
+    else:
+        yield ("say", _answer(s), s.lean)
     yield ("note", said, None)
     yield ("answer", 1)
+
+
+def _side_by_side(a, b):
+    """The two they mix up, asked one after the other. Only practice: neither is graded for it."""
+    had, up = 0, [[a, False], [b, False]]
+    for one in up:
+        yield ("pair", [list(x) for x in up])
+        s = one[0]
+        heard = yield ("ask", s.read, s.answers, [f for x in s.answers for f in _hints(x)], 12, s)
+        cmd = judge.command(heard or "")
+        if cmd == "stop":
+            yield ("pair", [])
+            return "stop"
+        right = judge.verdict(heard or "", s.answers, asked=s.read) == "right"
+        had += right
+        one[1] = True
+        yield ("pair", [list(x) for x in up])
+        yield ("tone", 3 if right else 1)
+        if not right:
+            yield ("say", _answer(s), s.lean, s)
+    yield ("say", "That's them untangled." if had == 2 else "We'll come back to those.")
+    yield ("pair", [])
+
+
+def _slow():
+    """Right, but it took a while. The person has the last word; quiet is a yes. None: they want to stop."""
+    yield ("say", "Right. That took a while. Hard?")
+    reply = yield ("listen", [], ["yes", "no", "good", "hard"], 5)
+    cmd = judge.command(reply or "")
+    if cmd == "stop":
+        yield ("stop",)
+        return None
+    g = cmd[1] if isinstance(cmd, tuple) else {"yes": 2, "no": 3}.get(cmd) or judge.grade(reply or "") or 2
+    if g > 2:
+        yield ("slower",)
+    return g
+
+
+def _stumbled(s, how):
+    """The right word, with its weight in the wrong place. Said once, then theirs to try. It changes no grade."""
+    word = s.answers[0].strip(" .")
+    yield ("status", how)
+    yield ("say", f"Right. It's said {word}. Your turn.", [word])
+    again = yield ("listen", s.answers, [word], 6)
+    if again and judge.verdict(again, s.answers, asked=s.read) == "right":
+        yield ("say", f"Nearly. {word}." if getattr(again, "off", "") else "There it is.", [word])
+
+
+def _guessed(s, guess):
+    """The card's sentence with the wrong thing in it, as a question."""
+    if re.search(r"\bblank\b", s.read):
+        return re.sub(r"\bblank\b(?: \([^)]*\))?", lambda _m: guess, s.read, count=1).rstrip(" .?") + "?"
+    made = one_sentence(s.read, guess)
+    return made[0].rstrip(".") + "?" if made else f"{s.read} {guess[:1].upper() + guess[1:]}?"
 
 
 def _answer(s):

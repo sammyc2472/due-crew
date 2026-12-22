@@ -1,5 +1,6 @@
 """Out loud's judging, reading and conversation. Standard library only: python3 poc/tests/test_out_loud.py"""
 import os
+import re
 import sys
 
 os.environ["OUT_LOUD_PURE"] = "1"
@@ -7,7 +8,7 @@ POC = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path[:0] = [POC, os.path.join(POC, "out_loud")]
 import lexicon  # noqa: E402  (the helper's own, so it is read from its folder)
 import sounds  # noqa: E402
-from out_loud import back, flow, judge, speech  # noqa: E402
+from out_loud import back, flow, judge, mixups, speech, stumble  # noqa: E402
 
 
 def play(gen, replies, **thoughts):
@@ -220,6 +221,91 @@ def test_why_reads_the_cards_own_extra():
     assert ("say", s.why, [], s) in done and [d[0] for d in done].count("ask") == 2 and grade(done) == ("answer", 3)
     assert ("say", s.why, [], s) in play(flow.shown(s), ["why?", "good"])
     assert ("say", "Answer this one first.") in play(flow.card(s), ["why", "cough"])
+
+
+def heard(text, after=0.0, off=""):
+    h = flow.Heard(text)
+    h.after, h.off = after, off
+    return h
+
+
+def test_a_slow_answer_is_offered_as_hard():
+    ask = ("say", "Right. That took a while. Hard?")
+    c = card("Protamine", "What reverses heparin?")
+    assert grade(c(heard("protamine", 2))) == ("answer", 3) and ask not in c(heard("protamine", 2))
+    assert ask in c(heard("protamine", 9), "yes") and grade(c(heard("protamine", 9), "yes")) == ("answer", 2)
+    assert grade(c(heard("protamine", 9), None)) == ("answer", 2)
+    done = c(heard("protamine", 9), "No, good.")
+    assert grade(done) == ("answer", 3) and ("slower",) in done
+    assert ask in c(heard("Is it protamine?", 5), "yes") and ask not in c(heard("Is it protamine?", 1))
+    assert ask in c(None, heard("protamine", 1), "yes")          # after "take your time"
+    assert ask not in card("Protamine", "What reverses heparin?", pace=14)(heard("protamine", 10))
+    assert ask not in c(heard("say that again", 9), heard("protamine", 2))       # hearing it again starts the clock again
+
+
+def test_a_stumble_is_put_right_and_costs_nothing():
+    c = card("Metoprolol", "Which beta blocker is cardioselective?")
+    done = c(heard("metoprolol", 1, "muh-TOH-pruh-lawl"), heard("metoprolol"))
+    assert ("say", "Right. It's said Metoprolol. Your turn.", ["Metoprolol"]) in done and ("say", "There it is.", ["Metoprolol"]) in done
+    assert ("status", "muh-TOH-pruh-lawl") in done and grade(done) == ("answer", 3)
+    assert grade(c(heard("metoprolol", 1, "x"), None)) == ("answer", 3)
+    p = sounds.phonemes("metoprolol", lambda x: x)
+    assert sounds.shown(p) == "muh-TOH-pruh-lawl" and sounds.shown(sounds.phonemes("bradykinin", lambda x: x)) == "bray-duh-KY-nuhn"
+    ways = stumble.wrong_ways(p)
+    assert len(ways) == 2 and all(w.count("ˈ") == 1 for w in ways) and p not in ways, ways       # its last part is said nearly as loud anyway
+
+
+def test_mixups_are_remembered_as_pairs():
+    k = mixups.add([], 1, "a:0", "ulnar", "um, the radial nerve?")
+    assert k == [dict(day=1, key="a:0", card="ulnar", said="radial")]
+    assert mixups.add(k, 1, "a:0", "ulnar", "radial") is k                      # once a day for a card
+    k = mixups.add(k, 2, "b:0", "radial nerve", "ulnar")
+    assert mixups.count(k, "ulnar", "radial") == 2 == mixups.count(k, "radial", "the ulnar nerve")
+    assert mixups.usual(k, "ulnar") is None                                      # "radial" may only be how something was misheard
+    k = mixups.real(k, "ulnar", "radial")
+    assert mixups.usual(k, "ulnar") == "radial" and mixups.usual(k, "radial") == "ulnar" and mixups.usual(k, "median") is None
+    assert mixups.drop(k, "a:0") == k[1:]
+    for said, answer in (("low", "increased"), ("yes", "no"), ("I really have no idea about that one", "ulnar"), ("heart attack", "myocardial infarction")):
+        assert mixups.add([], 1, "a:0", answer, said) == [], (said, answer)
+
+
+def test_the_search_finds_an_answer_and_not_a_mention():
+    rx = lambda name, text: bool(re.search(mixups.search(name), text))      # noqa: E731
+    assert rx("radial", "Wrist drop is the {{c1::<b>radial nerve</b>::nerve}}.\x1f")
+    assert rx("radial", "Which nerve is damaged in wrist drop?\x1f<div>Radial.</div>")
+    assert rx("vitamin k", "x {{c2::vitamin K}} y")
+    assert not rx("radial", "The pulse of the radial artery\x1fwrist") and not rx("radial", "{{c1::radial artery thrombosis}}")
+
+
+def test_two_mixed_up_are_asked_side_by_side():
+    a = speech.spoken({"Front": "Which nerve is damaged in wrist drop?", "Back": "Radial"}, "{{Front}}", "{{FrontSide}}<hr>{{Back}}", 0, False)
+    c = card("Ulnar", "Which nerve is damaged in claw hand?")
+    mixed = {"times": 2, "name": "radial", "other": a}
+    s = speech.spoken({"Front": "Which nerve is damaged in claw hand?", "Back": "Ulnar"}, "{{Front}}", "{{FrontSide}}<hr>{{Back}}", 0, False)
+    done = play(flow.card(s), ["radial", "yes", "radial", "ulnar"], mixed=mixed)
+    says = [d[1] for d in done if d[0] == "say"]
+    assert "You've mixed that up with radial twice now. Want the two side by side?" in says[0] and says[-1] == "That's them untangled.", says
+    assert [[x[1] for x in d[1]] for d in done if d[0] == "pair"] == [[False, False], [True, False], [True, False], [True, True], []]
+    assert grade(done) == ("answer", 1)
+    assert not any(d[0] == "pair" for d in play(flow.card(s), ["radial", "no"], mixed=mixed))
+    done = play(flow.card(s), ["radial", "yes", None, "radial"], mixed=mixed)
+    assert [d[1] for d in done if d[0] == "say"][-1] == "We'll come back to those." and grade(done) == ("answer", 1)
+    assert play(flow.card(s), ["radial", "yes", "stop"], mixed=mixed)[-1] == ("stop",)
+    assert grade(c("radial")) == ("answer", 1)
+
+
+def test_pip_gets_one_wrong():
+    s = speech.spoken({"Text": "Heparin is reversed by {{c1::protamine::drug}}."}, "{{cloze:Text}}", "{{cloze:Text}}", 0, True)
+    go = lambda *r: play(flow.card(s, guess="vitamin K"), r)      # noqa: E731
+    done = go("No, that's warfarin. Heparin is protamine.")
+    assert done[1][1] == "My turn. Heparin is reversed by vitamin K?" and grade(done) == ("answer", 3), done
+    assert grade(go("protamine")) == ("answer", 3)
+    assert ("say", "What is it, then?") in go("No.", "protamine") and grade(go("No.", "protamine")) == ("answer", 3)
+    done = go("Yes.")
+    assert ("say", "It fooled me too.") in done and grade(done) == ("answer", 1)
+    assert grade(go("no, it's warfarin")) == ("answer", 1) and grade(go("skip")) == ("answer", 1)
+    b = speech.spoken({"Front": "What enzyme converts urea into ammonia?", "Back": "Urease"}, "{{Front}}", "{{Back}}", 0, False)
+    assert play(flow.card(b, guess="arginase"), ["urease"])[1][1] == "My turn. Arginase converts urea into ammonia?"
 
 
 if __name__ == "__main__":

@@ -46,6 +46,20 @@ HANDS = [
     ("Carry on", lambda s, r: r.state == "question" and s.flow is None and r.card.id == s.card[0], lambda s, r: s.toggle_pause()),
 ]
 HANDS_WANT = {0: 3, 1: 1}
+# --next: a mix-up put side by side, a word said with its weight in the wrong place, a slow answer, and Pip getting one wrong.
+NEXT_CARDS = [
+    ("Basic", "Which nerve is damaged in claw hand?", "Ulnar"),
+    ("Cloze", "A cardioselective beta blocker for heart failure is {{c1::metoprolol}}."),
+    ("Cloze", "The drug of choice for absence seizures is {{c1::ethosuximide}}."),
+    ("Cloze", "Heparin is reversed by {{c1::protamine}}."),
+    ("Basic", "Which nerve is damaged in wrist drop?", "Radial nerve"),       # studied before, and not due
+    ("Cloze", "The {{c1::radial}} artery is felt at the wrist."),
+]
+NEXT_SAID = [
+    "The radial nerve.", "Yes.", "Radial.", "The ulnar nerve.", "/mˌɛTəpɹˈOlˌɔl/", "Metoprolol.", ("Is it ethosuximide?", 9), "Yes.",
+    "No, that's warfarin. Heparin is protamine.", "Stop.",
+]
+NEXT_WANT = {0: 1, 1: 3, 2: 2, 3: 3}
 # (card, its last grade): what the reviews log should hold at the end, in the order of the cards
 WANT = {0: 3, 1: 2, 2: 2, 3: 3, 4: 3, 5: 1, 6: 3}
 
@@ -59,6 +73,7 @@ def main():
     ap.add_argument("--hide", action="store_true", help="the cards covered")
     ap.add_argument("--over", action="store_true", help="headphones: they answer while Pip is still talking")
     ap.add_argument("--slow", action="store_true", help="Pip takes as long as it really does, a picture every 0.4 s")
+    ap.add_argument("--next", action="store_true", help="mix-ups, a stumble, a slow answer, Pip's own mistake")
     ap.add_argument("--one", action="store_true", help="a deck of one card: how it says the deck is done")
     ap.add_argument("--limit", type=float, default=100)
     args = ap.parse_args()
@@ -82,11 +97,18 @@ def main():
         conf = col.decks.config_dict_for_deck_id(1)
         conf["new"]["delays"] = []
         col.decks.update_config(conf)
-    for kind, *fields in CARDS[:1 if args.one else -1]:
+    for kind, *fields in NEXT_CARDS if args.next else CARDS[:1 if args.one else -1]:
         note = col.new_note(col.models.by_name(kind))
         note.fields[:len(fields)] = fields
         col.add_note(note, 1)
         ids.append(note.cards()[0].id)
+    if args.next:
+        col.sched.set_due_date(ids[4:], "9")
+        guids = [col.get_card(i).note().guid for i in ids]
+        os.makedirs(os.path.join(dest, "user_files"))
+        with open(os.path.join(dest, "user_files", "mixups.json"), "w") as f:       # as they were days ago
+            json.dump([dict(day=-5, key=guids[0] + ":0", card="ulnar", said="radial")] +
+                      [dict(day=-d, key=guids[3] + ":0", card="protamine", said="vitamin k", real=True) for d in (3, 9)], f)
     col.close()
 
     import aqt
@@ -101,14 +123,14 @@ def main():
     if os.path.exists(turns):
         os.remove(turns)
     sys.excepthook = lambda t, v, tb: (errors.append(f"{t.__name__}: {v}"), sys.__excepthook__(t, v, tb))
-    held, result, todo, want = [0], {}, list(HANDS) if args.hands else [], HANDS_WANT if args.hands else {0: 3} if args.one else WANT
+    held, result, todo, want = [0], {}, list(HANDS) if args.hands else [], HANDS_WANT if args.hands else {0: 3} if args.one else NEXT_WANT if args.next else WANT
 
     def shot(name):
         if aqt.mw:
             aqt.mw.grab().save(os.path.join(args.out, name + ".png"))
 
     def finish():
-        rows = aqt.mw.col.db.all("select cid, ease from revlog order by id")
+        rows = aqt.mw.col.db.all("select cid, ease from revlog where ease > 0 order by id")
         last = {ids.index(c): e for c, e in rows}
         result["ok"] = last == want and not errors and not todo
         print("grades", last, "wanted", want, "errors", errors, "left to do", [t[0] for t in todo])
@@ -147,7 +169,15 @@ def main():
         shot(f"film-{n:03d}")
         QTimer.singleShot(400, lambda: film(n + 1))
 
+    def later():
+        s = sys.modules["due_crew_out_loud.menu"]._now["session"]
+        if s:
+            s.since = 99 if aqt.mw.reviewer.card and ids.index(aqt.mw.reviewer.card.id) == 2 else 0
+        QTimer.singleShot(100, later)
+
     def go():
+        if args.next:
+            later()
         aqt.mw.resize(900, 640)
         aqt.mw.col.decks.select(1)
         aqt.mw.moveToState("overview")

@@ -7,26 +7,29 @@ import json
 import os
 
 from aqt import gui_hooks, mw
-from aqt.operations import CollectionOp
+from aqt.operations import CollectionOp, QueryOp
 from aqt.qt import QTimer
 from aqt.sound import av_player
 from aqt.theme import theme_manager
 
-from . import flow, judge, pip_art, speech, teach
+from . import flow, judge, mixups, pip_art, speech, teach
 from .engine import Engine
 from .strip import Strip
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 KEPT = os.path.join(HERE, "user_files")
 NAMES = flow.NAMES
+GUESS_EVERY = 12       # cards, at least, between Pip's own wrong answers
 
 
 class Session:
-    def __init__(self, voice, speed, you_grade, hide, on_end, on_hide):
-        """`hide`: cover the card till it's answered, so it has to be listened to. `on_hide(on)`: the strip changed it."""
+    def __init__(self, voice, speed, you_grade, hide, pace, on_end, on_hide, on_pace):
+        """`hide`: cover the card till it's answered, so it has to be listened to. `on_hide(on)`: the strip changed it.
+        `pace`: seconds of quiet that make an answer a slow one. `on_pace(pace)`: they said it wasn't."""
         os.makedirs(KEPT, exist_ok=True)
         self.voice, self.speed, self.you_grade, self.on_end = voice, speed, you_grade, on_end
         self.hide, self.on_hide = hide, on_hide
+        self.pace, self.on_pace = pace, on_pace
         self.up = self.paused = False
         self.spoken = None        # speech.Spoken for the card that is up
         self.before = None        # and for the one before it
@@ -39,7 +42,11 @@ class Session:
         self.force = None         # (card id, grade): answer it so as soon as it's up
         self.grade = None         # the grade on its way in from the flow
         self.tally = {}           # card id to its grade: what was answered out loud since the last deck was done
-        self.learned = _load()
+        self.learned = _load("learned.json", {})
+        self.mixed = _load("mixups.json", [])
+        self.offered = set()      # pairs put side by side since the start, so once is enough
+        self.since = GUESS_EVERY // 2       # cards since Pip last got one wrong
+        self.told = set()         # words whose sound has been put right today
         self.strip = Strip(mw, self.toggle_pause, self.end, self.toggle_hide)
         self.strip.hiding(hide)
         mw.mainLayout.insertWidget(mw.mainLayout.count() - 1, self.strip)
@@ -99,7 +106,17 @@ class Session:
             if msg["turn"] == self.waiting:
                 self._listening()
         elif "id" in msg and msg["id"] == self.waiting:
-            self.step(msg.get("heard", msg.get("thought")))
+            said = msg.get("heard", msg.get("thought"))
+            if isinstance(said, str) and "heard" in msg:
+                said = flow.Heard(said)
+                said.after = msg.get("after") or 0
+                word = self._word(self.spoken)
+                if msg.get("off") and word not in self.told:
+                    self.told.add(word)
+                    self.trying = word
+                if msg.get("off") and word == self.trying:
+                    said.off = msg["off"]
+            self.step(said)
 
     def sound(self, voice=None, speed=None):
         self.voice, self.speed = voice or self.voice, speed or self.speed
@@ -151,10 +168,13 @@ class Session:
             return
         av_player.stop_and_clear_queue()
         known = self.learned.get(self.card[1], {})
-        self.extra = known.get("yes", [])
-        self.flow = flow.card(s, self.you_grade, self.extra, known.get("no", []), self.before)
+        self.extra, self.trying = known.get("yes", []), ""
+        guess = self._mistake(s)
+        self.flow = flow.card(s, self.you_grade, self.extra, known.get("no", []), self.before, self.pace, guess)
         self.step()
         self._ahead(card.id)
+        if self._word(s) and self._word(s) not in self.told:
+            self.engine.send(do="ready", word=self._word(s))
 
     def answer(self, card):
         """The answer is showing. When it wasn't the flow that turned it, they did it by hand and grade it themselves."""
@@ -169,6 +189,7 @@ class Session:
         self.step()
 
     flipping = lit = held = False
+    trying = ""
 
     def answered(self, _reviewer, card, ease):
         self.last = dict(card=card.id, key=self.card[1] if self.card and self.card[0] == card.id else None, grade=ease, said=self.said,
@@ -210,7 +231,7 @@ class Session:
         if busy:
             # Only then: it would cut a grade's sound short.
             self.engine.send(do="hush")
-            _page("window.outLoud && outLoud.quiet()")
+            _page("window.outLoud && (outLoud.quiet(), outLoud.pair([]))")
 
     def step(self, heard=None):
         """Sends the flow what was heard, and does what it asks till it has to wait."""
@@ -234,15 +255,27 @@ class Session:
                     self._talking(first_say["first"])
                 else:
                     self._listening()
-                answers, hints, limit = more
-                self._ask(do="listen", answers=answers, hints=hints, limit=limit, extra=self.extra if answers else [],
-                          asked=self.spoken.read, **first_say)
+                answers, hints, limit, *other = more
+                about = other[0] if other else self.spoken
+                self._ask(do="listen", answers=answers, hints=hints, limit=limit, extra=self.extra if answers and not other else [],
+                          asked=about.read, names=about.names, word="" if other or not answers else self._word(about), **first_say)
                 return
             if do in ("same", "how_much"):
                 s = self.spoken
                 self._ask(do=do, question=s.read, answer=" and ".join(s.answers) or s.full, said=more[0])
                 return
-            if do == "status":
+            if do == "mixed":
+                if self._mixed(more[0]):
+                    return
+                continue
+            if do == "pair":
+                cards = [[s.read, " and ".join(s.answers) if done else ""] for s, done in more[0]]
+                now = next((i for i, c in enumerate(cards) if not c[1]), -1)
+                _page(f"outLoud.pair({json.dumps(cards)}, {now})")
+            elif do == "slower":
+                self.pace = min(60, self.pace + 2)
+                self.on_pace(self.pace)
+            elif do == "status":
                 self.strip.show_state("ask", self.strip.title.text(), more[0])
             elif do == "tone":
                 self.engine.send(do="tone", grade=more[0])
@@ -319,6 +352,8 @@ class Session:
         if grade and last["key"]:
             if grade > 1 and last["grade"] == 1:
                 self._learn(last["key"], "yes", last["said"])
+                self.mixed = mixups.drop(self.mixed, last["key"])
+                _save("mixups.json", self.mixed)
             elif grade == 1 and last["grade"] > 1:
                 self._learn(last["key"], "no", last["said"])
         self.said = last["said"]
@@ -368,10 +403,51 @@ class Session:
         other = "no" if side == "yes" else "yes"
         kept[other] = [x for x in kept.get(other, []) if judge.words(x) != judge.words(said)]
         kept[side] = [x for x in kept.get(side, []) if judge.words(x) != judge.words(said)][-7:] + [said]
-        path = os.path.join(KEPT, "learned.json")
-        with open(path + ".tmp", "w", encoding="utf-8") as f:
-            json.dump(self.learned, f, ensure_ascii=False, indent=1)
-        os.replace(path + ".tmp", path)
+        _save("learned.json", self.learned)
+
+    def _word(self, s):
+        """The answer, when it's one long word worth hearing how it was said."""
+        a = s.answers[0].strip(" .") if s and s.judged and len(s.answers) == 1 else ""
+        return a if a.isalpha() and len(a) > 6 and not a.isupper() else ""
+
+    # ---- the two they mix up
+
+    def _mixed(self, said):
+        """A miss is remembered. When it's one they've made before, a card whose answer is what they said is looked for; the
+        flow waits for that, and this is True."""
+        s, key, day = self.spoken, self.card[1], mw.col.sched.today
+        kept = mixups.add(self.mixed, day, key, s.answers[0], said)
+        new = kept is not self.mixed
+        if new:
+            self.mixed = kept
+            _save("mixups.json", kept)
+        name = mixups.short(said)
+        times = mixups.count(kept, s.answers[0], said) if name else 0
+        pair = frozenset((name, mixups.short(s.answers[0])))
+        if not new or times < mixups.TWICE or pair in self.offered:
+            return False
+        self.count += 1
+        ident = self.waiting = self.count
+
+        def found(other):
+            if other:
+                self.offered.add(pair)
+                self.mixed = mixups.real(self.mixed, s.answers[0], said)
+                _save("mixups.json", self.mixed)
+            if self.hooks and self.waiting == ident:
+                self.step(dict(times=times, name=other.answers[0].strip(" ."), other=other) if other else None)
+        QueryOp(parent=mw, op=lambda col: _other(col, name, s, key), success=found).failure(lambda _e: found(None)).run_in_background()
+        return True
+
+    def _mistake(self, s):
+        """What Pip says wrongly this time, or "". Only a mix-up of theirs, only now and then."""
+        self.since += 1
+        if self.since <= GUESS_EVERY or self.you_grade or not s.judged or len(s.answers) != 1 or s.picture:
+            return ""
+        guess = mixups.usual(self.mixed, s.answers[0]) or ""
+        if guess:
+            self.since = 0
+        return guess
 
     def _ahead(self, card_id):
         """The next card's reading is made while this one is answered."""
@@ -404,9 +480,27 @@ def spoken(card):
     return speech.spoken(dict(note.items()), template["qfmt"], template["afmt"], card.ord, kind["type"] == 1, " ".join(note.tags))
 
 
-def _load():
+def _other(col, name, here, key):
+    """A card they've studied whose answer is `name`, the nearest to this one there is. Off the main thread."""
+    found = {}
+    for cid in list(col.find_cards('"re:%s" -is:new -is:suspended' % mixups.search(name)))[:80]:
+        card = col.get_card(cid)
+        s = spoken(card)
+        if s.judged and len(s.answers) == 1 and not s.picture and mixups.is_it(s.answers[0], name) and f"{card.note().guid}:{card.ord}" != key:
+            found[cid] = s
+    return found.get(mixups.likest(here, found))
+
+
+def _load(name, empty):
     try:
-        with open(os.path.join(KEPT, "learned.json"), encoding="utf-8") as f:
+        with open(os.path.join(KEPT, name), encoding="utf-8") as f:
             return json.load(f)
     except (OSError, ValueError):
-        return {}
+        return empty
+
+
+def _save(name, what):
+    path = os.path.join(KEPT, name)
+    with open(path + ".tmp", "w", encoding="utf-8") as f:
+        json.dump(what, f, ensure_ascii=False, indent=1)
+    os.replace(path + ".tmp", path)

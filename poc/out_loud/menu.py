@@ -31,8 +31,9 @@ def toggle():
             "Download it now?", title="Out loud"):
         return
     conf = _conf()
-    _now["session"] = Session(conf.get("voice") or VOICES[0][0], conf.get("speed") or 1.0, bool(conf.get("you_grade")), bool(conf.get("hide")), _ended,
-                              lambda on: _keep(hide=on))
+    _now["session"] = Session(conf.get("voice") or VOICES[0][0], conf.get("speed") or 1.0, bool(conf.get("you_grade")), bool(conf.get("hide")),
+                              conf.get("pace") or 8, _ended,
+                              lambda on: _keep(hide=on), lambda pace: _keep(pace=pace))
     _now["start"].setText("Stop")
 
 

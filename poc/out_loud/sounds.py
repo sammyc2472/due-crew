@@ -167,6 +167,34 @@ def respelled(like, guess):
     return out
 
 
+_LETTERS = {"A": "ay", "I": "eye", "O": "oh", "W": "ow", "Y": "oy", "Q": "oh", "i": "ee", "u": "oo", "æ": "a", "ɑ": "ah", "ɒ": "ah", "ɔ": "aw", "ə": "uh",
+            "ᵊ": "uh", "ʌ": "uh", "ɐ": "uh", "ɛ": "eh", "ɜ": "u", "ɪ": "i", "ᵻ": "i", "ʊ": "uu", "ʤ": "j", "ʧ": "ch", "ʃ": "sh", "ʒ": "zh", "θ": "th", "ð": "th",
+            "ŋ": "ng", "ɹ": "r", "ɡ": "g", "j": "y", "T": "t", "ɾ": "t"}
+_STARTS = set("pɹ bɹ tɹ dɹ kɹ ɡɹ fɹ θɹ pl bl kl ɡl fl sl sp st sk sm sn sw tw kw kj bj pj fj mj hj vj spɹ stɹ skɹ skw spl".split())
+
+
+def shown(sounds):
+    """A word's sounds for a person to read: "muh-TOH-pruh-lawl". The other way round from `respelled`."""
+    line, loud = sounds.replace("ˌ", ""), -1
+    if "ˈ" in line:
+        loud = sum(c in lexicon.VOWELS for c in line[:line.index("ˈ")])
+    line = line.replace("ˈ", "")
+    at = [i for i, c in enumerate(line) if c in lexicon.VOWELS]
+    if not at:
+        return ""
+    cuts = [0]
+    for a, b in zip(at, at[1:]):
+        c = b
+        while c - 1 > a and (c == b and line[c - 1] != "ŋ" or line[c - 1:b] in _STARTS):
+            c -= 1
+        cuts.append(c)
+    out = []
+    for i, (a, b) in enumerate(zip(cuts, cuts[1:] + [len(line)])):
+        said = "".join("y" if c == "I" and k else _LETTERS.get(c, c) for k, c in enumerate(line[a:b]))
+        out.append(said.upper() if i == loud else said)
+    return "-".join(out)
+
+
 _TOKEN = re.compile(r"\d[\d,]*(?:\.\d+)?(?:st|nd|rd|th)?(?![A-Za-z\d])|\.\d+|[A-Za-z][A-Za-z0-9]*(?:'[A-Za-z]+)?|\d+|[^\w\s]|\s+")
 _ORDINAL = {"1st": "first", "2nd": "second", "3rd": "third", "4th": "fourth", "5th": "fifth", "6th": "sixth", "7th": "seventh", "8th": "eighth",
             "9th": "ninth", "10th": "tenth", "11th": "eleventh", "12th": "twelfth", "20th": "twentieth"}

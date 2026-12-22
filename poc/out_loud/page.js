@@ -11,12 +11,23 @@
     #out-loud-cover[hidden] { display: none; }
     #out-loud-cover svg { width: 116px; height: 140px; }
     #out-loud-cover button { all: unset; font-size: 14px; opacity: .7; text-decoration: underline; cursor: pointer; padding: 6px 10px; }
-    #out-loud-cover button:hover { opacity: 1; }`;
+    #out-loud-cover button:hover { opacity: 1; }
+    #out-loud-pair { position: fixed; inset: 0; z-index: 2147483001; display: flex; flex-wrap: wrap; align-content: center; justify-content: center;
+      gap: 16px; padding: 24px; overflow: auto; font: 17px/1.45 system-ui, sans-serif; text-align: center; box-sizing: border-box; }
+    #out-loud-pair[hidden] { display: none; }
+    #out-loud-pair section { flex: 1 1 240px; max-width: 380px; padding: 20px 18px; border: 1px solid; border-radius: 12px; opacity: .55; border-color: rgba(128, 128, 128, .5); }
+    #out-loud-pair section.now, #out-loud-pair section.said { opacity: 1; }
+    #out-loud-pair section.now { border-color: #ff9e7a; box-shadow: 0 0 0 2px #ff9e7a; }
+    #out-loud-pair b { display: block; margin-top: 12px; font-size: 23px; min-height: 1.45em; }`;
   document.head.append(style);
   const cover = document.createElement("div");
   cover.id = "out-loud-cover";
   cover.hidden = true;
   document.body.append(cover);
+  const pair = document.createElement("div");
+  pair.id = "out-loud-pair";
+  pair.hidden = true;
+  document.body.append(pair);
 
   const bare = (s) => s.toLowerCase().normalize("NFKD").replace(/[^\p{L}\p{N}]/gu, "");
 
@@ -94,6 +105,21 @@
         const box = spots[i].getBoundingClientRect();
         if (box.height && (box.top < 0 || box.bottom > innerHeight)) spots[i].startContainer.parentElement.scrollIntoView({ block: "center" });
       }, s * 1000));
+    },
+    // The two they mix up: [[question, answer or ""], ...], and which is being asked. An empty list takes them away.
+    pair(cards, now) {
+      pair.hidden = !cards.length;
+      const seen = getComputedStyle(document.body);
+      pair.style.background = seen.getPropertyValue("--canvas") || "Canvas";
+      pair.style.color = seen.getPropertyValue("--fg") || "CanvasText";
+      pair.replaceChildren(...cards.map(([q, a], i) => {
+        const card = document.createElement("section"), text = document.createElement("div"), answer = document.createElement("b");
+        text.textContent = q.replace(/\bblank\b/g, "[...]");
+        answer.textContent = a;
+        card.className = a ? "said" : i === now ? "now" : "";
+        card.append(text, answer);
+        return card;
+      }));
     },
     // Their own words, on the cover, as they say them.
     heard(text) {

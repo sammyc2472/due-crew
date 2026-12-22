@@ -87,6 +87,14 @@ def command(text):
     return None
 
 
+HEDGES = re.compile(r"\b(?:is it|maybe|i think|i guess|i want to say|possibly|probably|not sure|u[hm]+|er+m?|hm+)\b|\?\s*$", re.I)
+
+
+def unsure(text):
+    """It was said as a question, or as a guess."""
+    return bool(HEDGES.search(str(text)))
+
+
 def grade(text):
     """A bare grade, for when the answer is showing."""
     said = re.findall(r"[a-z]+", str(text).lower())
@@ -200,6 +208,12 @@ def verdict(text, answers, extra=(), asked=""):
     if right + near == len(items):
         return "sounds"
     return "part" if right + near else "wrong"
+
+
+def put_right(text, answers, asked=""):
+    """Did they set someone else straight? "No, that's warfarin. Heparin is protamine": it only has to be in one of the parts."""
+    parts = [text, *re.split(r"[.,;!?]\s*|\b(?:it's|its|it is|is|not|but)\b", str(text))]
+    return any(p and verdict(p, answers, asked=asked) == "right" for p in parts)
 
 
 def ways(answer, given=()):
