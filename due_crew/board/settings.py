@@ -179,7 +179,11 @@ def _accent_swatches(cfg):
         for k, v in ACCENTS.items())
 
 
-def _settings_board(cfg):
+# 3.13.0: Past you's times (past.WHEN), as Settings names them
+PAST_WHEN = (("month", _later("A month ago")), ("year", _later("A year ago")), ("block", _later("Last block")), ("first", _later("First week")))
+
+
+def _settings_board(cfg, past=None):
     """What's on the Decks screen and how it looks (3.9.9: Today, Magic search, reviewing,
     the Fifteen and the keys went to Study)."""
     hidden = hidden_tabs(cfg)
@@ -187,6 +191,9 @@ def _settings_board(cfg):
         f'<button class="st-pill{"" if k in hidden else " on"}" aria-pressed="{"false" if k in hidden else "true"}" '
         f'{_st_click(f"settabs:{k}:{1 if k in hidden else 0}")}>{_t(t)}</button>' for k, t in HIDEABLE_TABS)
     swatches = _accent_swatches(cfg)
+    past = past or {}
+    when = past.get("when") or "off"
+    times = (("off", _t("Off")),) + tuple((k, _t(n)) for k, n in PAST_WHEN if k in (past.get("have") or ()) or k == when)
     g = lambda k, d: bool(cfg.get(k, d))  # noqa: E731
     return (f'<div class="st-h">{_t("On the Decks screen")}</div><div class="st-box">'
             + _st_row(_t("Due Crew on the Decks screen"), _st_switch("show_leaderboard", g("show_leaderboard", True), _t("Due Crew on the Decks screen")),
@@ -208,6 +215,9 @@ def _settings_board(cfg):
                       _st_switch("show_stale", g("show_stale", True), _t("Yesterday for friends who haven't synced")))
             + _st_row(_t("Tell me when my crew studies"),
                       _st_switch("sync_notifications", g("sync_notifications", True), _t("Tell me when my crew studies")))
+            # 3.13.0 (past.py): only the times this log reaches
+            + _st_row(_t("Past you"), _st_seg("past_you", times, when, _t("Past you")),
+                      _t("A row under yours: the same day, back then. Only you see it."))
             + '</div><div class="st-h">Pip</div><div class="st-box">'
             + _st_row("Pip", _st_switch("sev", g("sev", True), "Pip"), _t("The square from the logo, beside it and in your fifteens"))
             + _st_row(_t("Pip&rsquo;s closet"), f'<a class="st-lk" href="#" {_st_click("closet")}>{_t("Open")}</a>',
@@ -364,6 +374,7 @@ FIND_WORDS = {
     "set:theme:": "dark light night mode", "set:accent:": "colour color green purple blue", 
     "set:sync_notifications:": "notify notification alert", "set:show_leaderboard:": "hide off board decks screen",
     "settabs:": "tabs hide squads decks plans insights pip party games", "set:due_suggest:": "hard habit misses again",
+    "set:past_you:": "past me myself history year ago month last block compare row",
     "set:calm:": "calm simple fewer tabs hide declutter", "set:due_leeches:": "leech suspended", "set:share_time:": "minutes hours privacy private",
     "set:share_reviews:": "cards numbers privacy private", "set:share_heatmap:": "year squares", "exam": "test date countdown",
     "af": "holiday vacation trip break", "setprivacy:paused": "pause break hide", "setprivacy:showup": "show up numbers squares",
@@ -415,7 +426,7 @@ def _settings_tab(tab, view, cfg, pip=True):
     if tab == "you":
         return _settings_you(view, cfg) if pip else _settings_you(view, dict(cfg, sev=False))
     if tab == "board":
-        return _settings_board(cfg)
+        return _settings_board(cfg, view.get("past"))
     if tab == "study":
         return _settings_study(cfg, view.get("fsrs"), view.get("leech_reach"), view.get("new_stops") or ())
     return _settings_privacy(cfg)

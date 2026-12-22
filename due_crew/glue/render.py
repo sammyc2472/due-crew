@@ -374,7 +374,7 @@ def _board_html(c):
                         milestones=None if show_up else _state["milestones"],
                         milestone_sev=None if show_up else rooms.milestone_sevs(_state["milestones"][:2]),
                         room=rooms.board_view(), plans=plans,
-                        due=due, you=_you(c, due, plans), sticking=_sticking(c), start=_start_view(c, plans),
+                        due=due, you=_you(c, due, plans), sticking=_sticking(c), start=_start_view(c, plans), past=_past_view(c),
                         sev=rooms.board_sev(c, due), closet=_state.get("closet_new"),
                         halloween=closet_flow.halloween_view(_state["labels"][0] if _state["labels"] else "",
                                                              _state["entries"], c),
@@ -455,6 +455,26 @@ def _start_view(c, plans):
     except Exception:
         oops()
         return None
+
+
+def _past_view(c):
+    """3.13.0, Past you (past.py): the row under mine, from my own log. Never raises."""
+    if mw.col is None:
+        return None
+    try:
+        from .. import past
+        from ..stats import StatsQueries
+        return past.row(StatsQueries(mw.col), c, c.get("period", "today"), len(_board_data()["entries"]) == 1)
+    except Exception:
+        oops()
+        return None
+
+
+def _past_off(c, parts):
+    """Past you's ×: away, till Settings › Board brings it back."""
+    c["past_you"] = "off"
+    save_cfg(c)
+    _swap(c)
 
 
 def _start_off(c, parts):

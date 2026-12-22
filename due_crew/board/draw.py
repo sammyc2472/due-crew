@@ -233,7 +233,7 @@ def render(data, cfg, fetched_at, wrap=None, deltas=None, exam_eve=None,
            sync_error=False, live=False, tricky=None, milestones=None, room=None, plans=None,
            notice=None, asks=None, due=None, you=None, sticking=None, sev=None, milestone_sev=None, closet=None,
            halloween=None, wrapped=None, fridge=None, fridge_gone=None, ahead=None, dance=None, offline=False, asked=None,
-           again=None, thanked=None, helped=None, start=None):
+           again=None, thanked=None, helped=None, start=None, past=None):
     """3.8.0: two parts, apart. On top the You bubble (you_html): due,
     Due's view (due_flow.view, None when Due is off), and you, its Plans and
     Insights ({tab, folded, plans, insights}; None draws Due alone). Under it
@@ -256,6 +256,7 @@ def render(data, cfg, fetched_at, wrap=None, deltas=None, exam_eve=None,
     fridge_gone: the one just taken down, for its Undo (closet_flow.gone).
     ahead (3.9.2): {did, name, day, n, week} when reviews in my most reviewed deck climb (ahead_line).
     dance (3.9.6): song of the moment's dance floor (song_flow.floor_view), for the Decks screen's corner (dance_html).
+    past (3.13.0): my row from back then, under mine (past.row), or None.
     offline (3.9.9): the last refresh couldn't reach Due Crew; a line on top of every tab (offline_html)."""
     period = cfg.get("period", "today")
     hidden = hidden_tabs(cfg)
@@ -267,7 +268,7 @@ def render(data, cfg, fetched_at, wrap=None, deltas=None, exam_eve=None,
             else _squads_html(squad_view or {"state": "none"}, cfg,
                               {e.get("user_id"): e for e in data.get("entries") or [] if not e.get("you")})
             if period == "squads"
-            else _table_html(data, cfg, period, pick))
+            else _table_html(data, cfg, period, pick, past))
     # 3.4 review, H6: one banner at a time, the most time-bound first; the
     # rest wait behind "1 of N ›". The admin's notice and my own room stay.
     bans = []

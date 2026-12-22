@@ -12,7 +12,9 @@ from .base import (BENCH_MAX, CREW_VIEWS, headers, ROW_CAP, _NW_ROOM, _ago, _cel
                    accent_pair, away_words, initial,
     _pycmd, _reviews_cell, _showed, build_deck_groups, build_rows, plan_target, sort_key,
     week_labels)
-from .pip import row_sev
+from .pip import my_look, row_sev
+from .. import views as _views
+from ..past import NAMES as PAST_NAMES
 from ..words import later as _later, t as _t, tn as _tn
 
 
@@ -184,7 +186,31 @@ def _row_html(row, rank, cfg, period="today", held=False):
             f'<td class="nm">{name}{chip}{la}{extra}{cheer}{status}</td>{cells}</tr>')
 
 
-def _solo_html(data):
+def _past_html(past, cfg):
+    """3.13.0, Past you (past.row): my own row from back then, under mine. No sort, no cheer, nothing to compare: its
+    words are quiet, its Pip mine (asleep on a day off), and × puts it away (Settings › Board brings it back)."""
+    if not past:
+        return ""
+    _views.seen("past", past)
+    fig = ""
+    if cfg.get("sev", True):
+        light, dark = accent_pair(cfg.get("accent"))
+        fig = (f'<span class="dc-rsev" aria-hidden="true" style="--rs-l:{light};--rs-d:{dark}">'
+               + _sev.slot(_sev.svg("idle" if past["reviews"] else "nap", rest=True, look=my_look(cfg), label=""), _sev.ROW_SIZE) + '</span>')
+    off = ""
+    if past["reviews"]:
+        cells = (f'<td class="n">{_reviews_cell(past["reviews"], None)}</td><td class="n">{_fmt_time(past["time_ms"])}</td>'
+                 f'<td class="n">{_cell(past["retention"], lambda v: f"{v:.1f}%")}</td><td class="n"></td>')
+    else:
+        off = f' <span class="dc-note">&middot; {_t("took the week off") if past.get("week") else _t("took the day off")}</span>'
+        cells = f'<td class="n">{_NW_ROOM}{_NW_ROOM}</td>' + '<td class="n"></td>' * 3
+    return (f'<tr class="past"><td class="rk"></td><td class="nm" title="{_t("From your own reviews. Only you see it.")}">{fig}'
+            f'<span class="pn">{_t(PAST_NAMES[past["when"]])}</span>{off}'
+            f'<a class="px" href="#" title="{_t("Put this away. Settings › Board brings it back.")}" aria-label="{_t("Put this away")}" '
+            f'onclick="{_pycmd("pastx")}">&times;</a></td>{cells}</tr>')
+
+
+def _solo_html(data, past=None):
     """3.4 review, C5: until a friend adds me back, the invite is the board
     (in show-up mode too, 3.8.0)."""
     if len(data["entries"]) != 1:
@@ -197,7 +223,8 @@ def _solo_html(data):
            "pycmd('duecrew:addcode:'+v+'|'+window.dcBK);return false;")
     pending = [str(x) for x in data.get("pending") or []]
     if not pending:
-        wait = _t("Send a friend your invite. Once you’ve added each other, they’re here.")
+        wait = (_t("Past you is good company. Friends are better.") if past
+                else _t("Send a friend your invite. Once you’ve added each other, they’re here."))
     elif len(pending) <= 2:
         wait = _html.escape(_tn("Waiting for {who} to add you back.", "Waiting for {who} and {other} to add you back.", len(pending),
                                 who=pending[0], other=pending[-1]))
@@ -212,8 +239,8 @@ def _solo_html(data):
             f'<a class="bt" href="#" onclick="{add}">{_t("Add")}</a></div></div>')
 
 
-def _table_html(data, cfg, period, pick=""):
-    """pick: Crew's views (_crew_picker), in the header's corner."""
+def _table_html(data, cfg, period, pick="", past=None):
+    """pick: Crew's views (_crew_picker), in the header's corner. past (3.13.0): my row from back then (past.row), under mine."""
     sort = sort_key(cfg)
     fresh, dormant = build_rows(data["entries"], data["labels"],
                                 data.get("tomorrow", ""), period, cfg)
@@ -233,16 +260,16 @@ def _table_html(data, cfg, period, pick=""):
     body = ""
     for row in fresh:
         rank = ""  # 3.9.10, one grid: no first column at all. 3.9.9: no medals, no places: the order says it, and this isn't a race
-        body += _row_html(row, rank, cfg, period, held=row["user_id"] in held)
+        body += _row_html(row, rank, cfg, period, held=row["user_id"] in held) + (_past_html(past, cfg) if row["you"] else "")
     # 3.9.12: a friend who's been away longer than yesterday, or is on a
     # break, has no row: their Pip sits on the bench under the board (_bench_html). Q3's fold of the
     # long quiet went with it: the bench says how long for each.
     bench = [r for r in dormant if (r["quiet"] or r["paused"]) and not r["you"]]
     for row in dormant:
         if row not in bench:
-            body += _row_html(row, "", cfg, period, held=row["user_id"] in held)
+            body += _row_html(row, "", cfg, period, held=row["user_id"] in held) + (_past_html(past, cfg) if row["you"] else "")
     body = _even_rows(body)
-    solo = _solo_html(data)
+    solo = _solo_html(data, past)
     # the name column ellipsizes, so the table can never outgrow the card;
     # past the row cap it scrolls inside it
     # 3.9.9: what it's sorted by, for a narrow window's two columns (style.py)

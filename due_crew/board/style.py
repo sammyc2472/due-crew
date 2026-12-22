@@ -121,6 +121,10 @@ def _css(cfg):
     @media (max-width: 520px) {{ #due-crew a.dc-cpill.held .ts {{ display: none; }} }}
     #due-crew tr.you td {{ {you_bg} }}
     #due-crew tr.you td.nm {{ font-weight: 700; }}
+    /* 3.13.0, Past you: under my row, in quiet words; its × shows with the pointer or a key on the row */
+    #due-crew tr.past td {{ color: var(--dc-muted); }}
+    #due-crew tr.past a.px {{ margin-left: 8px; color: var(--dc-muted); text-decoration: none; opacity: 0; }}
+    #due-crew tr.past:hover a.px, #due-crew tr.past a.px:focus-visible {{ opacity: 1; }}
     #due-crew tr.dim td {{ color: var(--dc-faded); }}
     /* Q3: long-quiet friends, folded into one line until it's clicked */
     #due-crew tr.qh {{ display: none; }}

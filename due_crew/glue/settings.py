@@ -50,7 +50,24 @@ def _settings_view():
             "emoji": c.get("emoji"), "status": c.get("status"), "sync": sync,
             "fsrs": _fsrs_on(),  # 3.9.1: two buttons' note, with FSRS off
             "leech_reach": _leech_reach(),  # 3.9.3: Recover leeches' line, by this profile's answer
+            "past": _past_times(c),  # 3.13.0: Past you: the times this log reaches, and the one drawn
             "new_stops": _new_stops()}  # 3.9.10: new cards stopped (Reviews ahead's, till then): Settings › Study turns them back on
+
+
+def _past_times(c):
+    """{have: the times Past you can be, when: the one picked, or on by itself} for Settings › Board."""
+    try:
+        if mw.col is None or _state.get("settings_tab") is None:
+            return {}
+        from .. import past
+        from ..stats import StatsQueries
+        have = past.known(StatsQueries(mw.col), c)
+        choice = c.get("past_you")
+        alone = len(_state.get("entries") or []) == 1
+        return {"have": list(have), "when": choice if choice in past.WHEN else past.pick(choice, have, alone) or "off"}
+    except Exception:
+        oops()
+        return {}
 
 
 def _new_stops():

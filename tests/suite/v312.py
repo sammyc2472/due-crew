@@ -2037,3 +2037,84 @@ def test_slimmer_v3120():
                   + past(4) + [(day * 20 + 4, 4, 3, 8000)] + [(day * 50 + 5, 5, 3, 9000)] + past(6) + [(day * 50 + 6, 6, 4, 10000)])
     check("party: slow but right: its last answer right this week and 1.5 to 3 times the card's usual, slowest first; not one wrong, "
           "one left open, one from before, or one with no usual yet", G.slow_right(rows, day * 45) == [6, 1], G.slow_right(rows, day * 45))
+
+
+def test_past_you_v3130():
+    """3.13.0, Past you: a row under mine from my own log, the same day a month or a year ago, as far from my last
+    exam, or in my first week. By itself only while I'm the whole crew; never sorted, never sent; a day off says so."""
+    import sqlite3
+    import due_crew as dc
+    from aqt.deckbrowser import DeckBrowser
+    from due_crew import past, settings_model as SM, views
+    from due_crew.stats import StatsQueries
+    D = datetime.date
+    check("past: the same date a month and a year back (a short month's last day when it has no such date)",
+          past._months_back(D(2026, 3, 31), 1) == D(2026, 2, 28) and past._months_back(D(2026, 1, 15), 1) == D(2025, 12, 15)
+          and past._months_back(D(2028, 2, 29), 12) == D(2027, 2, 28) and past._months_back(D(2026, 12, 31), 1) == D(2026, 11, 30))
+    got = past.days(D(2026, 12, 22), D(2025, 11, 5), "2027-01-10", "2026-10-20")
+    check("past: last block is as many days before the last exam as today is before this one; the first week is the same weekday in it",
+          got == {"month": D(2026, 11, 22), "year": D(2025, 12, 22), "block": D(2026, 10, 1), "first": D(2025, 11, 11)}, got)
+    check("past: only the times the log reaches, no last block without both exams or once this one's passed, no first week inside it",
+          past.days(D(2026, 12, 22), D(2026, 12, 10), "2027-01-10") == {"first": D(2026, 12, 15)}
+          and past.days(D(2026, 12, 22), D(2026, 12, 18)) == {} and past.days(D(2026, 12, 22), None) == {}
+          and "block" not in past.days(D(2026, 12, 22), D(2025, 1, 1), "2026-12-01", "2026-10-20"))
+    have = {"month": 1, "year": 1, "first": 1}
+    check("past: by itself while I'm the whole crew, the furthest back; gone once someone joins, unless picked; off is off",
+          past.pick(None, have, True) == "year" and past.pick("auto", {"first": 1}, True) == "first" and past.pick("auto", have, False) is None
+          and past.pick("month", have, False) == "month" and past.pick("off", have, True) is None and past.pick("block", have, True) is None)
+    # a log: a year ago 4 answers (one Again, one a Set Due Date), the day before it 1, nothing a month ago
+    today = D(2026, 12, 23)  # a Wednesday
+    conn = sqlite3.connect(":memory:")
+    fakes.make_collection(conn)
+    q = StatsQueries(fakes.FakeCol(conn, fakes.day_cutoff_for(today)))
+    y = (today - D(2025, 12, 23)).days
+    lo, hi = q.day_bounds_ms(y)
+    for i, (rid, ease, kind) in enumerate(((lo, 3, 1), (lo + 1000, 1, 1), (hi - 1, 3, 1), (lo + 2000, 4, 0), (lo + 3000, 0, 4),
+                                           (hi, 3, 1), (lo - 1, 3, 1), (q.day_bounds_ms(400)[0] + 5, 3, 1))):
+        conn.execute("INSERT INTO revlog (id, ease, time, type, cid) VALUES (?, ?, 60000, ?, ?)", (rid, ease, kind, i))
+    r = past.row(q, {}, "today", True)
+    check("past: that day's answers, minutes and % right, by its own Anki day to the edge; a Set Due Date is no answer",
+          r == {"when": "year", "day": "2025-12-23", "week": False, "reviews": 4, "time_ms": 240000, "retention": 75.0}, r)
+    wk = past.row(q, {"past_you": "year"}, "week", False)
+    check("past: in the week, the days then that match this week's so far (Monday to today: three)", wk["reviews"] == 5 and wk["week"], wk)
+    off = past.row(q, {"past_you": "month"}, "today", False)
+    check("past: a day off is a row of its own; nothing in show-up mode, on Decks or Squads, off, or with friends and nothing picked",
+          off["reviews"] == 0 and off["retention"] is None and past.row(q, {"show_up": True}, "today", True) is None
+          and past.row(q, {}, "decks", True) is None and past.row(q, {"past_you": "off"}, "today", True) is None
+          and past.row(q, {}, "today", False) is None and not views.past_wrong(r) and not views.past_wrong(off) and views.past_wrong({"when": 3}))
+    labels = [(today - datetime.timedelta(days=i)).isoformat() for i in range(8)]
+
+    def person(uid, name, n, you=False):
+        return {"user_id": uid, "name": name, "you": you, "me": you, "paused": False, "last_updated": "", "emoji": "",
+                "days": {labels[0]: {"reviews": n, "studyTimeMs": 60000, "accuracy": 90.0, "streak": 2}}}
+    crew = [person("a", "Ann", 900), person("m", "Me", 5, True), person("b", "Bo", 2)]
+    data = {"entries": crew, "labels": labels, "tomorrow": "", "pending": [], "my_code": "ABCD12", "held": []}
+    for sort in ("reviews", "time", "retention"):
+        body = board.crew._table_html(data, {"sort": sort}, "today", past=dict(r, reviews=5000))
+        rows = body.split("<tr")
+        mine = next(i for i, x in enumerate(rows) if x.startswith(' class="you'))
+        check(f"board: Past you sits under my row whatever the sort ({sort}), however big its numbers, with no profile and no cheer",
+              rows[mine + 1].startswith(' class="past"') and body.count('class="past"') == 1 and "duecrew:profile" not in rows[mine + 1]
+              and "cheer" not in rows[mine + 1] and "duecrew:pastx" in rows[mine + 1] and "You, a year ago" in rows[mine + 1])
+    alone = dict(data, entries=[crew[1]])
+    check("board: a day off says so, its Pip asleep; with Pip off there is none; alone, the invite is still there under it",
+          "took the day off" in board.crew._past_html(off, {}) and "took the week off" in board.crew._past_html(dict(off, week=True), {})
+          and "<svg" in board.crew._past_html(off, {}) and "<svg" not in board.crew._past_html(off, {"sev": False})
+          and "Friends are better." in board.crew._table_html(alone, {}, "today", past=r) and "copyinvite" in board.crew._table_html(alone, {}, "today", past=r)
+          and "Friends are better." not in board.crew._table_html(alone, {}, "today") and board.crew._past_html(None, {}) == "")
+    page = board.settings_html({"tab": "board", "signed_in": True, "past": {"have": ["month", "first"], "when": "month"}}, {})
+    check("settings: Board has Past you with only the times this log reaches, the one drawn lit; a click is kept, Reset puts it back by itself",
+          "set:past_you:month" in page and "set:past_you:first" in page and "set:past_you:off" in page and "set:past_you:year" not in page
+          and 'class="on" aria-pressed="true" data-f="set:past_you:month"' in page
+          and SM.change(["set", "past_you", "first"], {}) == {"past_you": "first"} and SM.change(["set", "past_you", "x"], {}) is None
+          and SM.change(["setreset"], {})["past_you"] == "auto")
+    conf, went = {"past_you": "year"}, []
+    saved = (dc.cfg, dc.save_cfg, dc._swap)
+    try:
+        dc.cfg, dc.save_cfg, dc._swap = (lambda: conf), (lambda x, **k: went.append("save")), (lambda *a, **k: went.append("swap"))
+        dc._on_js(False, as_board("duecrew:pastx"), DeckBrowser())
+    finally:
+        dc.cfg, dc.save_cfg, dc._swap = saved
+    check("past: × puts it away (saved, the board drawn again)", conf["past_you"] == "off" and went == ["save", "swap"], (conf, went))
+    from due_crew import account
+    check("past: this computer's alone: not an account key, so nothing about it is sent", "past_you" not in account.ACCOUNT_KEYS)

@@ -220,8 +220,16 @@ def start_wrong(view):
     return wrong(view, START)
 
 
+# 3.13.0, Past you: my row from back then (past.row, board.crew._past_html); reviews 0: a day, or a week, off
+PAST = {"when": str, "day": str, "week": bool, "reviews": int, "time_ms": int, "retention": float}
+
+
+def past_wrong(view):
+    return wrong(view, PAST)
+
+
 CHECKS = {"chip": chip_wrong, "plan": plan_wrong, "insights": insights_wrong, "dance": dance_wrong,
-          "finish": finish_wrong, "start": start_wrong}
+          "finish": finish_wrong, "start": start_wrong, "past": past_wrong}
 
 SLIPS = []
 
