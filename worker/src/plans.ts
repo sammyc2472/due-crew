@@ -8,7 +8,7 @@ import type { Session } from "./auth";
 import { limitOrThrow } from "./limits";
 import { SQUAD_ALPHABET, normalizeCode } from "./squads";
 import * as V from "./validate";
-import { Env, HttpError, clientIp, json, nowSec, readJson } from "./util";
+import { query, Query, queryIf, Env, HttpError, clientIp, json, nowSec, readJson, together } from "./util";
 
 export const PLAN_CODE_LEN = 8;
 const UNITS_MAX = 200;
@@ -783,6 +783,11 @@ async function inChunks<T>(ids: string[], q: (part: string[]) => Promise<{ resul
   return { results };
 }
 
+const IDS_A_QUERY = 90;  // under D1's 100 bound parameters a statement
+/** One question asked a part of the ids at a time, its rows as one list. */
+const chunked = <T>(parts: string[][], q: (part: string[]) => D1PreparedStatement): Query<T[]> =>
+  ({ stmts: parts.map(q), read: (rows) => rows.flat() as T[] });
+
 const editorsOf = (env: Env, ids: string[]) => inChunks(ids, (part) => env.DB.prepare(
   `SELECT e.plan, e.uid, u.name, u.emoji, e.accepted_at FROM plan_editors e JOIN users u ON u.uid = e.uid
     WHERE e.plan IN (${part.map(() => "?").join(",")}) ORDER BY e.at`,
@@ -809,8 +814,9 @@ type Counted = { id: string; version: number; owner: string | null; totals?: str
  *  it shows is up to an hour behind; older, it's worked out again from every
  *  follow of the stale plans (90 plans a query) and kept. Mine alone (my
  *  progress, my follow) is never from here, and stays live where it's shown.
- *  A save since the count moved the version: none have it yet, as at that save. */
-export async function totals(env: Env, plans: Counted[]): Promise<Map<string, Totals>> {
+ *  A save since the count moved the version: none have it yet, as at that save.
+ *  With `later`, what there is to keep joins the caller's writes instead of a trip of its own. */
+export async function totals(env: Env, plans: Counted[], later?: D1PreparedStatement[]): Promise<Map<string, Totals>> {
   const now = nowSec();
   const out = new Map<string, Totals>();
   const stale: Counted[] = [];
@@ -827,11 +833,15 @@ export async function totals(env: Env, plans: Counted[]): Promise<Map<string, To
   const fresh = new Map<string, Totals>(stale.map((p) => [p.id, { v: p.version, n: 0, m: 0, r: 0, done: {}, s: 0, c: 0 }]));
   const owners = new Map(stale.map((p) => [p.id, p.owner ?? ""]));
   // 3.9.5 (the audit's E2): progress only for the follows that count; nobody else's is read to be skipped
-  const rows = await inChunks(stale.map((p) => p.id), (part) => env.DB.prepare(
+  const parts: string[][] = [];
+  for (let i = 0; i < stale.length; i += IDS_A_QUERY) parts.push(stale.slice(i, i + IDS_A_QUERY).map((p) => p.id));
+  const [rows, squads] = await together(env, chunked<{ plan: string; uid: string; progress: string | null; seen_version: number | null }>(parts, (part) => env.DB.prepare(
     `SELECT f.plan, f.uid, f.seen_version, CASE WHEN ${COUNTED} THEN f.progress END AS progress
        FROM ${WITH_TEAM} WHERE f.plan IN (${part.map(() => "?").join(",")})`,
-  ).bind(...part).all<{ plan: string; uid: string; progress: string | null; seen_version: number | null }>());
-  for (const r of rows.results) {
+  ).bind(...part)), chunked<{ plan: string; n: number }>(parts, (part) => env.DB.prepare(
+    `SELECT t.plan, COUNT(*) AS n FROM plan_team t WHERE t.plan IN (${part.map(() => "?").join(",")}) AND ${IN_SQUAD} GROUP BY t.plan`,
+  ).bind(...part)));
+  for (const r of rows) {
     const t = fresh.get(r.plan)!;
     t.n++;
     if (r.uid !== owners.get(r.plan)) {
@@ -845,10 +855,7 @@ export async function totals(env: Env, plans: Counted[]): Promise<Map<string, To
       }
     }
   }
-  const squads = await inChunks(stale.map((p) => p.id), (part) => env.DB.prepare(
-    `SELECT t.plan, COUNT(*) AS n FROM plan_team t WHERE t.plan IN (${part.map(() => "?").join(",")}) AND ${IN_SQUAD} GROUP BY t.plan`,
-  ).bind(...part).all<{ plan: string; n: number }>());
-  for (const q of squads.results) fresh.get(q.plan)!.s = q.n;
+  for (const q of squads) fresh.get(q.plan)!.s = q.n;
   // 3.9.5 (S1): under three in the squad, or with nobody's counts from two besides their own, no date's count
   for (const t of fresh.values()) if (t.s < COUNTS_MIN || t.c < BESIDES_MIN) t.done = {};
   // Kept with its time, once an hour at most per plan: the time has to move
@@ -856,11 +863,11 @@ export async function totals(env: Env, plans: Counted[]): Promise<Map<string, To
   // stale row is written (two readers at once write it once), and a plan no
   // one follows, with nothing kept, isn't written at all (counting it reads nothing).
   const keep = stale.filter((p) => fresh.get(p.id)!.n || p.totals);
-  if (keep.length) {
-    await env.DB.batch(keep.map((p) => env.DB.prepare(
-      "UPDATE plans SET totals = ?1, totals_at = ?2 WHERE id = ?3 AND (totals_at IS NULL OR totals_at <= ?4)",
-    ).bind(JSON.stringify(fresh.get(p.id)), now, p.id, now - TOTALS_EVERY)));
-  }
+  const kept = keep.map((p) => env.DB.prepare(
+    "UPDATE plans SET totals = ?1, totals_at = ?2 WHERE id = ?3 AND (totals_at IS NULL OR totals_at <= ?4)",
+  ).bind(JSON.stringify(fresh.get(p.id)), now, p.id, now - TOTALS_EVERY));
+  if (later) later.push(...kept);
+  else if (kept.length) await env.DB.batch(kept);
   for (const [id, t] of fresh) out.set(id, t);
   return out;
 }
@@ -1381,9 +1388,9 @@ const INVITES_SQL = `SELECT p.id, p.name, 'owner' AS kind, u.name AS by_name, u.
 type InviteRow = { id: string; name: string; kind: "owner" | "coauthor"; by_name: string | null; by_emoji: string | null };
 const inviteOf = (r: InviteRow) => ({ id: r.id, name: r.name, kind: r.kind, by: { name: r.by_name || "?", emoji: r.by_emoji || "" } });
 
-export async function planInvites(env: Env, uid: string) {
-  return (await env.DB.prepare(INVITES_SQL).bind(uid).all<InviteRow>()).results.map(inviteOf);
-}
+export const invitesQuery = (env: Env, uid: string) => query(env.DB.prepare(INVITES_SQL).bind(uid), (rows: InviteRow[]) => rows.map(inviteOf));
+/** The same, from the rows the stamp was made of. */
+export const invitesIn = (rows: Obj[][]) => (rows[3] as InviteRow[]).map(inviteOf);
 
 /** POST /plans/{id}/remarks {add: {tag | card, text}} or {remove: id}: 3.8.1,
  *  an author's note for followers on a card (or a tag), from Anki's Browse.
@@ -1918,23 +1925,20 @@ export function histNext(have: string | null, units: Record<string, [number, num
 
 /** The statements that store my progress: only for plans I follow with
  *  sharing on, and only where it changed; my history rides the same write. */
-export async function progressWrites(env: Env, uid: string, part: ReturnType<typeof progressPart>,
-                                     today = new Date().toISOString().slice(0, 10)) {
+export const progressQuery = (env: Env, uid: string, part: ReturnType<typeof progressPart>) => queryIf(Object.keys(part).length, () => {
   const ids = Object.keys(part);
-  if (!ids.length) return [];
-  const rows = await env.DB.prepare(
+  return query(env.DB.prepare(
     // 3.7.6: kept whether or not I share, for my own views (the site's home, my log);
     // only the team's progress reaches the authors' and the crew's counts.
     // 3.9.5 (the audit's S2): and only for a plan I may still see; a squad's, once I've left it, is skipped
     `SELECT f.plan, f.progress, f.hist FROM plan_follows f JOIN plans p ON p.id = f.plan
       WHERE f.uid = ?1 AND ${SEES("p")} AND f.plan IN (${ids.map(() => "?").join(",")})`,
-  ).bind(uid, ...ids).all<{ plan: string; progress: string | null; hist: string | null }>();
-  return rows.results
+  ).bind(uid, ...ids), (rows: { plan: string; progress: string | null; hist: string | null }[]) => (today: string) => rows
     .map((r) => ({ r, doc: JSON.stringify(part[r.plan]) }))
     .filter(({ r, doc }) => r.progress !== doc)
     .map(({ r, doc }) => env.DB.prepare("UPDATE plan_follows SET progress = ?, hist = ? WHERE plan = ? AND uid = ?")
-      .bind(doc, histNext(r.hist, part[r.plan], today), r.plan, uid));
-}
+      .bind(doc, histNext(r.hist, part[r.plan], today), r.plan, uid)));
+});
 
 /** 3.9.5: a follower's crew counts show when the squad has three and the
  *  counts hold two people's progress besides mine (mine is in them when I share). */
@@ -1979,8 +1983,8 @@ export async function progress(s: Session, env: Env, [id]: string[]): Promise<Re
  *  the plans offered to my squads; so leaving a squad, or a plan offered to
  *  it, moves it too. Not my progress, which moves at every sync, nor the
  *  totals (the day's first refresh brings those). A short hash; one batch of reads. */
-export async function planStamp(env: Env, uid: string): Promise<string> {
-  const rows = await env.DB.batch([
+export const stampQuery = (env: Env, uid: string): Query<Obj[][]> => ({
+  stmts: [
     env.DB.prepare(
       `SELECT p.id, p.version, p.owner, f.share, f.team_ask, f.paused, f.sched, f.early, f.shift, f.pause_until, f.pause_since, f.skipped, f.moved, f.own,
               (SELECT MAX(t.id) FROM plan_posts t WHERE t.plan = p.id) AS post
@@ -1993,10 +1997,14 @@ export async function planStamp(env: Env, uid: string): Promise<string> {
         WHERE p.owner != ?1 AND NOT EXISTS (SELECT 1 FROM plan_follows f WHERE f.plan = p.id AND f.uid = ?1) ORDER BY p.id`).bind(uid),
     // 3.8.1: my invites, as the board lists them (planInvites): one arriving or going moves it
     env.DB.prepare(INVITES_SQL).bind(uid),
-  ]);
+  ],
+  read: (rows) => rows,
+});
+
+export async function planStamp(rows: Obj[][]): Promise<string> {
   // with none, the stamp is what it was before 3.8.1 (no refresh reloads its plans for them)
-  const parts = rows[3].results.length ? rows : rows.slice(0, 3);
-  const bytes = new TextEncoder().encode(JSON.stringify(parts.map((r) => r.results.map((x) => Object.values(x as Obj)))));
+  const parts = rows[3].length ? rows : rows.slice(0, 3);
+  const bytes = new TextEncoder().encode(JSON.stringify(parts.map((r) => r.map((x) => Object.values(x)))));
   const h = new Uint8Array(await crypto.subtle.digest("SHA-1", bytes));
   return Array.from(h.slice(0, 8), (b) => b.toString(16).padStart(2, "0")).join("");
 }
@@ -2005,26 +2013,22 @@ export async function planStamp(env: Env, uid: string): Promise<string> {
  *  stamp moved): the plans I follow, and plans offered to my squads that I
  *  don't follow yet; with each plan its newest posts, and the version is
  *  noted as reached (seen_version, written only when it changed). */
-export async function forBoard(env: Env, uid: string, same = false) {
+export async function forBoard(env: Env, uid: string, stamp: Obj[][], later: D1PreparedStatement[], same = false) {
   // 3.8.1: same: the add-on has every doc as it stands (its stamp matched), so
   // each plan comes without its doc, which isn't read here either
-  const mineRows = await env.DB.prepare(
+  const [mineRows, offers, authored, postRows] = await together(env, query(env.DB.prepare(
     `SELECT p.id, p.name, p.owner, p.version, ${same ? "NULL AS doc" : "p.doc"}, p.totals, p.totals_at, f.share, f.team_ask, f.paused, f.sched, f.early,
             f.shift, f.pause_until, f.pause_since, f.skipped, f.moved, f.own, u.name AS owner_name
        FROM plan_follows f JOIN plans p ON p.id = f.plan LEFT JOIN users u ON u.uid = p.owner
       WHERE f.uid = ?1 AND ${SEES("p")}`,
-  ).bind(uid).all<any>();
-  const offers = await env.DB.prepare(
+  ).bind(uid), (rows) => rows), query(env.DB.prepare(
     `SELECT p.id, p.name, p.code, p.squad, u.name AS owner_name FROM plans p
        JOIN members m ON m.squad = p.squad AND m.uid = ?1 LEFT JOIN users u ON u.uid = p.owner
       WHERE p.owner != ?1 AND NOT EXISTS (SELECT 1 FROM plan_follows f WHERE f.plan = p.id AND f.uid = ?1)`,
-  ).bind(uid).all<any>();
-  // per plan: how many follow, and per unit how many sharing followers have it
-  // done. Counts only: each plan's totals, from its row, up to an hour old.
-  const crew = await totals(env, mineRows.results);
+  ).bind(uid), (rows) => rows),
   // 3.3, C5: the plans I write, so my Anki can keep the note ids behind their
   // tags. Only what that needs, cut in SQL: a plan's ids are most of its doc.
-  const authored = await env.DB.prepare(
+  query(env.DB.prepare(
     `SELECT p.id, p.version, p.name, json_extract(p.doc, '$.deck') AS deck,
             json_extract(p.doc, '$.tagroot') AS tagroot, json_extract(p.doc, '$.tags') AS tags, json_extract(p.doc, '$.remarks') AS remarks,
             (SELECT json_group_array(json_object('id', json_extract(x.value, '$.id'), 'tags', json_extract(x.value, '$.tags'),
@@ -2038,26 +2042,27 @@ export async function forBoard(env: Env, uid: string, same = false) {
                     + coalesce(json_array_length(x.value, '$.cids'), 0) + coalesce(json_array_length(x.value, '$.notes'), 0)
                     + coalesce(json_array_length(x.value, '$.cards'), 0) > 0) AS units
        FROM plans p WHERE p.id IN (SELECT id FROM plans WHERE owner = ?1 UNION ${COAUTHORED})`,
-  ).bind(uid).all<{ id: string; version: number; name: string; deck: string; tagroot: string | null; tags: string | null; remarks: string | null; units: string }>();
-  // 3.7.3: the newest posts per plan, and this version reached me
+  ).bind(uid), (rows: { id: string; version: number; name: string; deck: string; tagroot: string | null; tags: string | null; remarks: string | null; units: string }[]) => rows),
+  // 3.7.3: the newest posts per plan
+  query(env.DB.prepare(
+    `SELECT t.id, t.plan, t.text, t.version, t.at, u.name FROM plan_posts t LEFT JOIN users u ON u.uid = t.uid
+      WHERE t.plan IN (${FOLLOWED})
+        AND (SELECT COUNT(*) FROM plan_posts x WHERE x.plan = t.plan AND x.id > t.id) < ${POSTS_ON_BOARD}
+      ORDER BY t.id DESC`,
+  ).bind(uid), (rows: { id: number; plan: string; text: string; version: number | null; at: number; name: string | null }[]) => rows));
+  // per plan: how many follow, and per unit how many sharing followers have it
+  // done. Counts only: each plan's totals, from its row, up to an hour old.
+  const crew = await totals(env, mineRows, later);
   const posts = new Map<string, Obj[]>();
-  if (mineRows.results.length) {
-    const ids = mineRows.results.map((r) => r.id as string);
-    const rows = await inChunks(ids, (part) => env.DB.prepare(
-      `SELECT t.id, t.plan, t.uid, t.text, t.version, t.at, u.name FROM plan_posts t LEFT JOIN users u ON u.uid = t.uid
-        WHERE t.plan IN (${part.map(() => "?").join(",")})
-          AND (SELECT COUNT(*) FROM plan_posts x WHERE x.plan = t.plan AND x.id > t.id) < ${POSTS_ON_BOARD}
-        ORDER BY t.id DESC`,
-    ).bind(...part).all<{ id: number; plan: string; uid: string; text: string; version: number | null; at: number; name: string | null }>());
-    for (const r of rows.results) {
-      const l = posts.get(r.plan) ?? [];
-      l.push({ id: r.id, name: r.name || "?", text: r.text, withSave: r.version !== null, at: r.at });
-      posts.set(r.plan, l);
-    }
-    await env.DB.batch(mineRows.results.map((r) => env.DB.prepare(
-      "UPDATE plan_follows SET seen_version = ?1 WHERE plan = ?2 AND uid = ?3 AND seen_version IS NOT ?1",
-    ).bind(r.version, r.id, uid)));
+  for (const r of postRows) {
+    const l = posts.get(r.plan) ?? [];
+    l.push({ id: r.id, name: r.name || "?", text: r.text, withSave: r.version !== null, at: r.at });
+    posts.set(r.plan, l);
   }
+  // and this version reached me: after the counts are read, with the refresh's other writes
+  later.push(...mineRows.map((r) => env.DB.prepare(
+    "UPDATE plan_follows SET seen_version = ?1 WHERE plan = ?2 AND uid = ?3 AND seen_version IS NOT ?1",
+  ).bind(r.version, r.id, uid)));
   // 3.8.0: with the plan's own tags, so my Anki carries them too (counts, and older followers' note ids)
   // 3.8.1: and its notes on cards and tags, so my Anki's Browse can show and change them
   const lean = (r: { deck: string; units: string; tagroot: string | null; tags: string | null; remarks: string | null }) => ({ deck: r.deck, units: (JSON.parse(r.units) as Obj[])
@@ -2065,15 +2070,15 @@ export async function forBoard(env: Env, uid: string, same = false) {
     ...(r.tagroot ? { tagroot: r.tagroot } : {}), ...(r.tagroot && r.tags ? { tags: JSON.parse(r.tags) } : {}),
     ...(r.remarks ? { remarks: JSON.parse(r.remarks) } : {}) });
   return {
-    authored: authored.results.map((r) => ({ id: r.id, version: r.version, name: r.name, doc: lean(r) })),
-    plans: mineRows.results.map((r) => ({ id: r.id, name: r.name, owner: r.owner, ownerName: r.owner_name || (r.owner ? "?" : "a former member"),
+    authored: authored.map((r) => ({ id: r.id, version: r.version, name: r.name, doc: lean(r) })),
+    plans: mineRows.map((r) => ({ id: r.id, name: r.name, owner: r.owner, ownerName: r.owner_name || (r.owner ? "?" : "a former member"),
       version: r.version, ...(same ? { same: true } : { doc: JSON.parse(r.doc) }), share: r.share === 1, ...(r.team_ask === 1 ? { teamAsk: true } : {}), paused: r.paused === 1,
       sched: r.sched ? JSON.parse(r.sched) : null, early: r.early ?? 0, ...followDays(r),
       // 3.9.5 (S1): a crew's counts only from COUNTS_MIN in the squad, and from BESIDES_MIN besides me
       // (sharing, I'm taken as in them); else none at all (an older add-on reads 0)
       followers: crew.get(r.id)?.n ?? 0, ...(crewShown(crew.get(r.id), r.share === 1) ? { crewDone: crew.get(r.id)!.done } : {}),
       posts: posts.get(r.id) ?? [] })),
-    planOffers: offers.results.map((r) => ({ id: r.id, name: r.name, code: r.code, squad: r.squad, ownerName: r.owner_name || (r.owner ? "?" : "a former member") })),
-    planInvites: await planInvites(env, uid),  // 3.8.1
+    planOffers: offers.map((r) => ({ id: r.id, name: r.name, code: r.code, squad: r.squad, ownerName: r.owner_name || (r.owner ? "?" : "a former member") })),
+    planInvites: invitesIn(stamp),  // 3.8.1
   };
 }

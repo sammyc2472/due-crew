@@ -6,6 +6,12 @@ compatibility_date = "2026-08-20"
 workers_dev = false
 routes = [{ pattern = "api.duecrew.com", custom_domain = true }]
 
+# Where it runs: beside its database (D1's region, ENAM), not beside whoever asks. A request waits for the
+# database two to five times and for the person's own line once, so the short trips should be the many ones.
+# The nightly cron isn't placed; nobody waits for it. If the database ever moves, this moves with it.
+[placement]
+region = "aws:us-east-1"
+
 # Workers Logs: what the code logs (errors, the daily counts), kept a few
 # days in the dashboard. Not each request: URLs carry friend and plan codes,
 # and codes are never logged.
@@ -78,6 +84,9 @@ MIN_CLIENT = "3.1.0"
 MAIL_FROM = "Due Crew <codes@duecrew.com>"
 FEEDBACK_REPLY_TO = "sam@duecrew.com"
 # REPORT_TO = "reports@duecrew.com"
+
+[env.dev.placement]
+region = "aws:us-east-1"
 
 [[env.dev.d1_databases]]
 binding = "DB"

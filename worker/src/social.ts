@@ -10,7 +10,7 @@ import { tipWrite } from "./cards";
 import { hit, limitOrThrow } from "./limits";
 import * as R from "./reports";
 import * as V from "./validate";
-import { ankiDay, Env, HttpError, json, nowSec, readJson, readText } from "./util";
+import { ankiDay, query, Env, HttpError, json, nowSec, readJson, readText, together } from "./util";
 
 export const CODE_ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789";
 export const CODE_LEN = 6;
@@ -317,15 +317,17 @@ export async function sendKnock(req: Request, s: Session, env: Env, [to]: string
   return json({ ok: true });
 }
 
-export async function listKnocks(env: Env, uid: string) {
-  const rows = await env.DB.prepare(
+export const knocksQuery = (env: Env, uid: string) => query(
+  env.DB.prepare(
     `SELECT k.from_uid, k.squad, k.at, u.name, u.emoji FROM knocks k JOIN users u ON u.uid = k.from_uid
      WHERE k.to_uid = ?1 AND k.from_uid NOT IN (SELECT j.value FROM settings st, json_each(st.json, '$.muted') j WHERE st.uid = ?1)
      ORDER BY k.at DESC LIMIT 50`,
-  ).bind(uid).all<{ from_uid: string; squad: string | null; at: number; name: string | null; emoji: string | null }>();
+  ).bind(uid),
   // names from the profile, never from the knock: senders can't spoof
-  return rows.results.map((r) => ({ from: r.from_uid, name: r.name || "?", emoji: r.emoji || "", squad: r.squad || "" }));
-}
+  (rows: { from_uid: string; squad: string | null; at: number; name: string | null; emoji: string | null }[]) =>
+    rows.map((r) => ({ from: r.from_uid, name: r.name || "?", emoji: r.emoji || "", squad: r.squad || "" })));
+
+export const listKnocks = async (env: Env, uid: string) => (await together(env, knocksQuery(env, uid)))[0];
 
 export async function getKnocks(s: Session, env: Env): Promise<Response> {
   return json({ knocks: await listKnocks(env, s.uid) });

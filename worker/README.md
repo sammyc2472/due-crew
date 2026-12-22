@@ -12,6 +12,12 @@ npx tsc --noEmit
 npx wrangler dev    # local; with DEV_MAIL_LOG=1 in .dev.vars and no mail, codes are logged, not sent
 ```
 
+**Trips.** Each `await` on the database is a wait of its own, and those waits are nearly all of a request's
+time. A question that needs no other's answer is a `Query` (`src/util.ts`: its statements, and how to read
+their rows) and goes with the rest in one `together(...)`; writes gather and go together at the end.
+`test/trips.test.ts` counts the waits of a refresh and a sync, and fails when one is added. The Worker runs
+beside the database (`[placement]` in `wrangler.toml`).
+
 ## Endpoints
 
 Everything takes `Authorization: Bearer <token>` (or the site's session

@@ -4,7 +4,7 @@
 
 import type { Session } from "./auth";
 import * as V from "./validate";
-import { ankiDay, Env, HttpError, json, nowSec, readJson } from "./util";
+import { ankiDay, query, Query, Env, HttpError, json, nowSec, readJson } from "./util";
 
 export const KNOWS_PER_SYNC = 2000;
 export const KNOWS_MAX = 100000;  // a person's cards "down": a big shared deck has ~35,000 notes
@@ -80,22 +80,27 @@ export async function forStuck(env: Env, uid: string, stuck: string[]): Promise<
   const mutual = `SELECT f.friend FROM friends f JOIN friends b ON b.owner = f.friend AND b.friend = ?1 WHERE f.owner = ?1`;
   const out: Record<string, { knows: string[]; tips: Obj[] }> = {};
   const at = (g: string) => (out[g] ??= { knows: [], tips: [] });
-  for (const c of chunks(stuck)) {
+  // every chunk's two questions in one trip (a day's first sync asks about a thousand cards, a dozen chunks)
+  const got = await db.batch<any>(chunks(stuck).flatMap((c) => {
     const inList = c.map((_, i) => `?${i + 2}`).join(",");
-    const [k, t] = await db.batch([
+    return [
       db.prepare(`SELECT guid, uid FROM knows WHERE guid IN (${inList}) AND uid IN (${mutual}) ORDER BY guid, uid`).bind(uid, ...c),
+      // +t.uid: found by the card, then checked against my friends. Without the plus SQLite walks every
+      // friend for every card (seven times the rows, the same answer)
       db.prepare(
         `SELECT t.guid, t.uid, t.text, t.at,
                 (SELECT COUNT(*) FROM tip_helped h WHERE h.guid = t.guid AND h.tip_uid = t.uid) AS n,
                 EXISTS (SELECT 1 FROM tip_helped h WHERE h.guid = t.guid AND h.tip_uid = t.uid AND h.by_uid = ?1) AS mine
-           FROM tips t WHERE t.guid IN (${inList}) AND t.uid IN (${mutual})
+           FROM tips t WHERE t.guid IN (${inList}) AND +t.uid IN (${mutual})
           ORDER BY t.guid, n DESC, t.at DESC`).bind(uid, ...c),
-    ]);
-    for (const r of k.results as { guid: string; uid: string }[]) {
+    ];
+  }));
+  for (let i = 0; i < got.length; i += 2) {
+    for (const r of got[i].results as { guid: string; uid: string }[]) {
       const e = at(r.guid);
       if (e.knows.length < KNOWERS_SHOWN) e.knows.push(r.uid);
     }
-    for (const r of t.results as { guid: string; uid: string; text: string; at: number; mine: number }[]) {
+    for (const r of got[i + 1].results as { guid: string; uid: string; text: string; at: number; mine: number }[]) {
       const e = at(r.guid);
       if (e.tips.length < TIPS_SHOWN) e.tips.push({ from: r.uid, text: r.text, at: r.at, helped: r.mine === 1 });
     }
@@ -137,17 +142,14 @@ export async function putHook(req: Request, s: Session, env: Env): Promise<Respo
 export const THANKS_MAX = 50;
 
 /** 3.9.11: who said "This helped" on a hook of mine since I was last told:
- *  [{guid, by}], each once (told is set as they're read; nothing is
+ *  [{guid, by}], each once (the caller writes `thanksTold` with the reply; nothing is
  *  written on a refresh with none). Only a mutual friend could mark one. */
-export async function thanksFor(env: Env, uid: string): Promise<{ guid: string; by: string }[]> {
-  const got = await env.DB.prepare(
-    "SELECT guid, by_uid FROM tip_helped WHERE tip_uid = ? AND told = 0 ORDER BY guid, by_uid LIMIT ?").bind(uid, THANKS_MAX).all();
-  const rows = got.results as { guid: string; by_uid: string }[];
-  if (!rows.length) return [];
-  await env.DB.batch(rows.map((r) => env.DB.prepare(
-    "UPDATE tip_helped SET told = 1 WHERE guid = ? AND tip_uid = ? AND by_uid = ?").bind(r.guid, uid, r.by_uid)));
-  return rows.map((r) => ({ guid: r.guid, by: r.by_uid }));
-}
+export const thanksQuery = (env: Env, uid: string): Query<{ guid: string; by: string }[]> => query(
+  env.DB.prepare("SELECT guid, by_uid FROM tip_helped WHERE tip_uid = ? AND told = 0 ORDER BY guid, by_uid LIMIT ?").bind(uid, THANKS_MAX),
+  (rows) => rows.map((r) => ({ guid: r.guid as string, by: r.by_uid as string })));
+
+export const thanksTold = (env: Env, uid: string, thanks: { guid: string; by: string }[]): D1PreparedStatement[] =>
+  thanks.map((r) => env.DB.prepare("UPDATE tip_helped SET told = 1 WHERE guid = ? AND tip_uid = ? AND by_uid = ?").bind(r.guid, uid, r.by));
 
 /** POST /tips/helped {guid, from, helped?}: "This helped" on a mutual
  *  friend's tip. Only orders tips; nobody sees a count. */

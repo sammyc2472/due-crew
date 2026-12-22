@@ -11,7 +11,7 @@ import * as B from "./bingo";
 import { limitOrThrow } from "./limits";
 import * as P from "./plans";
 import * as V from "./validate";
-import { ankiDay, Env, HttpError, json, nowSec, readJson } from "./util";
+import { ankiDay, query, Query, queryIf, Env, HttpError, json, nowSec, readJson } from "./util";
 
 const TEXT_MAX = 280;
 const TOPIC_MAX = 80;
@@ -264,16 +264,19 @@ export function teamPart(v: unknown, now = nowSec()): Record<string, { days: str
   return out;
 }
 
-/** What a sync writes: only rows I hold (an update never makes me a member),
- *  and only what changed. */
-export async function teamWrites(env: Env, uid: string, part: ReturnType<typeof teamPart>) {
+/** What a sync's `team` part writes, from my rows as they are (read with the sync's other
+ *  questions): only rows I hold (an update never makes me a member), and only what changed. */
+export const teamQuery = (env: Env, uid: string, part: ReturnType<typeof teamPart>): Query<D1PreparedStatement[] | undefined> => queryIf(Object.keys(part).length, () => {
   const ids = Object.keys(part);
-  if (!ids.length) return [];
-  const rows = await env.DB.prepare(
+  return query(env.DB.prepare(
     `SELECT plan, days, last_day, play FROM plan_team WHERE uid = ? AND plan IN (${ids.map(() => "?").join(",")})`,
-  ).bind(uid, ...ids).all<{ plan: string; days: string | null; last_day: string | null; play: string | null }>();
+  ).bind(uid, ...ids), (rows) => teamWrites(env, uid, part, rows));
+});
+
+function teamWrites(env: Env, uid: string, part: ReturnType<typeof teamPart>,
+                    rows: { plan: string; days: string | null; last_day: string | null; play: string | null }[]) {
   const out: D1PreparedStatement[] = [];
-  for (const r of rows.results) {
+  for (const r of rows) {
     const x = part[r.plan];
     let days = parseDays(r.days);
     if (x.days.some((d) => !days.includes(d))) days = [...new Set([...days, ...x.days])].sort().slice(-DAYS_KEEP);
@@ -290,10 +293,12 @@ export async function teamWrites(env: Env, uid: string, part: ReturnType<typeof 
 /** For an add-on's refresh: per plan I'm on the team of, the counts its
  *  Plan tab line and badge need: who showed up today (each member's last
  *  day, not their history), and when the newest threads moved. The streak
- *  waits for the tab. Three reads, however many teams. */
-export async function forBoard(env: Env, uid: string) {
-  const mine = (await env.DB.prepare(`SELECT t.plan FROM plan_team t WHERE t.uid = ? AND ${STILL_IN}`)
-    .bind(uid).all<{ plan: string }>()).results.map((r) => r.plan);
+ *  waits for the tab. `mine` (mineQuery) and who I muted come from the refresh's first trip. */
+export const mineQuery = (env: Env, uid: string) => query(
+  env.DB.prepare(`SELECT t.plan FROM plan_team t WHERE t.uid = ? AND ${STILL_IN}`).bind(uid),
+  (rows: { plan: string }[]) => rows.map((r) => r.plan));
+
+export async function forBoard(env: Env, uid: string, mine: string[], muted: Set<string>) {
   if (!mine.length) return undefined;
   // 3.9.5 (the audit's A1): D1 binds at most 100 a statement, and co-writing has no ceiling
   // of its own, so the plans go 90 at a time; each plan's rows are its own, so nothing else changes
@@ -317,7 +322,6 @@ export async function forBoard(env: Env, uid: string) {
   const got = stmts.length ? await env.DB.batch<any>(stmts) : [];
   const mem = { results: got.filter((_r, k) => k % 2 === 0).flatMap((r) => r.results) };
   const acts = { results: got.filter((_r, k) => k % 2 === 1).flatMap((r) => r.results) };
-  const muted = await mutedOf(env, uid);
   const now = nowSec();
   const out: Record<string, Obj> = {};
   for (const plan of mine) {

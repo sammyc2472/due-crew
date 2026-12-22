@@ -154,3 +154,25 @@ export function normEmail(v: unknown): string | null {
 export function clientIp(req: Request): string {
   return req.headers.get("CF-Connecting-IP") || "local";
 }
+
+// ---- questions that share a trip ----
+
+/** A question for the database that can share a trip with others: its statements, and what their
+ *  rows say. Each trip is a wait (the Worker and the database are rarely in one place); a question
+ *  that needs no other's answer goes in `together` with the rest, never on an `await` of its own. */
+export type Query<T> = { stmts: D1PreparedStatement[]; read: (rows: any[][]) => T };
+
+export const query = <T>(stmt: D1PreparedStatement, read: (rows: any[]) => T): Query<T> =>
+  ({ stmts: [stmt], read: (rows) => read(rows[0]) });
+
+/** Asked only if `when`: else no statement, and undefined. */
+export const queryIf = <T>(when: unknown, a: () => Query<T>): Query<T | undefined> => (when ? a() : { stmts: [], read: () => undefined });
+
+/** Every question in one trip, in the order given (a write among them is seen by those after it), all
+ *  in one transaction; the answers in the same order. No statements: no trip. */
+export async function together<A extends Query<any>[]>(env: Env, ...asks: A): Promise<{ [K in keyof A]: A[K] extends Query<infer T> ? T : never }> {
+  const stmts = asks.flatMap((a) => a.stmts);
+  const got = stmts.length ? await env.DB.batch<any>(stmts) : [];
+  let at = 0;
+  return asks.map((a) => a.read(got.slice(at, (at += a.stmts.length)).map((r) => r.results))) as any;
+}
