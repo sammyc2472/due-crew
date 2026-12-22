@@ -329,87 +329,203 @@ class ApiClient:
 
     def fetch_board(self, labels, tomorrow=None, with_decks=False, heat=False):
         """Everything the board shows. labels: this week's day labels,
-        newest first. Raises TransportError; the caller keeps its cache."""
-        # 3.6: the day's first refresh asks for my week's bingo card too
-        wk = _bingo.week_key(labels[0]) if with_decks and labels else ""
+        newest first. Raises TransportError; the caller keeps its cache.
+        What the reply says is kept with the session by part (`_keep_*`),
+        and the session is written once, only when something in it changed."""
+        since = self._heat_since() if heat else ""
+        status, data = self._call("GET", self._board_path(labels, with_decks, heat, since))
+        if status != 200:
+            raise TransportError(f"board: {status}", status)
+        changed = self._keep_server_takes(data)
+        friends = [str(f.get("uid")) for f in data.get("friends") or [] if f.get("uid")]
+        changed |= self._keep(friend_ids=friends)
+        plans_came, moved = self._keep_plans(data)
+        changed |= moved
+        # 3.7.3: the teams I'm on, as counts (none: on no team)
+        teams = clean_teams(data.get("teams"))
+        if teams != (self.session.get("teams") or {}):
+            changed |= self._keep(teams=teams)
+        squads = None
+        if with_decks:
+            squads, moved = self._keep_squads(data)
+            changed |= moved
+            if heat and isinstance(data.get("heat"), dict):
+                changed |= self._keep_heat(data["heat"], labels, since)
+            changed |= self._keep(bingo=_bingo.clean_card(data.get("bingo")))  # 3.6: none when I'm in no squad
+        if changed:
+            self._save_session()
+        return {"entries": self._board_entries(data, labels, tomorrow, with_decks),
+                "plans": list(self.session.get("plans") or []),
+                "plan_offers": list(self.session.get("plan_offers") or []),
+                "plan_invites": list(self.session.get("plan_invites") or []),  # 3.8.1
+                "plans_fresh": plans_came,
+                # 3.7.3: plans that came later in the day (an update): ask, don't open
+                "plans_update": plans_came and not with_decks,
+                "pending": [str(f.get("name") or "?") for f in data.get("friends") or [] if not f.get("mutual")],
+                "cheers": self._board_cheers(data),
+                "cheers_at": int(data.get("cheersAt") or 0) if isinstance(data.get("cheersAt"), (int, float)) else 0,
+                # 3.9.11: who a hook of mine helped, each once: [(guid, uid)]
+                "thanks": [(str(t["guid"])[:64], str(t["by"])[:128]) for t in data.get("thanks") or []
+                           if isinstance(t, dict) and isinstance(t.get("guid"), str) and isinstance(t.get("by"), str)][:50],
+                "my_friends": friends,
+                "my_code": str((data.get("me") or {}).get("code") or ""),
+                "knocks": self._knocks(data.get("knocks")),
+                "squads": squads,
+                "notice": clean_notice(data.get("notice")),  # 3.2.1
+                # 3.7.1: when the account's settings were last saved (the site
+                # can change them: Delete my to-dos)
+                "settings_at": str(data.get("settingsAt") or "")}
+
+    def _keep(self, **what):
+        """These, with the session. True when one of them wasn't there as it is (the caller saves)."""
+        new = {k: v for k, v in what.items() if k not in self.session or self.session[k] != v}
+        self.session.update(new)
+        return bool(new)
+
+    def _board_path(self, labels, with_decks, heat, since):
+        """GET /board as this refresh asks it."""
         # 3.7.2: got= says the last reply's cheers arrived, so the server lets
         # them go only now: a reply lost on the way loses no cheer
         got = int(self.session.get("cheers_got") or 0)
         # 3.7.3: the plans' stamp as I last saw it; they come again only when it moved
         pv = re.sub(r"[^0-9a-f]", "", str(self.session.get("plans_pv") or ""))[:40]
+        if not with_decks:
+            return f"/board?got={got}&pv={pv}"
+        # 3.6: the day's first refresh asks for my week's bingo card too
+        wk = _bingo.week_key(labels[0]) if labels else ""
         # 3.8.1: same=1, I keep the docs I have: a morning whose stamp didn't move brings none.
         # Only docs this version cleaned: an older add-on's cleaner left out what it didn't know
         same = "&same=1" if self.session.get("plans_by") == _KEPT_BY else ""
-        # 3.11.5: heat=1, the crew's heat maps as a shade a day (the heat map's panel, while it's on)
-        # What's kept is added to: from the day's first after, heat=<three days before the last pull> brings only
-        # the days since (a friend's last few can still move), and someone new to me brings the whole again next time
-        since = ""
-        if heat and isinstance(self.session.get("crew_heat"), dict) and not self.session.get("crew_heat_whole"):
-            try:
-                since = (datetime.date.fromisoformat(str(self.session.get("crew_heat_day"))) - datetime.timedelta(days=3)).isoformat()
-            except (TypeError, ValueError):
-                since = ""
-        hq = ("&heat=" + (since or "1")) if heat else ""
-        status, data = self._call("GET", f"/board?decks=1&wk={wk}&got={got}&pv={pv}{same}{hq}" if with_decks
-                                  else f"/board?got={got}&pv={pv}")
-        if status != 200:
-            raise TransportError(f"board: {status}", status)
-        # 3.9.9: a Worker that takes a sync's error counts says so; until one does, none go
-        # (an older one turns a sync with a part it doesn't know away whole)
-        # 3.11.0: a Worker that hands an ask to the one person it names says so (and how many stay open);
-        # until one does, an ask goes to everyone as before and none names a person
-        ask_to = data.get("askTo") if isinstance(data.get("askTo"), int) and not isinstance(data.get("askTo"), bool) else 0
-        tip_max = data.get("tipMax") if isinstance(data.get("tipMax"), int) and not isinstance(data.get("tipMax"), bool) else 0
-        if tip_max != (self.session.get("tip_max") or 0):
-            self.session["tip_max"] = tip_max  # 3.11.3: how long a tip this Worker takes; none said, a line
-        if (data.get("askSq") is True) != (self.session.get("ask_sq") is True):
-            self.session["ask_sq"] = data.get("askSq") is True  # 3.11.3: an ask may name one squad of mine
-        if ask_to != (self.session.get("ask_to") or 0):
-            self.session["ask_to"] = ask_to
-            self._save_session()
-            self._save_session()
-        takes = data.get("errs") is True
-        if takes != (self.session.get("errs_ok") is True):
-            self.session["errs_ok"] = takes
-            self._save_session()
+        return f"/board?decks=1&wk={wk}&got={got}&pv={pv}{same}" + (f"&heat={since or 1}" if heat else "")
+
+    def _heat_since(self):
+        """3.11.5: heat=1, the crew's heat maps as a shade a day (the heat map's panel, while it's on).
+        What's kept is added to: from the day's first after, heat=<three days before the last pull> brings only
+        the days since (a friend's last few can still move), and someone new to me brings the whole again next time."""
+        if not isinstance(self.session.get("crew_heat"), dict) or self.session.get("crew_heat_whole"):
+            return ""
+        try:
+            return (datetime.date.fromisoformat(str(self.session.get("crew_heat_day"))) - datetime.timedelta(days=3)).isoformat()
+        except (TypeError, ValueError):
+            return ""
+
+    def _keep_server_takes(self, data):
+        """What this Worker takes, as its board says: an add-on sends each only once it has."""
+        def number(k):
+            v = data.get(k)
+            return v if isinstance(v, int) and not isinstance(v, bool) else 0
+        # each: what it is now, and what the session has (never said: 0, or False)
+        takes = {
+            # 3.11.0: a Worker that hands an ask to the one person it names says so (and how many stay open);
+            # until one does, an ask goes to everyone as before and none names a person
+            "ask_to": (number("askTo"), self.session.get("ask_to") or 0),
+            "tip_max": (number("tipMax"), self.session.get("tip_max") or 0),  # 3.11.3: how long a tip it takes; none said, a line
+            "ask_sq": (data.get("askSq") is True, self.session.get("ask_sq") is True),  # 3.11.3: an ask may name one squad of mine
+            # 3.9.9: a Worker that takes a sync's error counts says so; until one does, none go
+            # (an older one turns a sync with a part it doesn't know away whole)
+            "errs_ok": (data.get("errs") is True, self.session.get("errs_ok") is True),
+        }
+        return self._keep(**{k: now for k, (now, had) in takes.items() if now != had})
+
+    def _keep_plans(self, data):
+        """(whether my plans came, whether the session moved). 3.1: plans ride the day's first refresh;
+        3.7.3: and any refresh whose stamp moved (an author saved, posted, or my own days changed on the site)."""
+        # 3.8.0: only a list counts: a refresh without one isn't "following nothing"
+        # (the morning would forget every plan and unsuspend what Hold back kept)
+        came, changed = isinstance(data.get("plans"), list), False
+        if came:
+            raw = _with_kept_docs(data["plans"], self.session.get("plans") or [])
+            if raw is None:
+                # a doc I don't have: keep the plans as they are, and the next refresh brings them all
+                return False, self._keep(plans_pv="")
+            changed = self._keep(
+                plans_by=_KEPT_BY,  # 3.8.1: the docs I keep, cleaned by this version
+                plans=[p for p in map(clean_plan, raw) if p],
+                plan_offers=[o for o in map(clean_offer, data.get("planOffers") or []) if o],
+                plans_authored=[a for a in map(clean_authored, data.get("authored") or []) if a],  # 3.3, C5
+                plan_invites=clean_plan_invites(data.get("planInvites")))  # 3.8.1: to co-write a plan, or to keep one
+        if isinstance(data.get("pv"), str):
+            changed |= self._keep(plans_pv=data["pv"][:40])
+        return came, changed
+
+    def _keep_squads(self, data):
+        """(the squads I'm in or None, whether the session moved). 3.6: as the server knows them (it's
+        the truth; the config caches it)."""
+        if not isinstance(data.get("squads"), list):
+            return None, False
+        rows = [q for q in data["squads"] if isinstance(q, dict) and isinstance(q.get("id"), str)]
+        squads = [{"id": q["id"], "name": clean_squad_name(q.get("name")) or "squad", "founder": str(q.get("founder") or "")}
+                  for q in rows if q["id"]]
+        # 3.11.3: of each, the members who are my mutual friends: who an ask for that squad reaches.
+        # Kept with the session, not the config: it's the server's word about other people
+        reach = {q["id"]: [str(u) for u in q["crew"] if isinstance(u, str)][:200] for q in rows if isinstance(q.get("crew"), list)}
+        return squads, reach != (self.session.get("squad_crew") or {}) and self._keep(squad_crew=reach)
+
+    def _keep_heat(self, raw, labels, since):
+        """The crew's heat maps, added to what's kept (`since`: only the days from then came)."""
+        from .. import heat as _heat
+        got, had, whole = _heat.clean_crew(raw), self.session.get("crew_heat") or {}, False
+        if since:
+            merged = {}
+            for uid, days in got.items():  # who shares now; someone gone from the reply is gone from what's kept
+                if uid not in had:
+                    whole = True           # new to me: only their last days came; the whole of theirs next time
+                    merged[uid] = days
+                else:
+                    merged[uid] = dict({d: v for d, v in had[uid].items() if d < since}, **days)
+            got = merged
+        today = labels[0] if labels else ""
+        floor = (datetime.date.fromisoformat(today) - datetime.timedelta(days=_heat.CREW_KEEP)).isoformat() if today else ""
+        got = {uid: {d: v for d, v in days.items() if d >= floor} for uid, days in got.items()}
+        return self._keep(crew_heat=got, crew_heat_day=today, crew_heat_whole=whole)
+
+    def _board_entries(self, data, labels, tomorrow, with_decks):
+        """A row a person: me, then my mutual friends."""
         span = list(labels) + ([tomorrow] if tomorrow else [])
         today = labels[0] if labels else ""
-        me = data.get("me") or {}
         decks = data.get("decks") if with_decks else None
-        people = [(me, True)] + [(f, False) for f in data.get("friends") or [] if f.get("mutual")]
+        people = [(data.get("me") or {}, True)] + [(f, False) for f in data.get("friends") or [] if f.get("mutual")]
         entries = []
         for p, you in people:
             uid = str(p.get("uid") or "")
             week = p.get("week") if isinstance(p.get("week"), dict) else {}
             days = {lb: _clean_day(d) for lb, d in _week_days(week, list(labels) if you else span).items()}
-            stamps = [str(p.get("updatedAt") or "")]
-            if you:
-                stamps.append(str(self.session.get("last_ok") or ""))
-            entries.append({
+            entry = {
                 "user_id": uid,
                 "name": str(p.get("name") or (self.display_name if you else "") or "?"),
                 "emoji": clean_emoji(p.get("emoji")),
-                # 3.8.1: a crewmate's accent (mutual friends only); mine is this computer's
-                "accent": "" if you else clean_accent(p.get("accent")),
-                # 3.8.2: what their Pip has on (mutual friends only); mine is this computer's
-                "look": [] if you else clean_look(p.get("look")),
-                # 3.9.6: their song of the moment (mutual friends only; mine is my account's)
-                "song": None if you else clean_song(p.get("song")),
                 "you": you,
                 "paused": bool(week.get("paused")),
-                "last_updated": max(stamps),
+                "last_updated": str(p.get("updatedAt") or ""),
                 "exam_date": str(week.get("examDate") or ""),
                 "days": days,
                 "decks": None if decks is None else _clean_decks((decks or {}).get(uid)),
+            }
+            # what a person has set or is doing now: mine is this computer's
+            entry.update(self._my_now(entry, today) if you else self._their_now(p, week, today))
+            entries.append(entry)
+        return entries
+
+    def _my_now(self, entry, today):
+        return {"accent": "", "look": [], "song": None, "tricky": [],
+                "last_updated": max(entry["last_updated"], str(self.session.get("last_ok") or "")),
+                "live_until": str(self.session.get("live_until") or ""),
+                "room": _live_room(self.session.get("room")),
+                "recap": clean_recap(self.session.get("recap"), today)}
+
+    @staticmethod
+    def _their_now(p, week, today):
+        return {"accent": clean_accent(p.get("accent")),  # 3.8.1
+                "look": clean_look(p.get("look")),        # 3.8.2: what their Pip has on
+                "song": clean_song(p.get("song")),        # 3.9.6: their song of the moment
                 # 2.10: studying now, and the cards they've flagged
-                "live_until": str(self.session.get("live_until") or "") if you
-                              else str(week.get("liveUntil") or ""),
-                "tricky": [] if you else clean_tricky(week.get("tricky"), today),
-                # 2.12: the study room they're in (mine from the session)
-                "room": _live_room(self.session.get("room") if you else week.get("room")),
-                # 3.2: their last plan week done, for a cheer
-                "recap": clean_recap(self.session.get("recap") if you else week.get("recap"), today),
-            })
+                "live_until": str(week.get("liveUntil") or ""),
+                "tricky": clean_tricky(week.get("tricky"), today),
+                "room": _live_room(week.get("room")),     # 2.12: the study room they're in
+                "recap": clean_recap(week.get("recap"), today)}  # 3.2: their last plan week done, for a cheer
+
+    @staticmethod
+    def _board_cheers(data):
         by_uid = {f.get("uid"): f for f in data.get("friends") or []}
         cheers = []
         for c in data.get("cheers") or []:
@@ -423,103 +539,7 @@ class ApiClient:
                            "luck": c.get("luck") is True,
                            "guid": str(c.get("guid") or "")[:40],
                            "doodle": clean_doodle(c.get("doodle"))})  # 3.9.1
-        friends = [str(f.get("uid")) for f in data.get("friends") or [] if f.get("uid")]
-        if friends != self.session.get("friend_ids"):
-            self.session["friend_ids"] = friends
-            self._save_session()
-        # 3.1: plans ride the day's first refresh; 3.7.3: and any refresh whose
-        # stamp moved (an author saved, posted, or my own days changed on the site).
-        # 3.8.0: only a list counts: a refresh without one isn't "following nothing"
-        # (the morning would forget every plan and unsuspend what Hold back kept)
-        plans_came = isinstance(data.get("plans"), list)
-        lost = False
-        if plans_came:
-            raw = _with_kept_docs(data["plans"], self.session.get("plans") or [])
-            if raw is None:
-                # a doc I don't have: keep the plans as they are, and the next refresh brings them all
-                plans_came, lost = False, True
-                self.session["plans_pv"] = ""
-                self._save_session()
-            else:
-                data["plans"] = raw
-                if self.session.get("plans_by") != _KEPT_BY:
-                    self.session["plans_by"] = _KEPT_BY  # 3.8.1: the docs I keep, cleaned by this version
-                    self._save_session()
-        if plans_came:
-            plans = [p for p in map(clean_plan, data.get("plans") or []) if p]
-            offers = [o for o in map(clean_offer, data.get("planOffers") or []) if o]
-            authored = [a for a in map(clean_authored, data.get("authored") or []) if a]
-            invites = clean_plan_invites(data.get("planInvites"))  # 3.8.1: to co-write a plan, or to keep one
-            if (plans != self.session.get("plans") or offers != self.session.get("plan_offers")
-                    or authored != self.session.get("plans_authored") or invites != (self.session.get("plan_invites") or [])):
-                self.session["plans"], self.session["plan_offers"] = plans, offers
-                self.session["plans_authored"] = authored  # 3.3, C5
-                self.session["plan_invites"] = invites
-                self._save_session()
-        # 3.7.3: the teams I'm on, as counts (none: on no team)
-        teams = clean_teams(data.get("teams"))
-        if teams != (self.session.get("teams") or {}):
-            self.session["teams"] = teams
-            self._save_session()
-        if not lost and isinstance(data.get("pv"), str) and data["pv"] != self.session.get("plans_pv"):
-            self.session["plans_pv"] = data["pv"][:40]
-            self._save_session()
-        squads = None
-        if with_decks and isinstance(data.get("squads"), list):
-            # 3.6: the squads I'm in, as the server knows (it's the truth; the config caches it)
-            squads = [{"id": q["id"], "name": clean_squad_name(q.get("name")) or "squad",
-                       "founder": str(q.get("founder") or "")}
-                      for q in data["squads"] if isinstance(q, dict) and isinstance(q.get("id"), str) and q["id"]]
-            # 3.11.3: of each, the members who are my mutual friends: who an ask for that squad reaches.
-            # Kept with the session, not the config: it's the server's word about other people
-            reach = {q["id"]: [str(u) for u in q["crew"] if isinstance(u, str)][:200]
-                     for q in data["squads"] if isinstance(q, dict) and isinstance(q.get("id"), str) and isinstance(q.get("crew"), list)}
-            if reach != (self.session.get("squad_crew") or {}):
-                self.session["squad_crew"] = reach
-        if with_decks and heat and isinstance(data.get("heat"), dict):
-            from .. import heat as _heat
-            got, had, whole = _heat.clean_crew(data["heat"]), self.session.get("crew_heat") or {}, False
-            if since:
-                merged = {}
-                for uid, days in got.items():  # who shares now; someone gone from the reply is gone from what's kept
-                    if uid not in had:
-                        whole = True           # new to me: only their last days came; the whole of theirs next time
-                        merged[uid] = days
-                    else:
-                        merged[uid] = dict({d: v for d, v in had[uid].items() if d < since}, **days)
-                got = merged
-            floor = (datetime.date.fromisoformat(labels[0]) - datetime.timedelta(days=_heat.CREW_KEEP)).isoformat() if labels else ""
-            got = {uid: {d: v for d, v in days.items() if d >= floor} for uid, days in got.items()}
-            if (got, labels[0] if labels else "", whole) != (self.session.get("crew_heat"), self.session.get("crew_heat_day"),
-                                                              bool(self.session.get("crew_heat_whole"))):
-                self.session["crew_heat"], self.session["crew_heat_day"], self.session["crew_heat_whole"] = got, labels[0] if labels else "", whole
-                self._save_session()
-        if with_decks:
-            card = _bingo.clean_card(data.get("bingo"))  # 3.6: none when I'm in no squad
-            if card != self.session.get("bingo"):
-                self.session["bingo"] = card
-                self._save_session()
-        return {"entries": entries,
-                "plans": list(self.session.get("plans") or []),
-                "plan_offers": list(self.session.get("plan_offers") or []),
-                "plan_invites": list(self.session.get("plan_invites") or []),  # 3.8.1
-                "plans_fresh": bool(plans_came),
-                # 3.7.3: plans that came later in the day (an update): ask, don't open
-                "plans_update": bool(plans_came and not with_decks),
-                "pending": [str(f.get("name") or "?") for f in data.get("friends") or [] if not f.get("mutual")],
-                "cheers": cheers,
-                "cheers_at": int(data.get("cheersAt") or 0) if isinstance(data.get("cheersAt"), (int, float)) else 0,
-                # 3.9.11: who a hook of mine helped, each once: [(guid, uid)]
-                "thanks": [(str(t["guid"])[:64], str(t["by"])[:128]) for t in data.get("thanks") or []
-                           if isinstance(t, dict) and isinstance(t.get("guid"), str) and isinstance(t.get("by"), str)][:50],
-                "my_friends": friends,
-                "my_code": str(me.get("code") or ""),
-                "knocks": self._knocks(data.get("knocks")),
-                "squads": squads,
-                "notice": clean_notice(data.get("notice")),  # 3.2.1
-                # 3.7.1: when the account's settings were last saved (the site
-                # can change them: Delete my to-dos)
-                "settings_at": str(data.get("settingsAt") or "")}
+        return cheers
 
     @staticmethod
     def _knocks(rows):
@@ -647,50 +667,81 @@ class ApiClient:
         /board has said the Worker takes them; errs_sent() once they went,
         or may have (a person's day counts once: never sent twice).
         Raises TransportError."""
-        body = {}
-        profile = {"name": self.display_name or "Me"}
-        emoji = clean_emoji(cfg.get("emoji"))
-        profile["emoji"] = emoji or None
-        if version:
-            profile["clientVersion"] = str(version)[:20]
-        if clock:
-            profile["tz"] = int(clock.get("tz", 0))
-            profile["rollover"] = int(clock.get("rollover", 4))
-        body["profile"] = profile
         if stats is not None or backfill is not None:
             self._note_days(labels, stats, backfill)
-        body["week"] = self.week_doc(labels, cfg)
+        body, sent_known = self._sync_body(labels, cfg, shared_decks, heatmap, squad_row, squads, version, clock,
+                                           plans, known, stuck, log, log_back, team, due, errs)
+        status, data, body = self._sync_older(body, errs_sent)
+        if status != 200:
+            print(f"due crew: sync refused ({status}: {data.get('error', '?')})")
+            self._save_session()
+            return False, []
+        if "errs" in body and errs_sent is not None:
+            errs_sent()
+        if "knows" in body:
+            self._save_known(sent_known)
+        self._note_sent(body, data)
+        if due is not None and not cfg.get("paused"):
+            # asked for today; a Worker that doesn't take `due` yet isn't asked again till tomorrow
+            self.session["due_day"] = str(due_day or "")
+            if "due" not in body:
+                self.session["cards_due"] = {}
+        self._note_log(body, data, log, log_back, log_window)
+        self.session["last_ok"] = _now_iso()
+        self._save_session()
+        return True, [str(s) for s in data.get("gone") or []]
+
+    def _sync_body(self, labels, cfg, shared_decks, heatmap, squad_row, squads, version, clock,
+                   plans, known, stuck, log, log_back, team, due, errs):
+        """(what a sync carries, the known cards it says or None): each part only when it has something
+        the server hasn't been told. Paused: my profile, an empty week and what takes a share down."""
         paused = bool(cfg.get("paused"))
-        if paused and shared_decks is not None:
-            shared_decks = []  # nothing for now: the decks come down too, as the heatmap does
-        if shared_decks is not None and _digest(shared_decks) != self.session.get("decks_hash"):
-            body["decks"] = shared_decks
+
+        def new(part, key, none=None):
+            return _digest(part) != self.session.get(key, none)
+        body = {"profile": {"name": self.display_name or "Me", "emoji": clean_emoji(cfg.get("emoji")) or None}}
+        if version:
+            body["profile"]["clientVersion"] = str(version)[:20]
+        if clock:
+            body["profile"]["tz"] = int(clock.get("tz", 0))
+            body["profile"]["rollover"] = int(clock.get("rollover", 4))
+        body["week"] = self.week_doc(labels, cfg)
+        if shared_decks is not None:
+            shared_decks = [] if paused else shared_decks  # nothing for now: the decks come down too, as the heatmap does
+            if new(shared_decks, "decks_hash"):
+                body["decks"] = shared_decks
         if heatmap is not None:
             want = {"counts": heatmap} if isinstance(heatmap, dict) and not paused else None
-            if _digest(want) != self.session.get("heatmap_hash"):
+            if new(want, "heatmap_hash"):
                 body["heatmap"] = want
-        if squad_row is not None and squads and not paused:
-            body["squads"] = {"row": squad_row, "ids": list(squads)}
-        if plans is not None and not paused and _digest(plans) != self.session.get("plans_hash", _digest({})):
-            body["plans"] = plans
         sent_known = None
-        if known is not None and not paused:
-            part, sent_known = self._knows_part(known)
-            if part:
-                body["knows"] = part
-        if stuck is not None and not paused:
-            body["stuck"] = list(stuck)[:300]
-        if due is not None and not paused:
-            body["due"] = list(due)[:1000]
-        if team and not paused and _digest(team) != self.session.get("team_hash"):
-            body["team"] = team
-        if log and _digest(log) != self.session.get("log_hash"):
+        if not paused:
+            if squad_row is not None and squads:
+                body["squads"] = {"row": squad_row, "ids": list(squads)}
+            if plans is not None and new(plans, "plans_hash", _digest({})):
+                body["plans"] = plans
+            if known is not None:
+                part, sent_known = self._knows_part(known)
+                if part:
+                    body["knows"] = part
+            if stuck is not None:
+                body["stuck"] = list(stuck)[:300]
+            if due is not None:
+                body["due"] = list(due)[:1000]
+            if team and new(team, "team_hash"):
+                body["team"] = team
+        if log and new(log, "log_hash"):
             body["log"] = {"days": log}
         if log_back and log_back[0]:
             # 3.7.1: a year of my history, riding this sync (the server merges it)
             body["log"] = {"days": {**log_back[0], **(log or {})}}
         if errs and self.session.get("errs_ok") is True:
             body["errs"] = errs  # 3.9.9: what went wrong here, by code, for the maintainer
+        return body, sent_known
+
+    def _sync_older(self, body, errs_sent):
+        """POST /sync, and again without the part a Worker from before it turned away: (status, reply,
+        the body that went)."""
         status, data = self._sync_once(body, errs_sent)
         if status == 400 and data.get("error") == "bad_errs" and "errs" in body:
             # 3.9.9: counts this Worker won't take go no further (sent again, they'd be refused again)
@@ -712,35 +763,22 @@ class ApiClient:
             if older != body:
                 body = older
                 status, data = self._call("POST", "/sync", body)
-        if status != 200:
-            print(f"due crew: sync refused ({status}: {data.get('error', '?')})")
-            self._save_session()
-            return False, []
-        if "errs" in body and errs_sent is not None:
-            errs_sent()
-        if "decks" in body:
-            self.session["decks_hash"] = _digest(body["decks"])
-        if "heatmap" in body:
-            self.session["heatmap_hash"] = _digest(body["heatmap"])
-        if "plans" in body:
-            self.session["plans_hash"] = _digest(body["plans"])
-        if "team" in body:
-            self.session["team_hash"] = _digest(body["team"])
-        if "knows" in body:
-            self._save_known(sent_known)
+        return status, data, body
+
+    def _note_sent(self, body, data):
+        """What went, so the next sync says only what's new; and the answer about my cards."""
+        for part, key in (("decks", "decks_hash"), ("heatmap", "heatmap_hash"), ("plans", "plans_hash"), ("team", "team_hash")):
+            if part in body:
+                self.session[key] = _digest(body[part])
         if "stuck" in body or "due" in body:
             got = clean_cards(data.get("cards"))
-            if "stuck" in body:
-                mine = set(body["stuck"])
-                self.session["cards"] = {g: v for g, v in got.items() if g in mine}
-            if "due" in body:
-                mine = set(body["due"])
-                self.session["cards_due"] = {g: v for g, v in got.items() if g in mine}
-        if due is not None and not paused:
-            # asked for today; a Worker that doesn't take `due` yet isn't asked again till tomorrow
-            self.session["due_day"] = str(due_day or "")
-            if "due" not in body:
-                self.session["cards_due"] = {}
+            for part, key in (("stuck", "cards"), ("due", "cards_due")):
+                if part in body:
+                    mine = set(body[part])
+                    self.session[key] = {g: v for g, v in got.items() if g in mine}
+
+    def _note_log(self, body, data, log, log_back, log_window):
+        """How far my study log is up, and its history's import."""
         if log_back and "log" in body and data.get("logAll"):
             # only a server that keeps the whole log moves the import on (one
             # still trimming to 400 days would drop the year this carried)
@@ -757,9 +795,6 @@ class ApiClient:
             # the long first window went (or had nothing to send: a break of
             # months): 8 days from now on, and the history import may start
             self.session["log_full"] = self.user_id
-        self.session["last_ok"] = _now_iso()
-        self._save_session()
-        return True, [str(s) for s in data.get("gone") or []]
 
     def _sync_once(self, body, errs_sent=None):
         """POST /sync. 3.9.9: one carrying error counts whose answer never

@@ -282,6 +282,8 @@ clean `main` does the migrations, the API, then the site, then
 - What a person reads is said through `words.py` (3.10.0; `docs/languages.md`): `t("phrase")`, English the
   key, a phrase whole (never built from halves), each language's in `due_crew/lang/`. A new phrase gets all
   four languages in the same commit (`python3 tools/words.py`). Surfaces not wrapped yet read English.
+- A value kept while Anki is open (`app._state["..."]`) is declared in `runtime.py` first (3.13.0), under how long it
+  lasts, so a profile switch lets go of it. The plans' commands are `plan_flow.PLAN_CMDS`, a table as `BOARD_CMDS` is.
 - A file Due Crew keeps is written by `store.py` (3.9.12: whole to a .tmp,
   swapped in; `load`/`save` for one kept in memory), never by a module's own
   open-and-replace. One a person can't get back (scrapbook, tips, totals, plans, drafts) is read by

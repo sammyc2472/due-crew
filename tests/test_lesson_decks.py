@@ -647,7 +647,7 @@ def test_study_a_day_v396():
     if day(3) in days:
         check("a day ahead: none (nothing of it open)", "planstudyday" not in details(day(3)), details(day(3)))
     src = srcs.flow_src()
-    check("planstudyday is plan_flow's", 'cmd == "planstudyday"' in src)
+    check("planstudyday is plan_flow's", '"planstudyday": (' in src)
 
 
 def test_not_followed():
@@ -737,7 +737,7 @@ def test_board():
         {"n": 78, "dates": [["p1", "l1", "Cell injury", 78]]}))
     src = fakes.board_source()
     flow = srcs.flow_src()
-    check("the card's Study is planstudydate, which plan_flow handles", 'cmd == "planstudydate"' in flow and "planstudydate" in src)
+    check("the card's Study is planstudydate, which plan_flow handles", '"planstudydate": (' in flow and "planstudydate" in src)
 
 
 def test_review_round_v396():

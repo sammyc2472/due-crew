@@ -294,7 +294,7 @@ def test_board():
           "#due-crew .ppath i[data-joy] { position: relative; }" in css and "dcjoygo 0s linear calc(5s - var(--ago, 0s)) forwards" in css
           and "@keyframes dcjoygo { to { visibility: hidden; } }" in css)
     src = srcs.flow_src()
-    handled = set(re.findall(r'cmd == "([a-z0-9]+)"', src))
+    handled = set(re.findall(r'cmd == "([a-z0-9]+)"', src)) | set(re.findall(r'"(plan[a-z]+)": \(', src))  # its table (PLAN_CMDS)
     cmds = set(re.findall(r"duecrew:([a-z0-9]+)", fin + h + hc + board.finish_js({"pid": "p1", "name": "x", "sets": 2})))
     check("board: every joy command has its handler", {"planjoyshare", "planjoyx"} <= cmds and {"planjoyshare", "planjoyx"} <= handled, cmds)
 
