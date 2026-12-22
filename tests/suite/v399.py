@@ -544,7 +544,7 @@ def test_every_press_has_its_part():
     import glob
     import due_crew as dc
     from due_crew import errs, uses
-    names = set(dc.BOARD_CMDS) | {"veiltap", "lookopen", "dancechip"}
+    names = set(dc.BOARD_CMDS) | set(dc.plan_flow.PLAN_CMDS) | {"veiltap", "lookopen", "dancechip"}
     src = {p: open(p, encoding="utf-8").read() for p in glob.glob(os.path.join(REPO, "due_crew", "**", "*.py"), recursive=True)}
     for path, text in src.items():
         if os.sep + os.path.join("planner", "") in path:
