@@ -1669,7 +1669,7 @@ def test_scrapbook_v3910():
         SF._BOOK.update(path=None, data=None, disk=None)
     src = srcs.glue_src()
     check("its ways in: the foot's Scrapbook, Tools › Due Crew › Scrapbook… (Your year… is gone), the December line",
-          '(_later("Scrapbook…"), lambda: open_scrapbook())' in src and "Your year…" not in src)
+          '(_later("Scrapbook…"), lambda: open_scrapbook(), "scrapbook")' in src and "Your year…" not in src)
 
 
 def test_banner_actions_sit_together_v390():

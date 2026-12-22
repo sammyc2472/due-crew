@@ -144,29 +144,31 @@ def _tools_menu():
         return  # a second profile open: the submenu is already there
     from .. import planner
     menu = QMenu("Due Crew", mw)
-    for item in ((_later("Study what’s next"), due_flow.study_today),
-                 (_later("Magic search…"), open_magic), None,  # 3.9.7
-                 (_later("Friends…"), open_friends),
-                 (_later("Squads…"), open_squads),
-                 ("Pip Party…", open_game_night),  # 3.9.5: the You bubble on it; shown when it is (gamenight_flow.shown)
-                 (_later("Your AI app…"), open_ai),  # 3.11.8: the You bubble on AI (ai_flow.open_tab), so the tab can be found
+    for item in ((_later("Study what’s next"), due_flow.study_today, "study"),
+                 (_later("Magic search…"), open_magic, None), None,  # 3.9.7
+                 (_later("Friends…"), open_friends, "friends"),
+                 (_later("Squads…"), open_squads, "squads"),
+                 ("Pip Party…", open_game_night, "see.party"),  # 3.9.5: the You bubble on it; shown when it is (gamenight_flow.shown)
+                 (_later("Your AI app…"), open_ai, "see.ai"),  # 3.11.8: the You bubble on AI (ai_flow.open_tab), so the tab can be found
                  "plans", None,  # 3.9.3: Plans ▸, the plan windows among its entries
-                 (_later("Settings…"), open_settings),
-                 (_later("Pip’s closet…"), lambda: open_closet()),
-                 (_later("Scrapbook…"), lambda: open_scrapbook()),
-                 (_later("Show on the Decks screen"), _toggle_board),
-                 (_later("Send feedback…"), open_feedback)):
+                 (_later("Settings…"), open_settings, "settings"),
+                 (_later("Pip’s closet…"), lambda: open_closet(), "closet"),
+                 (_later("Scrapbook…"), lambda: open_scrapbook(), "scrapbook"),
+                 (_later("Show on the Decks screen"), _toggle_board, None),
+                 (_later("Send feedback…"), open_feedback, None)):
         if item is None:
             menu.addSeparator()
             continue
         if item == "plans":
             menu.addMenu(planner.plans_menu(menu))
             continue
-        label, fn = item
+        label, fn, part = item  # part: what it counts as when picked (uses.py); Magic search counts itself
         if label in SHOWN:
             fn = _then_show(fn)  # 3.10.3: what opens in the board's place is brought into view
         action = QAction(_t(label), mw)
         action.triggered.connect(lambda _=False, fn=fn: fn())
+        if part:
+            errs.on_press(action, part)
         menu.addAction(action)
         # 3.10.0: made once, before a profile's language is known, and kept through a change of it: said again at each open
         menu.aboutToShow.connect(lambda a=action, label=label: a.setText(_t(label)))
@@ -210,6 +212,7 @@ def open_game_night():
 
 def _ask_this_card():
     from .. import team_flow
+    errs.used("asks")
     team_flow.ask_this_card()
 
 

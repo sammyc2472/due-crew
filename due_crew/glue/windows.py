@@ -126,6 +126,7 @@ def _redeem(invite):
 def _share_menu(c):
     """The footer's Share ▾ (3.7.1, H3): as text, then as a picture."""
     from aqt.qt import QCursor, QMenu
+    from .. import errs
     run = {"squadshare": lambda: _share_squad(),
            "sharetoday": lambda: _share("sharetoday"), "sharecrewweek": lambda: _share("sharecrewweek"),
            # 3.8.0: the picture is made here (it opened duecrew.com before)
@@ -144,7 +145,9 @@ def _share_menu(c):
             head = menu.addAction(key)
             head.setEnabled(False)
         else:
-            menu.addAction(label).triggered.connect(lambda _=False, k=key: run[k]())
+            act = menu.addAction(label)
+            act.triggered.connect(lambda _=False, k=key: run[k]())
+            errs.on_press(act, "share")
     menu.exec(QCursor.pos())
 
 

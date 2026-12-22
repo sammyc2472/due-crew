@@ -1098,8 +1098,9 @@ class FakeWorker:
             day = (datetime.datetime.now(datetime.timezone.utc).date() - datetime.timedelta(days=1)).isoformat()
         before = (datetime.date.fromisoformat(day) - datetime.timedelta(days=1)).isoformat()
         rows = {}
+        wrong = lambda c: not c.startswith(("did:", "use:"))  # noqa: E731 (what gets used isn't what went wrong: /admin/use)
         for (d, v, code), (n, people) in self.field.items():
-            if d == day:
+            if d == day and wrong(code):
                 r = rows.setdefault(code, {"code": code, "n": 0, "people": 0, "versions": set()})
                 r["n"] += n
                 r["people"] += people
@@ -1108,7 +1109,7 @@ class FakeWorker:
         out = sorted(rows.values(), key=lambda r: (-r["n"], r["code"]))[:500]
         for r in out:
             r["versions"] = sorted(r["versions"], key=key, reverse=True)
-        had = {code for (d, _v, code) in self.field if d == before}
+        had = {code for (d, _v, code) in self.field if d == before and wrong(code)}
         return 200, {"day": day, "before": before, "beforeCodes": len(had), "rows": out,
                      "new": [r["code"] for r in out if r["code"] not in had]}
 

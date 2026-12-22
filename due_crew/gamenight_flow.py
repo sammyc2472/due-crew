@@ -33,6 +33,7 @@ from . import app, store
 from . import gamenight as G
 from .app import _bg, _profile_files, cfg, client, save_cfg
 from .errs import oops
+from . import errs
 
 # None: the tab is everyone's signed in (3.9.5's release); a tuple of uids
 # (the admin's, the Worker's ADMIN_UIDS secret) makes it theirs alone, as while the maintainer tested it
@@ -1010,6 +1011,8 @@ def host():
     def done(err):
         TAB["busy"] = False
         TAB["said"] = err or ""
+        if not err:
+            errs.used("partyhost")
         if err or not TAB.get("open"):
             _redraw()  # an open TV drew the tab already (its burst with it)
     _redraw()
