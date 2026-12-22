@@ -312,7 +312,7 @@ class Server:
             return {"content": [{"type": "text", "text": words}], "isError": True}
         used = getattr(self.host, "used", None)
         if used is not None:
-            used()  # 3.13.0: it read or asked for something: Your AI app, used today
+            used()  # 3.11.8: it read or asked for something: Your AI app, used today
         # a card's pictures and sound (card_media) go as content of their own, never inside the JSON
         media = data.pop("_media", None) if isinstance(data, dict) else None
         return {"content": [{"type": "text", "text": json.dumps(data, ensure_ascii=False, indent=1)}] + list(media or []),

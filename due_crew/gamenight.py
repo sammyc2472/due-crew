@@ -56,7 +56,7 @@ BLANK = "____"
 NEEDS = {"trivia": ("qs", 10), "links": ("words", 25), "imposter": ("twins", 1)}
 SKIP_TAGS = ("leech", "marked")
 # the menu, as the lobby, the window and You › Pip Party name them (table.js's ORDER is this).
-# 3.12.0: Rounds, Draw it and Somewhere between, off it since 3.9.5, are gone
+# 3.11.8: Rounds, Draw it and Somewhere between, off it since 3.9.5, are gone
 GAMES = (("trivia", "Trivia"), ("imposter", "Imposter"), ("links", "Links"))
 
 _CLOZE = re.compile(r"\{\{c(\d+)::(.*?)(?:::(.*?))?\}\}", re.S)

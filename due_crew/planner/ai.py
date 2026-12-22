@@ -8,7 +8,7 @@ mcp.py (Your AI app) reads it. A person's own AI chat works from the
 prompts instead (prompts.py). What a date or a deck is said to hold is
 names, days and counts, never a card's text.
 
-3.12.0: the jobs a plan's window could have asked an AI, and Claude's
+3.11.8: the jobs a plan's window could have asked an AI, and Claude's
 stand-in for them, went: nothing had opened them since 3.9.9.
 
 Pure: no Anki, no network."""

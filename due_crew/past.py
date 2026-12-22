@@ -1,4 +1,4 @@
-"""3.13.0: Past you, a row under mine on the Crew tab: the same day a month or a year ago, the same
+"""3.11.8: Past you, a row under mine on the Crew tab: the same day a month or a year ago, the same
 distance from my last exam, or in my first week. Company, not a contest: it never moves, is never sorted,
 and nothing says who did more. A day I took off says so.
 

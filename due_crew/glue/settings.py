@@ -50,7 +50,7 @@ def _settings_view():
             "emoji": c.get("emoji"), "status": c.get("status"), "sync": sync,
             "fsrs": _fsrs_on(),  # 3.9.1: two buttons' note, with FSRS off
             "leech_reach": _leech_reach(),  # 3.9.3: Recover leeches' line, by this profile's answer
-            "past": _past_times(c),  # 3.13.0: Past you: the times this log reaches, and the one drawn
+            "past": _past_times(c),  # 3.11.8: Past you: the times this log reaches, and the one drawn
             "new_stops": _new_stops()}  # 3.9.10: new cards stopped (Reviews ahead's, till then): Settings › Study turns them back on
 
 

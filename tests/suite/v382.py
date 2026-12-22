@@ -2227,7 +2227,7 @@ def test_more_emoji_v392():
 
 
 def test_cheer_pill_and_window_v391():
-    """3.9.1: a crewmate's row has a cheer pill after the name (3.13.0:
+    """3.9.1: a crewmate's row has a cheer pill after the name (3.11.8:
     always there, drawn), the 🎉 column is gone, and the
     Cheer window is drawn on the Decks screen in the board's look, its Send
     checked again in Python."""
@@ -2250,7 +2250,7 @@ def test_cheer_pill_and_window_v391():
           "duecrew:cheerpick:dre" in nm and board.CHEER_IC + "</a>" in nm and "&#127881;" not in nm and 'aria-label="Cheer Dre &lt;b&gt;"' in nm
           and nm.index("dc-pl") < nm.index("dc-cpill") and "dc-cpill" not in mine)
     css = page[page.index("#due-crew a.dc-cpill {"):].split("}")[0]
-    check("3.13.0: the pill is always there, no pointer needed; a long line gives way so it's never cut off",
+    check("3.11.8: the pill is always there, no pointer needed; a long line gives way so it's never cut off",
           "display: inline-flex" in css and "flex: none" in css and "td.nm:hover" not in page and "td.nm:focus-within" not in page
           and nm.startswith('<span class="nml"><span class="nmt">') and "td.nm .nmt { min-width: 0; overflow: hidden; text-overflow: ellipsis;" in page
           and '<span class="nml">' not in mine)
@@ -2378,7 +2378,7 @@ def test_cheer_pill_and_window_v391():
 def test_two_buttons_v391():
     """3.9.1, two buttons: Again and Good alone,
     every deck, 2, 3 and 4 count as Good, FSRS off allowed with a note; a
-    switch in Settings › Study › Reviewing (3.12.0: Insights' Hard line, which
+    switch in Settings › Study › Reviewing (3.11.8: Insights' Hard line, which
     offered it, went). Two of Anki's hooks; nothing sent."""
     from due_crew import two_buttons as TB, account, rooms, settings_model as SM
     from due_crew.app import _state
@@ -3598,7 +3598,7 @@ def test_reviews_ahead_392():
           "Next 2 weeks: <b>" in html and "a day from cards you&rsquo;ve started, <b>+" in html and "new at your pace" in html
           and " a day &middot; this week 100 &middot; <a" in html and "new at your pace, about " in html, html)
     shut = board._ins_ahead(10, s0, "Spanish")
-    check("board: 3.12.0, folded: the line and See six weeks, no chart, key or pattern; open: the chart and its way back",
+    check("board: 3.11.8, folded: the line and See six weeks, no chart, key or pattern; open: the chart and its way back",
           "Next 2 weeks: <b>" in shut and "See six weeks" in shut and "duecrew:insaheadsee:10:1" in shut
           and "<svg" not in shut and "ikey" not in shut and 'aria-expanded="false"' in shut
           and "Hide the chart" in html and "duecrew:insaheadsee:10:0" in html and "See six weeks" not in html, shut)
@@ -3986,7 +3986,7 @@ def test_leeches_392():
         dc._on_js(False, as_board("duecrew:insleech:10:shut:0"), DeckBrowser())
         check("glue: Insights › takes the view away", not LF.is_open(10))
         line = board._insights_html(10, {"leeches": 3, "near": 2})
-        check("board: Insights' line: suspended and one miss away, one count (3.12.0), See them",
+        check("board: Insights' line: suspended and one miss away, one count (3.11.8), See them",
               "<b>5</b> leeches or close to it" in line and "duecrew:insleeches:10" in line, line)
     finally:
         (F._pcfg, F._psave, F._after_change, F._browse, mw.col, LF.tooltip, LF.app.swap, LF.app.sync, _state["entries"],

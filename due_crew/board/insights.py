@@ -210,7 +210,7 @@ def _ins_ahead(did, a, deck_name="", seen=False):
     """3.9.2: the chart of
     the next six weeks and its line. 3.9.10: nothing under it (the ways to
     pick from and Do it went); a stop of new cards that's already running
-    keeps its chart, what it does, and Turn new cards back on. 3.12.0: its
+    keeps its chart, what it does, and Turn new cards back on. 3.11.8: its
     line alone, the chart behind See six weeks (seen: it's open here).
     a: ahead_flow.deck_view."""
     e = _html.escape
@@ -489,7 +489,7 @@ def _insights_html(did, v):
         hd_tip = _t("This deck, first answer of each card each day: {n} of {of} right in 2 weeks", n=f"{now[0]:,}", of=f"{now[1]:,}")
         from ..team import right_split
         sp = right_split(r)
-        if sp:  # 3.9.2 (a real deck): a week of new cards reads as forgetting; 3.12.0: said in the hover, not a line of its own
+        if sp:  # 3.9.2 (a real deck): a week of new cards reads as forgetting; 3.11.8: said in the hover, not a line of its own
             hd_tip += " &middot; " + (_t("{pct}% on the cards you started these 2 weeks ({n} reviews)", pct=sp[0], n=f"{sp[2]:,}")
                                       + ", " + _t("{pct}% on the rest", pct=sp[1]))
         aims = " &middot; " + _t("Anki aims for {pct}%", pct=int(v.get("target") or 90)) if v.get("fsrs_on", True) else ""
@@ -564,7 +564,7 @@ def _insights_html(did, v):
     elif lee or near or kept:
         # 3.8.0: from the plan card, a leech is the deck's; 3.9.2: and the ones a miss away, a view of their own,
         # and the ones Anki tagged and kept showing (Tag Only, its default since 23.10)
-        # 3.12.0: one count for the line (it said three); the view it opens tells them apart
+        # 3.11.8: one count for the line (it said three); the view it opens tells them apart
         n = lee + kept + near
         said = (_tn("{n} card one miss from a leech", "{n} cards one miss from a leech", n, n=f"<b>{n:,}</b>") if n == near
                 else _t("{n} leeches or close to it", n=f"<b>{n:,}</b>") if near

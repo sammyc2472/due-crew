@@ -179,7 +179,7 @@ def _accent_swatches(cfg):
         for k, v in ACCENTS.items())
 
 
-# 3.13.0: Past you's times (past.WHEN), as Settings names them
+# 3.11.8: Past you's times (past.WHEN), as Settings names them
 PAST_WHEN = (("month", _later("A month ago")), ("year", _later("A year ago")), ("block", _later("Last block")), ("first", _later("First week")))
 
 
@@ -215,7 +215,7 @@ def _settings_board(cfg, past=None):
                       _st_switch("show_stale", g("show_stale", True), _t("Yesterday for friends who haven't synced")))
             + _st_row(_t("Tell me when my crew studies"),
                       _st_switch("sync_notifications", g("sync_notifications", True), _t("Tell me when my crew studies")))
-            # 3.13.0 (past.py): only the times this log reaches
+            # 3.11.8 (past.py): only the times this log reaches
             + _st_row(_t("Past you"), _st_seg("past_you", times, when, _t("Past you")),
                       _t("A row under yours: the same day, back then. Only you see it."))
             + '</div><div class="st-h">Pip</div><div class="st-box">'
@@ -402,7 +402,7 @@ FIND_WORDS = {
 # 3.9.3: the plan windows aren't settings, but someone typing "calendar" or
 # "plan" into Find a setting is looking for them: (command, label, words)
 FIND_WINDOWS = (
-    # 3.12.0: the You tab's rows that only opened these went; a word still finds them (Tools › Due Crew has them too)
+    # 3.11.8: the You tab's rows that only opened these went; a word still finds them (Tools › Due Crew has them too)
     ("friends", _later("Friends"), "friend crew code invite add people"),
     ("setsquads", _later("Squads"), "squad join group code people"),
     ("decks", _later("Shared decks"), "share deck shared progress"),

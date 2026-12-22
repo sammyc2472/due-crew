@@ -23,7 +23,7 @@ sys.path.insert(0, os.path.join(REPO, "tests"))
 
 # (name, budget ms, "fail" or "warn")
 BUDGETS = (
-    ("a sync's gathering, the day's first", 800, "fail"),
+    ("a sync's gathering, the day's first", 500, "fail"),
     ("a sync's gathering, later the same day", 150, "fail"),
     ("Insights, first open of the day", 1500, "warn"),
     ("Insights, again within ten minutes", 20, "fail"),
@@ -32,7 +32,7 @@ BUDGETS = (
     ("Pip Party tab, after ten minutes, nothing changed", 300, "fail"),
     ("Schedule ahead: which cards are open (2,000)", 150, "fail"),
     # 3.9.9, the waits nobody was timing
-    ("Insights, the longest Anki is held while it's worked out", 2000, "fail"),
+    ("Insights, the longest Anki is held while it's worked out", 1000, "fail"),
     ("Insights' deck picker, first read", 200, "fail"),
     ("a deck read for a plan or Magic search", 2000, "fail"),
     ("a plan's progress, read after a change (30 sets)", 800, "fail"),

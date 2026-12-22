@@ -905,7 +905,7 @@ def test_personal_reviews():
     banners = {"month": {"key": "2026-08", "name": "August", "review": sept}}
     html = board.render({"entries": [], "labels": [today.isoformat()], "tomorrow": "", "pending": []},
                         {"period": "today"}, 0, reviews=banners)
-    check("board: the month's banner with Copy and dismiss (3.12.0: the year's went, the scrapbook has it)",
+    check("board: the month's banner with Copy and dismiss (3.11.8: the year's went, the scrapbook has it)",
           "Your August:" in html and "Your 2026" not in html and "monthcopy" in html
           and "monthdismiss" in html and "yeardismiss" not in html and "best day" in html, html[:1500])
     js = board.profile_overlay_js({"name": "Sammy", "you": True, "cells": None})
@@ -3022,7 +3022,7 @@ def test_settings_in_board_v341():
     view = {"tab": "you", "signed_in": True, "name": "Sam <b>", "emoji": "🦊", "status": 'coffee "&" cards',
             "sync": "sam@x.edu · Synced 2m ago · v3.5.0"}
     you = board.settings_html(view, {"crew_label": "Crew"})
-    check("settings: You, escaped; no rows for the crew, squads and decks (3.12.0: You › Friends and You › Decks have them)",
+    check("settings: You, escaped; no rows for the crew, squads and decks (3.11.8: You › Friends and You › Decks have them)",
           'id="due-crew"' in you and "Sam &lt;b&gt;" in you and "Your people" not in you
           and "coffee &quot;&amp;&quot; cards" in you and "in your crew" not in you
           and "duecrew:setclose" in you and "Delete account" in you, you[-600:])
@@ -3101,7 +3101,7 @@ def test_every_board_command_has_a_handler():
         handled |= set(re.findall(r'cmd == "([a-z0-9]+)"', text)) | set(re.findall(r'message == "duecrew:([a-z0-9]+)"', text))
         for group in re.findall(r'cmd in \(([^)]*)\)', text):
             handled |= set(re.findall(r'"([a-z0-9]+)"', group))
-    handled |= set(dc.plan_flow.PLAN_CMDS)  # 3.13.0: the plans' table
+    handled |= set(dc.plan_flow.PLAN_CMDS)  # 3.11.8: the plans' table
     prefixes = {"plan", "room", "knows", "hm"}  # 'duecrew:' + a name built at run time
     missing = sorted(c for c in emitted - handled - prefixes)
     check("commands: every one the add-on emits has a handler", not missing and len(emitted) > 60, missing)
@@ -3121,7 +3121,7 @@ def test_every_board_command_has_a_handler():
           and dc._board_cmd("noticex", ["duecrew", "noticex", "7a"]) is None
           and dc._board_cmd("planopen", ["duecrew", "planopen"]) is not None)
     says = dc.plan_flow.on_message
-    check("commands (3.13.0, the plans' table): a name it hasn't, a value missing, empty or refused by its check, is nothing",
+    check("commands (3.11.8, the plans' table): a name it hasn't, a value missing, empty or refused by its check, is nothing",
           [says(p[0], ["duecrew"] + p) for p in (["plannosuch", "p"], ["planskip", "p"], ["planskip", "", "u"], ["planstudy"],
                                                  ["planmoveto", "p", "u", "x"], ["planpick", "a b"], ["planinvite", "p", "maybe"],
                                                  ["planjump", "p", "today"], ["plansite", "a/b"])] == [False] * 9
@@ -3130,7 +3130,7 @@ def test_every_board_command_has_a_handler():
 
 
 def test_every_shared_value_is_declared():
-    """3.13.0: what Due Crew remembers while Anki is open (app._state) is named in runtime.py, in the group that says
+    """3.11.8: what Due Crew remembers while Anki is open (app._state) is named in runtime.py, in the group that says
     how long it lasts, so a profile switch lets go of all that was the last profile's (28 days of a collection's
     pace, a plan's turned-to week, a fifteen's day carried over until then)."""
     import ast

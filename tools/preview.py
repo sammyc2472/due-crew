@@ -745,7 +745,7 @@ for _h, _pv in (("by Systems, nothing picked: the whole deck, the tiles the tabl
         DATA, {"period": "today"}, now_ts - 60, plans=PLANS, due=_DV, you=_YOU("party", party=_pv, party_on=True)))
 sections.append("<h3>3.9.5: You › Pip Party, Due off</h3>" + board.render(
     DATA, {"period": "today", "due_show": False}, now_ts - 60, plans=PLANS, you=_YOU("party", party=_PARTY, party_on=True)))
-sections.append("<h3>3.9.2: Reviews ahead, new cards stopped till the exam (3.12.0: its chart opened)</h3>" + board.render(
+sections.append("<h3>3.9.2: Reviews ahead, new cards stopped till the exam (3.11.8: its chart opened)</h3>" + board.render(
     DATA, {"period": "today", "due_show": False}, now_ts - 60, plans=PLANS,
     you=_YOU("insights", insights={"decks": _DECKS, "did": 20, "exam": "2026-10-14", "plan": None,
                                    "view": dict(_DECK_INS, ahead_open=True, ahead=_ahead(20, False, 7, seed=9, unlocked=2400, left=2400, off=(0, 7)))})))
@@ -1132,13 +1132,13 @@ for _h, _sv in (("nothing done yet", {"rows": [{"key": "friend", "done": False},
         _framed(board.render(dict(DATA, entries=[x for x in DATA["entries"] if x.get("me")] if not _sv["rows"][0]["done"] else DATA["entries"][:2]),
                              {"period": "today", "theme": _th, "calm": True, "calm_open": []}, now_ts - 60, start=_sv), _th == "dark")
         for _th in ("light", "dark")) + "</div>")
-# 3.13.0, Past you: under mine among friends, a day off, the week, and a new person's board
+# 3.11.8, Past you: under mine among friends, a day off, the week, and a new person's board
 _PAST = {"when": "year", "day": "2025-12-22", "week": False, "reviews": 188, "time_ms": 41 * 60000, "retention": 81.2}
 _ALONE = dict(DATA, entries=[x for x in DATA["entries"] if x.get("you")])
 for _h, _d, _pv, _c in (("among friends", DATA, _PAST, {}), ("a day off", DATA, dict(_PAST, when="block", reviews=0, retention=None), {}),
                         ("the week", DATA, dict(_PAST, week=True, when="first"), {"period": "week"}),
                         ("a crew of one", _ALONE, dict(_PAST, when="month"), {}), ("Pip off", _ALONE, _PAST, {"sev": False})):
-    sections.append(f"<h3>3.13.0: Past you, {_h}</h3><div class='pv-past' style='display:flex;flex-wrap:wrap'>" + "".join(
+    sections.append(f"<h3>3.11.8: Past you, {_h}</h3><div class='pv-past' style='display:flex;flex-wrap:wrap'>" + "".join(
         _framed(board.render(_d, dict({"period": "today", "theme": _th, "due_show": False}, **_c), now_ts - 60, past=_pv), _th == "dark")
         for _th in ("light", "dark")) + "</div>")
 for accent in board.ACCENTS:

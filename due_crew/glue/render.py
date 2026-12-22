@@ -458,7 +458,7 @@ def _start_view(c, plans):
 
 
 def _past_view(c):
-    """3.13.0, Past you (past.py): the row under mine, from my own log. Never raises."""
+    """3.11.8, Past you (past.py): the row under mine, from my own log. Never raises."""
     if mw.col is None:
         return None
     try:
@@ -509,7 +509,7 @@ def _you(c, due, plans):
     """3.8.0, the You bubble over the board: its tab, folded or not, and the
     Plans or Insights it draws. Only the one on screen is worked out."""
     from .. import team_flow
-    errs.used("any")  # 3.9.9: the board was up today, a share's whole (3.12.0: a tab left open is no longer its part's; a press is)
+    errs.used("any")  # 3.9.9: the board was up today, a share's whole (3.11.8: a tab left open is no longer its part's; a press is)
     _calm_check(c, plans)
     hidden = board.hidden_tabs(c)
     you = {"tab": due_flow.you_tab(c), "folded": due_flow.folded(c, due), "plans": plans, "insights": None,

@@ -37,7 +37,7 @@ DUE_CSS = """
     #due-crew .du-one .du-fold { color: var(--dc-accent); font-weight: 700; }
     #due-crew .du-tm { overflow: hidden; text-overflow: ellipsis; min-width: 0; flex: 0 1 auto; }
     /* 3.8.0: the box's tabs are words (the board's pills are the buttons): the
-       one on screen in ink, underlined, in one row (3.13.0: no rule in it) */
+       one on screen in ink, underlined, in one row (3.11.8: no rule in it) */
     #due-crew .du-tabs { display: inline-flex; flex-wrap: wrap; gap: 2px 14px; min-width: 0; white-space: nowrap; }
     #due-crew .du-tabs a { font-size: 12px; font-weight: 700; color: var(--dc-muted); padding: 1px 0 3px; }
     #due-crew .du-tabs a:hover { color: var(--dc-ink); }
@@ -852,7 +852,7 @@ def _due_html(v, more=(), more_tab=None, more_body="", folded=None, magic=False,
     due_flow.view), then `more`, [(key, label)] (Plans, Insights), with
     `more_tab` picked and `more_body` drawn. Every string in v is escaped
     here; `more_body` comes drawn. folded: when there are no lists to say
-    it (Due off). second (3.13.0): the one of `more` that comes right after
+    it (Due off). second (3.11.8): the one of `more` that comes right after
     Today (Plans, while I follow one)."""
     if not v and not more:
         return ""
@@ -896,12 +896,12 @@ def _due_html(v, more=(), more_tab=None, more_body="", folded=None, magic=False,
                 f'<span class="sp"></span>{go}{qids}<a href="#" class="du-fold" title="{_t("Show the whole list")}" '
                 f'onclick="{_pycmd("duefold")}">{_t("Show")} &#9662;</a></div>')
     tab = more_tab if more_tab in dict(more) else v["tab"]
-    # 3.8.0: Later shows only when it holds something; adding one shows it. 3.13.0: so does Upcoming
+    # 3.8.0: Later shows only when it holds something; adding one shows it. 3.11.8: so does Upcoming
     lists = ((("today", _t("Today")),) + ((("upcoming", _t("Upcoming")),) if v["soon"] else ())
              + ((("later", _t("Later") + (" " + str(v["later_n"]) if v["later_n"] else "")),) if v["later"] else ()))
     if tab not in dict(lists) and tab not in dict(more):
         tab = "today"
-    # 3.13.0: one row, no rule in it: the tabs people open come first
+    # 3.11.8: one row, no rule in it: the tabs people open come first
     drawn = [(k, _tab_word(k, lb)) for k, lb in more]
     row = [lists[0]] + [x for x in drawn if x[0] == second] + list(lists[1:]) + [x for x in drawn if x[0] != second]
     tabs = "".join(

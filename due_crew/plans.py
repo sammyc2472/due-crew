@@ -337,7 +337,6 @@ class DeckIndex:
         rows = col.db.all(
             "SELECT c.id, CASE WHEN c.odid != 0 THEN c.odid ELSE c.did END, c.ord, n.guid, n.tags, n.id "
             f"FROM cards c JOIN notes n ON n.id = c.nid {where}")
-        self.leech = set()   # cids whose note Anki tagged leech: a plan never opens them
         self.by_deck = {}    # did -> [cid]
         self.by_ref = {}     # (guid, ord) -> cid
         self.home = set()    # the cids in this deck and its subdecks
@@ -346,6 +345,7 @@ class DeckIndex:
         by_tag = {}          # lowercased tag -> [cid]
         self.tag_names = {}  # lowercased tag -> as written
         treeset = set(tree)
+        puts = {}            # 3.11.8: a tag as written -> its cards' list's append (a deck's cards share its tags)
         for cid, home, ord_, guid, tags, nid in rows:
             if int(home) not in treeset:
                 continue
@@ -356,11 +356,13 @@ class DeckIndex:
             self.by_deck.setdefault(int(home), []).append(cid)
             self.by_ref[(str(guid), int(ord_))] = cid
             for t in str(tags or "").split():
-                low = t.lower()
-                if low == "leech":
-                    self.leech.add(cid)
-                by_tag.setdefault(low, []).append(cid)
-                self.tag_names.setdefault(low, t)
+                put = puts.get(t)
+                if put is None:
+                    low = t.lower()
+                    put = puts[t] = by_tag.setdefault(low, []).append
+                    self.tag_names.setdefault(low, t)
+                put(cid)
+        self.leech = set(by_tag.get("leech", ()))  # cids whose note Anki tagged leech: a plan never opens them
         self.by_tag = by_tag
         self.tag_keys = sorted(by_tag)
         # searches run through the collection; note ids back a renamed tag
@@ -613,15 +615,22 @@ class DeckIndex:
         deck itself, 3.3), every card in it and below. At most `cap` of each, shallowest and biggest first."""
         tags = []
         if with_tags:
-            counts = {}
+            # one spelling per path, case-insensitively: {lowercased: [as first written, its cards]}
+            merged, up = {}, {}
             for low, cids in self.by_tag.items():
-                parts = _parts(self.tag_names[low])
+                parts, over = _parts(self.tag_names[low]), None
                 for i in range(1, len(parts) + 1):
-                    counts.setdefault(_SEP.join(parts[:i]), set()).update(cids)
-            # one spelling per path, case-insensitively
-            merged = {}
-            for path, cids in counts.items():
-                merged.setdefault(path.lower(), [path, set()])[1].update(cids)
+                    path = _SEP.join(parts[:i])
+                    key = path.lower()
+                    if key not in merged:
+                        merged[key] = [path, set()]
+                        up[key] = over
+                    over = key
+                merged[over][1].update(cids)
+            # 3.11.8: each path's cards go up a level once, from the deepest, not once for every tag below it
+            for key in sorted(up, key=lambda k: -k.count(_SEP)):
+                if up[key] is not None:
+                    merged[up[key]][1].update(merged[key][1])
             tags = [[p, len(c)] for p, c in merged.values()]
             tags.sort(key=lambda x: (x[0].count(_SEP), -x[1], x[0].lower()))
             tags = sorted(tags[:cap] if cap else tags, key=lambda x: x[0].lower())

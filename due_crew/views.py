@@ -93,7 +93,7 @@ INSIGHTS = {
     "map_prev": dict,      # the map a week ago, for the map's picture (team_flow's map card), kept on the view once it's made
     "map_since": str,      # and its day
     "ahead": dict,
-    "ahead_open": bool,    # 3.12.0: its chart is open here (See six weeks)
+    "ahead_open": bool,    # 3.11.8: its chart is open here (See six weeks)
     "aim": dict,
     "bank": bool,
     "deck_name": str,
@@ -220,7 +220,7 @@ def start_wrong(view):
     return wrong(view, START)
 
 
-# 3.13.0, Past you: my row from back then (past.row, board.crew._past_html); reviews 0: a day, or a week, off
+# 3.11.8, Past you: my row from back then (past.row, board.crew._past_html); reviews 0: a day, or a week, off
 PAST = {"when": str, "day": str, "week": bool, "reviews": int, "time_ms": int, "retention": float}
 
 

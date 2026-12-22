@@ -173,7 +173,7 @@ _review_cache = {"label": None, "banners": {}}
 def review_banners():
     """The board's banner from the local revlog: last month's review, in the
     first week of a month; dismissable (wrap.json), computed once per day.
-    (3.12.0: the year's went; the scrapbook's line and Share › My year have it.)"""
+    (3.11.8: the year's went; the scrapbook's line and Share › My year have it.)"""
     if not mw.col:
         return {}
     q = StatsQueries(mw.col)

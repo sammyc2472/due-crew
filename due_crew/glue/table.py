@@ -74,7 +74,7 @@ BOARD_CMDS = {
     "sharesee": (0, None, lambda c, p: (plan_share_flow.told(), _swap(cfg()), open_decks())),  # and where to untick it
     "calmall": (0, None, _calm_cmd), "calmx": (0, None, _calm_cmd),  # 3.9.9: the calm board (calm.py)
     "startx": (0, None, _start_off),  # 3.11.8: Start here, put away
-    "pastx": (0, None, _past_off),  # 3.13.0: Past you, put away
+    "pastx": (0, None, _past_off),  # 3.11.8: Past you, put away
     "calmopen": (1, lambda p: p[2] in ("decks", "squads", "plans", "insights"), _calm_cmd),
     "party": (0, None, lambda c, p: gamenight_flow.on_message(p)),  # 3.9.5's last round: You › Pip Party
     "aiapp": (1, None, lambda c, p: ai_flow.on_message(p)),  # 3.11.6 (Labs): You › AI

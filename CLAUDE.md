@@ -78,7 +78,7 @@ add-on.
   hooks: `prompts.py` (the prompts for your own AI), `ai.py` (jobs whose
   requests carry names and counts, answers checked into ops), `mcp.py`
   (Your AI app: a local MCP server, off by default, 127.0.0.1 and a
-  bearer token, that puts changes under a plan and never sends; 3.12.0:
+  bearer token, that puts changes under a plan and never sends; 3.11.8:
   Claude's stand-in and the calendar reader behind it went). Routes the builder uses already;
   nothing new on the server. Its tests: `tests/test_planner.py`,
   `tests/test_plan_ops.py`.
@@ -282,7 +282,7 @@ clean `main` does the migrations, the API, then the site, then
 - What a person reads is said through `words.py` (3.10.0; `docs/languages.md`): `t("phrase")`, English the
   key, a phrase whole (never built from halves), each language's in `due_crew/lang/`. A new phrase gets all
   four languages in the same commit (`python3 tools/words.py`). Surfaces not wrapped yet read English.
-- A value kept while Anki is open (`app._state["..."]`) is declared in `runtime.py` first (3.13.0), under how long it
+- A value kept while Anki is open (`app._state["..."]`) is declared in `runtime.py` first (3.11.8), under how long it
   lasts, so a profile switch lets go of it. The plans' commands are `plan_flow.PLAN_CMDS`, a table as `BOARD_CMDS` is.
 - A file Due Crew keeps is written by `store.py` (3.9.12: whole to a .tmp,
   swapped in; `load`/`save` for one kept in memory), never by a module's own
@@ -353,7 +353,7 @@ clean `main` does the migrations, the API, then the site, then
   `ui.tone(...)`, never palette(...). `tools/dialogs.py` fails on a
   clipped button, a squeezed box, two controls on top of each other or a
   window shorter than its words: a new window or state gets a render there.
-- Every `duecrew:` command is named in `uses.py`'s table (3.13.0), under the part it uses or under why it's none's
+- Every `duecrew:` command is named in `uses.py`'s table (3.11.8), under the part it uses or under why it's none's
   (`test_every_press_has_its_part`); a menu's entry counts with `errs.on_press`.
 - Every `duecrew:` command a page emits needs a handler (a Decks-screen
   one is a line of `BOARD_CMDS` in `__init__.py`, 3.9.8, or a family's module;

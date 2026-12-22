@@ -1,7 +1,7 @@
-"""What gets used (3.9.9; its own table since 3.13.0): which part a press belongs to.
+"""What gets used (3.9.9; its own table since 3.11.8): which part a press belongs to.
 
 Pure. errs.py counts a part once a day a person ("did:<part>", with "did:any" for a day the board was up),
-errs_flow.py says when it may. Until 3.13.0 a press was matched by its first letters ("plan" was Plans, "due" was
+errs_flow.py says when it may. Until 3.11.8 a press was matched by its first letters ("plan" was Plans, "due" was
 Due), so putting a line away, folding a box or saying OK counted as using the part, and a dozen presses had no part
 at all. Now every command a page of ours can send is named here once, under the part it uses or under NOT, and
 test_every_press_has_its_part fails on one that's in neither. The codes changed with it (use: until then), so the

@@ -153,7 +153,7 @@ def _one_at_a_time(bans):
 
 def _use_line(cfg):
     """3.9.9: what's counted now, said once in a line (errs_flow.NOTE): its
-    way to the switch, and Got it. 3.13.0: on top of the board, there until
+    way to the switch, and Got it. 3.11.8: on top of the board, there until
     it's answered (at the foot, most people never saw it)."""
     from .. import errs_flow
     if not errs_flow.note_due(cfg):
@@ -258,7 +258,7 @@ def render(data, cfg, fetched_at, wrap=None, deltas=None, exam_eve=None,
     fridge_gone: the one just taken down, for its Undo (closet_flow.gone).
     ahead (3.9.2): {did, name, day, n, week} when reviews in my most reviewed deck climb (ahead_line).
     dance (3.9.6): song of the moment's dance floor (song_flow.floor_view), for the Decks screen's corner (dance_html).
-    past (3.13.0): my row from back then, under mine (past.row), or None.
+    past (3.11.8): my row from back then, under mine (past.row), or None.
     offline (3.9.9): the last refresh couldn't reach Due Crew; a line on top of every tab (offline_html)."""
     period = cfg.get("period", "today")
     hidden = hidden_tabs(cfg)
@@ -382,7 +382,7 @@ def render(data, cfg, fetched_at, wrap=None, deltas=None, exam_eve=None,
 
     # 3.9.10: three words, each saying what it opens.
     # Friends is the Friends window (its list, my code, Copy invite: the Crew menu went, Shared decks to
-    # Crew › Decks). 3.13.0: Closet took Share my stats' place (Pip's, so it goes with Pip), and Share's menu,
+    # Crew › Decks). 3.11.8: Closet took Share my stats' place (Pip's, so it goes with Pip), and Share's menu,
     # by what leaves, is an icon beside Refresh: people open the one ten times as often. I'm studying went (the dot shows by
     # itself) and Open a room is the top bar's (▶ Fifteen?'s arrow). Refresh and Settings stay quiet icons
     left = ""
@@ -424,7 +424,7 @@ def render(data, cfg, fetched_at, wrap=None, deltas=None, exam_eve=None,
 
 def you_html(cfg, due=None, you=None, people=None):
     """3.8.0, the You bubble: Today, Upcoming and Later (Due's lists, when
-    Due is on), then Plans and Insights unless hidden in Settings (3.13.0:
+    Due is on), then Plans and Insights unless hidden in Settings (3.11.8:
     Plans right after Today while I follow one). due:
     due.view or None; you: {tab, folded, plans, insights, opened}, from the glue
     (None: Due's lists alone, as before). "" when there's nothing to show.

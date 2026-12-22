@@ -23,6 +23,7 @@ from aqt.utils import tooltip
 from . import ahead as A
 from . import app
 from .app import _bg, _state, cfg
+from .runtime import whole
 from .stats.queries import first_answers
 from .errs import oops
 from .words import month as _month, t as _t, weekday as _weekday
@@ -37,6 +38,8 @@ TRUST_DAYS = 7      # the track record is worked out again after a week
 LINE_HIDE = 7       # the board's line, put away, stays away a week (a deck)
 MIN_STARTED = 100   # started cards before a deck has a forecast
 SUBDECKS_MAX = 300  # the decks a pause sets, at most
+READ_DAYS = 31      # 3.11.8: days of the log read in one go, so no read holds Anki long
+TRUST_AFTER = 2500  # ms after the forecast before its track record starts: Insights is drawn by then
 
 
 def _pf():
@@ -72,21 +75,40 @@ def _iso(today, k):
 
 # ---- the log's part, once a day ----
 
+def _log(col, deck, cutoff, back, upto=0):
+    """The deck's answers of the days before today's end, from `back` days ago up to `upto` (0: today in it), as
+    (day, card, ease, interval, the one before, type), a card's own in order. In steps, READ_DAYS a step."""
+    log = []
+    for far in range(back, upto, -READ_DAYS):
+        near = max(upto, far - READ_DAYS)
+        log += [(-int(a), int(c), int(e), int(i), int(li), int(t)) for a, c, e, i, li, t in col.db.all(
+            f"SELECT CAST((? - id / 1000) / 86400 AS INTEGER), cid, ease, ivl, lastIvl, type FROM revlog "
+            f"WHERE id >= ? AND id < ? AND cid IN ({deck})",
+            cutoff - 1, (cutoff - far * 86400) * 1000, (cutoff - near * 86400) * 1000)]
+        yield
+    return log
+
+
 def _day_part(col, did, deck, today):
+    """day_steps, whole."""
+    return whole(day_steps(col, did, deck, today))
+
+
+def day_steps(col, did, deck, today):
     """{hab, extra, cv, own, rate, past, n}: what the log says, worked out
-    once per Anki day per deck (today's answers aren't in it)."""
+    once per Anki day per deck (today's answers aren't in it). In steps
+    (3.11.8: it held Anki a second and more on a million answers)."""
     have = (_state.get("ahead_day") or {}).get(did)
     if have and have.get("day") == today:
         return have
     cutoff = int(col.sched.day_cutoff)
     start = (cutoff - 86400) * 1000
-    since = (cutoff - (A.LOOK + 1) * 86400) * 1000
     first = {c: -int((cutoff - 1 - t // 1000) // 86400) for c, t in first_answers(col.db, deck).items()}
     first = {c: d for c, d in first.items() if d < 0}  # started today: today's count, not the log's
-    log = [(-int(a), int(c), int(e), int(i), int(li), int(t)) for a, c, e, i, li, t in col.db.all(
-        f"SELECT CAST((? - id / 1000) / 86400 AS INTEGER), cid, ease, ivl, lastIvl, type FROM revlog "
-        f"WHERE id >= ? AND id < ? AND cid IN ({deck})", cutoff - 1, since, start)]
+    yield
+    log = yield from _log(col, deck, cutoff, A.LOOK + 1, 1)
     hab, extra = A.habits(log)
+    yield
     cv = A.curve(log, first)
     past = [set() for _ in range(7)]
     for day, cid, ease, *_ in log:
@@ -101,6 +123,8 @@ def _day_part(col, did, deck, today):
     if not isinstance(_state.get("ahead_day"), dict):
         _state["ahead_day"] = {}
     _state["ahead_day"][did] = part
+    if len(first) >= MIN_STARTED and _trust_due(did, today):
+        _state["ahead_log"] = {"did": did, "day": today, "first": first, "log": log}  # the track record starts from it
     return part
 
 
@@ -391,19 +415,27 @@ def _forget(did):
 
 # ---- the track record ----
 
-def _trust(col, did, deck, today):
-    """(mean error, [by week]) as plans.json last kept it, or None. Older
-    than a week (or never), it's worked out again off the main thread,
-    once a session a deck, for the next draw."""
-    pc = _pf()._pcfg()
-    book = pc.get("ahead_trust") if isinstance(pc.get("ahead_trust"), dict) else {}
-    have = book.get(str(did)) if isinstance(book.get(str(did)), dict) else {}
-    age = _days_to(have.get("day"), today) if have else None
+def _trust_kept(did):
+    book = _pf()._pcfg().get("ahead_trust")
+    have = book.get(str(did)) if isinstance(book, dict) else None
+    return have if isinstance(have, dict) else {}
+
+
+def _trust_due(did, today):
+    """The track record is older than a week (or never was), and not asked for yet this session."""
     if not isinstance(_state.get("ahead_asked"), set):
         _state["ahead_asked"] = set()
-    asked = _state["ahead_asked"]
-    if (age is None or age <= -TRUST_DAYS) and did not in asked:
-        asked.add(did)
+    age = _days_to(_trust_kept(did).get("day"), today)
+    return (age is None or age <= -TRUST_DAYS) and did not in _state["ahead_asked"]
+
+
+def _trust(col, did, deck, today):
+    """(mean error, [by week]) as plans.json last kept it, or None. When
+    it's due, it's worked out again off the main thread, once a session a
+    deck, for the next draw."""
+    have = _trust_kept(did)
+    if _trust_due(did, today):
+        _state["ahead_asked"].add(did)
         try:
             _start_trust(col, did, deck, today)
         except Exception:
@@ -414,13 +446,44 @@ def _trust(col, did, deck, today):
 
 
 def _start_trust(col, did, deck, today):
+    """3.11.8: once the forecast is on screen, from the log it read a moment ago (it was read twice, and the sums
+    ran beside the rest of Insights, slowing it); a step a turn, never while a card is up. Whole, now, outside
+    Anki's own run."""
+    from . import team_flow
+    steps, gen = _trust_steps(col, did, deck, today), app.generation
+    if not team_flow.in_parts():
+        whole(steps)
+        return
+
+    def go():
+        if app.generation != gen or not mw.col:
+            return
+        if getattr(mw, "state", "") == "review":
+            team_flow._later(go, 3000)
+            return
+        try:
+            next(steps)
+        except StopIteration:
+            return
+        except Exception:
+            oops()
+            return
+        team_flow._later(go, 1)
+    team_flow._later(go, TRUST_AFTER)
+
+
+def _trust_steps(col, did, deck, today):
     cutoff = int(col.sched.day_cutoff)
     sday = int(col.sched.today)
     back = max(A.BACK) + A.LOOK + 1
-    first = {c: -int((cutoff - 1 - t // 1000) // 86400) for c, t in first_answers(col.db, deck).items()}
-    log = [(-int(a), int(c), int(e), int(i), int(li), int(t)) for a, c, e, i, li, t in col.db.all(
-        f"SELECT CAST((? - id / 1000) / 86400 AS INTEGER), cid, ease, ivl, lastIvl, type FROM revlog "
-        f"WHERE id >= ? AND cid IN ({deck})", cutoff - 1, (cutoff - back * 86400) * 1000)]
+    kept, _state["ahead_log"] = _state.get("ahead_log"), None
+    if kept and (kept["did"], kept["day"]) == (did, today):
+        first = kept["first"]  # but for the cards started today, which no past day's forecast looks at
+        log = (yield from _log(col, deck, cutoff, back, A.LOOK + 1)) + kept["log"] + (yield from _log(col, deck, cutoff, 1))
+    else:
+        first = {c: -int((cutoff - 1 - t // 1000) // 86400) for c, t in first_answers(col.db, deck).items()}
+        yield
+        log = yield from _log(col, deck, cutoff, back)
     now = {int(c): (int(d) - sday, max(1, int(i or 0))) for c, d, i in col.db.all(
         f"SELECT id, CASE WHEN odid THEN odue ELSE due END, ivl FROM cards WHERE id IN ({deck}) AND type = 2 AND queue != -1")}
     gone = set(col.db.list(f"SELECT id FROM cards WHERE id IN ({deck}) AND queue = -1"))

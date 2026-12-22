@@ -489,7 +489,7 @@ def test_in_the_field_panel_v399():
     js = open(os.path.join(REPO, "site", "public", "app.js"), encoding="utf-8").read()
     src = (js[js.index("function h(tag, attrs, ...kids) {"):js.index("function page(")]
            + js[js.index("const MONTHS ="):js.index("\n", js.index("const DAYS ="))] + "\n"
-           + js[js.index("function fieldPanel() {"):js.index("/** 3.13.0: what gets used, four weeks")])
+           + js[js.index("function fieldPanel() {"):js.index("/** 3.11.8: what gets used, four weeks")])
     dom = r"""
 class Node { constructor() { this.kids = []; }
   append(...k) { for (const x of k) this.kids.push(x instanceof Node ? x : new Text(String(x))); }
@@ -537,7 +537,7 @@ const text = (n) => n.textContent;
 
 
 def test_every_press_has_its_part():
-    """3.13.0: what gets used (uses.py): each command the add-on can send is named once, under the part it uses or
+    """3.11.8: what gets used (uses.py): each command the add-on can send is named once, under the part it uses or
     with why it's nobody's (put away, sent by the page), so a new button can't go uncounted or be counted as
     another part's, as matching by first letters did. And what's counted away from the pages: the menus, a deck's
     own heat map, an AI app's asks."""
@@ -591,7 +591,7 @@ def test_every_press_has_its_part():
 
 
 def test_what_gets_used_panel():
-    """3.13.0: the admin Inbox's What gets used (usePanel in site/public/app.js), run in node on a small DOM."""
+    """3.11.8: the admin Inbox's What gets used (usePanel in site/public/app.js), run in node on a small DOM."""
     import shutil
     import subprocess
     node = shutil.which("node")
@@ -834,7 +834,7 @@ def test_what_gets_used_v399():
         today = datetime.date.today().isoformat()
         drawn = [board.render({"entries": [], "labels": [today], "tomorrow": "", "pending": []}, dict(c, period="today", use_told=t), 0)
                  .split('class="dc-sheet">')[1] for t in (False, True)]
-        check("used: the note is the first thing on the board till it's answered, and not at the foot (3.13.0)",
+        check("used: the note is the first thing on the board till it's answered, and not at the foot (3.11.8)",
               drawn[0].startswith('<div class="dc-calm top">') and drawn[0].count("usetold") == 1 and "usetold" not in drawn[1])
         check("used: said once in a line on the board (no window): what's new, Privacy and Got it; nobody named",
               "Sam" not in words and "counts which of its parts get opened" in line and "usesee" in line and "usetold" in line

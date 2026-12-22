@@ -1813,7 +1813,7 @@ def test_plan_tags_builder_v381():
     check("r2 site: the whole plan's text names the dates a removed tag is still on, and offers both ways",
           '"Take them off those sets too"' in builder and '"Keep the tags"' in builder and '"Replace anyway"' in builder
           and "What these sets already opened stays open." in builder)
-    check("r2 site: the tagging prompt gives the root, the tags as they stand and how a card is numbered (3.12.0: Anki's own export has no column for it)",
+    check("r2 site: the tagging prompt gives the root, the tags as they stand and how a card is numbered (3.11.8: Anki's own export has no column for it)",
           "In Anki each one becomes the tag DueCrew::${a.root}::NAME" in builder and "root: tagRootNow()" in builder
           and "This plan's tags now, as they stand" in builder and "for a cloze, its number)." in builder and "Export cards for my AI" not in builder
           and "if (ids + m <= 2000)" in builder)

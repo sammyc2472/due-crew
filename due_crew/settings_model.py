@@ -26,7 +26,7 @@ CHOICES = {"theme": ("auto", "light", "dark"),
            "room_chip_side": ("left", "right"),
            "lang": ("auto", "en", "es", "pt", "de", "fr"),  # 3.10.0: words.CHOICES (this computer's, like the theme)
            "quiet_answers": ("colour", "plain", "hidden"),  # 3.11.4: Quiet review's answers (quiet.ANSWERS)
-           "past_you": ("off", "month", "year", "block", "first"),  # 3.13.0: Past you (past.WHEN; "auto" till picked)
+           "past_you": ("off", "month", "year", "block", "first"),  # 3.11.8: Past you (past.WHEN; "auto" till picked)
            "sev_break": ("breathe", "stretch")}  # 3.8.1: a fifteen's break
 HIDEABLE = ("decks", "squads", "plans", "insights", "party")  # board.HIDEABLE_TABS: Crew's Decks, Squads; Plans, Insights (3.8.0); Pip Party (3.9.5)
 PRIVACY = ("numbers", "showup", "paused")

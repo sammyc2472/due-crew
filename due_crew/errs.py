@@ -343,7 +343,7 @@ def today(now=None):
 # part however often, with "did:any" beside them so a share has its whole (which press is which part's:
 # uses.py). Never what was done there. Counted only once the person has been told (the account's use_told; errs_flow.told).
 
-CODE = "did:"  # 3.13.0 (use: until then, when a press was matched by its first letters: uses.py says what was wrong with it)
+CODE = "did:"  # 3.11.8 (use: until then, when a press was matched by its first letters: uses.py says what was wrong with it)
 
 
 def use_ok(on):

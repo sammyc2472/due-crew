@@ -1992,7 +1992,7 @@ class Run:
 
     # ---- Past you ----
     def past(self):
-        """3.13.0 (past.py): none among friends till asked for; picked in Settings, a row right under mine with that
+        """3.11.8 (past.py): none among friends till asked for; picked in Settings, a row right under mine with that
         day's numbers from this log, inside the table; × puts it away."""
         import due_crew
         from due_crew import app, past

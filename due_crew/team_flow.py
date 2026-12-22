@@ -31,6 +31,7 @@ from . import team as T
 from .app import _bg, _state, cfg, client, save_cfg
 from .backend.shapes import TransportError
 from .errs import oops
+from .runtime import whole
 from .words import later as _later, t as _t
 
 FRESH = 60          # seconds a fetched team is shown before the tab asks again
@@ -688,8 +689,7 @@ def warm():
     Anywhere else (never opened lately, hidden in Settings, the calm board hasn't shown it yet) only the board's
     Reviews ahead line is worked out, in the same quiet steps, and only on the day's first launch (warm_line):
     the tab's first open then reads the log itself, Anki live meanwhile (insights_soon)."""
-    import os
-    if not ASYNC or os.environ.get(WHOLE) or not mw.col:
+    if not in_parts() or not mw.col:
         return
     try:
         from . import board
@@ -724,7 +724,7 @@ def warm_line(d):
 
     def steps():
         deck = _deck_sql(col, did)
-        ahead_flow._day_part(col, did, deck, today)
+        yield from ahead_flow.day_steps(col, did, deck, today)
         yield
         return ahead_flow.deck_view(col, did, deck, exam)
     job = _state["line_job"] = {"gen": app.generation, "g": steps(), "did": did, "day": today, "exam": exam}
@@ -755,14 +755,19 @@ def _line_step(job):
     _later(lambda: _line_step(job), 1)
 
 
+def in_parts():
+    """Anki's own run, where work is done a step a turn of the screen; the suite and the tools do it whole."""
+    import os
+    return bool(ASYNC) and not os.environ.get(WHOLE)
+
+
 def insights_soon(did, pid=None, exam="", quiet=False):
     """The board's Insights: the view when it's at hand (insights()' own
     rule), else worked out a step a turn of the screen while Anki stays
     live, the board drawn again when it's done. Until then: the last view
     this deck had, marked `working`, or {"working": True}. One deck at a
     time; another asked meanwhile waits for the redraw that follows."""
-    import os
-    if not ASYNC or os.environ.get(WHOLE) or insights_ready(did, pid, exam):
+    if not in_parts() or insights_ready(did, pid, exam):
         return insights(did, pid, exam)
     c = cfg()
     key = f"{pid or ''}|{exam}|{c.get('exam_last') or ''}|{c.get('exam_since') or ''}"
@@ -855,12 +860,7 @@ MY_EXAM = "~exam"  # my own exam date, among a plan's events
 
 def _work_out(did, pid=None, exam=""):
     """A deck's Insights, whole, now (the steps run to their end)."""
-    g = _work_steps(did, pid, exam)
-    try:
-        while True:
-            next(g)
-    except StopIteration as e:
-        return e.value or {}
+    return whole(_work_steps(did, pid, exam)) or {}
 
 
 def _work_steps(did, pid=None, exam=""):
@@ -896,9 +896,9 @@ def _work_steps(did, pid=None, exam=""):
     # the header: right on this deck's reviews, first answer of each card each day
     # 3.9.2: split by the cards I started in these two weeks, when the mix shifted (T.right_split)
     young = _first_since(col, deck, since(T.DAYS))
-    out["right"] = T.right_days(col.db.all(
-        f"SELECT cid, CAST((? - id / 1000) / 86400 AS INTEGER), ease FROM revlog "
-        f"WHERE id >= ? AND type = 1 AND ease > 0 AND cid IN ({deck}) ORDER BY id", cutoff - 1, since(2 * T.DAYS)), young)
+    yield
+    answers = _reviews(col, deck, cutoff, 2 * T.DAYS)
+    out["right"] = T.right_days(answers, young)
 
     yield
     # the exam box: started cards Anki won't show me before the aim, under my target by then
@@ -929,6 +929,7 @@ def _work_steps(did, pid=None, exam=""):
             got = _first_since(col, deck, _since_ms(first_day, cutoff, today))
             aimed = _in(got)
             out["aim"]["since_n"] = len(got)
+    yield
     mem_of = None
     if _fsrs(col) and aimed and sday:
         out["aim"]["checked"] = True
@@ -948,6 +949,7 @@ def _work_steps(did, pid=None, exam=""):
             mem_of[cid] = (T.recall(ago + k, s_, mem.get("decay")), shown)
         out["hero"] = T.hero(mem_of, target)
     if name and aimed:
+        yield
         # 3.11.8, exam readiness (ready.py): the aim's cards as on track, slipping (the hero's) and not seen;
         # only with a date to aim at. My own exam: the deck's new cards waiting; a plan's event: its sets' new cards
         try:
@@ -981,6 +983,7 @@ def _work_steps(did, pid=None, exam=""):
     first_right = {c: r for c, r in col.db.all(
         f"SELECT c.id, (SELECT r.id FROM revlog r WHERE r.cid = c.id AND r.type = 1 AND r.ease > 1 ORDER BY r.id LIMIT 1) "
         f"FROM cards c WHERE c.id IN ({_in(reviewed)})") if r is not None} if reviewed else {}
+    yield
     stuck = reviewed - set(first_right)
     forgot = {c for c, m in miss_last.items() if c in first_right and first_right[c] < m}
     if p:
@@ -988,12 +991,14 @@ def _work_steps(did, pid=None, exam=""):
         for r in out["rows"]:
             r["find"] = {"tags": [P.swapped(t, swap) for t in r.get("tags") or []]}
     else:
-        out["rows"] = _deck_rows(col, did, reviewed, stuck, forgot)
+        out["rows"] = yield from _deck_rows(col, did, reviewed, stuck, forgot)
 
     yield
     # 3.8.0, the topic map: what I know now, by topic
     try:
-        out["map"], out["map_by"], out["_map_know"], out["map_ways"] = _map(col, did, deck, cutoff)
+        out["map"], out["map_by"], out["_map_know"], out["map_ways"] = yield from _map_steps(
+            col, did, deck, cutoff, answers if KNOW_DAYS == 2 * T.DAYS else None)
+        yield
         out["_map_missed"] = _missed(col, deck, cutoff) if out["map"] else set()  # 3.9.5: the map's Study
         _map_week(out, did, today)
     except Exception:
@@ -1005,7 +1010,7 @@ def _work_steps(did, pid=None, exam=""):
     try:
         from . import ahead_flow
         if today and sday:
-            ahead_flow._day_part(col, did, deck, today)
+            yield from ahead_flow.day_steps(col, did, deck, today)
     except Exception:
         oops()
 
@@ -1050,13 +1055,14 @@ def _deck_sql(col, did):
 
 def _deck_rows(col, did, reviewed, stuck, forgot):
     """Not sticking yet with no plan: topics from the deck's tags (T.deck_topics),
-    or its subdecks when its cards have no tags to say."""
+    or its subdecks when its cards have no tags to say. In steps."""
     if not reviewed:
         return []
     ids = _in(reviewed)
     tags_of = {int(cid): str(tags or "").split() for cid, tags in
                col.db.all(f"SELECT c.id, n.tags FROM cards c JOIN notes n ON n.id = c.nid WHERE c.id IN ({ids})")}
-    topics, groups = T.deck_topics(tags_of, reviewed)
+    yield
+    topics, groups = yield from T.topic_steps(tags_of, reviewed)
     rows = T.not_sticking(topics, lambda t: groups.get(t, ()), reviewed, stuck, forgot)
     if rows:
         for r in rows:
@@ -1070,7 +1076,7 @@ def _deck_rows(col, did, reviewed, stuck, forgot):
         name = names[int(d)]
         if name.startswith(root + "::"):
             paths[int(cid)] = [name[len(root) + 2:]]
-    topics, groups = T.deck_topics(paths, reviewed)
+    topics, groups = yield from T.topic_steps(paths, reviewed)
     rows = T.not_sticking(topics, lambda t: groups.get(t, ()), reviewed, stuck, forgot)
     for r in rows:
         r["find"] = {"decks": r.get("tags") or []}
@@ -1080,7 +1086,14 @@ def _deck_rows(col, did, reviewed, stuck, forgot):
 KNOW_DAYS = 28  # the map's window: a card's reviews these 4 weeks
 
 
-def _know(col, deck, cutoff):
+def _reviews(col, deck, cutoff, days):
+    """[(card, days ago, ease)]: the deck's review answers of the last `days` days, in order."""
+    return col.db.all(
+        f"SELECT cid, CAST((? - id / 1000) / 86400 AS INTEGER), ease FROM revlog WHERE id >= ? AND type = 1 "
+        f"AND ease > 0 AND cid IN ({deck}) ORDER BY id", int(cutoff) - 1, (int(cutoff) - days * 86400) * 1000)
+
+
+def _know(col, deck, cutoff, answers=None):
     """({cid: 0..1 or None}, "right"): each started card of the deck, the share of
     its reviews these KNOW_DAYS days it got right (each day's first); one
     not due in them, its last review; one never due yet, None (3.9.2's
@@ -1090,14 +1103,13 @@ def _know(col, deck, cutoff):
     while 77% of its reviews passed (it says how lately a card was seen
     more than what's known), and the last answer read a relearning step
     after a miss as right. The last review alone saturates too: a missed
-    card comes back the next day and passes; the weeks' share keeps it."""
+    card comes back the next day and passes; the weeks' share keeps it.
+    answers: _reviews of these KNOW_DAYS days, when they're at hand."""
     live = set(col.db.list(f"SELECT id FROM cards WHERE id IN ({deck}) AND type != 0 AND queue != -1"))
     if not live:
         return {}, ""
     win, seen = {}, set()
-    for cid, day, ease in col.db.all(
-            f"SELECT cid, CAST((? - id / 1000) / 86400 AS INTEGER), ease FROM revlog WHERE id >= ? AND type = 1 "
-            f"AND ease > 0 AND cid IN ({deck}) ORDER BY id", int(cutoff) - 1, (int(cutoff) - KNOW_DAYS * 86400) * 1000):
+    for cid, day, ease in _reviews(col, deck, cutoff, KNOW_DAYS) if answers is None else answers:
         cid = int(cid)
         if cid not in live or (cid, day) in seen:
             continue
@@ -1166,13 +1178,20 @@ def _plan_ways(col, did, active, know):
 
 
 def _map(col, did, deck, cutoff):
+    """_map_steps, whole."""
+    return whole(_map_steps(col, did, deck, cutoff))
+
+
+def _map_steps(col, did, deck, cutoff, answers=None):
     """(tiles, by, know, ways) for the topic map: the deck's cards in play
     (unsuspended, started or not) split by its own tags or its subdecks,
     the way that tells them apart best (T.subjects_by), plan or not, or
     the way I picked (cfg ins_map_by, this computer's, per deck), or
     (3.8.1) by a plan's own tags when I pick that. Shaded by what I know
-    now of the started ones."""
-    know, by = _know(col, deck, cutoff)
+    now of the started ones. In steps (3.11.8: it held Anki a second and
+    more on 30,000 cards)."""
+    know, by = _know(col, deck, cutoff, answers)
+    yield
     rows = col.db.all(f"SELECT c.id, n.tags, CASE WHEN c.odid THEN c.odid ELSE c.did END FROM cards c "
                       f"JOIN notes n ON n.id = c.nid WHERE c.id IN ({deck}) AND c.queue != -1")
     if not rows or not know:
@@ -1180,7 +1199,9 @@ def _map(col, did, deck, cutoff):
     pick = str((cfg().get("ins_map_by") or {}).get(str(did)) or "") or None
     active = {int(cid) for cid, _tg, _d in rows}
     tags_of = {int(cid): str(tags or "").split() for cid, tags, _d in rows}
-    tiles, ways = T.subjects_by(tags_of, know, active, by=None if pick == DECKS_WAY else pick)
+    yield
+    tiles, ways = yield from T.subjects_steps(tags_of, know, active, by=None if pick == DECKS_WAY else pick)
+    yield
     root = str(col.decks.name(did) or "")
     names, paths = {}, {}
     for cid, _tg, d in rows:
@@ -1189,7 +1210,8 @@ def _map(col, did, deck, cutoff):
         name = names[int(d)]
         if name.startswith(root + "::"):
             paths[int(cid)] = [name[len(root) + 2:]]
-    dtiles, dways = T.subjects_by(paths, know, active, decks=True) if paths else ([], [])
+    dtiles, dways = (yield from T.subjects_steps(paths, know, active, decks=True)) if paths else ([], [])
+    yield
     best = ways[0]["score"] if ways else 0.0
     by_decks = bool(dtiles) and (pick == DECKS_WAY or (pick not in {w["key"] for w in ways} and dways[0]["score"] > best)
                                  or len(tiles) < 2)
@@ -1389,7 +1411,7 @@ def dated(did):
 
 def exam_deck(did):
     """3.9.5, the exam box's Study: (cids, title, aim) of the
-    exam box's cards, as many as its button says (3.12.0: slow ones no
+    exam box's cards, as many as its button says (3.11.8: slow ones no
     longer join them unsaid); None without a date (dated) or cards."""
     view = ((_state.get("insights") or {}).get(did) or {}).get("view") or {}
     aim = view.get("aim") or {}
@@ -1464,7 +1486,7 @@ def pick_deck(did):
 
 
 def see_ahead(did, on):
-    """3.12.0, Reviews ahead: See six weeks opens its chart under the line, Hide
+    """3.11.8, Reviews ahead: See six weeks opens its chart under the line, Hide
     the chart puts it away (this session's, by deck)."""
     _state.setdefault("ahead_open", {})[did] = bool(on)
     app.swap(cfg())
@@ -1542,7 +1564,7 @@ def on_message(cmd, parts):
         if cmd == "insdeck":
             pick_deck(did)
         elif cmd == "youins":
-            _state.setdefault("ahead_open", {})[did] = True  # 3.12.0: See ahead (the board's line) asks for the chart
+            _state.setdefault("ahead_open", {})[did] = True  # 3.11.8: See ahead (the board's line) asks for the chart
             go_insights(did)
         elif cmd == "insstudy" and (x.isdigit() or x == "h"):
             study(did, x)

@@ -30,7 +30,7 @@ card on, from the deck beside the date or a search.
   where *QBank QIDs* was till 3.9.7 (its paste is Magic search's).
 - **Settings' Find a setting** finds the windows by their words (Magic search by a bank's too).
 - **Labs** is what stays behind this computer's switch, `"labs": true` in
-  the add-on's config (no window sets it): since 3.12.0 no part of the
+  the add-on's config (no window sets it): since 3.11.8 no part of the
   planner (Claude's stand-in and the calendar window went), only the
   launch timer. Set it in Anki's Debug
   Console (Ctrl+Shift+; on Windows and Linux, ⌘⇧; on a Mac), then
@@ -501,7 +501,7 @@ under the plan like any change (`draft.py`). `ai.py`, pure.
   by its tags is Your plans' own, never offered to an AI.
 - **Who answers**: Your AI app (below), or your own AI with the prompts to
   copy (Plan the dates' and Tag by objective's, `prompts.py`'s), its lines
-  pasted into the plan's text. 3.12.0: the jobs written for a Claude of our
+  pasted into the plan's text. 3.11.8: the jobs written for a Claude of our
   own (`ai.JOBS`, `ai.request`, the runners, `claude.py`, `reading.py`) went:
   nothing had opened them since 3.9.9.
 

@@ -103,7 +103,7 @@ def _css(cfg):
       background: var(--dc-well); vertical-align: middle; }}
     #due-crew .sq.on {{ background: var(--dc-accent); }}
     #due-crew .sq.away {{ background: var(--dc-well); box-shadow: inset 0 0 0 2px var(--dc-accent); opacity: 0.5; }}
-    /* 3.9.1: a cheer is a pill after the name, in place of the faint 🎉 column at the end. 3.13.0: always there
+    /* 3.9.1: a cheer is a pill after the name, in place of the faint 🎉 column at the end. 3.11.8: always there
        (it showed only under the pointer), drawn, small; a long line ends sooner so its pill is never cut off
        (.nmt's padding is room for a Pip's hat, which spills over its line) */
     #due-crew td.nm .nml {{ display: flex; align-items: center; }}
@@ -118,7 +118,7 @@ def _css(cfg):
     @media (max-width: 520px) {{ #due-crew a.dc-cpill.held .ts {{ display: none; }} }}
     #due-crew tr.you td {{ {you_bg} }}
     #due-crew tr.you td.nm {{ font-weight: 700; }}
-    /* 3.13.0, Past you: under my row, in quiet words; its × shows with the pointer or a key on the row */
+    /* 3.11.8, Past you: under my row, in quiet words; its × shows with the pointer or a key on the row */
     #due-crew tr.past td {{ color: var(--dc-muted); }}
     #due-crew tr.past a.px {{ margin-left: 8px; color: var(--dc-muted); text-decoration: none; opacity: 0; }}
     #due-crew tr.past:hover a.px, #due-crew tr.past a.px:focus-visible {{ opacity: 1; }}
@@ -150,7 +150,7 @@ def _css(cfg):
     #due-crew .la.faded {{ color: var(--dc-faded); }}
     #due-crew .dc-calm {{ display: flex; gap: 10px; align-items: baseline; text-align: left; font-size: 11.5px; color: var(--dc-muted);
         padding: 8px 4px 0; margin-top: 6px; border-top: 1px solid var(--dc-line); }}
-    /* 3.13.0: the note on what's counted, on top of the board till it's answered: its line under it */
+    /* 3.11.8: the note on what's counted, on top of the board till it's answered: its line under it */
     #due-crew .dc-calm.top {{ padding: 2px 4px 9px; margin: 0 0 9px; border-top: 0; border-bottom: 1px solid var(--dc-line); }}
     #due-crew .dc-calm b {{ color: var(--dc-ink); font-weight: 600; }}
     #due-crew .dc-calm .sp {{ flex: 1; }}
@@ -174,7 +174,7 @@ def _css(cfg):
     #due-crew .dc-foot {{ display: flex; gap: 10px; font-size: 10.5px; color: var(--dc-muted); padding: 8px 4px 0; }}
     #due-crew .dc-foot .sp {{ flex: 1; }}
     #due-crew .dc-foot .fl, #due-crew .dc-foot .fr {{ display: inline-flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; }}
-    #due-crew .dc-foot .fr {{ flex-wrap: nowrap; white-space: nowrap; }}  /* 3.13.0: three icons, on one line in a narrow window */
+    #due-crew .dc-foot .fr {{ flex-wrap: nowrap; white-space: nowrap; }}  /* 3.11.8: three icons, on one line in a narrow window */
     #due-crew .dc-foot a.pb {{ border: 1px solid var(--dc-accent); border-radius: 99px; padding: 1px 9px; }}
     #due-crew .dc-foot a.pb.on {{ background: var(--dc-accent); color: var(--dc-bg); }}
     #due-crew .dc-foot a.warn {{ color: var(--dc-hours); }}

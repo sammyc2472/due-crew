@@ -595,7 +595,7 @@ In Anki (as a follower):
 ### 3.8.0: You, and your people
 
 - [ ] Open Anki on an install that was on the Plans tab: the board opens on Crew › Today, with the box above it open on Plans. A hidden Week (from 3.7) is gone from Settings and shows in the picker.
-- [ ] The box above the board: Today · Plans (following none, it comes after Later) · Upcoming · Later · Insights, in one row (3.13.0), as words (the one on screen underlined). The count ("1 of 4 done") shows on Today and Upcoming only. Hide ▴ folds the whole box to one line; Show opens it. *Robot: each tab and Hide ▴ pressed.*
+- [ ] The box above the board: Today · Plans (following none, it comes after Later) · Upcoming · Later · Insights, in one row (3.11.8), as words (the one on screen underlined). The count ("1 of 4 done") shows on Today and Upcoming only. Hide ▴ folds the whole box to one line; Show opens it. *Robot: each tab and Hide ▴ pressed.*
 - [ ] Today: a plan date's topics sit on its resources' rows (Video Series · Pharmacokinetics 6 / 85), each topic opening its cards in Browse; the list ends with the add line (no Tomorrow line; Upcoming has it). Behind shows on Today, not on Upcoming. Later's tab shows only while Later holds something; add one there ("Call home later") and the toast's Show opens it.
 - [ ] The board under it: Crew · Squads pills, nothing else; the Decks view is in Crew's picker. Light, dark and a narrow window: nothing spills past the board's edge; on a narrow window Hide sits on the right.
 - [ ] Plans (round five, the maintainer's pick A): the plan's name and Your plans…, its day in a line with Catch up…, then This week ‹ Today › and seven small days, each its bar (amber when behind) and what's left ("16 left", "24 to go", "38 new", ✓, rest), a quiz's name under its day; on a narrow window the days show their numbers alone and a quiz day is underlined. Due's lists on or off, the week is there. No Month ↗, no Done.
@@ -838,7 +838,7 @@ The riskiest of 3.9.1, the parts only a live Anki can show, in order:
 
 ### 3.9.1: cheers, clearer (the pill, the Cheer window)
 
-- [ ] The crew rows: a small drawn popper in a pill after each crewmate's name (and after an exam or "studying now" chip), always there (3.13.0), in your board's colour; filled when you point at it or Tab to it. Never on your own row. A very long name ends sooner; the pill is never cut off, in a narrow window too.
+- [ ] The crew rows: a small drawn popper in a pill after each crewmate's name (and after an exam or "studying now" chip), always there (3.11.8), in your board's colour; filled when you point at it or Tab to it. Never on your own row. A very long name ends sooner; the pill is never cut off, in a narrow window too.
 - [ ] Click the pill (or "🎉 Send a cheer" on their card): the Cheer window opens over the Decks screen in the board's look (your accent, light and dark both right), their Pip and "Cheer Dre" at the top. Pick an emoji, or type/paste any other into "other" (⌃⌘Space on a Mac). Draw on the pad with the mouse, a trackpad or a pen; Black, Thin, Thick, Undo, Clear. Sign: type, and the paper shows it. *Robot: the pointer over a name, then its pill opens the Cheer window; picking, drawing and signing are by hand.*
 - [ ] Send (or Enter in the note): the window fades, "Sent 🔥 and a drawing to Dre.", and the emoji floats up from their row. Cancel, Esc and a click on the dim backdrop close it without sending; a line drawn off the pad's edge never closes it. *Robot: Send reaches the crewmate (the fake server has it); Esc closes it.*
 - [ ] duecrew.com: the same pill after the name, always there, on a phone too.
@@ -930,7 +930,7 @@ The riskiest of 3.9.1, the parts only a live Anki can show, in order:
 
 ### 3.9.10: the foot, the dot, the scrapbook (Wrapped's place)
 
-- [ ] The board's foot: Friends (the Friends window), Closet (Pip's; gone with Pip off), Scrapbook; at the right Share (the share menu), Refresh, Settings as icons (3.13.0). The note on what's counted is on top of the board till Got it or Privacy. No I'm studying pill, no Crew menu. Crew › Decks ends with "Share a deck…". The top bar's ▶ Fifteen? has a ▾: Start a Fifteen, Open a room.
+- [ ] The board's foot: Friends (the Friends window), Closet (Pip's; gone with Pip off), Scrapbook; at the right Share (the share menu), Refresh, Settings as icons (3.11.8). The note on what's counted is on top of the board till Got it or Privacy. No I'm studying pill, no Crew menu. Crew › Decks ends with "Share a deck…". The top bar's ▶ Fifteen? has a ▾: Start a Fifteen, Open a room.
 - [ ] Study a few cards, sync: your row has the studying dot without pressing anything, for about an hour after your last review; the board says so once (Got it, or Privacy). Privacy › While you study off: no dot after the next sync.
 - [ ] Scrapbook: the board's place shows the year's page (days, reviews, the small numbers, Share my year opens the year picture) and each month under it. ‹ Board goes back. Another year from the pills.
 - [ ] × on a drawing beside the board: "In your scrapbook · Undo"; left alone, it is in this month's page; Undo, it isn't. Pin up on it there: back beside the board, gone from the page. Delete asks, in red; Empty the scrapbook… asks, and what's pinned stays.
@@ -1097,7 +1097,7 @@ Two Ankis, two accounts in each other's crew, sharing a deck. The Worker deploye
 - [ ] 3.11.5, the heat map again: month blocks with gaps, M T W T F S S down the side, months named under it; around today shows four months each way. Point at a day: a label at the square (date, reviews, time); click it and nothing stays ringed. ‹ ›: the panel changes, the page doesn't flash or scroll. Look › Shaded by Time. Open a deck: its own map under its counts (a day opens that deck's cards), and with a background on that screen has no card round it and still reads. The deck list and the heat map lift on a hover; Detail is right of Due. The crew line: who studied today, and days in a row with one friend.
 - [ ] 3.11.5, after the big deck: open a mostly suspended deck's numbers: the bar is mostly hatched, "N% seen" is of the whole deck, each line has a percent that adds to 100. Anki's Studied line is the deck card's last line (fold a deck: still there; study and come back: its numbers moved). Heat map: Tab into it (one stop), arrows walk days and weeks across month gaps, Enter opens the day, Page Up / Down change the view and keep you in the map. Crew: a name opens their card; a day on a strip says who and when.
 
-## 3.12.0: fewer parts
+## 3.11.8: fewer parts
 - [ ] You › Insights: under the exam box no row of counts; no "new cards behind", "Newest cards" or "You press Hard" line; one leech line with one count. Point at the % right: the hover says how the cards you started these two weeks do.
 - [ ] Insights › Reviews ahead: one sentence, then See six weeks. Press it: the chart opens under it and the page doesn't jump; Hide the chart folds it. On the Decks screen, the "Reviews in … climb" line's See ahead lands on Insights with the chart open.
 - [ ] The exam box's Study N opens exactly N cards.

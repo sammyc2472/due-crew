@@ -73,7 +73,7 @@ export function keepStmt(env: Env, now: number): D1PreparedStatement {
   return env.DB.prepare("DELETE FROM field_errs WHERE day < ?").bind(dayShift(today, -KEEP_DAYS));
 }
 
-// What went wrong, apart from what gets used: "did:<part>" (uses.py) and, from add-ons before 3.13.0, "use:<part>",
+// What went wrong, apart from what gets used: "did:<part>" (uses.py) and, from add-ons before 3.11.8, "use:<part>",
 // which counted some presses under the wrong part, so it's shown nowhere now and goes with its 30 days.
 const WRONG = "code NOT LIKE 'did:%' AND code NOT LIKE 'use:%'";
 export const USE_DAYS = 28;

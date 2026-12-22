@@ -99,7 +99,7 @@ def _chip(row):
     return ""
 
 
-# 3.13.0: a cheer, drawn: a popper throwing the week's squares, in the person's colour (app.js's CHEER_IC is the same drawing)
+# 3.11.8: a cheer, drawn: a popper throwing the week's squares, in the person's colour (app.js's CHEER_IC is the same drawing)
 CHEER_IC = ('<svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">'
             '<path d="M7.2 9.6c.5-1.2 1.6-1 2.7-.1l4.6 4.6c.9 1.1 1.1 2.2-.1 2.7L3.6 21.8c-.9.4-1.8-.5-1.4-1.4Z"/>'
             '<rect x="11.2" y="4.2" width="3.6" height="3.6" rx="1" transform="rotate(18 13 6)"/>'
@@ -179,7 +179,7 @@ def _row_html(row, rank, cfg, period="today", held=False):
         name = (f'{fig}<a class="dc-pl" href="#" title="{_t("See what your crew sees")}" '
                 f'onclick="{_pycmd("profile:" + str(row["user_id"]))}">{name}</a>')
     else:
-        # 3.9.1: the cheer is a pill after the name (and its chip), where the eye already is. 3.13.0: always there
+        # 3.9.1: the cheer is a pill after the name (and its chip), where the eye already is. 3.11.8: always there
         cheer = (f'<a class="dc-cpill" href="#" title="{_t("Send a cheer")}" aria-label="{_html.escape(_t("Cheer {name}", name=str(row["name"])), quote=True)}" '
                  f'onclick="{_pycmd("cheerpick:" + str(row["user_id"]))}">{CHEER_IC}</a>') if not held else (
             # 3.9.9 (Off the Board, 11): sent while Due Crew couldn't be reached; it goes with the next refresh that does
@@ -201,7 +201,7 @@ def _row_html(row, rank, cfg, period="today", held=False):
 
 
 def _past_html(past, cfg):
-    """3.13.0, Past you (past.row): my own row from back then, under mine. No sort, no cheer, nothing to compare: its
+    """3.11.8, Past you (past.row): my own row from back then, under mine. No sort, no cheer, nothing to compare: its
     words are quiet, its Pip mine (asleep on a day off), and × puts it away (Settings › Board brings it back)."""
     if not past:
         return ""
@@ -254,7 +254,7 @@ def _solo_html(data, past=None):
 
 
 def _table_html(data, cfg, period, pick="", past=None):
-    """pick: Crew's views (_crew_picker), in the header's corner. past (3.13.0): my row from back then (past.row), under mine."""
+    """pick: Crew's views (_crew_picker), in the header's corner. past (3.11.8): my row from back then (past.row), under mine."""
     sort = sort_key(cfg)
     fresh, dormant = build_rows(data["entries"], data["labels"],
                                 data.get("tomorrow", ""), period, cfg)

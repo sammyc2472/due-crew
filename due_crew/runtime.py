@@ -59,8 +59,9 @@ MINE = {
     "insights": dict,           # 3.8.0: {deck id: {at, view, key}}
     "you_decks": lambda: None,  # 3.8.0: {at, list}: Insights' decks, as its picker shows them
     "map_at": dict, "leech_view": dict, "leech_open": dict, "leech_line": dict,
-    "ahead_open": dict,         # 3.12.0: {deck id: open}: Reviews ahead's chart, opened with See six weeks
+    "ahead_open": dict,         # 3.11.8: {deck id: open}: Reviews ahead's chart, opened with See six weeks
     "ahead_day": dict, "ahead_line": lambda: None, "ahead_asked": set,
+    "ahead_log": lambda: None,  # 3.11.8: {did, day, first, log}: the day's read of the log, till the track record has used it
     # 3.11.6: the finish forecast's reads of this collection (for my AI app), and the AI tab
     "finish_cards": dict, "finish_day": dict, "finish_ex": dict,
     "ai_log": list, "ai_store": lambda: None, "ai_guide": str, "ai_met": bool, "ai_more": bool,
@@ -94,6 +95,15 @@ SCREEN = {
     "joy_moves", "hw_bats",                                    # what has played once
     "sev_banner", "sev_cheer", "sev_hello", "sev_last", "sev_peeked", "sev_rang", "sev_shown",  # Pip's moves
 }
+
+
+def whole(steps):
+    """What a job in steps (a generator that stops between its parts) comes to, run here and now to its end."""
+    while True:
+        try:
+            next(steps)
+        except StopIteration as e:
+            return e.value
 
 
 class State(dict):

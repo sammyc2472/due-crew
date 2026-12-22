@@ -1820,7 +1820,7 @@ def test_exam_readiness_v3118():
     html = board._insights_html(20, v)
     check("board: the exam box says the three counts, a bar of them, Study for the slipping ones (the box's own deck) and when the "
           "not-seen ones are seen at my pace; no topics under it, whatever the view carries",
-          "<b>1,830</b> of 2,527 solid" in html and "class=\"rk\"" not in html  # (3.12.0: the key under the bar went)
+          "<b>1,830</b> of 2,527 solid" in html and "class=\"rk\"" not in html  # (3.11.8: the key under the bar went)
           and "duecrew:insstudy:20:h" in html and "duecrew:insbrowse:20:h" in html and "About 45 min." in html
           and "At your pace, all seen by" in html and "2 Jan" in html and "duecrew:insstudy:20:r" not in html
           and "&lt;img" not in html and "onerror" not in html and "Weakest" not in html and "Study 96" not in html
@@ -1913,7 +1913,7 @@ def test_warm_only_where_used_v3118():
     decks = [{"did": 10, "name": "Spanish", "pid": None}, {"did": 20, "name": "French", "pid": None}]
     col = types.SimpleNamespace(decks=types.SimpleNamespace(get=lambda did, default=True: {"id": did}))
     from due_crew import board as B
-    saved = (F._today, F._pcfg, F._psave, mw.col, AF.cfg, TF.cfg, TF.save_cfg, AF.app.swap, TF.you_decks, AF.deck_view, AF._day_part, TF._deck_sql,
+    saved = (F._today, F._pcfg, F._psave, mw.col, AF.cfg, TF.cfg, TF.save_cfg, AF.app.swap, TF.you_decks, AF.deck_view, AF.day_steps, TF._deck_sql,
              TF.insights_soon, TF._later, TF.ASYNC, TF._plan, B.hidden_tabs, getattr(mw, "state", None),
              {k: _state.get(k) for k in ("ahead_line", "board_shown", "entries", "ins_warm", "ins_job", "line_job", "ahead_warm")})
     F._today, F._pcfg, F._psave = (lambda: "2026-12-16"), (lambda: pc), (lambda d: None)
@@ -1922,7 +1922,11 @@ def test_warm_only_where_used_v3118():
     TF.save_cfg = lambda c, **k: None
     AF.app.swap = lambda c=None, **k: None
     TF.you_decks, TF._deck_sql = (lambda: decks), (lambda c, did: "0")
-    AF._day_part = lambda c, did, deck, today: parts.append(did)
+
+    def day(c, did, deck, today):
+        parts.append(did)
+        yield
+    AF.day_steps = day
     AF.deck_view = lambda *a, **k: (viewed.append(a[1]), v)[1]
     TF.insights_soon = lambda did, pid=None, exam="", quiet=False: soon.append((did, pid, quiet)) or {}
     TF._later = lambda fn, ms=0: later.append((fn, ms))
@@ -1990,7 +1994,7 @@ def test_warm_only_where_used_v3118():
         TF.warm_line = real_line
         if whole is not None:
             os.environ[TF.WHOLE] = whole
-        (F._today, F._pcfg, F._psave, mw.col, AF.cfg, TF.cfg, TF.save_cfg, AF.app.swap, TF.you_decks, AF.deck_view, AF._day_part, TF._deck_sql,
+        (F._today, F._pcfg, F._psave, mw.col, AF.cfg, TF.cfg, TF.save_cfg, AF.app.swap, TF.you_decks, AF.deck_view, AF.day_steps, TF._deck_sql,
          TF.insights_soon, TF._later, TF.ASYNC, TF._plan, B.hidden_tabs, st_mw, st) = saved
         mw.state = st_mw
         for k, x in st.items():
@@ -2000,8 +2004,8 @@ def test_warm_only_where_used_v3118():
                 _state[k] = x
 
 
-def test_slimmer_v3120():
-    """3.12.0, the cut list: Reviews ahead's chart opens and folds on the same screen, by deck, and the
+def test_slimmer_v3118():
+    """3.11.8, the cut list: Reviews ahead's chart opens and folds on the same screen, by deck, and the
     board's own line opens it; no view carries what was cut; Settings' rows that went are found by a word;
     Pip Party's slow but right cards are worked out by gamenight itself (habits.py went)."""
     import due_crew as dc
@@ -2039,8 +2043,8 @@ def test_slimmer_v3120():
           "one left open, one from before, or one with no usual yet", G.slow_right(rows, day * 45) == [6, 1], G.slow_right(rows, day * 45))
 
 
-def test_past_you_v3130():
-    """3.13.0, Past you: a row under mine from my own log, the same day a month or a year ago, as far from my last
+def test_past_you_v3118():
+    """3.11.8, Past you: a row under mine from my own log, the same day a month or a year ago, as far from my last
     exam, or in my first week. By itself only while I'm the whole crew; never sorted, never sent; a day off says so."""
     import sqlite3
     import due_crew as dc
@@ -2118,3 +2122,155 @@ def test_past_you_v3130():
     check("past: × puts it away (saved, the board drawn again)", conf["past_you"] == "off" and went == ["save", "swap"], (conf, went))
     from due_crew import account
     check("past: this computer's alone: not an account key, so nothing about it is sent", "past_you" not in account.ACCOUNT_KEYS)
+
+
+def test_the_log_read_in_small_steps_v3118():
+    """The speed review: what Insights reads of the log comes in steps a month long at most, with the same answers
+    as one read; the track record starts after the forecast is up, from the log it read, never beside a card."""
+    from aqt import mw
+    from due_crew import ahead as A, ahead_flow as AF, app, plan_flow as F, runtime, team as T, team_flow as TF
+    from due_crew.app import _state
+    from .v382 import _sim_log
+    rows, _first, now = _sim_log(days=230, pace=12, seed=5)
+    conn = sqlite3.connect(":memory:")
+    fakes.make_collection(conn)
+    cut = fakes.day_cutoff_for(TODAY)
+    conn.executemany("INSERT INTO revlog (id, ease, time, type, cid, lastIvl, ivl) VALUES (?,?,?,?,?,?,?)",
+                     [((cut + (d - 1) * 86400 + 3600) * 1000 + n, e, 6000, ty, c, li, i)
+                      for n, (d, c, e, i, li, ty) in enumerate(rows)])
+    conn.executemany("INSERT INTO revlog (id, ease, time, type, cid, lastIvl, ivl) VALUES (?,3,6000,1,?,4,9)",
+                     [((cut - 3600) * 1000 + n, c) for n, c in enumerate(list(now)[:20])])  # and twenty today
+    for c, (due, ivl) in now.items():
+        fakes.add_card(conn, c, did=10, ctype=2, queue=2, ivl=ivl, due=1000 + due)
+    col = fakes.FakeCol(conn, cut)
+    col.sched.today = 1000
+    col.decks = fakes.FakeDecks({10: "Spanish"})
+    deck = TF._deck_sql(col, 10)
+    reads, real_all = [], col.db.all
+
+    def spy(sql, *args):
+        if "lastIvl, type FROM revlog" in sql:
+            reads.append(((args[2] - args[1]) / 86400000.0, (cut - args[1] / 1000) / 86400.0, (cut - args[2] / 1000) / 86400.0))
+        return real_all(sql, *args)
+    col.db.all = spy
+    back = max(A.BACK) + A.LOOK + 1
+    whole = [tuple(r) for r in real_all(
+        f"SELECT -CAST((? - id / 1000) / 86400 AS INTEGER), cid, ease, ivl, lastIvl, type FROM revlog WHERE id >= ? "
+        f"AND cid IN ({deck}) ORDER BY id", cut - 1, (cut - back * 86400) * 1000)]
+    check("steps: the log a month at a time is the log read at once, in its order",
+          runtime.whole(AF._log(col, deck, cut, back)) == whole and len(reads) == 7 and max(r[0] for r in reads) <= AF.READ_DAYS
+          and all(a[2] == b[1] for a, b in zip(reads, reads[1:])) and reads[-1][2] == 0, reads)
+    pc, later, bg = {}, [], []
+    saved = (F._today, F._pcfg, F._psave, mw.col, AF.cfg, AF.app.swap, AF._bg, TF._later, TF.ASYNC, getattr(mw, "state", None),
+             {k: _state.get(k) for k in ("ahead_day", "ahead_asked", "ahead_log")})
+    env = os.environ.pop(TF.WHOLE, None)
+    try:
+        F._today, F._pcfg, F._psave = (lambda: TODAY.isoformat()), (lambda: pc), (lambda d: None)
+        mw.col, AF.cfg, AF.app.swap = col, (lambda: {}), (lambda c=None, **k: None)
+        AF._bg = lambda job, done=None: bg.append((job, done))
+        TF._later = lambda fn, ms=0: later.append((fn, ms))
+        today = AF._today()
+        TF.ASYNC = False
+        _state.update(ahead_day={}, ahead_asked=set(), ahead_log=None)
+        one = AF.deck_view(col, 10, deck)
+        check("steps: outside Anki's own run the track record is worked out at once, as before",
+              len(bg) == 1 and later == [] and _state["ahead_log"] is None)
+        first_one = bg.pop()[0]()
+        TF.ASYNC, mw.state = True, "deckBrowser"
+        _state.update(ahead_day={}, ahead_asked=set())
+        n = 0
+        for _ in AF.day_steps(col, 10, deck, today):
+            n += 1
+        reads[:] = []
+        two = AF.deck_view(col, 10, deck)
+        check("steps: the day's read stops between its parts, and the forecast after it is the same; the track record waits its turn",
+              n >= 5 and two == one and reads == [] and bg == [] and [ms for _f, ms in later] == [AF.TRUST_AFTER], (n, reads, later))
+        mw.state = "review"
+        later.pop(0)[0]()
+        held = (list(reads), [ms for _f, ms in later])
+        mw.state = "deckBrowser"
+        while later:
+            later.pop(0)[0]()
+        spans = [(r[1], r[2]) for r in reads]
+        check("steps: a card on screen: it asks again in 3 s and reads nothing; then only what the forecast hadn't read (the "
+              "months before, and today)", held == ([], [3000]) and spans[-1] == (1, 0) and all(b >= A.LOOK + 1 for _a, b in spans[:-1])
+              and spans[0][0] == back and _state["ahead_log"] is None, (held, spans))
+        check("steps: and the track record is the same one", len(bg) == 1 and bg.pop()[0]() == first_one and first_one is not None)
+        _state.update(ahead_day={}, ahead_asked=set())
+        AF.deck_view(col, 10, deck)
+        app.generation += 1
+        later.pop(0)[0]()
+        app.generation -= 1
+        check("steps: another profile meanwhile: it lets go", later == [] and bg == [])
+    finally:
+        (F._today, F._pcfg, F._psave, mw.col, AF.cfg, AF.app.swap, AF._bg, TF._later, TF.ASYNC, mw.state, st) = saved
+        _state.update(st)
+        if env is not None:
+            os.environ[TF.WHOLE] = env
+    tags = {c: [f"Sys::{'Cardio' if c % 3 else 'Renal'}::P{c % 5}", "Anki::x"] for c in range(300)}
+    know = {c: (c % 7) / 7 for c in range(0, 300, 2)}
+    n = 0
+    g = T.subjects_steps(tags, know, set(tags))
+    try:
+        while True:
+            next(g)
+            n += 1
+    except StopIteration as e:
+        tiles, ways = e.value
+    names = lambda ts: [(t["key"], t["n"], t["know"], [k["key"] for k in t.get("kids") or []]) for t in ts]  # noqa: E731
+    same = T.subjects_by(tags, know, set(tags))
+    check("steps: the topic map in steps is the topic map", n >= 2 and names(tiles) == names(same[0]) and tiles and ways == same[1], n)
+
+
+def test_the_days_i_studied_v3118():
+    """The speed review: the days with an answer, a look a day off the log, are the ones each answer's own date
+    gives (3.10.4's rule), over clock changes, a midnight that's skipped, and any rollover."""
+    import random
+    from due_crew.stats.queries import StatsQueries
+
+    def by_date(q, conn, days):
+        cut = datetime.datetime.fromtimestamp(q._cutoff_s())
+        today = (cut - datetime.timedelta(days=1)).date()
+        got = conn.execute("SELECT DISTINCT date(id / 1000 - ?, 'unixepoch', 'localtime') FROM revlog WHERE ease > 0 AND id >= ? AND id < ?",
+                           (cut.hour * 3600, 0 if days is None else q._day_end_s(days) * 1000, q._cutoff_s() * 1000))
+        return {(today - datetime.date.fromisoformat(d)).days for d, in got}
+    rnd, off, had = random.Random(8), [], os.environ.get("TZ")
+    if not hasattr(time, "tzset"):
+        return  # Windows: one clock a run
+    try:
+        for tz in ("UTC", "America/New_York", "Europe/Berlin", "Africa/Cairo", "America/Havana", "Australia/Lord_Howe"):
+            os.environ["TZ"] = tz
+            time.tzset()
+            for roll in (0, 4):
+                cut = int(time.mktime((2026, rnd.randint(1, 12), rnd.randint(1, 28), roll, 0, 0, 0, 0, -1)))
+                conn = sqlite3.connect(":memory:")
+                fakes.make_collection(conn)
+                ids = {(cut - d * 86400 + rnd.randint(-4000, 4000)) * 1000 for d in range(420) if rnd.random() < .6}
+                conn.executemany("INSERT INTO revlog (id, ease, time, type, cid, lastIvl, ivl) VALUES (?,?,1,1,1,1,1)",
+                                 [(i, rnd.choice((0, 1, 3))) for i in ids])
+                q = StatsQueries(fakes.FakeCol(conn, cut))
+                off += [(tz, roll, n) for n in (None, 7, 365) if q.studied_days_ago(n) != by_date(q, conn, n)]
+    finally:
+        os.environ.pop("TZ", None)
+        if had is not None:
+            os.environ["TZ"] = had
+        time.tzset()
+    check("days studied: a look a day finds the same days as every answer's date, six zones, two rollovers", off == [], off)
+    conn = sqlite3.connect(":memory:")
+    fakes.make_collection(conn)
+    check("days studied: an empty log has none", StatsQueries(fakes.FakeCol(conn, fakes.day_cutoff_for(TODAY))).studied_days_ago() == set())
+
+
+def test_a_decks_tag_tree_v3118():
+    """The speed review: a deck's tags counted once a level (each path's cards go up from the deepest): a card under
+    two tags of one topic counts once, spellings of one path are one, and a leech is still one."""
+    from due_crew import plans as P
+    x = P.DeckIndex.__new__(P.DeckIndex)
+    x.name, x.rel, x.spelled = "D", {"": 1}, {"": ""}
+    rows = [(1, 1, 0, "a", "Sys::Cardio::HF Sys::Cardio::MI", 1), (2, 1, 0, "b", "sys::cardio::MI Leech", 2),
+            (3, 1, 0, "c", "Sys", 3), (4, 1, 0, "d", "Other leech", 4), (5, 9, 0, "e", "Sys::Cardio", 5)]
+    x._read_static(types.SimpleNamespace(db=types.SimpleNamespace(all=lambda q, *a: rows)), [1], "")
+    tags, decks = x.tree()
+    check("tag tree: each card once a path, one spelling a path, another deck's card left out",
+          dict((p, n) for p, n in tags) == {"Sys": 3, "Sys::Cardio": 2, "Sys::Cardio::HF": 1, "Sys::Cardio::MI": 2, "Other": 1, "Leech": 2}
+          and decks == [["D", 4]] and x.leech == {2, 4} and x.tag_cards("sys::cardio") == {1, 2}, (tags, decks, x.leech))

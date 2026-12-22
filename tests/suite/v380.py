@@ -614,7 +614,7 @@ def test_you_bubble_v380():
     l3 = board._due_html(dv3)
     check("simpler: Later shows, with its count, once it holds something",
           ">Later 1</a>" in l3 and "Some day" in l3 and ('class="on" onclick="pycmd(\'duecrew:duetab:later|' + KK + '\')') in l3, l3[:1500])
-    # 3.13.0: Upcoming only while it has something past today, and Plans comes after Later while I follow none
+    # 3.11.8: Upcoming only while it has something past today, and Plans comes after Later while I follow none
     mine = lambda **k: [dict({"id": "item01", "t": "x", "d": "", "done": False}, **k)]
     seen_tabs = lambda v: re.findall(r"duecrew:duetab:([a-z]+)", board._due_html(v, (("plans", "Plans"), ("insights", "Insights")), second=v.get("2nd", "")))
     far = (TODAY + datetime.timedelta(days=40)).isoformat()
@@ -638,7 +638,7 @@ def test_you_bubble_v380():
     check("refined: the box's tabs are words, Hide a word", bh.count('class="du-tabs"') == 1 and "border: 1px solid var(--dc-line);\n"
           "      border-radius: 99px; padding: 2px 10px" not in bh and ">Hide &#9652;</a>" in bh)
     foot = bh.split('class="dc-foot"')[1]
-    # 3.9.10: three words, each saying what it opens. 3.13.0: Closet took Share my stats' place, which is an icon beside Refresh
+    # 3.9.10: three words, each saying what it opens. 3.11.8: Closet took Share my stats' place, which is an icon beside Refresh
     words = re.findall(r'<a [^>]*onclick="pycmd\(\'duecrew:([a-z]+)\|[^>]*>([^<]+)</a>', foot.split('class="sp"')[0])
     check("the box's tabs wrap in a narrow window: none cut off", ".du-tabs { display: inline-flex; flex-wrap: wrap;" in board.DUE_CSS)
     icons = re.findall(r'<a class="ic" [^>]*aria-label="([^"]+)" onclick="pycmd\(\'duecrew:([a-z]+)\|', foot)
@@ -1178,7 +1178,7 @@ def test_due_board_and_clicks():
              {"pid": "p1", "uid": "u1", "plan": "Big <Step>", "name": "Cardio", "opens": "2026-10-01", "seen": 3, "total": 10}]
     items = [{"id": "aaaa1", "t": "Email <the> director", "d": T, "done": "", "at": T},
              {"id": "aaaa2", "t": "Someday", "d": "", "done": "", "at": T},
-             {"id": "aaaa3", "t": "Pack", "d": "2026-10-04", "done": "", "at": T}]  # 3.13.0: Upcoming has something, so it shows
+             {"id": "aaaa3", "t": "Pack", "d": "2026-10-04", "done": "", "at": T}]  # 3.11.8: Upcoming has something, so it shows
     v = D.view(T, dates, items, {}, reviews={"due": 12, "done": 3}, suggestions=[{"key": "again", "text": "Go <over>", "go": "Study"}])
     h = board._due_html(v)
     check("due board: escaped, no raw markup from names or lines",
@@ -1362,7 +1362,7 @@ def test_plan_windows_ways_in_v393():
     ix = board.settings_index({"tab": "board", "signed_in": True}, {"accent": "green"})
     wins = {x["l"]: x for x in ix if x.get("p")}
     check("ways in: Find a setting finds the windows by the words people use, after every setting (3.9.7: Magic search)",
-          set(wins) == {"Friends", "Squads", "Shared decks", "Your plans", "New plan", "Magic search"}  # (3.12.0: the first three's rows went)
+          set(wins) == {"Friends", "Squads", "Shared decks", "Your plans", "New plan", "Magic search"}  # (3.11.8: the first three's rows went)
           and "calendar" in wins["New plan"]["k"] and "missed" in wins["Magic search"]["k"] and "qids" in wins["Magic search"]["k"]
           and "filtered" in wins["Magic search"]["k"]
           and wins["Your plans"]["p"] == "planyours" and wins["Magic search"]["p"] == "magic"
@@ -2291,13 +2291,13 @@ def test_insights_379():
             "leeches": 2}
     html = board._insights_html(10, view)
     check("insights: the board escapes the plan's words", "<img" not in html and "&lt;img" in html)
-    check("insights: header, hero with Study (3.8.0: a deck's id in each command); 3.12.0, no line on what's behind (the plan's card says it)",
+    check("insights: header, hero with Study (3.8.0: a deck's id in each command); 3.11.8, no line on what's behind (the plan's card says it)",
           "<b>86%</b>" in html and "87% the 2 weeks before" in html and "3 cards</a> Anki won&rsquo;t show you before Fri" in html
           and "duecrew:insstudy:10:h" in html and "new cards behind" not in html, html[:900])
     check("insights: not sticking yet, one Study a row",
           "Not sticking yet" in html and "<b>10</b> of 27" in html and "duecrew:insstudy:10:0" in html and "Re-watch" not in html)
     chart = board._insights_html(10, dict(view, ahead_open=True))
-    check("insights: 3.9.2, Reviews ahead in Your week's place, the exam marked on its day (3.12.0: once its chart is opened)",
+    check("insights: 3.9.2, Reviews ahead in Your week's place, the exam marked on its day (3.11.8: once its chart is opened)",
           "Reviews ahead" in html and "Your week" not in html and ">Exam<" not in html
           and ">Exam<" in chart and ">today<" in chart, html)
     check("insights: 3.8.0, the deck's leeches, from the plan card, with See them",

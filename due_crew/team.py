@@ -10,6 +10,7 @@ import math
 
 from . import plans as P
 from . import schedule as S
+from .runtime import whole
 from .words import month as _month, t as _t
 
 DAYS = 14          # the window; the trend compares it with the 14 before
@@ -177,6 +178,11 @@ ANKI_TAGS = ("leech", "marked")  # Anki's own: never a topic
 
 
 def deck_topics(tags_of, reviewed, min_n=None):
+    """topic_steps, whole."""
+    return whole(topic_steps(tags_of, reviewed, min_n))
+
+
+def topic_steps(tags_of, reviewed, min_n=None):
     """3.8.0, Insights with no plan on the deck: topics from the deck's own
     tags, as topic_list makes them from a plan's. Each reviewed card counts
     under its most specific tags (none of them a parent of another of its
@@ -194,17 +200,18 @@ def deck_topics(tags_of, reviewed, min_n=None):
     for cid in reviewed:
         # 3.8.0: a question bank's id ("…::Step::104523") is never a topic
         # 3.8.1: never a plan's own tags (DueCrew::…): the plan's way on the map shows those
-        tags, low = [], []
+        mine = []
         for t in tags_of.get(cid) or ():
             got = kept.get(t)
             if got is None:
                 st = str(t) if t else ""
-                got = kept[t] = ((st, st.lower()) if st and st.lower() not in ANKI_TAGS and not _bank_id(st) and not _ours(st)
+                got = kept[t] = ((st, st.lower(), st.lower() + P._SEP) if st and st.lower() not in ANKI_TAGS and not _bank_id(st) and not _ours(st)
                                  else False)
             if got:
-                tags.append(got[0])
-                low.append(got[1])
-        leaves[cid] = [t for t, lt in zip(tags, low) if not any(o.startswith(lt + P._SEP) for o in low)]
+                mine.append(got)
+        leaves[cid] = [t for t, _lt, up in mine if not any(o[1].startswith(up) for o in mine)] if len(mine) > 1 else [
+            got[0] for got in mine]
+    yield
     under = {}
     for cid, ls in leaves.items():
         seen = set()
@@ -216,6 +223,7 @@ def deck_topics(tags_of, reviewed, min_n=None):
             seen.update(up)
         for k in seen:
             under[k] = under.get(k, 0) + 1
+    yield
     groups, first, at = {}, {}, {}
     for cid in sorted(leaves):
         for t in leaves[cid]:
@@ -608,6 +616,11 @@ def _bank_id(tag):
 
 
 def subjects_by(paths_of, know, active=None, decks=False, by=None):
+    """subjects_steps, whole."""
+    return whole(subjects_steps(paths_of, know, active, decks, by))
+
+
+def subjects_steps(paths_of, know, active=None, decks=False, by=None):
     """3.8.0, the topic map's tiles: the cards in play (active: unsuspended,
     started or not; know's when not given) split the way that tells them
     apart best, not by the deck's top level. paths_of: {cid: [tags]}, or
@@ -622,7 +635,8 @@ def subjects_by(paths_of, know, active=None, decks=False, by=None):
     (0-100 over the started, None with none), find, kids}] biggest first:
     find says how to Browse all of a tile's cards; kids, the same inside
     it. ways: the families that split, best first, [{key, name, score,
-    on}], so a person can pick another (by: a way's key)."""
+    on}], so a person can pick another (by: a way's key). In steps, for a
+    big deck's thousands of tags (3.11.8)."""
     active = set(know) if active is None else set(active)
     seen, names = {}, {}  # a tag read once; a family's name as spelled
 
@@ -658,6 +672,7 @@ def subjects_by(paths_of, know, active=None, decks=False, by=None):
     pick = ids[::max(1, len(ids) // MAP_SAMPLE)]
     fams = gather(pick)
     n, m = len(ids), len(pick)
+    yield
     cuts = _family_cuts(fams, m, MAP_FIT, True, max(2, _min_n(n, True) * m // max(1, n)))
     order = sorted(cuts, key=lambda f: (-cuts[f][0], -len(fams[f]), f))
     key = lambda f: P._SEP.join(f) if f else TAGS_WAY  # noqa: E731
@@ -669,12 +684,17 @@ def subjects_by(paths_of, know, active=None, decks=False, by=None):
         return [], ways
     cut = cuts[fam][1]
     if m < n:
+        yield
         fams = gather(ids, fam)
+        yield
         cut, _clean, _deep = _cut(fams.get(fam) or {}, cut[0][3], _min_n(n, True))
+    yield
     out = _tiles(fams[fam], cut, know, decks, 1) if cut else []
     while len(out) == 1 and expand(out[0], know):
         out = out[0]["kids"]  # every tag under one root ("Step1::…"): what's under it
-    for t in out:
+    for i, t in enumerate(out):
+        if i % 6 == 5:
+            yield
         expand(t, know)
     return out, ways
 

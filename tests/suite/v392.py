@@ -19,7 +19,7 @@ from .board import _day, _patched_due_crew
 def test_leeches_tag_only_v392():
     """3.9.2: since Anki 23.10 a preset's leech action is Tag
     Only: Anki tags a leech and keeps showing it, none suspended. Insights'
-    line counts them (3.12.0: with the rest, one count) and the
+    line counts them (3.11.8: with the rest, one count) and the
     view lists them after the rest: a tagged card at its deck's leech count
     or past it, in a deck that tags (a tag a shared deck shipped isn't one;
     one I unsuspended by hand in a deck that suspends isn't either)."""
@@ -333,7 +333,7 @@ def test_scope_map_and_words_392():
           T.right_split(T.right_days([(c, 1, 3 if c % 10 else 1) for c in range(120)], set(range(60)))) is None
           and T.right_split(T.right_days(ans, set(range(30)))) is None and T.right_split(T.right_days(ans)) is None)
     hd = board._insights_html(10, {"right": rd, "target": 90})
-    check("right: the header says both, as you point at the right % (3.12.0)",
+    check("right: the header says both, as you point at the right % (3.11.8)",
           "67% on the cards you started these 2 weeks (60 reviews), 90% on the rest\"" in hd, hd)
     # ---- 3.9.2, from a real deck: a week's name in the map's own topics, never the deck a card came from ----
     tg = {c: ["Big::#Source_Decks::Deck_A::Bugs", "Big::#Systems::03_Microbiology::02_Clinical_Bacteriology"] for c in range(30)}
@@ -1334,7 +1334,7 @@ def test_game_night_one_player_v395():
           and by[("links", 1)]["phases"][:2] == ["clue", "guess"] and len(by[("links", 1)]["phases"]) >= 3, by[("links", 1)])
     small = G.build(GAME_ROWS[:6], seed=2, near=GAME_ROWS[6:])
     order = json.loads(re.search(r"const ORDER = (\[[^\]]*\]);", src).group(1))
-    check("pip party: on the menu are Trivia, Imposter and Links (table.js's ORDER is gamenight.GAMES); 3.12.0, the three that were off it are gone",
+    check("pip party: on the menu are Trivia, Imposter and Links (table.js's ORDER is gamenight.GAMES); 3.11.8, the three that were off it are gone",
           order == [g for g, _l in G.GAMES] == ["trivia", "imposter", "links"] and not any(f"const {n} = {{" in src for n in ("Rounds", "DrawIt", "Between")))
     tq = [{"q": f"Q{k} {t}", "a": f"A{k}", "tag": t, "opts": [f"A{k}", "x", "y", "z"], "ans": 0, "full": f"The card says A{k}", "extra": "Why"}
           for t in ("Renal pharm", "Vasculitis") for k in range(6)] + [{"q": "Q lone", "a": "A", "tag": "Lone", "opts": ["A", "b", "c", "d"], "ans": 0, "full": "", "extra": ""}]
