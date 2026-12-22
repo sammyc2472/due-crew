@@ -130,7 +130,7 @@ class Run:
         yield from self.part("boot", self.boot)
         for name, fn in (("plans", self.plans), ("due", self.due_items), ("windows", self.dc_windows),
                          ("views", self.sweep_views), ("bars", self.top_bar), ("study", self.study), ("own", self.own), ("pace", self.pace), ("quiet", self.quiet),
-                         ("backdrop", self.backdrop), ("detail", self.detail), ("heat", self.heat), ("energy", self.energy)):
+                         ("backdrop", self.backdrop), ("detail", self.detail), ("heat", self.heat), ("past", self.past), ("energy", self.energy)):
             if not self.only or name in self.only:
                 yield from self.part(name, fn)
 
@@ -1989,6 +1989,45 @@ class Run:
         for k in ("backdrop", "backdrop_card", "backdrop_dim", "backdrop_vary", "card_text", "card_font", "quiet"):
             c.pop(k, None)
         app.save_cfg(c)
+
+    # ---- Past you ----
+    def past(self):
+        """3.13.0 (past.py): none among friends till asked for; picked in Settings, a row right under mine with that
+        day's numbers from this log, inside the table; × puts it away."""
+        import due_crew
+        from due_crew import app, past
+        from due_crew.stats import StatsQueries
+        mw = self.mw
+        yield from self.to_base()
+        yield self.js("pycmd('duecrew:period:today|'+window.dcBK)")
+        yield self.r.pause(400)
+        ROW = "document.querySelector('#due-crew tr.past')"
+        self.check("past: with friends on the board, no row till it's asked for", (yield self.js(f"!!{ROW}")) is False)
+        yield self.js("pycmd('duecrew:settings:board|'+window.dcBK)")
+        yield self.r.pause(500)
+        times = yield self.js("[...document.querySelectorAll('[data-f^=\"set:past_you:\"]')].map(b=>b.dataset.f.split(':')[2])")
+        self.check("past: Settings offers off and the times this log reaches", bool(times) and times[0] == "off" and "month" in times, str(times))
+        self.shot("98-past-settings")
+        yield self.js("document.querySelector('[data-f=\"set:past_you:month\"]').click()")
+        yield self.r.pause(300)
+        yield self.js("pycmd('duecrew:setclose|'+window.dcBK)")
+        yield self.r.pause(600)
+        want = past.row(StatsQueries(mw.col), app.cfg(), "today", False)
+        got = yield self.js(f"(function(){{var r={ROW};if(!r){{return null;}}var b=r.getBoundingClientRect(),t=r.closest('table').getBoundingClientRect();"
+                            "return [r.previousElementSibling.className,r.querySelector('td.n').textContent,r.textContent,b.right<=t.right+1,"
+                            "document.documentElement.scrollWidth<=innerWidth+1];})()")
+        said = f"{want['reviews']:,}" if want and want["reviews"] else ""
+        self.check("past: the row is right under mine, with that day's count from this log, inside the table",
+                   bool(got) and "you" in got[0].split() and got[1] == said and "You, a month ago" in got[2] and got[3] and got[4], str((got, want)))
+        t0 = time.perf_counter()
+        for _ in range(20):
+            due_crew._past_view(app.cfg())
+        ms = (time.perf_counter() - t0) * 50
+        self.check("past: reading it takes under 5 ms a draw", ms < 5, f"{ms:.2f} ms")
+        self.shot("99-past-row")
+        yield self.js(f"{ROW}.querySelector('a.px').click()")
+        yield self.r.pause(500)
+        self.check("past: × puts it away", (yield self.js(f"!!{ROW}")) is False and app.cfg().get("past_you") == "off")
 
     # ---- the heat map ----
     def heat(self):
