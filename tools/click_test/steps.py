@@ -474,7 +474,7 @@ class Run:
             self.probe.step = "windows: a sheet: its yes"
             yield self.js(pagejs.type_into("#dc-sheet input", "Robin Robot"))
             n0 = len(self.probe.messages)
-            res = json.loads((yield self.js(pagejs.press_text("#dc-sheet .ft button.go", ""))) or "{}")
+            res = json.loads((yield self.js(pagejs.press_text("#dc-sheet .foot button.go", ""))) or "{}")
             yield self.r.until(lambda: st.users["me"]["name"] == "Robin Robot" and self.probe.settled(self.mw), 10,
                                "the new name to reach the server")
             got = [m for m in self.probe.messages[n0:] if m["msg"].startswith("duecrew:sheet:")]
@@ -1816,7 +1816,7 @@ class Run:
         yield self.js("(function(){var p=document.getElementById('dc-look-pop');p.scrollTop=p.scrollHeight;})()")
         yield self.r.pause(200)
         self.shot("71b-look-window-foot")
-        yield self.js("document.querySelector('#dc-look-pop .lk-btn.main').click()")
+        yield self.js("document.querySelector('#dc-look-pop .lk-foot button.go').click()")
         yield self.r.pause(400)
         same = yield self.js("(function(){var t=document.querySelector('center > table[cellpadding=\"3\"]'),b=document.getElementById('due-crew');"
                              "var f=b.querySelector('.dc-frame, .du, .dc-sheet')||b;return [getComputedStyle(t).backgroundColor, getComputedStyle(b).getPropertyValue('--dc-bg').trim()];})()")
@@ -1844,7 +1844,7 @@ class Run:
         up = yield self.js("!!document.getElementById('dc-look-pop')")
         self.check("dark: the Look window is open again, in its new colours", up is True)
         self.shot("72b-decks-dark-look")
-        yield self.js("(function(){var d=document.querySelector('#dc-look-pop .lk-btn.main');if(d){d.click();}})()")
+        yield self.js("(function(){var d=document.querySelector('#dc-look-pop .lk-foot button.go');if(d){d.click();}})()")
         yield self.r.pause(400)
         self.shot("72c-decks-dark")
         ink2 = yield self.js("(function(){var c=document.querySelector('center > table[cellpadding=\"3\"] .review-count');return c?getComputedStyle(c).color:null;})()")
@@ -1854,7 +1854,7 @@ class Run:
         yield self.r.do(lambda: backdrop_flow.on_look(["duecrew", "look", "theme", "light"]))
         yield self.r.pause(1500)
         yield from self.wait_board()
-        yield self.js("(function(){var d=document.querySelector('#dc-look-pop .lk-btn.main');if(d){d.click();}})()")
+        yield self.js("(function(){var d=document.querySelector('#dc-look-pop .lk-foot button.go');if(d){d.click();}})()")
         yield self.r.pause(400)
         self.check("dark: and back to light", theme_manager.night_mode is False)
         probe.step = "backdrop: one picture"
