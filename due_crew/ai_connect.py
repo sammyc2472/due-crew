@@ -162,7 +162,7 @@ _HAS = {"gemini": gemini_has, "codex": codex_has}
 
 def _read(path):
     try:
-        with open(path, encoding="utf-8") as f:
+        with open(path, encoding="utf-8", newline="") as f:  # its line ends as they are
             return f.read()
     except FileNotFoundError:
         return None
@@ -171,6 +171,7 @@ def _read(path):
 
 
 def _write(path, text):
+    path = os.path.realpath(path)  # a settings file kept elsewhere and linked here stays a link
     tmp = path + ".dc-tmp"
     try:
         mode = os.stat(path).st_mode & 0o777 if os.path.exists(path) else 0o600  # it holds a key: mine alone when new
