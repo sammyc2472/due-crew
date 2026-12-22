@@ -67,9 +67,14 @@
       spots = text.split(/\s+/).filter(Boolean).map((w) => {
         const said = w.split(/[/–—-]/).map(bare).filter(Boolean), first = said[0];
         if (!first) return null;
-        const far = next + (first.length < 4 ? 5 : 14);
-        for (let i = next; i < card.length && i < far; i++) {
-          if (card[i].word === first || (first === "blank" && card[i].gap)) {
+        const is = (i) => card[i].word === first || (first === "blank" && card[i].gap);
+        const far = Math.min(card.length, next + (first.length < 4 ? 5 : 14));
+        let from = next;
+        while (from < far && !is(from)) from++;
+        // A question and its answer said as one sentence start at the answer, then go back up to the question.
+        if (from >= far && first.length > 4) from = card.findIndex((_, i) => is(i));
+        for (let i = from; i >= 0 && i < card.length && (i < far || i === from); i++) {
+          if (is(i)) {
             let end = i;
             while (end - i + 1 < said.length && card[end + 1]?.word === said[end - i + 1]) end++;
             next = end + 1;
@@ -89,6 +94,11 @@
         const box = spots[i].getBoundingClientRect();
         if (box.height && (box.top < 0 || box.bottom > innerHeight)) spots[i].startContainer.parentElement.scrollIntoView({ block: "center" });
       }, s * 1000));
+    },
+    // Their own words, on the cover, as they say them.
+    heard(text) {
+      const line = cover.querySelector("div");
+      if (line && !cover.hidden) line.textContent = `“${text}…”`;
     },
     cover(on, pip, words, show) {
       cover.hidden = !on;

@@ -4,6 +4,11 @@ The add-on and the voice helper (`worker.py`, in its own Python) both import thi
 """
 import re
 
+try:
+    from . import same
+except ImportError:      # in the helper, where these files stand alone
+    import same
+
 GRADES = {"again": 1, "hard": 2, "good": 3, "easy": 4}
 FILLERS = {"um", "umm", "uh", "uhh", "er", "erm", "ah", "oh", "hmm", "hm", "mm", "mhm", "like", "so", "well", "the", "a", "an",
            "is", "it", "its", "it's", "i", "think", "maybe", "be", "would"}
@@ -19,9 +24,14 @@ OPPOSITES = (("hyper", "hypo"), ("intra", "extra"), ("nephrotic", "nephritic"), 
              ("systolic", "diastolic"), ("afferent", "efferent"), ("abduct", "adduct"), ("proximal", "distal"))
 
 
+ROMAN = {"I": 1, "II": 2, "III": 3, "IV": 4, "V": 5, "VI": 6, "VII": 7, "VIII": 8, "IX": 9, "X": 10, "XI": 11, "XII": 12, "XIII": 13}
+_ROMAN = re.compile(r"\b(II|III|VI|VII|VIII|IX|XI|XII|XIII)\b|(?<=\b(?:CN|HR|LA|DR) )([IVX]+)\b|(?i:(?<=type )|(?<=stage )|(?<=grade )|(?<=class )|(?<=nerve )"
+                    r"|(?<=factor )|(?<=phase )|(?<=lead ))([IVX]+)\b")
+
+
 def words(text):
     """Lower-case words, numbers as digits, arrows and Greek letters spelled out, "high" and "elevated" as one word."""
-    t = str(text)
+    t = _ROMAN.sub(lambda m: str(ROMAN.get(m[0], m[0])), str(text))
     for a, b in GREEK.items():
         t = t.replace(a, " " + b + " ")
     t = t.replace("↑", " increased ").replace("↓", " decreased ").replace("%", " percent ").replace("’", "'").lower()
@@ -104,27 +114,101 @@ def forms(answer):
     return out
 
 
-def verdict(text, answers, extra=()):
+GENERIC = {"nerve", "artery", "vein", "muscle", "ligament", "bone", "gland", "lobe", "nucleus", "valve", "cell", "cells", "syndrome", "disease", "virus",
+           "enzyme", "hormone", "gene", "receptor", "receptors", "fracture", "infection", "therapy", "treatment", "test", "drug", "type"}
+
+
+_OVER = {"over", "plus", "minus"}
+_ABOUT = {"about", "approximately", "around", "roughly", "approx"}
+_MORE = re.compile(r"(?i)[>≥]|\b(?:greater|more|higher|older) than(?: or equal to)?|\bat least|\babove|\bover(?= ?\d)")
+_LESS = re.compile(r"(?i)[<≤]|\b(?:less|fewer|lower|younger) than(?: or equal to)?|\bat most|\bunder|\bbelow")
+
+
+def formula(answer):
+    """The answer is arithmetic, where the order matters: "odds over 1 plus odds"."""
+    ws = words(answer)
+    return any(w in _OVER or w == "times" and not ws[i].isdigit() for i, w in enumerate(ws[1:-1]))
+
+
+def _sum(text):
+    """A formula in a shape that can be compared: "A plus B" is "B plus A", "A over B" isn't "B over A"."""
+    t = str(text).lower()
+    for a, b in (("divided by", "over"), ("multiplied by", "times"), ("all over", "over"), ("the sum of", ""), ("the quantity", ""), ("/", " over "),
+                 ("÷", " over "), ("+", " plus "), ("×", " times "), ("*", " times "), (" - ", " minus "), ("−", " minus ")):
+        t = t.replace(a, b)
+    t = re.sub(r"(?<=\d)-(?=[a-z])", " minus ", t)
+    ws = [w for w in words(re.split(r"=|\bequals\b|\bis\b", t)[-1]) if w not in FILLERS - {"a", "i"}]
+    ws = [w[:-1] if len(w) > 3 and w.endswith("s") and w not in ("plus", "minus", "times") else w for w in same.one_name(ws, words)]
+
+    def split(xs, by):
+        out = [[]]
+        for x in xs:
+            out.append([]) if x == by else out[-1].append(x)
+        return out
+    return [sorted(sorted(split(term, "times")) for term in split(side, "plus")) for side in split(ws, "over")]
+
+
+def _formula_verdict(text, answer):
+    got, want = _sum(text), _sum(answer)
+    if got == want:
+        return 1
+    # The same shape with a word or two misheard.
+    flat = lambda x: [w for side in x for term in side for part in term for w in part]      # noqa: E731
+    a, b = flat(got), flat(want)
+    if [[len(t) for t in side] for side in got] == [[len(t) for t in side] for side in want] and len(a) == len(b):
+        if all(x == y or (min(len(x), len(y)) > 2 and not _opposite(x, y) and _like(x, y) >= 0.6) for x, y in zip(a, b)):
+            return 0.8
+    return 0
+
+
+def _compared(text):
+    """"> 65", "over 65" and "more than 65" as one, and "about" gone."""
+    t = _LESS.sub(" lessthan ", _MORE.sub(" morethan ", str(text)))
+    return " ".join(w for w in t.split() if w.lower() not in _ABOUT)
+
+
+def verdict(text, answers, extra=(), asked=""):
     """"right", "sounds" (close enough to ask), "part" (some of the blanks) or "wrong". `extra`: ways of saying it the
-    person has had counted before."""
+    person has had counted before. `asked`: the question, whose own words needn't be said again ("Which nerve?" "Radial")."""
     said = words(text)
     if not said:
         return "wrong"
     if any(said == words(x) for x in extra):
         return "right"
+    if len(answers) == 1 and formula(answers[0]):
+        got = _formula_verdict(text, answers[0])
+        return "right" if got == 1 else "sounds" if got else "wrong"
+    answers = [_compared(a) for a in answers]
+    said = words(_compared(text))
+    way = {"morethan", "lessthan"}
+    if not way & set(said):
+        answers = [" ".join(w for w in a.split() if w not in way) for a in answers]
     right = near = 0
+    given = GENERIC & set(words(asked))
     items = [i for a in answers for i in _items(a)]
     for a in items:
-        best = max((closeness(said, f) for f in forms(a)), default=0)
+        best = max((closeness(said, f) for f in ways(a, given)), default=0)
         right += best >= 0.9
         near += 0.68 <= best < 0.9
     if right == len(items):
         # Every word was there; "high PTH, low calcium" and the other way round have the same ones. So does "high, no, low".
-        ways = _directions(words(" ".join(answers)))
-        return "sounds" if ways and _directions(said) != ways else "right"
+        ups = _directions(words(" ".join(answers)))
+        mine = _directions(said)
+        return "sounds" if ups and mine and mine != ups else "right"
     if right + near == len(items):
         return "sounds"
     return "part" if right + near else "wrong"
+
+
+def ways(answer, given=()):
+    """`forms`, each also by its other names, and without the words the question gave away."""
+    out = forms(answer)
+    for f in list(out):
+        out += [w for w in same.ways(f, words) if w not in out]
+        bare = [w for w in f if w not in given]
+        if bare and bare not in out:
+            out.append(bare)
+    return out
 
 
 def _items(answer):

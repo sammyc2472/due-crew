@@ -3,9 +3,10 @@ from aqt import gui_hooks, mw
 from aqt.qt import QAction, QActionGroup, QKeySequence, QMenu
 from aqt.utils import askUser, tooltip
 
-from . import voice_setup
+from . import teach, voice_setup
 
 VOICES = (("af_heart", "Heart"), ("af_bella", "Bella"), ("am_michael", "Michael"))
+SPEEDS = ((0.85, "Slower"), (1.0, "Normal speed"), (1.2, "Faster"), (1.4, "Fastest"))
 _now = {"session": None, "start": None}
 
 
@@ -30,7 +31,7 @@ def toggle():
             "Download it now?", title="Out loud"):
         return
     conf = _conf()
-    _now["session"] = Session(conf.get("voice") or VOICES[0][0], bool(conf.get("you_grade")), bool(conf.get("hide")), _ended,
+    _now["session"] = Session(conf.get("voice") or VOICES[0][0], conf.get("speed") or 1.0, bool(conf.get("you_grade")), bool(conf.get("hide")), _ended,
                               lambda on: _keep(hide=on))
     _now["start"].setText("Stop")
 
@@ -40,12 +41,21 @@ def _ended():
     _now["start"].setText("Start")
 
 
-def _voice(name):
-    _keep(voice=name)
-    s = _now["session"]
+def _voice(**new):
+    _keep(**new)
+    if _now["session"]:
+        _now["session"].sound(**new)
+
+
+def _teach():
+    s, r = _now["session"], mw.reviewer
+    word = r.web.selectedText().strip() if mw.state == "review" and r and r.web else ""
     if s:
-        s.voice = name
-        s.engine.send(do="voice", name=name)
+        s.hold()
+    teach.Teach(mw, word if len(word.split()) == 1 else "", s.try_word if s and s.up else None,
+                lambda words: s and s.teach(words)).exec()
+    if s:
+        s.let_go()
 
 
 def _you_grade(on):
@@ -72,10 +82,21 @@ def set_up():
     for key, name in VOICES:
         a = QAction(name, m, checkable=True)
         a.setChecked((_conf().get("voice") or VOICES[0][0]) == key)
-        a.triggered.connect(lambda _=False, key=key: _voice(key))
+        a.triggered.connect(lambda _=False, key=key: _voice(voice=key))
         group.addAction(a)
         m.addAction(a)
     m.addSeparator()
+    paces = QActionGroup(m)
+    for speed, name in SPEEDS:
+        a = QAction(name, m, checkable=True)
+        a.setChecked((_conf().get("speed") or 1.0) == speed)
+        a.triggered.connect(lambda _=False, speed=speed: _voice(speed=speed))
+        paces.addAction(a)
+        m.addAction(a)
+    m.addSeparator()
+    word = QAction("Teach Pip a word…", m)
+    word.triggered.connect(lambda _=False: _teach())
+    m.addAction(word)
     grade = QAction("I’ll grade", m, checkable=True)
     grade.setChecked(bool(_conf().get("you_grade")))
     grade.triggered.connect(_you_grade)

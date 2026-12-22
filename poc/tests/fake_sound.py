@@ -9,6 +9,7 @@ import numpy as np
 
 class Sound:
     alive = True
+    private = bool(os.environ.get("OUT_LOUD_OVER"))       # headphones: the clip begins while Pip is talking
     names = ("fake microphone", "fake speaker")
 
     def __init__(self, folder, rate, frame):

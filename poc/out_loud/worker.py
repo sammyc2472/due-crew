@@ -3,12 +3,18 @@
 One JSON object a line on stdin and stdout. Nothing here opens a network connection once the two models are on disk, and
 what is said is never written anywhere.
 
-  in   {"id", "do": "say", "text"}
+  in   {"id", "do": "say", "text", "lean", "names"}       which words to lean on; its abbreviations, in full
        {"id", "do": "listen", "answers", "hints", "limit", "extra"}
+       with "first": say that first, listening over it when only the person can hear it (headphones)
+       {"id", "do": "same" or "how_much", "question", "answer", "said"}     the Mac's own model, if there is one
+       {"do": "said", "words": {word: sounds like}}      the person's own corrections
        {"do": "ready", "text"}      make this recording ahead of time
-       {"do": "tone", "grade"}      {"do": "hush"}      {"do": "voice", "name"}
+       {"do": "tone", "grade"}      {"do": "hush"}      {"do": "voice", "name", "speed"}
        {"do": "rest"}               let go of the microphone till the next listen      {"do": "bye"}
-  out  {"words": id, "at": [[which word, seconds from now], ...]}       as a sentence of a "say" starts
+  out  {"hearing": id, "text"}      what a "listen" has heard so far
+       {"words": id, "at": [[which word, seconds from now], ...]}       as a sentence of a "say" starts
+       {"turn": id}                     Pip has finished, it's the person's
+       {"id", "thought"}                "yes", "no", ["part", what was missing], ... or null
        {"id", "done": true}         {"id", "heard": text or null}
        {"status": text}             {"up": true, "mic", "speaker"}       {"error": text}       {"level": 0 to 1}
 """
@@ -26,8 +32,10 @@ from collections import OrderedDict
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
-import judge   # noqa: E402
-import sounds  # noqa: E402
+import judge    # noqa: E402
+import lexicon  # noqa: E402
+import sounds   # noqa: E402
+import think    # noqa: E402
 
 RATE = 16000             # what the recognizer hears
 VOICE_RATE = 24000       # what the voice speaks
@@ -113,22 +121,23 @@ class Voice:
             self.model = Kokoro.from_session(session, voices)
         except Exception:   # noqa: BLE001 - no word lights up, and the voice is the same
             self.model = Kokoro(os.path.join(folder, "kokoro-v1.0.onnx"), voices)
-        self.name = "af_heart"
+        self.name, self.speed = "af_heart", 1.0
         self.kept = OrderedDict()
         self.lock = threading.Lock()
 
-    def make(self, text):
+    def guess(self, text):
+        return self.model.tokenizer.phonemize(text, "en-us")
+
+    def make(self, text, lean=(), names=None):
         """(the sound, when each word of `text.split()` starts, in seconds: empty if that isn't known)"""
         import numpy as np
-        key = (self.name, text)
+        key = (self.name, self.speed, text, *lean, *sorted((names or {}).items()))
         with self.lock:
             if key in self.kept:
                 self.kept.move_to_end(key)
                 return self.kept[key]
-            def guess(t):
-                return self.model.tokenizer.phonemize(t, "en-us")
-            audio, _, spans = self.model.create_timed(sounds.phonemes(text, guess), voice=self.name, speed=1.0, is_phonemes=True)
-            starts = word_starts([sounds.phonemes(w, guess) for w in text.split()], spans)
+            audio, _, spans = self.model.create_timed(sounds.phonemes(text, self.guess, lean, names), voice=self.name, speed=self.speed, is_phonemes=True)
+            starts = word_starts([sounds.phonemes(w, self.guess, (), names) for w in text.split()], spans)
             audio = (audio / max(1e-6, float(np.abs(audio).max())) * 0.8).astype("float32")
             self.kept[key] = audio, starts
             while len(self.kept) > 60:
@@ -158,26 +167,27 @@ class Ears:
         from faster_whisper import WhisperModel
         from faster_whisper.vad import get_vad_model
         self.model = WhisperModel(os.environ.get("OUT_LOUD_EARS") or "small", device="cpu", compute_type="int8", cpu_threads=max(4, (os.cpu_count() or 4) // 2),
+                                  num_workers=2,      # the words so far, and the answer, side by side
                                   download_root=folder)
         self.detector = get_vad_model()
         # Whisper always listens to 30 seconds, mostly padding here. An answer fits in 15: over twice as fast, and in
         # tests a little better at hearing. (faster-whisper is pinned in voice_setup.py, since this reaches inside it.)
         whole = inside.pad_or_trim
-        inside.pad_or_trim = lambda a, length=3000, *, axis=-1: whole(a, self.frames, axis=axis)
-        self.frames = 1500
+        inside.pad_or_trim = lambda a, length=3000, *, axis=-1: whole(a, self.window.frames, axis=axis)
+        self.window = threading.local()
 
     def speaking(self, audio):
         """How sure the detector is, for each 32 ms of `audio`."""
         n = len(audio) // FRAME * FRAME
         return self.detector(audio[-n:]).ravel() if n else []
 
-    def text(self, audio, hints):
+    def text(self, audio, hints, about=""):
         """The recognizer is told the words this card expects. In tests that put right the drug names it mangled and
-        never turned a wrong answer into the right one."""
-        self.frames = 1500 if len(audio) < 14 * RATE else 3000
+        never turned a wrong answer into the right one. `about`: the question, to tell it what the talk is of."""
+        self.window.frames = 1500 if len(audio) < 14 * RATE else 3000
         parts, _ = self.model.transcribe(
             audio, language="en", beam_size=1, temperature=0, without_timestamps=True, condition_on_previous_text=False,
-            hotwords=", ".join(hints[:24]) or None)
+            hotwords=", ".join(hints[:24]) or about[:300] or None)
         said = " ".join(p.text.strip() for p in parts if p.no_speech_prob < 0.85)
         # What it writes when there was only a cough or a door.
         return "" if re.sub(r"\W+", " ", said).strip().lower() in ("thank you", "thanks for watching", "you", "bye") else said
@@ -204,6 +214,8 @@ class Sound:
                     device, mic = i, d
                     break
         self.names = (mic["name"], speaker["name"])
+        # Only then can someone talk over Pip and be heard: through a speaker, Pip would answer its own cards.
+        self.private = bool(re.search(r"airpods|headphone|headset|earphone|earpods|buds|beats", speaker["name"], re.I))
         self.rate = RATE
         try:
             self.mic = sd.InputStream(samplerate=RATE, channels=1, dtype="float32", device=device, blocksize=FRAME, callback=self._take)
@@ -258,8 +270,11 @@ class Sound:
 class Worker:
     def __init__(self, voice, ears, sound):
         self.voice, self.ears, self.sound = voice, ears, sound
+        self.mind = think.Mind(sys.argv[1]) if len(sys.argv) > 1 else None
         self.todo = queue.Queue()
         self.ahead = queue.Queue()
+        self.hearing = threading.Lock()
+        self.cut_in = None       # the message Pip was talking over when the person began
         self.now = 0             # goes up at every hush: work begun before it is dropped
         threading.Thread(target=self._prepare, daemon=True).start()
 
@@ -270,7 +285,7 @@ class Worker:
             self.now += 1
             self.sound.hush()
         elif do == "ready":
-            self.ahead.put(msg["text"])
+            self.ahead.put((msg["text"], (), msg.get("names")))
         else:
             self.todo.put((self.now, msg))
 
@@ -281,7 +296,11 @@ class Worker:
             if do == "bye":
                 return
             if do == "voice":
-                self.voice.name = msg["name"]
+                self.voice.name, self.voice.speed = msg["name"], min(2.0, max(0.5, float(msg.get("speed") or 1)))
+                continue
+            if do == "said":
+                lexicon.mine = {w.lower(): sounds.respelled(like, self.voice.guess) for w, like in msg["words"].items()}
+                self.voice.kept.clear()
                 continue
             if do == "rest":
                 self.sound.rest()
@@ -295,24 +314,37 @@ class Worker:
                 elif do == "tone":
                     self.sound.play(tone(msg["grade"]))
                     continue
+                elif do in ("same", "how_much"):
+                    out = {"thought": getattr(self.mind, do)(msg["question"], msg["answer"], msg["said"]) if self.mind else None}
                 else:
                     out = {"heard": self.listen(msg, now)}
             except Exception as e:   # noqa: BLE001 - said on screen, and the next card still works
                 tell(error=f"{type(e).__name__}: {e}")
-                out = {"done": True} if do == "say" else {"heard": None}
+                out = {"done": True} if do == "say" else {"thought": None} if do in ("same", "how_much") else {"heard": None}
             if now == self.now:
                 tell(id=msg.get("id"), **out)
+
+    def _first(self, msg, now, over):
+        """Says what comes before the listening. `over`: set when that's done."""
+        try:
+            self.say(dict(msg, text=msg["first"]), now)
+        except Exception as e:   # noqa: BLE001 - as in `run`
+            tell(error=f"{type(e).__name__}: {e}")
+        finally:
+            over.set()
+            if now == self.now:
+                tell(turn=msg.get("id"))
 
     def say(self, msg, now):
         """A long card is spoken sentence by sentence, the next one made while the last plays. As each starts, when each
         of its words will be heard."""
         parts, before = pieces(msg["text"]), 0
         for i, part in enumerate(parts):
-            audio, starts = self.voice.make(part)
-            if now != self.now:
+            audio, starts = self.voice.make(part, msg.get("lean") or (), msg.get("names"))
+            if now != self.now or self.cut_in == msg.get("id"):
                 return
             if i + 1 < len(parts):
-                self.ahead.put(parts[i + 1])
+                self.ahead.put((parts[i + 1], msg.get("lean") or (), msg.get("names")))
             self.sound.play(audio, lambda late, at=starts, n=before: at and tell(
                 words=msg.get("id"), at=[[n + k, round(t + late, 2)] for k, t in enumerate(at)]))
             before += len(part.split())
@@ -321,10 +353,10 @@ class Worker:
 
     def _prepare(self):
         while True:
-            text = self.ahead.get()
+            text, lean, names = self.ahead.get()
             try:
                 for part in pieces(text)[:2]:
-                    self.voice.make(part)
+                    self.voice.make(part, lean, names)
             except Exception:   # noqa: BLE001 - it will be tried again when it's said
                 pass
 
@@ -332,11 +364,20 @@ class Worker:
         """What was said, or None when nothing was for `limit` seconds."""
         import numpy as np
         answers, hints, extra = msg.get("answers") or [], msg.get("hints") or [], msg.get("extra") or []
+        asked = msg.get("asked") or ""
         limit = msg.get("limit") or 12
         audio = np.zeros(0, "float32")
         began = ended = None      # in seconds of `audio`
         tried = ""
-        tried_at, frames = 0.0, 0
+        tried_at, frames, shown = 0.0, 0, 0.0
+        over = threading.Event()
+        if msg.get("first"):
+            talking = threading.Thread(target=self._first, args=(msg, now, over), daemon=True)
+            talking.start()
+            if not self.sound.private:
+                talking.join()
+        else:
+            over.set()
         self.sound.listen(True)
         try:
             while now == self.now:
@@ -352,7 +393,13 @@ class Worker:
                 if len(sure) and max(sure[-6:]) > 0.5:
                     began = at - 0.2 if began is None else began
                     ended = at
+                if began is not None and not over.is_set() and ended - began > 0.45:
+                    # They've started: Pip stops, as anyone would.
+                    self.cut_in = msg.get("id")
+                    self.sound.hush()
                 if began is None:
+                    if not over.is_set():
+                        limit = max(limit, at + (msg.get("limit") or 12))
                     if at > 3 and not self.sound.alive:
                         tell(error="No sound from the microphone. Allow Anki in System Settings › Privacy & Security › "
                                    "Microphone, then start again.", fatal=True)
@@ -364,9 +411,12 @@ class Worker:
                         audio, limit = audio[cut:], limit - cut / RATE
                     continue
                 quiet = at - ended
+                if quiet < 0.2 and at - began > 0.5 and at - shown > 0.4 and not self.hearing.locked():
+                    shown = at
+                    threading.Thread(target=self._so_far, args=(msg.get("id"), self._cut(audio, began, at), now, asked), daemon=True).start()
                 if quiet >= SHORT_PAUSE and tried_at != ended:
                     tried, tried_at = self.ears.text(self._cut(audio, began, ended), hints), ended
-                    if answers and judge.verdict(tried, answers, extra) == "right" or judge.command(tried):
+                    if answers and judge.verdict(tried, answers, extra, asked) == "right" or judge.command(tried):
                         return tried
                     if not answers and judge.grade(tried):
                         return tried
@@ -376,24 +426,40 @@ class Worker:
                         tried = self.ears.text(cut, hints)
                     if answers:
                         # Told what to expect, it can drop the words around it: heard once more without.
-                        again = self.ears.text(cut, [])
-                        tried = best((tried, again, f"{again} {tried}"), answers, extra)
+                        again = self.ears.text(cut, [], asked)
+                        if judge.command(again) and judge.verdict(tried, answers, extra, asked) != "right":
+                            return again
+                        tried = best((tried, again, f"{again} {tried}"), answers, extra, asked)
                     if tried:
                         return tried
+                    if self.cut_in == msg.get("id"):
+                        return "repeat"      # it was a cough: Pip was cut off for nothing, and starts over
                     audio, began, ended = np.zeros(0, "float32"), None, None
             return None
         finally:
             self.sound.listen(False)
+
+    def _so_far(self, ident, audio, now, asked):
+        """The words so far, while they're still being said. Not told what to expect: it must never show the answer to
+        someone who hasn't said it."""
+        if not self.hearing.acquire(blocking=False):
+            return
+        try:
+            text = self.ears.text(audio, [], asked)
+            if text and now == self.now and not judge.thinking(text):
+                tell(hearing=ident, text=text.strip(" ."))
+        finally:
+            self.hearing.release()
 
     @staticmethod
     def _cut(audio, began, ended):
         return audio[int(max(0, began - 0.3) * RATE):int((ended + 0.3) * RATE)]
 
 
-def best(heard, answers, extra):
+def best(heard, answers, extra, asked=""):
     """The hearing that does the most for the person, the first of equals."""
     order = ("right", "sounds", "part", "wrong")
-    return min(heard, key=lambda t: order.index(judge.verdict(t, answers, extra)))
+    return min(heard, key=lambda t: order.index(judge.verdict(t, answers, extra, asked)))
 
 
 def pieces(text):

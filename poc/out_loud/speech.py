@@ -7,13 +7,16 @@ import html
 import re
 from dataclasses import dataclass, field
 
+from . import formula, judge, short
+from .back import back as one_sentence
+
 BLANK = "blank"
 # Said in full, since a voice skips them or reads them by name.
-SYMBOLS = (("↑↑", " markedly increased "), ("↓↓", " markedly decreased "), ("↑", " increased "), ("↓", " decreased "),
+SYMBOLS = (("+/-", " plus or minus "), ("+/−", " plus or minus "), ("(+)", " positive "), ("(-)", " negative "), ("(−)", " negative "), ("↑↑", " markedly increased "), ("↓↓", " markedly decreased "), ("↑", " increased "), ("↓", " decreased "),
            ("⟶", " leads to "), ("→", " leads to "), ("->", " leads to "), ("≥", " at least "), ("≤", " at most "), ("±", " plus or minus "),
            ("≈", " about "), ("~", " about "), ("&", " and "), ("α", " alpha "), ("β", " beta "), ("γ", " gamma "),
            ("δ", " delta "), ("Δ", " delta "), ("κ", " kappa "), ("λ", " lambda "), ("μ", " mu "), ("µ", " mu "), ("°", " degrees "),
-           ("•", ". "), ("…", ". "), ("×", " times "), ("=", " equals "), (" < ", " less than "), (" > ", " greater than "))
+           ("•", ". "), ("…", ". "), ("×", " times "), ("=", " equals "))
 MAX_WORDS = 6       # an answer longer than this is the person's to judge
 MAX_BLANKS = 4
 
@@ -22,7 +25,10 @@ MAX_BLANKS = 4
 class Spoken:
     read: str = ""                                # the question
     full: str = ""                                # the card's sentence with the gap filled in
+    said_back: str = ""                           # question and answer as one sentence, when they make one
+    lean: list = field(default_factory=list)      # the words to lean on when the answer is read
     answers: list = field(default_factory=list)   # one for each blank
+    names: dict = field(default_factory=dict)     # this card's shorthand, in full: said so, never shown so
     judged: bool = False                          # short enough for Pip to check
     picture: bool = False                         # there is something to look at
 
@@ -32,10 +38,16 @@ def plain(text):
     t = re.sub(r"(?is)<(style|script)\b.*?</\1>", " ", str(text))
     t = re.sub(r"\[sound:[^\]]*\]|\[anki:[^\]]*\]", " ", t)
     t = re.sub(r"(?i)<br\s*/?>|</?(div|p|li|ul|ol|tr|table|h\d)\b[^>]*>", "\n", t)
+    # "10<sup>3</sup>" isn't 103. A charge ("Na<sup>+</sup>") stays as it is.
+    t = re.sub(r"(?<=\b10)<sup>\s*(-?\d+)\s*</sup>", r" to the \1", t)
+    t = re.sub(r"(?i)(?<=[\da-z])<sup>\s*(-?\d+)\s*</sup>", lambda m: {"2": " squared", "3": " cubed"}.get(m[1]) or f" to the {m[1]}", t)
     t = html.unescape(re.sub(r"<[^>]*>", "", t)).replace("\xa0", " ")
-    t = re.sub(r"\\[()\[\]]", " ", t)
+    t = formula.in_words(t)
+    t = re.sub(r"(?<=[A-Z\d)]) [x×*] (?=[A-Z\d(])", " times ", t)
+    t = re.sub(r"(?<![\w.])(100%?|1) [-–−] (?=[A-Za-z])", r"\1 minus ", t)
     for a, b in SYMBOLS:
         t = t.replace(a, b)
+    t = re.sub(r"(?<=(?:al|ar|ic|an|id|or|us) )([navm])\.(?=[\s,;)]|$)", lambda m: {"n": "nerve", "a": "artery", "v": "vein", "m": "muscle"}[m[1]], t)
     lines = [re.sub(r"\s+", " ", ln).strip(" -–—*") for ln in t.split("\n")]
     out = ""
     for ln in filter(None, lines):
@@ -63,7 +75,7 @@ def cloze(text, number):
             q = q.partition("::")[0]
             if mine:
                 if not any(opened):
-                    answers.append(a)
+                    answers.append(f"\\({a}\\)" if formula.inside(text[:m.start()]) else a)
                 hint = plain(hint)
                 q = " " + BLANK + (f" ({hint})" if hint else "") + " "
             out[-1][0] += q
@@ -88,8 +100,15 @@ def _names(template):
     return out
 
 
-def spoken(fields, qfmt, afmt, ord_, is_cloze):
+def spoken(fields, qfmt, afmt, ord_, is_cloze, tags=""):
     """`fields`: name to HTML. The Spoken for one card."""
+    s = _spoken(fields, qfmt, afmt, ord_, is_cloze)
+    note = " ".join(plain(re.sub(r"\{\{c[\d,]+::|\}\}|::", " ", v)) for v in fields.values())
+    s.names = short.names(s.read + " " + s.full + " " + s.said_back, note + " " + re.sub(r"[:_#-]+", " ", tags))
+    return s
+
+
+def _spoken(fields, qfmt, afmt, ord_, is_cloze):
     s = Spoken()
     if is_cloze:
         raw = ""
@@ -116,5 +135,14 @@ def spoken(fields, qfmt, afmt, ord_, is_cloze):
         if x and x.lower() not in [y.lower() for y in seen]:
             seen.append(x)
     s.answers = seen
-    s.judged = bool(seen) and len(seen) <= MAX_BLANKS and all(len(x.split()) <= MAX_WORDS and re.search(r"\w", x) for x in seen)
+    s.lean = list(seen)
+    # A question with its answer as the gap under it: nobody needs to hear "blank" for that.
+    alone = re.match(r"(.+\?)[\s.]*" + BLANK + r"[\s.]*$", s.read) if is_cloze else None
+    if alone:
+        s.read, s.full = alone[1], ". ".join(seen)
+    if len(seen) == 1 and (alone or not is_cloze):
+        made = one_sentence(s.read, seen[0])
+        if made:
+            s.said_back, s.lean = made[0], [made[1]]
+    s.judged = bool(seen) and len(seen) <= MAX_BLANKS and all(len(x.split()) <= (12 if judge.formula(x) else MAX_WORDS) and re.search(r"\w", x) for x in seen)
     return s
