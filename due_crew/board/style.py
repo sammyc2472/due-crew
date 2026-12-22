@@ -153,6 +153,8 @@ def _css(cfg):
     #due-crew .la.faded {{ color: var(--dc-faded); }}
     #due-crew .dc-calm {{ display: flex; gap: 10px; align-items: baseline; text-align: left; font-size: 11.5px; color: var(--dc-muted);
         padding: 8px 4px 0; margin-top: 6px; border-top: 1px solid var(--dc-line); }}
+    /* 3.13.0: the note on what's counted, on top of the board till it's answered: its line under it */
+    #due-crew .dc-calm.top {{ padding: 2px 4px 9px; margin: 0 0 9px; border-top: 0; border-bottom: 1px solid var(--dc-line); }}
     #due-crew .dc-calm b {{ color: var(--dc-ink); font-weight: 600; }}
     #due-crew .dc-calm .sp {{ flex: 1; }}
     #due-crew .dc-calm a {{ color: var(--dc-accent); text-decoration: none; font-weight: 600; white-space: nowrap; }}

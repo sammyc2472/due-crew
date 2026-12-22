@@ -30,6 +30,7 @@ from .scrapbook import scrapbook_line
 _IC = ('<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" '
        'stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">%s</svg>')
 _IC_REFRESH = _IC % '<path d="M21 4v6h-6"/><path d="M20.5 15a9 9 0 1 1-2.1-9.4L21 10"/>'
+_IC_SHARE = _IC % '<path d="M12 15V3"/><path d="m7 8 5-5 5 5"/><path d="M5 12v8a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-8"/>'
 _IC_GEAR = _IC % ('<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06'
                   'a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33'
                   'l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09'
@@ -151,12 +152,13 @@ def _one_at_a_time(bans):
 
 
 def _use_line(cfg):
-    """3.9.9: what's counted now, said once in a line at the board's foot
-    (errs_flow.NOTE): its way to the switch, and Got it."""
+    """3.9.9: what's counted now, said once in a line (errs_flow.NOTE): its
+    way to the switch, and Got it. 3.13.0: on top of the board, there until
+    it's answered (at the foot, most people never saw it)."""
     from .. import errs_flow
     if not errs_flow.note_due(cfg):
         return ""
-    return (f'<div class="dc-calm"><span>{_t(errs_flow.NOTE)}</span><span class="sp"></span>'
+    return (f'<div class="dc-calm top"><span>{_t(errs_flow.NOTE)}</span><span class="sp"></span>'
             f'<a href="#" onclick="{_pycmd("usesee")}">{_t("Privacy")}</a>'
             f'<a href="#" onclick="{_pycmd("usetold")}">{_t("Got it")}</a></div>')
 
@@ -184,8 +186,8 @@ def _live_line(cfg):
     if errs_flow.note_due(cfg) or not together.live_note_due(cfg):
         return ""
     return (f'<div class="dc-calm"><span>{_t(together.LIVE_NOTE)}</span><span class="sp"></span>'
-            f'<a href="#" onclick="{_pycmd("livesee")}">Privacy</a>'
-            f'<a href="#" onclick="{_pycmd("livetold")}">Got it</a></div>')
+            f'<a href="#" onclick="{_pycmd("livesee")}">{_t("Privacy")}</a>'
+            f'<a href="#" onclick="{_pycmd("livetold")}">{_t("Got it")}</a></div>')
 
 
 def _calm_line(cfg):
@@ -380,16 +382,16 @@ def render(data, cfg, fetched_at, wrap=None, deltas=None, exam_eve=None,
 
     # 3.9.10: three words, each saying what it opens.
     # Friends is the Friends window (its list, my code, Copy invite: the Crew menu went, Shared decks to
-    # Crew › Decks); Share my stats is Share's menu by what leaves. I'm studying went (the dot shows by
+    # Crew › Decks). 3.13.0: Closet took Share my stats' place (Pip's, so it goes with Pip), and Share's menu,
+    # by what leaves, is an icon beside Refresh: people open the one ten times as often. I'm studying went (the dot shows by
     # itself) and Open a room is the top bar's (▶ Fifteen?'s arrow). Refresh and Settings stay quiet icons
     left = ""
     if rules_stale:
         left += (f'<span class="warn" title="{_t("The server is behind this version; some sharing is paused until it catches up.")}">'
                  f'&#9888; {_t("server catching up")}</span>')
     left += (f'<a href="#" title="{_t("Your crew, your code, Copy invite")}" onclick="{_pycmd("friends")}">{_t("Friends")}</a>'
-             f'<a href="#" title="{_t("What your crew sent you and what you did, by month")}" onclick="{_pycmd("scrapbook")}">{_t("Scrapbook")}</a>'
-             f'<a href="#" title="{_t("Your day, week or year, as text or a picture")}" '
-             f'onclick="{_pycmd("sharemenu")}">{_t("Share my stats")}</a>')
+             + (f'<a href="#" title="{_t("Pip’s closet")}" onclick="{_pycmd("closet")}">{_t("Closet")}</a>' if cfg.get("sev", True) else "")
+             + f'<a href="#" title="{_t("What your crew sent you and what you did, by month")}" onclick="{_pycmd("scrapbook")}">{_t("Scrapbook")}</a>')
     n_pending = len(data.get("pending", []))
     if n_pending:
         left += (f'<a class="warn" href="#" title="{_t("You added them; you’re crew when they add you back")}" '
@@ -398,8 +400,9 @@ def render(data, cfg, fetched_at, wrap=None, deltas=None, exam_eve=None,
     ago, _tone = _ago_secs(max(0.0, time.time() - fetched_at)) if fetched_at else (_t("just now"), "")
     failed = (f'<span class="warn" title="{_t("The last sync didn’t reach Due Crew. Your numbers are safe; Refresh tries again.")}">'
               f'{_t("Couldn’t sync")}</span> &middot; ') if sync_error else ""
-    foot = (_calm_line(cfg) + _share_line(cfg) + _use_line(cfg) + _live_line(cfg) + f'<div class="dc-foot"><span class="fl">{left}</span><span class="sp"></span>'
+    foot = (_calm_line(cfg) + _share_line(cfg) + _live_line(cfg) + f'<div class="dc-foot"><span class="fl">{left}</span><span class="sp"></span>'
             f'<span class="fr">{failed}<span class="upd">{_t("Updated {when}", when=ago)}</span>'
+            f'<a class="ic" href="#" title="{_t("Share my stats")}" aria-label="{_t("Share my stats")}" onclick="{_pycmd("sharemenu")}">{_IC_SHARE}</a>'
             f'<a class="ic" href="#" title="{_t("Refresh")}" aria-label="{_t("Refresh")}" onclick="{_pycmd("refresh")}">{_IC_REFRESH}</a>'
             f'<a class="ic" href="#" title="{_t("Settings")}" aria-label="{_t("Settings")}" onclick="{_pycmd("settings")}">{_IC_GEAR}</a></span></div>')
 
@@ -413,7 +416,7 @@ def render(data, cfg, fetched_at, wrap=None, deltas=None, exam_eve=None,
     sheet = f'<style>{SEV_CSS}{CLOSET_CSS}{HW_CSS if halloween else ""}{seat}{_sev.CSS}</style>' if cfg.get("sev", True) else ""
     people = {x.get("user_id"): x for x in data.get("entries") or []}  # 3.8.22: a plan's squad line, mine too
     return (f'<div id="due-crew" class="dc-frame dc-split">{_css(cfg)}<style>{DUE_CSS}</style>{sheet}'
-            f'{you_html(cfg, due, you, people)}<div class="dc-sheet">'
+            f'{you_html(cfg, due, you, people)}<div class="dc-sheet">{_use_line(cfg)}'
             f'{_head(period, show_up, hidden, cfg.get("crew_view") or period, sev)}{halloween_html(halloween, cfg)}{_start_card(start) if start else ""}{body}{foot}</div>'
             f'{fridge_html(fridge, people, cfg, fridge_gone)}'  # 3.9.1: the doodles, pinned around the Decks screen
             f'{dance_html(dance, cfg)}</div>')  # 3.9.6: the dance floor, in its corner (dance_js puts it there)
@@ -421,7 +424,8 @@ def render(data, cfg, fetched_at, wrap=None, deltas=None, exam_eve=None,
 
 def you_html(cfg, due=None, you=None, people=None):
     """3.8.0, the You bubble: Today, Upcoming and Later (Due's lists, when
-    Due is on), then Plans and Insights unless hidden in Settings. due:
+    Due is on), then Plans and Insights unless hidden in Settings (3.13.0:
+    Plans right after Today while I follow one). due:
     due.view or None; you: {tab, folded, plans, insights, opened}, from the glue
     (None: Due's lists alone, as before). "" when there's nothing to show.
     people (3.8.22): {uid: crew entry}, mine too, for a plan's squad line."""
@@ -442,7 +446,8 @@ def you_html(cfg, due=None, you=None, people=None):
             else party_html(you.get("party")) if tab == "party"
             else ai_html(you.get("ai")) if tab == "ai" else "")
     return _due_html(due, more, tab if tab in dict(more) else None, body, folded=bool(you.get("folded")),
-                     magic=cfg.get("magic_search", True) is not False)
+                     magic=cfg.get("magic_search", True) is not False,
+                     second="plans" if (you.get("plans") or {}).get("cards") else "")
 
 
 def _card(cfg, title, body_html, sheet=""):

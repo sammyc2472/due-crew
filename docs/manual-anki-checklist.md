@@ -556,7 +556,7 @@ In Anki (as a follower):
 - [ ] Today: Behind (a plan date from an earlier day not yet seen, an item of yours from yesterday), then Reviews, today's dates with each resource's numbers, your items. Review a date's cards: its box ticks itself at the next refresh.
 - [ ] An author's line (add one in the builder's day panel under To do, with a link): tick it by hand; its link opens in the browser, not in the Decks screen.
 - [ ] Type "Book the room fri": "→ Fri …" shows before Enter; Enter adds it to Friday and says "Added to Fri … · Show"; Show opens Upcoming. "×" on the preview keeps the words as text. *Robot: Enter adds one for tomorrow and one for Later (Later's tab then shows); the preview and Show are by eye.*
-- [ ] Upcoming: today first, then two weeks; empty days fold into one line; + on a day adds to that day; the exam shows on its day.
+- [ ] Upcoming (its tab shows only while something's past today): today first, then two weeks; empty days fold into one line; + on a day adds to that day; the exam shows on its day.
 - [ ] Later: an item with no day; Do today moves it; its day button moves it, Pick a day… opens a calendar, Edit… and Delete work.
 - [ ] Settings › Study: turning off Due, Suggestions, and Recover leeches (on: the next refresh brings leeches back as new, the tag off; Edit › Undo puts them back; "Recovered N leeches · See them" opens the browser).
 - [ ] With 10+ misses today, "Go over today's N misses" builds a filtered deck and opens it; × hides it for the day.
@@ -595,7 +595,7 @@ In Anki (as a follower):
 ### 3.8.0: You, and your people
 
 - [ ] Open Anki on an install that was on the Plans tab: the board opens on Crew › Today, with the box above it open on Plans. A hidden Week (from 3.7) is gone from Settings and shows in the picker.
-- [ ] The box above the board: Today · Upcoming · Later, a thin rule, then Plans · Insights, as words (the one on screen underlined). The count ("1 of 4 done") shows on Today and Upcoming only. Hide ▴ folds the whole box to one line; Show opens it. *Robot: each tab and Hide ▴ pressed.*
+- [ ] The box above the board: Today · Plans (following none, it comes after Later) · Upcoming · Later · Insights, in one row (3.13.0), as words (the one on screen underlined). The count ("1 of 4 done") shows on Today and Upcoming only. Hide ▴ folds the whole box to one line; Show opens it. *Robot: each tab and Hide ▴ pressed.*
 - [ ] Today: a plan date's topics sit on its resources' rows (Video Series · Pharmacokinetics 6 / 85), each topic opening its cards in Browse; the list ends with the add line (no Tomorrow line; Upcoming has it). Behind shows on Today, not on Upcoming. Later's tab shows only while Later holds something; add one there ("Call home later") and the toast's Show opens it.
 - [ ] The board under it: Crew · Squads pills, nothing else; the Decks view is in Crew's picker. Light, dark and a narrow window: nothing spills past the board's edge; on a narrow window Hide sits on the right.
 - [ ] Plans (round five, the maintainer's pick A): the plan's name and Your plans…, its day in a line with Catch up…, then This week ‹ Today › and seven small days, each its bar (amber when behind) and what's left ("16 left", "24 to go", "38 new", ✓, rest), a quiz's name under its day; on a narrow window the days show their numbers alone and a quiz day is underlined. Due's lists on or off, the week is there. No Month ↗, no Done.
@@ -930,7 +930,7 @@ The riskiest of 3.9.1, the parts only a live Anki can show, in order:
 
 ### 3.9.10: the foot, the dot, the scrapbook (Wrapped's place)
 
-- [ ] The board's foot: Friends (the Friends window), Scrapbook, Share my stats (the share menu). No I'm studying pill, no Crew menu. Crew › Decks ends with "Share a deck…". The top bar's ▶ Fifteen? has a ▾: Start a Fifteen, Open a room.
+- [ ] The board's foot: Friends (the Friends window), Closet (Pip's; gone with Pip off), Scrapbook; at the right Share (the share menu), Refresh, Settings as icons (3.13.0). The note on what's counted is on top of the board till Got it or Privacy. No I'm studying pill, no Crew menu. Crew › Decks ends with "Share a deck…". The top bar's ▶ Fifteen? has a ▾: Start a Fifteen, Open a room.
 - [ ] Study a few cards, sync: your row has the studying dot without pressing anything, for about an hour after your last review; the board says so once (Got it, or Privacy). Privacy › While you study off: no dot after the next sync.
 - [ ] Scrapbook: the board's place shows the year's page (days, reviews, the small numbers, Share my year opens the year picture) and each month under it. ‹ Board goes back. Another year from the pills.
 - [ ] × on a drawing beside the board: "In your scrapbook · Undo"; left alone, it is in this month's page; Undo, it isn't. Pin up on it there: back beside the board, gone from the page. Delete asks, in red; Empty the scrapbook… asks, and what's pinned stays.

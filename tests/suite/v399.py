@@ -831,7 +831,12 @@ def test_what_gets_used_v399():
         c = {"send_errs": True}
         line = board.draw._use_line(c)
         words = line + errs.sheet_text({"v": "3.9.9", "days": {"2026-11-09": {"did:any": 1}}})
-        check("used: said once in a line at the board's foot (no window): what's new, Privacy and Got it; nobody named",
+        today = datetime.date.today().isoformat()
+        drawn = [board.render({"entries": [], "labels": [today], "tomorrow": "", "pending": []}, dict(c, period="today", use_told=t), 0)
+                 .split('class="dc-sheet">')[1] for t in (False, True)]
+        check("used: the note is the first thing on the board till it's answered, and not at the foot (3.13.0)",
+              drawn[0].startswith('<div class="dc-calm top">') and drawn[0].count("usetold") == 1 and "usetold" not in drawn[1])
+        check("used: said once in a line on the board (no window): what's new, Privacy and Got it; nobody named",
               "Sam" not in words and "counts which of its parts get opened" in line and "usesee" in line and "usetold" in line
               and "did:any × 1" in words and board.draw._use_line({"send_errs": False}) == ""
               and board.draw._use_line({"send_errs": True, "use_told": True}) == "", line)
@@ -1332,8 +1337,8 @@ def test_languages_v3100():
         words.use("de")
         page = board.render(data, {"period": "today"}, 0)
         check("the crew board in German: its views, heads, yesterday's row, the bench, the foot; none of their English left",
-              all(w in page for w in (">Heute<", ">Woche<", ">Wiederholungen<", ">Serie<", "&middot; gestern<", ">seit Jan<", ">Freunde<", ">Meine Zahlen teilen<", "Aktualisiert "))
-              and not any(w in page for w in (">Today<", ">Reviews<", "&middot; yesterday<", ">since Jan<", ">Friends<", ">Share my stats<")), page[:300])
+              all(w in page for w in (">Heute<", ">Woche<", ">Wiederholungen<", ">Serie<", "&middot; gestern<", ">seit Jan<", ">Freunde<", 'aria-label="Meine Zahlen teilen"', "Aktualisiert "))
+              and not any(w in page for w in (">Today<", ">Reviews<", "&middot; yesterday<", ">since Jan<", ">Friends<", "Share my stats")), page[:300])
         st = board._settings_board({"lang": "fr"})
         check("Settings › Board › Language: Anki's or one of five, each in its own name; who drafted them, and where a better wording goes",
               all(f"set:lang:{c}" in st for c in words.CHOICES) and ">Español<" in st and ">Français<" in st and "une IA" not in st and "KI entworfen" in st
