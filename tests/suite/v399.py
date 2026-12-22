@@ -53,11 +53,11 @@ def test_calm_offline_v399():
     held = board.render(dict(data, held={"dre"}), {"period": "today"}, at)
     rows = {u: next(r for r in re.findall(r"<tr class=\"[^\"]*\">.*?</tr>", held, re.S) if n in r)
             for u, n in (("dre", "Dre"), ("kai", "Kai"))}
-    check("offline: a held cheer's crewmate shows Waiting to send, without the pointer; the others the usual Cheer",
-          "&#127881; Waiting<span class=\"ts\"> to send</span>" in rows["dre"] and 'class="dc-cpill held"' in rows["dre"]
+    check("offline: a held cheer's crewmate shows Waiting to send, on a line of its own; the others the usual pill",
+          board.CHEER_IC + " Waiting<span class=\"ts\"> to send</span>" in rows["dre"] and 'class="dc-cpill held"' in rows["dre"]
           and "waiting to send" in rows["dre"] and "a.dc-cpill.held .ts { display: none; }" in held
           and rows["dre"].startswith('<tr class="') and " ch" in rows["dre"].split('"')[1]
-          and "&#127881; Cheer</a>" in rows["kai"] and "Waiting to send" not in rows["kai"]
+          and board.CHEER_IC + "</a>" in rows["kai"] and "Waiting to send" not in rows["kai"]
           and "#due-crew tr.ch a.dc-cpill.held" in held)
 
     # holding: what's held, what isn't, and sending them when a refresh gets through

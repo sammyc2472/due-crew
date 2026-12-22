@@ -1086,9 +1086,19 @@ const Board = (() => {
     return `since ${MONTHS[new Date(t).getMonth()]}`;
   }
 
+  // board/crew.py's CHEER_IC, the same drawing: a popper throwing the week's squares, in the person's colour
+  const CHEER_IC = '<svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">'
+    + '<path d="M7.2 9.6c.5-1.2 1.6-1 2.7-.1l4.6 4.6c.9 1.1 1.1 2.2-.1 2.7L3.6 21.8c-.9.4-1.8-.5-1.4-1.4Z"/>'
+    + '<rect x="11.2" y="4.2" width="3.6" height="3.6" rx="1" transform="rotate(18 13 6)"/>'
+    + '<rect x="16.5" y="9" width="3.6" height="3.6" rx="1" transform="rotate(-14 18.3 10.8)"/>'
+    + '<rect x="17.5" y="2.6" width="3.6" height="3.6" rx="1" transform="rotate(30 19.3 4.4)"/>'
+    + '<rect x="10.9" y="1" width="2.6" height="2.6" rx="1" opacity="0.55" transform="rotate(-10 12.2 2.3)"/>'
+    + '<rect x="20.3" y="14.1" width="2.6" height="2.6" rx="1" opacity="0.55" transform="rotate(12 21.6 15.4)"/>'
+    + '</svg>';
   function nameCell(r, period) {
     const p = r.p;
-    const cell = h("td", { class: "nm" }, who(p));
+    // board.py 3.13.0: the line gives way (.nmt), the cheer's pill after it never does; mine has no pill
+    const cell = h("span", { class: "nmt" }, who(p));
     // board.py _chip: one chip, the most time-bound; green only for studying
     // now or a room, amber only for an exam
     if (!r.quiet) {
@@ -1108,18 +1118,23 @@ const Board = (() => {
     }
     else if (r.stale) cell.append(h("span", { class: "ago faded" }, " · yesterday"));
     else if (r.showup && r.daysWk) cell.append(h("span", { class: "ago faded" }, ` · ${r.daysWk} day${r.daysWk === 1 ? "" : "s"} this week`));
-    // board.py 3.9.1: the cheer is a pill after the name (and its line), only while the pointer's on the name
-    // (or a key's on it), in place of the 🎉 column at the end; on a phone, tapping the name opens their card, which has it
-    if (!r.you) cell.append(h("button", { class: "linkish cpill", title: "Send a cheer", "aria-label": `Cheer ${p.name}`, onclick: (e) => cheerMenu(p.uid, e.currentTarget) }, "🎉 Cheer"));
+    // board.py 3.9.1: the cheer is a pill after the name (and its line). 3.13.0: always there, drawn
+    const line = h("span", { class: "nml" }, cell);
+    if (!r.you) {
+      const pill = h("button", { class: "linkish cpill", title: "Send a cheer", "aria-label": `Cheer ${p.name}`, onclick: (e) => cheerMenu(p.uid, e.currentTarget) });
+      pill.innerHTML = CHEER_IC;  // our own drawing, nobody's words
+      line.append(pill);
+    }
+    const td = h("td", { class: "nm" }, line);
     if (r.status) {
       // 2.10: a status that starts with a number is a plan, ticked by the day's reviews
       const target = planTarget(r.status), done = r.reviews;
       const lead = target && Number.isInteger(done) && !r.stale
         ? (done >= target ? "✓ " : h("span", {}, "📝 ", h("span", { class: "plan" }, h("i", { style: `width:${Math.min(100, Math.round((100 * done) / target))}%` })), `${done.toLocaleString()} · `))
         : null;
-      cell.append(h("div", {}, h("span", { class: "bub", title: r.status }, lead, r.status)));
+      td.append(h("div", {}, h("span", { class: "bub", title: r.status }, lead, r.status)));
     }
-    return cell;
+    return td;
   }
 
   /** board._corner (3.8.0, head row B): a picker in the header's top-left corner. */

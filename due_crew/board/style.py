@@ -103,21 +103,18 @@ def _css(cfg):
       background: var(--dc-well); vertical-align: middle; }}
     #due-crew .sq.on {{ background: var(--dc-accent); }}
     #due-crew .sq.away {{ background: var(--dc-well); box-shadow: inset 0 0 0 2px var(--dc-accent); opacity: 0.5; }}
-    /* 3.9.1: a cheer is a pill after the name, in place of the faint 🎉
-       column at the end; it shows only while the pointer's on the name (or a key's on it), never always
- */
-    #due-crew a.dc-cpill {{ display: none; margin-left: 6px; padding: 0 8px; border: 1px solid var(--dc-accent); border-radius: 99px;
-      color: var(--dc-accent); font-size: 10.5px; font-weight: 700; line-height: 14px; text-decoration: none; white-space: nowrap;
-      vertical-align: 1px; margin-top: -3px; margin-bottom: -3px; }}
-    #due-crew td.nm:hover a.dc-cpill, #due-crew td.nm:focus-within a.dc-cpill {{ display: inline-block; }}
-    /* a long name gives way so its pill is never cut off: it ends a little sooner while the pill shows */
-    #due-crew td.nm:hover a.dc-pl, #due-crew td.nm:focus-within a.dc-pl {{
-      display: inline-block; max-width: 56%; overflow: hidden; text-overflow: ellipsis; vertical-align: bottom;
-      margin-top: -2px; margin-bottom: -2px; position: relative; top: -1px; }}  /* 3.9.10: pointing at a name moves nothing (it grew the row 2px) */
-    #due-crew tr.you a.dc-pl {{ max-width: none; }}
-    #due-crew a.dc-cpill:hover, #due-crew a.dc-cpill:focus-visible {{ background: var(--dc-accent); color: var(--dc-accent-ink); outline: none; }}
-    /* 3.9.9: a cheer waiting for Due Crew to be reachable shows without the pointer, in the foot's warning colour */
-    #due-crew tr.ch a.dc-cpill.held {{ display: block; width: max-content; max-width: 100%; margin: 2px 0 0; border-color: var(--dc-hours); color: var(--dc-hours); }}
+    /* 3.9.1: a cheer is a pill after the name, in place of the faint 🎉 column at the end. 3.13.0: always there
+       (it showed only under the pointer), drawn, small; a long line ends sooner so its pill is never cut off
+       (.nmt's padding is room for a Pip's hat, which spills over its line) */
+    #due-crew td.nm .nml {{ display: flex; align-items: center; }}
+    #due-crew td.nm .nmt {{ min-width: 0; overflow: hidden; text-overflow: ellipsis; padding: 12px 0 8px; margin: -12px 0 -8px; }}
+    #due-crew a.dc-cpill {{ flex: none; display: inline-flex; align-items: center; margin: -4px 0 -4px 8px; padding: 2px 7px;
+      border: 1px solid var(--dc-line); border-radius: 99px; color: var(--dc-accent); font-size: 10.5px; font-weight: 700;
+      line-height: 14px; text-decoration: none; white-space: nowrap; }}
+    #due-crew a.dc-cpill svg {{ display: block; flex: none; }}
+    #due-crew a.dc-cpill:hover, #due-crew a.dc-cpill:focus-visible {{ background: var(--dc-accent); border-color: var(--dc-accent); color: var(--dc-accent-ink); outline: none; }}
+    /* 3.9.9: a cheer waiting for Due Crew to be reachable, on a line of its own, in the foot's warning colour */
+    #due-crew tr.ch a.dc-cpill.held {{ display: flex; gap: 4px; width: max-content; max-width: 100%; margin: 2px 0 0; border-color: var(--dc-hours); color: var(--dc-hours); }}
     @media (max-width: 520px) {{ #due-crew a.dc-cpill.held .ts {{ display: none; }} }}
     #due-crew tr.you td {{ {you_bg} }}
     #due-crew tr.you td.nm {{ font-weight: 700; }}
@@ -177,6 +174,7 @@ def _css(cfg):
     #due-crew .dc-foot {{ display: flex; gap: 10px; font-size: 10.5px; color: var(--dc-muted); padding: 8px 4px 0; }}
     #due-crew .dc-foot .sp {{ flex: 1; }}
     #due-crew .dc-foot .fl, #due-crew .dc-foot .fr {{ display: inline-flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; }}
+    #due-crew .dc-foot .fr {{ flex-wrap: nowrap; white-space: nowrap; }}  /* 3.13.0: three icons, on one line in a narrow window */
     #due-crew .dc-foot a.pb {{ border: 1px solid var(--dc-accent); border-radius: 99px; padding: 1px 9px; }}
     #due-crew .dc-foot a.pb.on {{ background: var(--dc-accent); color: var(--dc-bg); }}
     #due-crew .dc-foot a.warn {{ color: var(--dc-hours); }}

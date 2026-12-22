@@ -99,6 +99,17 @@ def _chip(row):
     return ""
 
 
+# 3.13.0: a cheer, drawn: a popper throwing the week's squares, in the person's colour (app.js's CHEER_IC is the same drawing)
+CHEER_IC = ('<svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">'
+            '<path d="M7.2 9.6c.5-1.2 1.6-1 2.7-.1l4.6 4.6c.9 1.1 1.1 2.2-.1 2.7L3.6 21.8c-.9.4-1.8-.5-1.4-1.4Z"/>'
+            '<rect x="11.2" y="4.2" width="3.6" height="3.6" rx="1" transform="rotate(18 13 6)"/>'
+            '<rect x="16.5" y="9" width="3.6" height="3.6" rx="1" transform="rotate(-14 18.3 10.8)"/>'
+            '<rect x="17.5" y="2.6" width="3.6" height="3.6" rx="1" transform="rotate(30 19.3 4.4)"/>'
+            '<rect x="10.9" y="1" width="2.6" height="2.6" rx="1" opacity="0.55" transform="rotate(-10 12.2 2.3)"/>'
+            '<rect x="20.3" y="14.1" width="2.6" height="2.6" rx="1" opacity="0.55" transform="rotate(12 21.6 15.4)"/>'
+            '</svg>')
+
+
 def _who(row, cfg):
     """3.8.2: a crew row's name, with their Pip in the emoji's place (Pip
     on), or their emoji (Pip off), as before."""
@@ -168,13 +179,13 @@ def _row_html(row, rank, cfg, period="today", held=False):
         name = (f'{fig}<a class="dc-pl" href="#" title="{_t("See what your crew sees")}" '
                 f'onclick="{_pycmd("profile:" + str(row["user_id"]))}">{name}</a>')
     else:
-        # 3.9.1: the cheer is a pill after the name (and its chip), where the eye already is
+        # 3.9.1: the cheer is a pill after the name (and its chip), where the eye already is. 3.13.0: always there
         cheer = (f'<a class="dc-cpill" href="#" title="{_t("Send a cheer")}" aria-label="{_html.escape(_t("Cheer {name}", name=str(row["name"])), quote=True)}" '
-                 f'onclick="{_pycmd("cheerpick:" + str(row["user_id"]))}">&#127881; {_t("Cheer")}</a>') if not held else (
+                 f'onclick="{_pycmd("cheerpick:" + str(row["user_id"]))}">{CHEER_IC}</a>') if not held else (
             # 3.9.9 (Off the Board, 11): sent while Due Crew couldn't be reached; it goes with the next refresh that does
             f'<a class="dc-cpill held" href="#" title="{_t("Sends when Due Crew is back")}" '
             f'aria-label="{_html.escape(_t("Cheer for {name}, waiting to send", name=str(row["name"])), quote=True)}" '
-            f'onclick="{_pycmd("cheerpick:" + str(row["user_id"]))}">&#127881; {_t("Waiting")}<span class="ts"> {_t("to send")}</span></a>')
+            f'onclick="{_pycmd("cheerpick:" + str(row["user_id"]))}">{CHEER_IC} {_t("Waiting")}<span class="ts"> {_t("to send")}</span></a>')
         # 3.0.1: right-click for Mute cheers and Report…
         # 3.8.2: their Pip opens the profile too, outside the name's underline
         sev_link = (f'<a class="dc-rsevl" href="#" tabindex="-1" aria-hidden="true" '
@@ -182,8 +193,11 @@ def _row_html(row, rank, cfg, period="today", held=False):
         name = (sev_link + f'<a class="dc-pl" href="#" title="{_t("Open profile")}" '
                 f'onclick="{_pycmd("profile:" + str(row["user_id"]))}" '
                 f'oncontextmenu="{_pycmd("rowmenu:" + str(row["user_id"]))}">{name}</a>')
+    line = f"{name}{chip}{la}{extra}"
+    if cheer and not held:  # the line gives way, the pill never does; a held one is a line of its own
+        line, cheer = f'<span class="nml"><span class="nmt">{line}</span>{cheer}</span>', ""
     return (f'<tr class="{cls.strip()}"><td class="rk">{rank}</td>'
-            f'<td class="nm">{name}{chip}{la}{extra}{cheer}{status}</td>{cells}</tr>')
+            f'<td class="nm">{line}{cheer}{status}</td>{cells}</tr>')
 
 
 def _past_html(past, cfg):
