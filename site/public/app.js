@@ -2874,7 +2874,7 @@ async function adminPage() {
     people: ["People", h("div", { class: "apage" }, people.el)],
     squads: ["Squads", h("div", { class: "apage" }, squads.el)],
     plans: ["Plans & library", h("div", { class: "apage" }, library)],
-    inbox: ["Inbox", h("div", { class: "apage" }, fieldPanel(), reportsPanel(nav), feedbackPanel(nav))],  // 3.9.9: In the field, on top
+    inbox: ["Inbox", h("div", { class: "apage" }, fieldPanel(), usePanel(), reportsPanel(nav), feedbackPanel(nav))],  // 3.9.9: In the field, on top
     notices: ["Notices", h("div", { class: "apage" }, notices)],
     bingo: ["Bingo", h("div", { class: "apage" }, bingoPanel())],
     system: ["System", h("div", { class: "apage" }, h("div", { class: "agrid3" }, codes))],
@@ -2942,21 +2942,6 @@ function fieldPanel() {
       : r.new.length ? h("p", { class: "small" }, h("b", {}, `New since ${day(r.before)}: `), r.new.join(" · "))
       : h("p", { class: "muted small" }, `Nothing new since ${day(r.before)}.`);
     const n = (v) => h("span", { class: "n" }, v.toLocaleString());
-    // 3.9.9: what gets used ("use:insights": the people who opened it that day), apart from what went wrong
-    const uses = r.rows.filter((x) => x.code.startsWith("use:") && x.code !== "use:any");
-    const any = (r.rows.find((x) => x.code === "use:any") || {}).people || 0;
-    r.rows = r.rows.filter((x) => !x.code.startsWith("use:"));
-    r.new = r.new.filter((c) => !c.startsWith("use:"));
-    const used = !uses.length ? null : h("div", { class: "used" },
-      h("h4", {}, "Used", h("span", { class: "muted" }, `${day(r.day)} · of ${any.toLocaleString()} ${any === 1 ? "person" : "people"} who sent a day`)),
-      h("div", { class: "field" },
-        h("span", { class: "hd" }, "Part"), h("span", { class: "hd n" }, "People"), h("span", { class: "hd n" }, "Share"), h("span", { class: "hd ver" }, ""),
-        uses.sort((a, b) => b.people - a.people || a.code.localeCompare(b.code)).flatMap((x) => {
-          const pct = any ? Math.min(100, Math.round(100 * x.people / any)) : 0;
-          return [h("code", {}, x.code.slice(4)), n(x.people), h("span", { class: "n" }, any ? `${pct}%` : ""),
-            h("span", { class: "ver usebar" }, h("i", { style: `width:${pct}%` }))];
-        })),
-      h("small", { class: "muted" }, "A part counts once a day a person, whatever they did there. Only people with the switch on, told once, are in it."));
     box.replaceChildren(...[head(`${day(r.day)}${r.rows.length ? ` · ${r.rows.length} code${r.rows.length === 1 ? "" : "s"}` : ""}`),
       r.rows.length
         ? h("div", { class: "field" },
@@ -2966,8 +2951,40 @@ function fieldPanel() {
             h("code", { class: r.new.includes(x.code) ? "new" : "" }, x.code), n(x.n), n(x.people),
             h("span", { class: "muted ver" }, x.versions.join(", "))]))
         : h("p", { class: "muted small" }, "Nothing went wrong, or nothing has come in yet."),
-      fresh, used,
+      fresh,
       h("small", { class: "muted" }, "Codes and counts only: no names, no cards. People: how many sent that code. Kept 30 days.")]
+      .filter(Boolean));
+  }
+  load();
+  return box;
+}
+
+/** 3.13.1: what gets used, four weeks together (GET /admin/use): of the days people had the board up, how many had
+ *  each part in them, what was done apart from tabs that were only opened (see.plans), and, for the parts a person
+ *  sets up, how many of everyone here this week have. The day's list this took the place of (in In the field) had
+ *  about 20 people in it, too few to say anything. */
+function usePanel() {
+  const head = (note) => h("h4", {}, "What gets used", h("span", { class: "muted" }, note));
+  const box = h("section", { class: "panel" }, head("loading…"));
+  const pct = (a, b) => (b ? Math.min(100, Math.round(100 * a / b)) : 0);
+  async function load() {
+    let r;
+    try { r = await api("GET", "/admin/use"); } catch { box.replaceChildren(head(""), h("p", { class: "status bad" }, "Couldn't load what gets used.")); return; }
+    const table = (title, rows, setUp) => !rows.length ? null : h("div", { class: "used" }, h("h4", {}, title),
+      h("div", { class: "field" },
+        h("span", { class: "hd" }, "Part"), h("span", { class: "hd n" }, "Days"), h("span", { class: "hd n" }, "Share"),
+        h("span", { class: "hd ver" }, setUp ? "Have it set up" : ""),
+        rows.flatMap((x) => [h("code", {}, x.name), h("span", { class: "n" }, x.people.toLocaleString()),
+          h("span", { class: "n" }, `${pct(x.people, r.board)}%`),
+          h("span", { class: "muted ver" }, setUp && x.has !== undefined ? `${x.has} of ${r.active}` : "")])));
+    const did = r.parts.filter((x) => !x.part.startsWith("see.")).map((x) => ({ name: x.part, people: x.people, has: r.has[x.part] }));
+    const had = new Set(did.map((x) => x.name));
+    for (const [name, has] of Object.entries(r.has)) if (!had.has(name)) did.push({ name, people: 0, has });
+    const saw = r.parts.filter((x) => x.part.startsWith("see.")).map((x) => ({ name: x.part.slice(4), people: x.people }));
+    box.replaceChildren(...[head(`last ${r.days} days · ${r.board.toLocaleString()} days with the board up`),
+      r.board ? null : h("p", { class: "muted small" }, "Nothing yet: these come from 3.13.1 on, a day's with the first sync after it ends."),
+      table("Done there", did, true), table("Tabs opened", saw, false),
+      h("small", { class: "muted" }, `Days: a part counts once a day a person. Only from people who've put the note about it away, with the switch on: ${r.told} of the ${r.active} here this week. Set up is everyone's.`)]
       .filter(Boolean));
   }
   load();

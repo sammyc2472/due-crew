@@ -73,6 +73,11 @@ export function keepStmt(env: Env, now: number): D1PreparedStatement {
   return env.DB.prepare("DELETE FROM field_errs WHERE day < ?").bind(dayShift(today, -KEEP_DAYS));
 }
 
+// What went wrong, apart from what gets used: "did:<part>" (uses.py) and, from add-ons before 3.13.1, "use:<part>",
+// which counted some presses under the wrong part, so it's shown nowhere now and goes with its 30 days.
+const WRONG = "code NOT LIKE 'did:%' AND code NOT LIKE 'use:%'";
+export const USE_DAYS = 28;
+
 const newestFirst = (a: string, b: string) => {
   const x = a.split(".").map(Number), y = b.split(".").map(Number);
   for (let i = 0; i < Math.max(x.length, y.length); i++) if ((x[i] ?? 0) !== (y[i] ?? 0)) return (y[i] ?? 0) - (x[i] ?? 0);
@@ -90,8 +95,8 @@ export async function field(req: Request, s: Session, env: Env): Promise<Respons
   const [rows, prev] = await env.DB.batch<any>([
     env.DB.prepare(
       `SELECT code, SUM(n) AS n, SUM(people) AS people, group_concat(DISTINCT version) AS versions
-         FROM field_errs WHERE day = ? GROUP BY code ORDER BY n DESC, code LIMIT ?`).bind(day, ROWS_MAX),
-    env.DB.prepare("SELECT DISTINCT code FROM field_errs WHERE day = ?").bind(before),
+         FROM field_errs WHERE day = ? AND ${WRONG} GROUP BY code ORDER BY n DESC, code LIMIT ?`).bind(day, ROWS_MAX),
+    env.DB.prepare(`SELECT DISTINCT code FROM field_errs WHERE day = ? AND ${WRONG}`).bind(before),
   ]);
   const had = new Set((prev.results as { code: string }[]).map((r) => r.code));
   const list = (rows.results as { code: string; n: number; people: number; versions: string | null }[]).map((r) => ({
@@ -99,4 +104,38 @@ export async function field(req: Request, s: Session, env: Env): Promise<Respons
     versions: String(r.versions || "").split(",").filter(Boolean).sort(newestFirst),
   }));
   return json({ day, before, beforeCodes: had.size, rows: list, new: list.filter((r) => !had.has(r.code)).map((r) => r.code) });
+}
+
+/** GET /admin/use: what gets used, the last USE_DAYS whole days (UTC) together. `board` is the days people had the
+ *  board up and `parts` the days they used each part, a person counting once a day a part: one number under another
+ *  is how often a part is used on a day someone's here. Only people told, with the switch on, are in those
+ *  (`told` of `active`, seen this week). `has` is everyone, not only them: how many of `active` have each thing set
+ *  up, from the tables themselves, counts alone. Admins only. */
+export async function use(_req: Request, s: Session, env: Env): Promise<Response> {
+  if (!isAdmin(env, s.uid)) throw new HttpError(404, "not_found");
+  const to = dayShift(new Date().toISOString().slice(0, 10), -1), from = dayShift(to, 1 - USE_DAYS);
+  const week = Math.floor(Date.now() / 1000) - 7 * 86400;
+  const some = (sql: string) => `(SELECT COUNT(*) FROM seen WHERE ${sql})`;
+  const [rows, has] = await env.DB.batch<any>([
+    env.DB.prepare(
+      `SELECT substr(code, 5) AS part, SUM(people) AS people FROM field_errs
+        WHERE day BETWEEN ? AND ? AND code LIKE 'did:%' GROUP BY code ORDER BY people DESC, code LIMIT ?`).bind(from, to, ROWS_MAX),
+    env.DB.prepare(
+      `WITH seen AS (SELECT uid FROM users WHERE last_seen > ?)
+       SELECT ${some("1")} AS active,
+        ${some("uid IN (SELECT uid FROM settings WHERE json_extract(json, '$.use_told') = 1)")} AS told,
+        ${some("uid IN (SELECT f.owner FROM friends f JOIN friends g ON g.owner = f.friend AND g.friend = f.owner)")} AS crew,
+        ${some("uid IN (SELECT uid FROM members)")} AS squads,
+        ${some("uid IN (SELECT uid FROM plan_follows WHERE paused = 0)")} AS plans,
+        ${some("uid IN (SELECT uid FROM plan_team)")} AS plansquad,
+        ${some("uid IN (SELECT uid FROM decks WHERE json NOT IN ('', '[]'))")} AS crewdecks,
+        ${some("uid IN (SELECT uid FROM tips)")} AS tips`).bind(week),
+  ]);
+  const parts = rows.results as { part: string; people: number }[];
+  const { active, told, ...set } = has.results[0] as Record<string, number>;
+  return json({
+    from, to, days: USE_DAYS, active, told, has: set,
+    board: parts.find((p) => p.part === "any")?.people ?? 0,
+    parts: parts.filter((p) => p.part !== "any"),
+  });
 }

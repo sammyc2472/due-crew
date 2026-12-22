@@ -129,6 +129,7 @@ authed("PATCH", r("/admin/reports/([0-9A-Z]{26})"), Rp.mark);
 authed("DELETE", r("/admin/reports/([0-9A-Z]{26})"), (_q, s, env, p) => Rp.remove(s, env, p));
 // 3.9.9: what went wrong in the add-on, by code, a day of it (field.ts)
 authed("GET", r("/admin/field"), Field.field);
+authed("GET", r("/admin/use"), Field.use);
 authed("PUT", r("/admin/bingo/([a-z0-9]{1,12})"), Bingo.adminPut);
 // 3.2.1: the admin's notice on everyone's board
 authed("GET", r("/admin/notices"), N.list);

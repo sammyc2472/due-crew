@@ -1892,7 +1892,7 @@ def test_start_here_v3118():
     check("start: a new account's board starts with it, beside the calm board; someone signing back in gets neither; the Tools "
           "menu has Your AI app…, which opens the You bubble on AI",
           'c["start"] = errs.today()' in src.split("if dlg.joined:")[1].split("else:")[0]
-          and '(_later("Your AI app…"), open_ai)' in src and callable(AF.open_tab) and 'c["due_tab"] = "ai"' in __import__("srcs").due_src("ai_flow.py"))
+          and '(_later("Your AI app…"), open_ai, "see.ai")' in src and callable(AF.open_tab) and 'c["due_tab"] = "ai"' in __import__("srcs").due_src("ai_flow.py"))
 
 
 def test_warm_only_where_used_v3118():

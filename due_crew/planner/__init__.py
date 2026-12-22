@@ -39,7 +39,7 @@ def plans_menu(parent):
     """Tools › Due Crew › Plans (3.9.3): everything about plans in one place,
     the three windows among them."""
     from aqt.qt import QMenu
-    from .. import plan_flow
+    from .. import errs, plan_flow
     from . import flow
     if not _hooked:
         try:
@@ -53,5 +53,7 @@ def plans_menu(parent):
     for item in ((_t("Your plans…"), flow.open_plans), (_t("New plan…"), flow.open_new),
                  (_t("Follow a plan…"), plan_flow.open_follow)):
         label, fn = item
-        menu.addAction(label).triggered.connect(lambda _=False, fn=fn: fn())
+        act = menu.addAction(label)
+        act.triggered.connect(lambda _=False, fn=fn: fn())
+        errs.on_press(act, "plans" if fn is plan_flow.open_follow else "planwin")
     return menu

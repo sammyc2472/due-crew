@@ -18,7 +18,7 @@ import time
 
 from aqt import mw
 
-from .. import app, plan_flow
+from .. import app, errs, plan_flow
 from . import build as B
 from . import flow, mcp, remote
 from ..errs import oops
@@ -176,6 +176,9 @@ class Host:
             raise mcp.Unavailable("Anki changed profile or account. Try again.")
 
     live = _live  # mcp.Server asks before each tool
+
+    def used(self):
+        errs.used("aiasked")
 
     def _main(self, fn, timeout=MAIN_WAIT):
         """fn() on Anki's main thread, this thread waiting for it; Unavailable

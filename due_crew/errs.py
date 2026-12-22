@@ -36,6 +36,8 @@ import threading
 import time
 import traceback
 
+from . import uses
+
 # Privacy's "Send Sam what went wrong" for someone who never set it. The maintainer may
 # want it off by default: this line is the flip.
 SEND_DEFAULT = True
@@ -119,7 +121,7 @@ ROUTES = (
     "/admin/people/:id/crew", "/admin/people/:id/crew/:id", "/admin/actions", "/admin/squads/:id",
     "/admin/squads/:id/code", "/admin/squads/:id/remove/:id", "/admin/bingo", "/feedback", "/admin/feedback",
     "/admin/feedback/:id", "/admin/feedback/:id/reply", "/admin/reports", "/admin/reports/:id", "/admin/bingo/:id",
-    "/admin/notices", "/admin/notices/:n", "/admin/field",
+    "/admin/notices", "/admin/notices/:n", "/admin/field", "/admin/use",
     "/plans/trees", "/plans/mine", "/plans/peek", "/plans/follow", "/plans", "/plans/:id", "/plans/:id/cards",
     "/plans/:id/tags", "/plans/:id/progress", "/plans/:id/follow", "/library", "/plans/:id/listed",
     "/plans/:id/copy", "/plans/:id/report", "/admin/library", "/admin/library/:id", "/plans/:id/log",
@@ -337,36 +339,11 @@ def today(now=None):
 
 
 # ---- 3.9.9: what gets used ----
-# Which parts of Due Crew were opened today, as codes on the same path ("use:insights"): once a day a
-# part however often it's opened, with "use:any" beside them so a share has its whole. Never what was
-# done there. Counted only once the person has been told (the account's use_told; errs_flow.told).
+# Which parts of Due Crew were used today, as codes on the same path ("did:insights"): once a day a
+# part however often, with "did:any" beside them so a share has its whole (which press is which part's:
+# uses.py). Never what was done there. Counted only once the person has been told (the account's use_told; errs_flow.told).
 
-USE = (  # a board command's first letters -> its part (the longest first)
-    ("planteam", "plansquad"), ("plan", "plans"), ("due", "due"), ("ins", "insights"), ("youins", "insights"),
-    ("closet", "closet"), ("scrap", "scrapbook"), ("party", "party"), ("magic", "magic"), ("song", "songs"),
-    ("dance", "songs"), ("bingo", "bingo"), ("cheer", "cheers"), ("fridge", "fridge"), ("squad", "squads"),
-    ("knock", "squads"), ("room", "rooms"), ("room15", "fifteen"), ("knows", "knows"),
-    ("knowstip", "tips"), ("hook", "tips"), ("aiapp", "aiapp"), ("hm", "heatmap"), ("heatday", "heatmap"), ("look", "look"),
-    ("deckdetail", "deckdetail"), ("settings", "settings"), ("friends", "friends"),
-    ("profile", "profile"), ("sharemenu", "share"), ("decks", "crewdecks"),
-)
-# 3.12.0: what a page sends by itself, or to put a thing away, is nobody opening a part
-USE_NOT = ("dancebar", "roomtick", "roombreakend", "wrapped")
-YOU_PARTS = {"plans": "plans", "insights": "insights", "party": "party", "ai": "aiapp"}  # You's tabs; the rest are Due's
-USE_PARTS = tuple(sorted({p for _s, p in USE} | {"any", "planwin", "twobuttons"}))
-
-
-def use_of(cmd, arg=""):
-    """The part a command belongs to, or None. A tab of You's (duetab) is the part it opens (arg, 3.12.0: they were all Due's)."""
-    cmd = str(cmd or "")
-    if cmd.startswith(USE_NOT):
-        return None
-    if cmd == "duetab":
-        return YOU_PARTS.get(str(arg or ""), "due")
-    for start, part in sorted(USE, key=lambda x: -len(x[0])):
-        if cmd.startswith(start):
-            return part
-    return None
+CODE = "did:"  # 3.13.1 (use: until then, when a press was matched by its first letters: uses.py says what was wrong with it)
 
 
 def use_ok(on):
@@ -375,18 +352,23 @@ def use_ok(on):
 
 
 def used(part):
-    """`part` was opened today: its code once, and use:any once ("any" alone: the board was up). Never raises."""
+    """`part` was used today: its code once, and did:any once ("any" alone: the board was up). Never raises."""
     try:
-        if not part or part not in USE_PARTS or not _now["on"] or not _now.get("use_ok"):
+        if not part or part not in uses.PARTS or not _now["on"] or not _now.get("use_ok"):
             return
         day, t, hit = today(), _now["tally"], False
-        for code in ("use:any", "use:" + part):
+        for code in dict.fromkeys((CODE + "any", CODE + part)):
             if not t.has(code, day):
                 hit = t.add(code, day) or hit
         if hit and _now["after"] is not None:
             _now["after"]()
     except Exception:
         pass
+
+
+def on_press(action, part):
+    """A menu's entry counts as its part when it's picked (Tools, a right-click, the Share menu)."""
+    action.triggered.connect(lambda *_a: used(part))
 
 
 def count(code):

@@ -29,29 +29,34 @@ def browser_menu(browser, menu):
     (3.8.0, signed in or not: it's Anki help); single cards onto a date.
     3.8.1: the ones for writing a plan only for someone who writes one."""
     menu.addSeparator()
-    from .. import why_flow
-    why = menu.addAction(_t("Due Crew: why isn't it showing?"))
+    from .. import errs, why_flow
+
+    def add(label):
+        act = menu.addAction(label)
+        errs.on_press(act, "browse")
+        return act
+    why = add(_t("Due Crew: why isn't it showing?"))
     why.triggered.connect(lambda: why_flow.explain(browser))
-    opn = menu.addAction(_t("Due Crew: open these…"))  # 3.8.0: never suspends; leeches stay
+    opn = add(_t("Due Crew: open these…"))  # 3.8.0: never suspends; leeches stay
     opn.triggered.connect(lambda: open_these(browser))
     from .. import magic_flow
     if magic_flow.on():  # 3.9.7: the picked cards in Magic search: study them, keep them, put them on days
-        mg = menu.addAction(_t("Due Crew: put on a day…"))
+        mg = add(_t("Due Crew: put on a day…"))
         mg.triggered.connect(lambda: magic_flow.from_browser(browser))
     if not client().signed_in:
         return
     if client().session.get("plans_authored"):  # the plans I write or co-author, from the day's refresh
-        action = menu.addAction(_t("Due Crew: add to a plan…"))
+        action = add(_t("Due Crew: add to a plan…"))
         action.triggered.connect(lambda: add_to_plan(browser))
-        tag = menu.addAction(_t("Due Crew: tag for a plan…"))  # 3.8.0: plan tags
+        tag = add(_t("Due Crew: tag for a plan…"))  # 3.8.0: plan tags
         tag.triggered.connect(lambda: tag_for_plan(browser))
         if _one_card(browser):  # 3.8.1: a note on one card, for the plan's followers
-            note = menu.addAction(_t("Due Crew: note for the plan's followers…"))
+            note = add(_t("Due Crew: note for the plan's followers…"))
             note.triggered.connect(lambda: note_for_card(browser))
-        copy = menu.addAction(_t("Due Crew: copy as plan selector"))
+        copy = add(_t("Due Crew: copy as plan selector"))
         copy.triggered.connect(lambda: copy_selector(browser))
     if followed():
-        where = menu.addAction(_t("Due Crew: show on my plan"))
+        where = add(_t("Due Crew: show on my plan"))
         where.triggered.connect(lambda: show_on_plan(browser))
 
 
