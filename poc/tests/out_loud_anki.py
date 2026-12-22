@@ -17,7 +17,8 @@ import time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 CARDS = [
-    ("Cloze", "A midshaft humerus fracture can injure the {{c1::radial}} nerve."),
+    ("Cloze", "A midshaft humerus fracture can injure the {{c1::radial}} nerve.",
+     "It runs in the spiral groove, right against the bone. <img src='arm.png'>"),
     ("Cloze", "Before starting amiodarone, check the {{c1::lungs, liver and thyroid}}."),
     ("Cloze", "ACE inhibitors cause a cough by raising {{c1::bradykinin}}."),
     ("Basic", "What reverses heparin?", "Protamine"),
@@ -29,7 +30,7 @@ CARDS = [
     ("Cloze", "Extra."),
 ]
 SAID = [
-    "Radial.", "Thyroid, and liver.", "Oh, lungs.", "The ulnar nerve.",
+    "Radial.", "Wait, why?", "Thyroid, and liver.", "Oh, lungs.", "The ulnar nerve.",
     "Make that hard.", "Protamine.", "Bradykinin builds up in the lungs.", "Good.",
     "Skip.", "Scaphoid.", "Yes.", "Stop.",
 ]
@@ -58,6 +59,7 @@ def main():
     ap.add_argument("--hide", action="store_true", help="the cards covered")
     ap.add_argument("--over", action="store_true", help="headphones: they answer while Pip is still talking")
     ap.add_argument("--slow", action="store_true", help="Pip takes as long as it really does, a picture every 0.4 s")
+    ap.add_argument("--one", action="store_true", help="a deck of one card: how it says the deck is done")
     ap.add_argument("--limit", type=float, default=100)
     args = ap.parse_args()
     os.makedirs(args.out, exist_ok=True)
@@ -76,7 +78,11 @@ def main():
     from anki.collection import Collection
     col = Collection(os.path.join(base, "User 1", "collection.anki2"))
     ids = []
-    for kind, *fields in CARDS[:-1]:
+    if args.one:       # no learning steps, so Good is the end of it
+        conf = col.decks.config_dict_for_deck_id(1)
+        conf["new"]["delays"] = []
+        col.decks.update_config(conf)
+    for kind, *fields in CARDS[:1 if args.one else -1]:
         note = col.new_note(col.models.by_name(kind))
         note.fields[:len(fields)] = fields
         col.add_note(note, 1)
@@ -95,7 +101,7 @@ def main():
     if os.path.exists(turns):
         os.remove(turns)
     sys.excepthook = lambda t, v, tb: (errors.append(f"{t.__name__}: {v}"), sys.__excepthook__(t, v, tb))
-    held, result, todo, want = [0], {}, list(HANDS) if args.hands else [], HANDS_WANT if args.hands else WANT
+    held, result, todo, want = [0], {}, list(HANDS) if args.hands else [], HANDS_WANT if args.hands else {0: 3} if args.one else WANT
 
     def shot(name):
         if aqt.mw:
@@ -132,7 +138,7 @@ def main():
                 print(f"{time.time() - began:6.1f}", *now, sep=" | ", flush=True)
                 if len(seen) < 45:
                     QTimer.singleShot(150, lambda n=len(seen): shot(f"{n:02d}"))
-        if (seen and not s) or time.time() - began > args.limit:
+        if (seen and not s) or (args.one and "deck for now" in str(seen[-3:])) or time.time() - began > args.limit:
             finish()
         else:
             QTimer.singleShot(60, watch)

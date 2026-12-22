@@ -206,6 +206,22 @@ def test_the_gap_is_read_as_blank_and_the_words_are_the_cards():
     assert "protamine" in s.full
 
 
+def test_why_reads_the_cards_own_extra():
+    def note(extra):
+        return speech.spoken({"Text": "ACE inhibitors cause a {{c1::cough}}.", "Extra": extra, "Lecture": "Heart failure and the kidney"},
+                             "{{cloze:Text}}", "{{cloze:Text}}<br>{{Lecture}}{{#Extra}}{{Extra}}{{/Extra}}", 0, True)
+    s = note("ACE also breaks down <b>bradykinin</b>.<img src='a.png'>")
+    assert s.why == "ACE also breaks down bradykinin.", s.why
+    assert note("").why == "Heart failure and the kidney"
+    long = note("One two three four five six seven eight nine ten. " * 20).why
+    assert long.endswith("ten.") and len(long.split()) <= speech.WHY_WORDS
+    # Once Pip has moved on, it's the last card's; with the answer showing, this one's.
+    done = play(flow.card(note(""), before=s), ["Wait, why?", "cough"])
+    assert ("say", s.why, [], s) in done and [d[0] for d in done].count("ask") == 2 and grade(done) == ("answer", 3)
+    assert ("say", s.why, [], s) in play(flow.shown(s), ["why?", "good"])
+    assert ("say", "Answer this one first.") in play(flow.card(s), ["why", "cough"])
+
+
 if __name__ == "__main__":
     tests = [f for n, f in sorted(globals().items()) if n.startswith("test_")]
     for t in tests:

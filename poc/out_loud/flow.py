@@ -1,6 +1,6 @@
 """One card's conversation, as a generator. Pure: it yields what should happen and is sent what was heard.
 
-  ("say", text[, words])                Pip speaks, leaning on `words`; sent None when done
+  ("say", text[, words[, card]])        Pip speaks, leaning on `words`; sent None when done. `card`: whose words, when not this one's
   ("listen", answers, hints, seconds)   sent what was heard, or None if nothing was
   ("ask", text, answers, hints, seconds)  the two together, so an answer can come before Pip has finished
   ("same", said)                        does the Mac's model think it means the answer? sent "yes", "no" or None
@@ -22,8 +22,9 @@ from . import judge
 NAMES = {1: "Again", 2: "Hard", 3: "Good", 4: "Easy"}
 
 
-def card(s, you_grade=False, extra=(), blocked=()):
-    """`s`: speech.Spoken. `extra` and `blocked`: ways of saying it that a person has counted, or taken back."""
+def card(s, you_grade=False, extra=(), blocked=(), before=None):
+    """`s`: speech.Spoken. `extra` and `blocked`: ways of saying it that a person has counted, or taken back.
+    `before`: the last card's Spoken, since "why?" comes once Pip has moved on."""
     hints = [f for a in s.answers for f in _hints(a)] if s.judged else _long_words(s.full)
     reading = s.read or "This one's a picture. Have a look."
     yield ("status", "")
@@ -56,6 +57,10 @@ def card(s, you_grade=False, extra=(), blocked=()):
                 read = True
                 continue
             if cmd in ("repeat", "go"):
+                read = True
+                continue
+            if cmd == "why":
+                yield _why(before)
                 read = True
                 continue
             if cmd == "look":
@@ -121,6 +126,15 @@ def shown(s, yes=3, no=1):
             return
         if cmd == "repeat":
             yield ("say", _answer(s), s.lean)
+        if cmd == "why":
+            yield _why(s)
+
+
+def _why(s):
+    """The card's own Extra. Pip adds nothing of its own."""
+    if not s:
+        return ("say", "Answer this one first.")
+    return ("say", s.why, [], s) if s.why else ("say", "That card doesn't say.")
 
 
 def _hints(answer):

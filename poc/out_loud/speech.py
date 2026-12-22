@@ -19,6 +19,8 @@ SYMBOLS = (("+/-", " plus or minus "), ("+/−", " plus or minus "), ("(+)", " p
            ("•", ". "), ("…", ". "), ("×", " times "), ("=", " equals "))
 MAX_WORDS = 6       # an answer longer than this is the person's to judge
 MAX_BLANKS = 4
+WHY_WORDS = 70      # of the card's Extra, to the end of a sentence
+_WHY = re.compile(r"extra|expla|why|reason|rationale|note|detail|context", re.I)
 
 
 @dataclass
@@ -28,6 +30,7 @@ class Spoken:
     said_back: str = ""                           # question and answer as one sentence, when they make one
     lean: list = field(default_factory=list)      # the words to lean on when the answer is read
     answers: list = field(default_factory=list)   # one for each blank
+    why: str = ""                                 # what else its back says: the Extra
     names: dict = field(default_factory=dict)     # this card's shorthand, in full: said so, never shown so
     judged: bool = False                          # short enough for Pip to check
     picture: bool = False                         # there is something to look at
@@ -103,9 +106,25 @@ def _names(template):
 def spoken(fields, qfmt, afmt, ord_, is_cloze, tags=""):
     """`fields`: name to HTML. The Spoken for one card."""
     s = _spoken(fields, qfmt, afmt, ord_, is_cloze)
+    s.why = _why(fields, afmt, s)
     note = " ".join(plain(re.sub(r"\{\{c[\d,]+::|\}\}|::", " ", v)) for v in fields.values())
-    s.names = short.names(s.read + " " + s.full + " " + s.said_back, note + " " + re.sub(r"[:_#-]+", " ", tags))
+    s.names = short.names(s.read + " " + s.full + " " + s.said_back + " " + s.why, note + " " + re.sub(r"[:_#-]+", " ", tags))
     return s
+
+
+def _why(fields, afmt, s):
+    """The rest of the back, as the card has it: its Extra first, else the first other field with words in it."""
+    rest = [(n, plain(re.sub(r"\{\{c[\d,]+::(.*?)(?:::.*?)?\}\}", r"\1", fields.get(n, "")))) for n in _names(afmt)]
+    rest = [(n, t) for n, t in rest if len(t.split()) > 2 and "http" not in t and t not in (s.read, s.full, *s.answers) and "{{" not in fields.get(n, "")]
+    text = next((t for n, t in rest if _WHY.search(n)), rest[0][1] if rest else "")
+    if len(text.split()) <= WHY_WORDS:
+        return text
+    out = ""
+    for part in re.split(r"(?<=[.!?;]) ", text):
+        if out and len((out + part).split()) > WHY_WORDS:
+            break
+        out += part + " "
+    return " ".join(out.split()[:WHY_WORDS + 30])
 
 
 def _spoken(fields, qfmt, afmt, ord_, is_cloze):

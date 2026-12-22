@@ -55,6 +55,8 @@ _SAY = {
     "repeat": ("say that again", "say it again", "repeat", "repeat that", "read it again", "read that again", "what was that",
                "come again"),
     "look": ("show me", "show me the card", "show the card", "let me see", "let me see it"),
+    "why": ("why", "wait why", "but why", "why is that", "why though", "how come", "tell me why", "tell me more", "explain", "explain that",
+            "explain it", "wait why is that", "whats the extra", "read the extra"),
     "skip": ("skip", "skip it", "i dont know", "dont know", "no idea", "not sure", "im not sure", "pass", "tell me",
              "show answer", "show me", "show the answer", "flip"),
     "stop": ("stop", "stop listening", "im done", "that's it", "thats it", "stop reviewing"),

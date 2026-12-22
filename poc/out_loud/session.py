@@ -29,6 +29,7 @@ class Session:
         self.hide, self.on_hide = hide, on_hide
         self.up = self.paused = False
         self.spoken = None        # speech.Spoken for the card that is up
+        self.before = None        # and for the one before it
         self.flow = None
         self.waiting = None       # the id of the reply the flow is waiting for
         self.count = 0
@@ -151,7 +152,7 @@ class Session:
         av_player.stop_and_clear_queue()
         known = self.learned.get(self.card[1], {})
         self.extra = known.get("yes", [])
-        self.flow = flow.card(s, self.you_grade, self.extra, known.get("no", []))
+        self.flow = flow.card(s, self.you_grade, self.extra, known.get("no", []), self.before)
         self.step()
         self._ahead(card.id)
 
@@ -174,6 +175,7 @@ class Session:
                          step=mw.col.undo_status().last_step)
         if self.up and not self.paused:
             self.tally[card.id] = ease
+        self.before = self.spoken
         self.grade = None
         self.drop()
         self._cover(self.hide and self.up and not self.paused)      # before the next one shows, or it would flash
@@ -223,7 +225,8 @@ class Session:
             first, heard = False, None
             if do == "say":
                 self._talking(more[0])
-                self._ask(do="say", text=more[0], lean=more[1] if len(more) > 1 else [])
+                self._ask(do="say", text=more[0], lean=more[1] if len(more) > 1 else [],
+                          names=(more[2] if len(more) > 2 else self.spoken).names)
                 return
             if do in ("listen", "ask"):
                 first_say = {"first": more.pop(0)} if do == "ask" else {}
@@ -273,7 +276,7 @@ class Session:
     def _talking(self, text):
         self.strip.show_state("talk", "Pip’s talking")
         s = self.spoken
-        self.lit = any(t and text.startswith(t) for t in (s.read, s.full, s.said_back))
+        self.lit = any(t and text.startswith(t) for t in (s.read, s.full, s.said_back, s.why if mw.reviewer.state == "answer" else ""))
         if self.lit:
             _page(f"outLoud.read({json.dumps(text)})")
 
@@ -284,7 +287,7 @@ class Session:
     def _ask(self, **msg):
         self.count += 1
         self.waiting = self.count
-        self.engine.send(id=self.count, names=self.spoken.names if self.spoken else {}, **msg)
+        self.engine.send(**{"id": self.count, "names": self.spoken.names if self.spoken else {}, **msg})
 
     def _give(self, card_id):
         r = mw.reviewer
