@@ -270,10 +270,10 @@ def test_ai_app_v312():
           # 3.11.7: propose_edit is the one that changes a card I have (the maintainer's call, 15 Dec 2026): one card, its own yes
           and not any(w in n for n in M.NAMES for w in ("answer", "delete", "send", "crew", "friend"))
           and [n for n in M.NAMES if "edit" in n] == ["propose_edit"], M.NAMES)
-    check("ai: what reads a card's words needs the cards switch; what changes anything is a propose_ and needs changes",
+    check("ai: what reads a card's words needs the cards switch; what changes anything is a propose_ and needs changes (take_back only drops one still waiting)",
           {n for n in M.NAMES if M.LEVEL[n] == "cards"} == {"match_cards", "find_cards", "read_cards", "card_media", "card_history", "note_types"}
           and all(t["annotations"]["readOnlyHint"] is (M.LEVEL[t["name"]] != "changes") and t["annotations"]["openWorldHint"] is False for t in M.TOOLS)
-          and all(n.startswith("propose_") for n in M.NAMES if M.LEVEL[n] == "changes")
+          and all(n.startswith("propose_") or n == "take_back" for n in M.NAMES if M.LEVEL[n] == "changes")
           and all(M.LEVEL[n] == "changes" for n in M.NAMES if n.startswith("propose_")))
     sh = M.start_here({"numbers": True, "cards": False, "changes": False}, "3.11.6")
     check("ai: start_here says what Due Crew is, what's on here, the tools by switch and the steps for the usual jobs",
@@ -437,6 +437,10 @@ def test_ai_app_v312():
               and r1["cards"] == r1["not_seen"] + r1.get("solid", r1.get("seen", 0)) + r1.get("slipping", 0) and r1["cards"] > 0
               and "weakest_topics" not in r1 and "front" not in json.dumps(r1) and "score" in r1["means"]
               and M.LEVEL["readiness"] == "numbers", (r0, r1))
+        n_shut = conn.execute("SELECT count() FROM cards WHERE did = 10 AND queue = -1").fetchone()[0]
+        check("ai: readiness says how many suspended cards its counts leave out, so nearly all seen isn't said of a deck that's mostly shut",
+              n_shut > 0 and r1["suspended_not_counted"] == n_shut and 0 <= r1["suspended_opening_before_the_exam"] <= n_shut
+              and "covers them" in r1["suspended_means"], (n_shut, r1))
         real_pl = (F.followed, F.refresh_progress)
         F.followed = lambda: [{"id": "pCV", "name": "CV <b>2</b>", "doc": {"units": [
             {"id": "u1", "name": "Heart sounds", "opens": (TODAY - datetime.timedelta(days=3)).isoformat()},
@@ -495,9 +499,9 @@ def test_ai_app_v312():
               and e_p and "No plan they follow" in nop and not _e2 and [x["id"] for x in ot2["plans"]["plans"]] == ["pCV", "pX"]
               and "not_here" in ot2["plans"]["plans"][1], (pp, nop))
         tl = srv.handle({"jsonrpc": "2.0", "id": 2, "method": "tools/list"})["result"]["tools"]
-        check("ai: every tool says if it only reads (all but the propose_ ones and add_to_changes), and that none reaches past this computer",
+        check("ai: every tool says if it only reads (all but the propose_ ones, take_back and add_to_changes), and that none reaches past this computer",
               all(t["annotations"]["openWorldHint"] is False for t in tl)
-              and {t["name"] for t in tl if not t["annotations"]["readOnlyHint"]} == {n for n in M.NAMES if n.startswith("propose_")} | {"add_to_changes"})
+              and {t["name"] for t in tl if not t["annotations"]["readOnlyHint"]} == {n for n in M.NAMES if n.startswith("propose_")} | {"add_to_changes", "take_back"})
         # ---- You › AI's switches ----
         dc._on_js(False, as_board("duecrew:aiapp:sw:cards:1"), DeckBrowser())
         check("ai: My cards is asked before it's on (what it means, in a sheet), then on", asked == ["Let your AI app read your cards?"]
@@ -677,7 +681,7 @@ def test_ai_app_v312():
                   "an idea with cards and no new note is covered, the rest are gaps; only the lecture's own cards count, a note that "
                   "isn't there is no note, an idea with no words is dropped; nothing changed yet",
                   not _e and row0["lines"][0] == "Your deck has 2 of this lecture's 6 ideas" and row0["look"] and "open" not in row0
-                  and op["cover"] == {"of": 6, "have": 2, "gaps": 4, "cards": 3, "new": 2, "when": op["cover"]["when"],
+                  and op["cover"] == {"of": 6, "have": 2, "gaps": 4, "cards": 3, "new": 2, "made": 2, "when": op["cover"]["when"],
                                       "open": ["Echo signs", "Bad note"], "seen": False, "ideas": []}
                   and op["cover"]["when"].startswith("Thu 3 Sep") and [i.get("idea") for i in op["items"]] == ["Pulse pressure", "Referral <rule>"]
                   and op["x"] and len(notes_added) == n_added, (row0, op))
@@ -709,6 +713,9 @@ def test_ai_app_v312():
                   and after1["open"]["cover"]["open"] == ["Pulse pressure", "Echo signs", "Bad note"]
                   and after2["title"] == "Valves · Thu 3 Sep 2026: 3 cards you have" and after2["lines"] == ["Your deck has 3 of this lecture's 6 ideas"]
                   and after2["open"]["items"] == [] and after2["open"]["cover"]["new"] == 0 and AF.n_waiting() == 1, (after1, after2))
+            check("ai: the app hears what it proposed: the ideas counted, and the gaps it wrote no card for",
+                  wc["coverage"] == {"ideas": 6, "their_deck_has": 2, "gaps": 4} and wc["gaps_with_no_card"] == ["Echo signs", "Bad note"]
+                  and "no_ideas" not in wc, wc)
             press_c(f"yes:{cw}")
             lec_c = AF.lectures()[-1] if AF.lectures() else {}
             _e2, wn = call("propose_lecture", {"name": "Only new", "date": two, "deck": "Other", "note_type": "Basic",
@@ -721,6 +728,26 @@ def test_ai_app_v312():
         finally:
             F._browse = real_browse
             _state["ai_open"] = _state["ai_ideas"] = None
+        # 22 Dec 2026, an AI app walked through it as a student's: what tripped it
+        _eI, wI = call("propose_lecture", {"name": "From ideas", "date": two, "ideas": [{"idea": "One", "cards": [1000, 1210]}, {"idea": "Two", "cards": [1210, 99999]}]})
+        itemI = AF.waiting()[-1]
+        _eT, back = call("take_back", {"id": wI["waiting"]})
+        eT2, gone = call("take_back", {"id": wI["waiting"]})
+        _eN, wN = call("propose_lecture", {"name": "No ideas", "date": two, "cards": [1000]})
+        call("take_back", {"id": wN["waiting"]})
+        check("ai: an idea's cards are the lecture's without being listed twice (only cards that are here); a lecture with no ideas says "
+              "what that costs; take_back drops one still waiting, once, with nothing done and no answer of mine kept",
+              not _eI and itemI["data"]["cids"] == [1000, 1210] and wI["coverage"]["their_deck_has"] == 2 and not _eT
+              and back["taken_back"] == wI["what"] and eT2 and "Nothing waiting" in gone and "take_back" in wN["no_ideas"]
+              and AF.n_waiting() == 0 and all(a["what"] != wI["what"] for a in AF._data().get("answered") or []), (wI, back, gone, wN))
+        check("ai: a cloze note's cards are counted as Anki will make them, one a number",
+              AF._new_cards([{"fields": {"Text": "{{c1::a}} and {{c2::b}}, {{c1::c}}"}}, {"fields": {"Front": "q"}}]) == 3)
+        pl = board.ai_html(dict(AF.tab_view(), on=True, running=True, waiting=[{
+            "id": "9", "kind": "cards", "title": "t", "look": True, "lines": ["{{c1::<b>x</b>::hint}} y"],
+            "open": {"kind": "cards", "x": True, "items": [{"i": 0, "text": "Class {{c1::III}} & {{c2::IV}}", "files": []}]}}]))
+        check("board: new cards of words alone take no picture's place, and a cloze reads as its answer underlined, still escaped",
+              "no picture" not in pl and "Text only" not in pl and "Class <u>III</u> &amp; <u>IV</u>" in pl
+              and "<u>&lt;b&gt;x&lt;/b&gt;</u> y" in pl and "{{c1" not in pl, pl[-900:])
         searched = []
         real_find = col.find_cards
         col.find_cards = lambda q: searched.append(q) or [1000, 1001]
@@ -741,6 +768,7 @@ def test_ai_app_v312():
         # ---- a whole new plan from their materials: one yes ----
         from due_crew.planner import flow as PFl
         made, opened_p = [], []
+        started_p, real_start = [], PFl.Ops.start_own
         real_mk = (PFl.StartOps.make, PFl.StartOps.open_plan, F._signed_in)
         txt = ("2026-09-07 | Heart failure | tag:Big::^Systems::Cardio\n2026-09-09 | Nephron | tag:Big::^Systems::Renal\n"
                "2026-09-11 | Acid base | tag:Big::^Systems::Renal")
@@ -748,13 +776,21 @@ def test_ai_app_v312():
         check("ai: plan_brief: the plan's own prompt for this deck (the line format, the deck's tags with counts), so the app writes lines propose_plan reads",
               not _eb and "YYYY-MM-DD | a short name" in br["brief"] and "CV 3" in br["brief"] and "Cardio" in br["brief"] and "Renal" in br["brief"]
               and "propose_plan" in br["then"] and "front 1" not in br["brief"], br["brief"][:300])
+        _eb2, br2 = call("plan_brief", {"deck": "10", "name": "CV 3", "exam": "2026-10-30"})
+        check("ai: plan_brief: a deck with few tags has them all, and any left out are found with find_topics, not asked of me; an exam given as a date is its day, on a line of its own",
+              not _eb2 and "ask me for a branch" not in br2["brief"]
+              and br2["then"].endswith("2026-10-30 | exam | Exam"), br2["then"])
+        _eW, wW = call("propose_plan", {"name": "Odd", "deck": "10", "text": "2026-09-07 | Nothing | tag:Not::A::Tag"})
+        call("take_back", {"id": wW["waiting"]})
+        check("ai: a plan's tag that matches no card is named, with what it means and the way to fix it",
+              not _eW and "tag:Not::A::Tag" in " ".join(wW["check"]) and "take_back" in wW["check_means"], wW)
         eP, noname = call("propose_plan", {"deck": "10", "text": txt})
         eP2, bad = call("propose_plan", {"name": "CV 3", "deck": "10", "text": "not a plan line at all"})
         _e, wp = call("propose_plan", {"name": "CV  3", "deck": "10", "text": txt, "why": "from the block calendar"})
         item = AF.waiting()[-1] if not _e else {}
         check("ai: propose_plan with its text: read against the deck here before it waits (a name, real sets); the whole plan is one thing to say yes to",
               eP and "name" in noname and eP2 and not _e and wp["what"] == "New plan “CV 3”: 3 sets on Big <i>Step"
-              and item["lines"] == ["Mon 7 Sep 2026: Heart failure", "Wed 9 Sep 2026: Nephron", "and 1 more set, to Fri 11 Sep 2026"]
+              and item["lines"] == ["Mon 7 Sep 2026: Heart failure", "Wed 9 Sep 2026: Nephron", "and 1 more set, to Fri 11 Sep 2026. Each opens on its morning."]
               and len(item["data"]["doc"]["units"]) == 3 and item["data"]["doc"]["deck"] == "Big <i>Step", (noname, bad, wp))
         try:
             F._signed_in = lambda: True
@@ -764,12 +800,15 @@ def test_ai_app_v312():
             fate["got"] = ("made", "pHalf", "Check your connection.")
             dc._on_js(False, as_board(f"duecrew:aiapp:yes:{wp['waiting']}"), DeckBrowser())
             still = AF.n_waiting()
-            fate["got"] = ("saved", {"id": "pNew"})
+            fate["got"] = ("saved", {"id": "pNew", "code": "ABCD2345"})
+            PFl.Ops.start_own = lambda self, owner, raw, did, own, lesson_deck, done: (started_p.append((raw["code"], did, own, lesson_deck)), done(True))
             dc._on_js(False, as_board(f"duecrew:aiapp:yes:{wp['waiting']}"), DeckBrowser())
         finally:
             PFl.StartOps.make, PFl.StartOps.open_plan, F._signed_in = real_mk
-        check("ai: my yes makes it with every set and opens it; a dropped connection leaves it waiting, and the next yes finishes that plan, never a second",
-              made == [("CV 3", 3, None), ("CV 3", 3, "pHalf")] and still == 1 and "still waiting" in said[-2] and opened_p == ["pNew"]
+            PFl.Ops.start_own = real_start
+        check("ai: my yes makes it with every set, starts it here on its deck (its sets open on their mornings) and opens it; a dropped connection leaves it waiting, and the next yes finishes that plan, never a second",
+              made == [("CV 3", 3, None), ("CV 3", 3, "pHalf")] and still == 1 and any("still waiting" in x for x in said[-4:]) and opened_p == ["pNew"]
+              and started_p == [("ABCD2345", 10, "", False)] and "is started" in said[-1]
               and AF.waiting() == [] and AF._data()["answered"][0]["answer"] == "yes", (made, said[-3:], opened_p))
         call("propose_tags", {"cards": [1000], "add": ["a1"]})
         call("propose_tags", {"cards": [1001], "add": ["a2"]})

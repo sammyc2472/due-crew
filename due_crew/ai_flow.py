@@ -701,6 +701,13 @@ def _t_blocks(args):
                                       "hours_left": round(b["hours"], 1), "where": said[b["state"]]} for b in v["blocks"]]}
 
 
+def _row_search(row):
+    """A not-sticking topic as an Anki search, so an app can line its cards up (propose_study's search)."""
+    find = row.get("find") if isinstance(row.get("find"), dict) else {}
+    parts = [f'"{k}:{str(x)}"' for key, k in (("tags", "tag"), ("decks", "deck")) for x in (find.get(key) or [])[:8]]
+    return {"search": " or ".join(parts)} if parts else {}
+
+
 def _t_insights(args):
     from . import team_flow
     did, name = _deck(args)
@@ -710,11 +717,37 @@ def _t_insights(args):
     out = {"deck": name, "right_pct_2_weeks": pct(r.get("now")), "right_pct_2_weeks_before": pct(r.get("before")),
            "anki_aims_for_pct": int(v.get("target") or 90),
            "not_sticking": [{"topic": str(x.get("name") or ""), "cards": int(x.get("of") or 0), "not_right_yet": int(x.get("stuck") or 0),
-                             "forgot": int(x.get("forgot") or 0)} for x in (v.get("rows") or [])[:12]],
+                             "forgot": int(x.get("forgot") or 0), **_row_search(x)} for x in (v.get("rows") or [])[:12]],
            "leeches_suspended": int(v.get("leeches") or 0), "one_miss_from_a_leech": int(v.get("near") or 0)}
     if v.get("hero"):
         out["at_risk_before_exam"] = len(v["hero"])
     return out
+
+
+def _not_counted(did, day):
+    """What readiness leaves out: the deck's suspended cards, and how many of them a lecture or a plan of theirs opens
+    by the exam's day. A big shared deck is mostly suspended, and "134 not seen" beside 400 nobody mentioned read as
+    nearly ready. {} with none suspended."""
+    out = {int(c) for c in _col().db.list(f"SELECT id FROM cards WHERE id IN ({_sql(did)}) AND queue = -1")}
+    if not out:
+        return {}
+    coming = {int(c) for lec in lectures() if str(lec["day"]) <= day for c in lec.get("cids") or []}
+    try:
+        from . import plans as P
+        F = _pf()
+        for p in F.followed():
+            st = F._state_cfg().get(p["id"])
+            if p.get("paused") or not st or not F._deck_ok(_col(), st.get("deck_id")):
+                continue
+            by = P.unit_matches(F._index(_col(), st, None), p["doc"], F._swap(st))
+            days = {u["id"]: str(u.get("opens") or "") for u in p["doc"].get("units") or [] if isinstance(u, dict) and u.get("id")}
+            coming.update(int(c) for uid, cids in by.items() if "" < days.get(uid, "") <= day for c in cids)
+    except Exception:
+        oops()
+    n = len(out & coming)
+    return {"suspended_not_counted": len(out), "suspended_opening_before_the_exam": n,
+            "suspended_means": "The counts above are only the cards in their reviews. These are suspended: say so, and ask whether the exam "
+                               "covers them before calling anyone ready (find_topics shows a topic's cards and how many are seen)."}
 
 
 def _t_readiness(args):
@@ -741,6 +774,10 @@ def _t_readiness(args):
             out["slipping_minutes"] = int(r["mins"])
     else:
         out.update(seen=int(r.get("solid") or 0), fsrs_off="FSRS is off in this Anki: nothing says which cards will slip by then.")
+    if aim.get("kind") == "exam":
+        out.update(_not_counted(did, str(aim.get("day") or "")))
+    else:
+        out["covers"] = "only the plan's sets that lead up to it, the ones not opened yet too (they count as not seen)"
     by = r.get("by") if isinstance(r.get("by"), dict) else {}
     if by.get("by"):
         out["not_seen_at_their_pace"] = {"new_a_day_last_4_weeks": by.get("pace"), "all_seen_by": by["by"],
@@ -1339,29 +1376,47 @@ def _t_propose_lecture(args):
     notes = []
     if args.get("notes"):
         deck, nt, first, notes = _notes_arg(args)
-    if not cids and not notes:
+    if not cids and not notes and not any(isinstance(x, dict) and x.get("cards") for x in args.get("ideas") or []):
         raise mcp.ToolError("A lecture needs cards the deck has (cards) or new notes (deck, note_type, notes).")
     if any(lec.get("name", "").lower() == name.lower() for lec in lectures()):
         raise mcp.ToolError(f"{name} is scheduled already (scheduled lists it). They cancel it in Anki first, or give this one another name.")
     ideas = _ideas_arg(args.get("ideas"), cids, len(notes))
+    cids += [c for x in ideas for c in x["cids"] if c not in cids]  # an idea's cards are the lecture's, listed twice or not
+    cids = list(dict.fromkeys(cids))
     cov = args.get("covers") if isinstance(args.get("covers"), dict) else {}
     said = ""
     if not ideas and isinstance(cov.get("have"), int) and isinstance(cov.get("of"), int) and 0 <= cov["have"] <= cov["of"] and cov["of"] > 0:
         said = f"Your deck already covered {cov['have']} of its {cov['of']} ideas"
     d = {"name": name, "day": day.isoformat(), "cids": cids, "deck": deck, "note_type": nt, "notes": notes, "first": first,
          "ideas": ideas, "covered": said}
-    return _propose("lecture", _lecture_title(d), args.get("why"), lines=_lecture_lines(d), **d)
+    out = _propose("lecture", _lecture_title(d), args.get("why"), lines=_lecture_lines(d), **d)
+    cov = coverage(d)
+    if cov:
+        bare = [x["idea"] for x in ideas if not x["cids"] and x["note"] is None]
+        out["coverage"] = {"ideas": cov["of"], "their_deck_has": cov["have"], "gaps": cov["gaps"]}
+        if bare:
+            out["gaps_with_no_card"] = bare
+    else:
+        out["no_ideas"] = ("ideas was left out, so they can't see what their deck covers of this lecture. To add it: take_back this one, "
+                           "then propose_lecture again with ideas.")
+    return out
 
 
 IDEAS_MAX = 60  # a lecture's ideas an app may list (3.11.8)
 IDEA_MAX = 80
 
 
+def _new_cards(notes):
+    """How many cards these new notes make: a cloze note, one a number; any other, one."""
+    return sum(max(1, len({n for v in (x.get("fields") or {}).values() for n in re.findall(r"\{\{c(\d+)::", str(v))})) for x in notes)
+
+
 def _ideas_arg(raw, cids, n_notes):
     """3.11.8, lecture coverage: the lecture's ideas as its AI app read them, each a few words with the cards of the
     lecture that test it (cards the deck has) or the new note written for it (its place in notes). Kept with the
     change on this computer till it's answered; an app's words, escaped where drawn."""
-    have = {int(c) for c in cids}
+    listed = [c for x in (raw if isinstance(raw, list) else [])[:IDEAS_MAX] if isinstance(x, dict) and x.get("cards") for c in _ids(x["cards"])]
+    have = {int(c) for c in cids} | (set(_real(listed)) if listed else set())
     out = []
     for x in (raw if isinstance(raw, list) else [])[:IDEAS_MAX]:
         if not isinstance(x, dict):
@@ -1388,7 +1443,7 @@ def coverage(d):
 
 def _lecture_title(d):
     cids, notes = d.get("cids") or [], d.get("notes") or []
-    said = " and ".join(x for x in (f"{_n(len(cids), 'card')} you have" if cids else "", f"{len(notes):,} new" if notes else "") if x)
+    said = " and ".join(x for x in (f"{_n(len(cids), 'card')} you have" if cids else "", f"{_new_cards(notes):,} new" if notes else "") if x)
     day = datetime.date.fromisoformat(str(d["day"]))
     when = "today" if day.isoformat() == _today() else _day_words(day)
     return f"{d['name']} · {when}: {said}"
@@ -1436,21 +1491,40 @@ def _t_plan_brief(args):
     from .planner import build as B, edits as E, prompts as PR
     did, deck = _deck(args)
     name = " ".join(str(args.get("name") or "").split())[:60] or deck.split("::")[-1]
-    exam = " ".join(str(args.get("exam") or "").split())[:60]
+    exam, exam_day = _exam_arg(args)
     end = _date(args.get("finish_by")).isoformat() if args.get("finish_by") else None
     start = str(args.get("start") or "").strip()
     try:
         start = datetime.date.fromisoformat(start).isoformat()
     except ValueError:
         start = B.next_monday(_today())
-    doc, _uids = E.new_plan_doc(deck, [], exam, end)
+    doc, _uids = E.new_plan_doc(deck, [], "", end)
     tree = B.Tree(*P.DeckIndex(_col(), did).tree())
-    return {"deck": deck, "brief": PR.for_plan(doc, tree, name, start),
-            "then": "Write the lines the brief asks for, then propose_plan with name, deck and text. It waits in Anki for their yes."}
+    # a deck with few tags gives them all; a big one, its top levels, and here an app has a tool for the rest
+    every = tree.kids("root:tag") + tree.kids("root:deck") if len(tree.order) <= BRIEF_TAGS else None
+    brief = PR.for_plan(doc, tree, name, start, cover=every)
+    brief = brief.replace("The deck's tags for what the plan covers", "The deck's tags").replace(
+        "aren't listed, ask me for a branch", "aren't listed: find_topics with a tag's name or path lists the ones under it")
+    then = "Write the lines the brief asks for, then propose_plan with name, deck and text. It waits in Anki for their yes."
+    if exam or exam_day:
+        then += f" Put the exam on its own line in text: {exam_day or end or 'YYYY-MM-DD'} | exam | {exam or 'Exam'}"
+    return {"deck": deck, "brief": brief, "then": then}
+
+
+BRIEF_TAGS = 300  # a deck with this many tags or fewer has them all in the brief
+
+
+def _exam_arg(args):
+    """(the exam's name, its day): exam is a name; an app that gives a date there means the day."""
+    raw = " ".join(str(args.get("exam") or "").split())[:60]
+    try:
+        return "", datetime.date.fromisoformat(raw).isoformat()
+    except ValueError:
+        return raw, ""
 
 
 def _t_propose_plan(args):
-    exam = " ".join(str(args.get("exam") or "").split())[:60]
+    exam, exam_day = _exam_arg(args)
     text = str(args.get("text") or "").strip()
     if not text:
         d = _date(args.get("finish_by"))
@@ -1470,6 +1544,8 @@ def _t_propose_plan(args):
         if r["errors"]:
             raise mcp.ToolError("The plan's text didn't read: " + " ".join(str(e) for e in r["errors"][:4]))
         doc = T.apply(doc, r, True, name)
+        if exam_day and not any(x.get("kind") == "exam" for x in doc.get("events") or []):
+            doc, _eid = E.add_event(doc, exam_day, "Exam", exam=True)
     except E.Refused as e:
         raise mcp.ToolError(str(e)) from None
     sets = sorted(P.units(doc), key=lambda u: str(u.get("opens") or ""))
@@ -1481,12 +1557,49 @@ def _t_propose_plan(args):
     lines = [f"{_day_words(d)}: {str(u.get('name') or 'A set')}" for d, u in zip(days, sets)][:2]
     if len(sets) > 2:
         lines.append(f"and {_n(len(sets) - 2, 'more set')}, to {_day_words(days[-1])}")
+    lines[-1] += ". Each opens on its morning."
     warn = [str(x) for x in (r.get("warns") or []) + (r.get("missing") or [])][:6]
     out = _propose("plan", f"New plan “{name}”: {_n(len(sets), 'set')} on {deck.split('::')[-1]}", args.get("why"), lines=lines,
                    name=name, did=did, doc=doc)
     if warn:
         out["check"] = warn
+        out["check_means"] = ("These match no card in this deck, so their sets would open nothing for them. find_topics has the deck's own tags. "
+                              "To fix it: take_back this one, then propose_plan again.")
     return out
+
+
+def _t_take_back(args):
+    """An app's own way back: one change still waiting, off the list before it's answered. Nothing was done, so
+    nothing is undone; it isn't kept as an answer of theirs."""
+    w = _find(str(args.get("id") or "").strip())
+    if not w:
+        raise mcp.ToolError("Nothing waiting has that id. scheduled lists what waits; one they said yes to is done, and they undo it in Anki.")
+    if w.get("busy"):
+        raise mcp.ToolError("They said yes to that one, and it's being made now.")
+    _drop(w["id"])
+    for k in ("ai_open", "ai_ideas"):
+        if _state.get(k) == w["id"]:
+            _state[k] = None
+    _log("Taken back by your AI app: " + w["title"])
+    app.swap(cfg())
+    return {"taken_back": w["title"], "still_waiting": len(waiting())}
+
+
+def _start_plan(raw, did, name):
+    """A plan just made, started here as New plan's Start it does (followed, its sets opening on their mornings in the
+    deck it was written for), then opened. Made and not started, a yes to dates opened nothing."""
+    import types
+    from .planner import flow
+    pid = raw.get("id")
+
+    def started(ok=None):
+        if ok:
+            _tip(f"{name} is started. Its sets open on their mornings.")
+        flow.StartOps().open_plan(pid)
+    if not did or not raw.get("code"):
+        started()
+        return
+    flow.Ops().start_own(types.SimpleNamespace(_alive=True), raw, did, "", False, started)
 
 
 def _make_plan(w):
@@ -1510,7 +1623,7 @@ def _make_plan(w):
             _drop(wid)
             _log("Done: " + w["title"])
             app.swap(cfg())
-            flow.StartOps().open_plan(got[1].get("id"))
+            _start_plan(got[1], int(d.get("did") or 0), name)
             return
         if got and got[0] == "made":
             w.setdefault("data", {})["pid"] = got[1]  # made, its sets not saved: the next yes tries them on it
@@ -1852,7 +1965,7 @@ def _detail(w):
             if x.get("note") is not None and 0 <= int(x["note"]) < len(out["items"]):
                 out["items"][int(x["note"])].setdefault("idea", x["idea"])
         seen = _state.get("ai_ideas") == w["id"]
-        out["cover"] = dict(cov, cards=len(d.get("cids") or []), new=len(out["items"]), when=_when(d.get("day")) if str(d.get("day")) > _today() else "",
+        out["cover"] = dict(cov, cards=len(d.get("cids") or []), new=len(out["items"]), made=_new_cards(d.get("notes") or []), when=_when(d.get("day")) if str(d.get("day")) > _today() else "",
                             open=[x["idea"] for x in ideas if x.get("note") is None and not x.get("cids")], seen=seen,
                             ideas=[{"k": k, "idea": x["idea"], "n": len(x["cids"])} for k, x in enumerate(ideas)
                                    if x.get("cids") and x.get("note") is None] if seen else [])

@@ -6,6 +6,7 @@ A part of the board (due_crew/board/, 3.9.8): see its __init__. Its words are En
 Labs (docs/languages.md: not wrapped yet)."""
 
 import html as _html
+import re
 
 from .base import _pycmd, button_reset
 
@@ -50,6 +51,8 @@ AI_CSS = """
     #due-crew .dc-ai a.ai-snd::before { content: ""; flex: none; border-left: 7px solid var(--dc-accent); border-top: 4.5px solid transparent; border-bottom: 4.5px solid transparent; }
     #due-crew .ai-open { border-top: 1px solid var(--dc-line); }
     #due-crew .ai-nc { display: grid; grid-template-columns: 132px minmax(0, 1fr) auto; gap: 12px; padding: 10px 11px; align-items: start; }
+    #due-crew .ai-nc.plain { grid-template-columns: minmax(0, 1fr) auto; padding-top: 8px; padding-bottom: 8px; }
+    #due-crew .ai-nc u, #due-crew .ai-l .ln u { text-decoration-color: var(--dc-accent); text-decoration-thickness: 2px; text-underline-offset: 2px; }
     #due-crew .ai-nc + .ai-nc { border-top: 1px solid var(--dc-line); }
     #due-crew .ai-pic { width: 132px; height: 96px; border-radius: 7px; border: 1px solid var(--dc-line); background: var(--dc-well); object-fit: contain; display: block; }
     #due-crew .ai-pic.none { display: flex; align-items: center; justify-content: center; color: var(--dc-faded); font-size: 11.5px; border-style: dashed; background: none; }
@@ -120,6 +123,11 @@ def _ai_strip(files, wid, cmd, more=0, px=""):
     return f'<span class="ai-strip">{out}</span>' if out else ""
 
 
+def _ai_cloze(text):
+    """A new card's words, escaped, each cloze's answer underlined in place of its braces."""
+    return re.sub(r"\{\{c\d+::(.*?)(?:::[^{}]*)?\}\}", r"<u>\1</u>", _html.escape(str(text or "")))
+
+
 def _ai_named(files):
     e = _html.escape
     return " · ".join(f'{e(str(f.get("name") or ""))} · {e(str(f.get("size") or ""))}' for f in files or [])
@@ -153,7 +161,7 @@ def _ai_cover_foot(op, wid, cmd):
         out += "".join(f'<div class="ai-row ai-cvi"><span class="ai-l"><span>{e(str(x.get("idea") or ""))}</span></span><span class="ai-r">'
                        f'<a href="#" title="Browse them" onclick="{cmd("idea", wid, int(x.get("k", -1)))}">{int(x.get("n") or 0):,} card{"" if int(x.get("n") or 0) == 1 else "s"}</a></span></div>'
                        for x in c.get("ideas") or [])
-    said = f'One yes tags all {cards + new:,}. ' + (f'They open {e(str(c["when"]))}.' if c.get("when") else "They open now.")
+    said = f'One yes tags all {cards + int(c.get("made") or new):,}. ' + (f'They open {e(str(c["when"]))}.' if c.get("when") else "They open now.")
     out += (f'<div class="ai-row"><span class="ai-l"><small>{said}</small></span><span class="ai-r">'
             + (f'<a href="#" onclick="{cmd("nonew", wid)}">Leave out new cards</a>' if new else "") + '</span></div>')
     return out
@@ -167,6 +175,7 @@ def _ai_cards(op, wid, cmd):
     cover = isinstance(op.get("cover"), dict)
     if cover:
         out, bare = _ai_cover(op, wid, cmd)
+    plain = not any(it.get("files") for it in op.get("items") or [])  # words alone: no picture's place, nothing said of it
     for it in op.get("items") or []:
         files = it.get("files") or []
         pic = next((f for f in files if str(f.get("pic") or "").startswith("data:image/")), None)
@@ -176,8 +185,9 @@ def _ai_cards(op, wid, cmd):
         x = (f'<a class="ai-x" href="#" title="Leave this card out" aria-label="Leave this card out" onclick="{cmd("drop", wid, int(it.get("i", -1)))}">×</a>'
              if op.get("x") else "<span></span>")
         idea = f'<b>{e(str(it["idea"]))}</b>' if it.get("idea") else ""
-        out += (f'<div class="ai-nc">{box}<span class="ai-tx">{idea}<span>{e(str(it.get("text") or ""))}</span>{_ai_strip(rest, wid, cmd)}'
-                f'<small>{_ai_named(files) or "Text only"}</small></span>{x}</div>')
+        said = "" if plain else f'<small>{_ai_named(files) or "Text only"}</small>'
+        out += (f'<div class="ai-nc{" plain" if plain else ""}">{"" if plain else box}<span class="ai-tx">{idea}<span>{_ai_cloze(it.get("text"))}</span>'
+                f'{_ai_strip(rest, wid, cmd)}{said}</span>{x}</div>')
     if cover:
         out += bare + _ai_cover_foot(op, wid, cmd)
     return out
@@ -246,7 +256,7 @@ def ai_html(v):
         rows = ""
         for w in waiting:
             wid = e(str(w.get("id") or ""))
-            lines = "".join(f'<small class="ln">{e(str(x))}</small>' for x in (w.get("lines") or [])[:3])
+            lines = "".join(f'<small class="ln">{_ai_cloze(x)}</small>' for x in (w.get("lines") or [])[:3])
             op = w.get("open") if isinstance(w.get("open"), dict) else None
             if w.get("own"):
                 lines = ""  # a card I have: its before and after say it
