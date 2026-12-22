@@ -6,12 +6,17 @@
   let spots = [], timers = [];
   const style = document.createElement("style");
   style.textContent = `::highlight(${NAME}) { background-color: rgba(255, 158, 122, .55); }
-    #out-loud-cover { position: fixed; inset: 0; z-index: 2147483000; display: flex; flex-direction: column; align-items: center;
-      justify-content: center; gap: 14px; font: 500 17px/1.4 system-ui, sans-serif; text-align: center; cursor: default; }
+    #out-loud-cover { position: fixed; inset: 0; z-index: 2147483000; display: grid; align-content: center; justify-items: center; padding: 28px 40px;
+      box-sizing: border-box; overflow: auto; background: #12382b; color: #f3f8ee; transition: background .35s; cursor: default; text-align: center;
+      font: 800 clamp(26px, 4.6vw, 44px)/1.2 system-ui, sans-serif; letter-spacing: -.012em; text-wrap: balance; }
+    #out-loud-cover.yours { background: #7a2f18; } #out-loud-cover.had { background: #1f6b2a; } #out-loud-cover.not { background: #3a2c4e; }
+    #out-loud-cover.long { font-size: clamp(20px, 2.8vw, 28px); font-weight: 600; line-height: 1.35; }
     #out-loud-cover[hidden] { display: none; }
-    #out-loud-cover svg { width: 116px; height: 140px; }
-    #out-loud-cover button { all: unset; font-size: 14px; opacity: .7; text-decoration: underline; cursor: pointer; padding: 6px 10px; }
+    #out-loud-cover span { opacity: 0; transition: opacity .12s; } #out-loud-cover span.out { opacity: 1; }
+    #out-loud-cover button { all: unset; position: fixed; top: 12px; right: 16px; font: 400 13px system-ui, sans-serif; letter-spacing: 0; opacity: .75; text-decoration: underline;
+      cursor: pointer; padding: 6px 8px; }
     #out-loud-cover button:hover { opacity: 1; }
+    @media (prefers-reduced-motion: reduce) { #out-loud-cover, #out-loud-cover span { transition: none; } }
     #out-loud-pair { position: fixed; inset: 0; z-index: 2147483001; display: flex; flex-wrap: wrap; align-content: center; justify-content: center;
       gap: 16px; padding: 24px; overflow: auto; font: 17px/1.45 system-ui, sans-serif; text-align: center; box-sizing: border-box; }
     #out-loud-pair[hidden] { display: none; }
@@ -23,6 +28,10 @@
   const cover = document.createElement("div");
   cover.id = "out-loud-cover";
   cover.hidden = true;
+  const line = document.createElement("div"), peek = document.createElement("button");
+  peek.tabIndex = -1;
+  peek.onclick = () => { cover.hidden = true; };
+  cover.append(line, peek);
   document.body.append(cover);
   const pair = document.createElement("div");
   pair.id = "out-loud-pair";
@@ -65,6 +74,20 @@
     timers.forEach(clearTimeout);
     timers = [];
     if (CSS.highlights) CSS.highlights.delete(NAME);
+    if (!cover.hidden && cover.className !== "had" && cover.className !== "not") { cover.className = "yours"; line.textContent = ""; }
+  }
+
+  function dark(text) {
+    const words = text.split(/\s+/).filter(Boolean);
+    if (cover.className === "yours" || cover.className === "long") cover.className = "";
+    cover.classList.toggle("long", words.length > 22);
+    line.replaceChildren(...words.flatMap((w) => {
+      const s = document.createElement("span");
+      s.textContent = w.replace(/^blank\b/, "_____");
+      return [s, " "];
+    }));
+    // No word timing from this voice: all of it, a little late.
+    timers.push(setTimeout(() => { if (!line.querySelector(".out")) line.querySelectorAll("span").forEach((s) => s.classList.add("out")); }, 1600));
   }
 
   window.outLoud = {
@@ -73,6 +96,7 @@
     // in full) leaves the light where it was.
     read(text) {
       quiet();
+      if (!cover.hidden) dark(text);
       const card = onCard();
       let next = 0;
       spots = text.split(/\s+/).filter(Boolean).map((w) => {
@@ -99,6 +123,8 @@
     },
     // [[which word, seconds from now], ...]
     at(times) {
+      const said = [...line.querySelectorAll("span")];
+      for (const [i, s] of times) if (said[i]) timers.push(setTimeout(() => said[i].classList.add("out"), s * 1000));
       if (!CSS.highlights) return;
       for (const [i, s] of times) if (spots[i]) timers.push(setTimeout(() => {
         CSS.highlights.set(NAME, new Highlight(spots[i]));
@@ -121,24 +147,24 @@
         return card;
       }));
     },
-    // Their own words, on the cover, as they say them.
+    // Their own words, big, as they say them.
     heard(text) {
-      const line = cover.querySelector("div");
-      if (line && !cover.hidden) line.textContent = `“${text}…”`;
+      if (cover.hidden) return;
+      cover.className = "yours";
+      line.textContent = text;
     },
-    cover(on, pip, words, show) {
+    // How it went (1: right, 2: not), with the answer.
+    mood(how, answer) {
+      if (cover.hidden) return;
+      cover.className = how === 1 ? "had" : "not";
+      line.textContent = answer;
+    },
+    // The lights go down: the card is covered, and each word is there once it's been said.
+    lights(on, show) {
+      line.textContent = "";
+      cover.className = "";
       cover.hidden = !on;
-      if (!on) return;
-      const seen = getComputedStyle(document.body);
-      cover.style.background = seen.getPropertyValue("--canvas") || "Canvas";
-      cover.style.color = seen.getPropertyValue("--fg") || "CanvasText";
-      cover.innerHTML = pip;
-      const line = document.createElement("div"), b = document.createElement("button");
-      line.textContent = words;
-      b.textContent = show;
-      b.tabIndex = -1;
-      b.onclick = () => { cover.hidden = true; };
-      cover.append(line, b);
+      if (show) peek.textContent = show;
     },
   };
 })();

@@ -99,7 +99,7 @@ def card(s, you_grade=False, extra=(), blocked=(), before=None, pace=PACE, guess
         if judge.thinking(heard):
             continue
         said = (said + " " + heard).strip()
-        yield ("status", f"I heard “{said}”")
+        yield ("status", said)
         if not s.judged or you_grade:
             yield from _yours(s, you_grade, said=said)
             return
@@ -118,7 +118,7 @@ def card(s, you_grade=False, extra=(), blocked=(), before=None, pace=PACE, guess
             if helped:
                 yield ("say", "Hard, because I helped.")
             elif guess:
-                yield ("say", s.answers[0] + ". Of course. Thanks.", s.lean)
+                yield ("say", s.answers[0][:1].upper() + s.answers[0][1:].rstrip(".") + ". Of course. Thanks.", s.lean)
             elif g == 3 and getattr(heard, "off", ""):
                 yield from _stumbled(s, heard.off)
             yield ("note", said, None)

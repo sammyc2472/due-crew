@@ -50,26 +50,27 @@ def count(kept, card, said):
     return sum(is_it(x["card"], card) and is_it(x["said"], said) or is_it(x["card"], said) and is_it(x["said"], card) for x in kept)
 
 
-def real(kept, card, said):
-    """The same, now that a card has been found whose answer is what was said."""
+def real(kept, card, said, name=""):
+    """The same, now that a card has been found whose answer is what was said: `name`, as it's written there."""
     pair = [x for x in kept if count([x], card, said)]
-    return [dict(x, real=True) if x in pair else x for x in kept]
+    return [dict(x, real=True, **{"name" if is_it(x["said"], said) else "of": name or said}) if x in pair else x for x in kept]
 
 
 def usual(kept, card):
     """What this person tends to say when the answer is `card`, or None."""
-    tally = {}
+    tally, names = {}, {}
     for x in kept:
         if not x.get("real"):
             continue
-        if is_it(x["card"], card):
-            tally[x["said"]] = tally.get(x["said"], 0) + 1
-        elif is_it(x["said"], card):
-            tally[x["card"]] = tally.get(x["card"], 0) + 1
+        # Either way round.
+        said = x["said"] if is_it(x["card"], card) else x["card"] if is_it(x["said"], card) else None
+        if said:
+            tally[said] = tally.get(said, 0) + 1
+            names[said] = x.get("name" if said == x["said"] else "of") or names.get(said) or said
     if not tally:
         return None
     said, n = max(tally.items(), key=lambda t: t[1])
-    return said if n >= TWICE else None
+    return names[said] if n >= TWICE else None
 
 
 def search(name):

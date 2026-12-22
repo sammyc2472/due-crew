@@ -175,7 +175,7 @@ def test_an_answer_is_read_back_as_a_sentence():
         assert s.read == ask and s.said_back == "Urease converts urea into ammonia." and s.lean == ["Urease"], s
         assert ("say", s.said_back, ["Urease"]) in play(flow.card(s), ["pepsin"])
     for q, a, want in (
-        ("Which nerve is injured in a midshaft humerus fracture?", "Radial", "The Radial nerve is injured in a midshaft humerus fracture."),
+        ("Which nerve is injured in a midshaft humerus fracture?", "Radial", "The radial nerve is injured in a midshaft humerus fracture."),
         ("What is the treatment for heparin overdose?", "Protamine", "The treatment for heparin overdose is Protamine."),
         ("What does warfarin inhibit?", "Epoxide reductase", "Warfarin inhibits Epoxide reductase."),
         # Not safe to turn around, so left alone.
@@ -264,6 +264,7 @@ def test_mixups_are_remembered_as_pairs():
     assert mixups.usual(k, "ulnar") is None                                      # "radial" may only be how something was misheard
     k = mixups.real(k, "ulnar", "radial")
     assert mixups.usual(k, "ulnar") == "radial" and mixups.usual(k, "radial") == "ulnar" and mixups.usual(k, "median") is None
+    assert mixups.usual(mixups.real(k, "ulnar", "radial", "Radial"), "ulnar") == "Radial"
     assert mixups.drop(k, "a:0") == k[1:]
     for said, answer in (("low", "increased"), ("yes", "no"), ("I really have no idea about that one", "ulnar"), ("heart attack", "myocardial infarction")):
         assert mixups.add([], 1, "a:0", answer, said) == [], (said, answer)

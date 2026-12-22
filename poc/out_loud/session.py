@@ -5,16 +5,16 @@ hand wins: a key or a click drops the conversation and follows them.
 """
 import json
 import os
+import re
 
 from aqt import gui_hooks, mw
 from aqt.operations import CollectionOp, QueryOp
 from aqt.qt import QTimer
 from aqt.sound import av_player
-from aqt.theme import theme_manager
 
-from . import flow, judge, mixups, pip_art, speech, teach
+from . import flow, judge, mixups, speech, teach
 from .engine import Engine
-from .strip import Strip
+from .window import Window
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 KEPT = os.path.join(HERE, "user_files")
@@ -23,13 +23,12 @@ GUESS_EVERY = 12       # cards, at least, between Pip's own wrong answers
 
 
 class Session:
-    def __init__(self, voice, speed, you_grade, hide, pace, on_end, on_hide, on_pace):
-        """`hide`: cover the card till it's answered, so it has to be listened to. `on_hide(on)`: the strip changed it.
-        `pace`: seconds of quiet that make an answer a slow one. `on_pace(pace)`: they said it wasn't."""
+    def __init__(self, conf, keep, on_end, on_teach):
+        """`conf`: voice, speed, you_grade ("I'll grade myself"), hide (cover the card, so it has to be listened to), pace (seconds of
+        quiet that make an answer a slow one), at (where the little window is). `keep(name=value)`: remembers one of them."""
         os.makedirs(KEPT, exist_ok=True)
-        self.voice, self.speed, self.you_grade, self.on_end = voice, speed, you_grade, on_end
-        self.hide, self.on_hide = hide, on_hide
-        self.pace, self.on_pace = pace, on_pace
+        self.voice, self.speed, self.you_grade = conf.get("voice") or "af_heart", conf.get("speed") or 1.0, bool(conf.get("you_grade"))
+        self.hide, self.pace, self.keep, self.on_end = bool(conf.get("hide")), conf.get("pace") or flow.PACE, keep, on_end
         self.up = self.paused = False
         self.spoken = None        # speech.Spoken for the card that is up
         self.before = None        # and for the one before it
@@ -47,17 +46,18 @@ class Session:
         self.offered = set()      # pairs put side by side since the start, so once is enough
         self.since = GUESS_EVERY // 2       # cards since Pip last got one wrong
         self.told = set()         # words whose sound has been put right today
-        self.strip = Strip(mw, self.toggle_pause, self.end, self.toggle_hide)
-        self.strip.hiding(hide)
-        mw.mainLayout.insertWidget(mw.mainLayout.count() - 1, self.strip)
-        self.strip.show_state("ask", "Getting Pip ready", "")
+        self.face = Window(conf, {
+            "pause": self.toggle_pause, "stop": lambda: QTimer.singleShot(0, self.end), "teach": on_teach, "hide": self.set_hide,
+            "voice": lambda name: self.sound(voice=name), "speed": lambda speed: self.sound(speed=speed), "you_grade": self.set_you_grade,
+            "reply": self.reply, "grade": self.by_button, "at": lambda at: keep(at=at)})
+        self.face.say("ask", "Getting Pip ready", "")
         self.engine = Engine(mw.taskman.run_on_main, self.message, os.path.join(KEPT, "voice.log"))
         self.hooks = (
             (gui_hooks.reviewer_did_show_question, self.question),
             (gui_hooks.reviewer_did_show_answer, self.answer),
             (gui_hooks.reviewer_did_answer_card, self.answered),
             (gui_hooks.state_did_change, self.moved),
-            (gui_hooks.theme_did_change, self.strip.dress),
+            (gui_hooks.theme_did_change, self.face.dress),
         )
         for hook, act in self.hooks:
             hook.append(act)
@@ -72,8 +72,7 @@ class Session:
         self.drop()
         self._cover(False)
         self.engine.stop()
-        mw.mainLayout.removeWidget(self.strip)
-        self.strip.deleteLater()
+        self.face.end()
         self.on_end()
 
     # ---- the helper
@@ -84,23 +83,22 @@ class Session:
         if msg.get("up"):
             self.up = True
             self.engine.send(do="said", words=teach.load())
-            self.sound()
-            self.strip.setToolTip(f"Listening on {msg['mic']}, speaking on {msg['speaker']}")
+            self.engine.send(do="voice", name=self.voice, speed=self.speed)
+            self.face.setToolTip(f"Listening on {msg['mic']}, speaking on {msg['speaker']}")
             self.begin()
         elif "status" in msg:
-            self.strip.show_state("ask", "Getting Pip ready", msg["status"])
+            self.face.say("ask", "Getting Pip ready", msg["status"])
         elif "error" in msg:
-            self.strip.show_state("ask", "Something went wrong", msg["error"])
+            self.face.say("ask", "Something went wrong", msg["error"])
             if msg.get("fatal"):
                 self.up = False
                 self.drop()
-                self.strip.pause.hide()
         elif "words" in msg:
-            if msg["words"] == self.waiting and self.lit:
+            if msg["words"] == self.waiting and (self.lit or self.dark):
                 _page(f"outLoud.at({json.dumps(msg['at'])})")
         elif "hearing" in msg:
             if msg["hearing"] == self.waiting:
-                self.strip.show_state("listen", "Listening", f"“{msg['text']}…”")
+                self.face.say("listen", "Listening", msg["text"], asked=self.asked)
                 _page(f"window.outLoud && outLoud.heard({json.dumps(msg['text'])})")
         elif "turn" in msg:
             if msg["turn"] == self.waiting:
@@ -118,9 +116,30 @@ class Session:
                     said.off = msg["off"]
             self.step(said)
 
-    def sound(self, voice=None, speed=None):
-        self.voice, self.speed = voice or self.voice, speed or self.speed
+    def sound(self, **new):
+        """Another voice or speed: the card is read again in it, so it's heard at once."""
+        self.voice, self.speed = new.get("voice", self.voice), new.get("speed", self.speed)
+        self.keep(**new)
         self.engine.send(do="voice", name=self.voice, speed=self.speed)
+        if self.up and not self.paused and mw.state == "review" and mw.reviewer.state == "question" and mw.reviewer.card:
+            self.question(mw.reviewer.card)
+
+    def set_you_grade(self, on):
+        self.you_grade = on
+        self.keep(you_grade=on)
+
+    def reply(self, words):
+        """Yes or No pressed, not said."""
+        if self.flow and self.asked:
+            self.engine.send(do="hush")
+            self.waiting = -1
+            self.step(flow.Heard(words))
+
+    def by_button(self, grade):
+        """A grade pressed on the little window, over another app."""
+        r = mw.reviewer
+        if mw.state == "review" and r.card and r.state == "answer":
+            r._answerCard(grade)
 
     # ---- teaching a word: the card waits meanwhile
 
@@ -147,7 +166,7 @@ class Session:
         elif mw.state == "review" and mw.reviewer.card:
             (self.answer if mw.reviewer.state == "answer" else self.question)(mw.reviewer.card)
         else:
-            self.strip.show_state("ask", "Pip’s ready", "Open a deck and it starts.")
+            self.face.say("ask", "Pip’s ready", "Open a deck and it starts.")
 
     # ---- what Anki says
 
@@ -178,7 +197,8 @@ class Session:
 
     def answer(self, card):
         """The answer is showing. When it wasn't the flow that turned it, they did it by hand and grade it themselves."""
-        self._cover(False)
+        if not self.flipping or "<img" in card.answer():
+            self._cover(False)
         if not self.up or self.flipping or self.paused or self.grade:
             return
         self.drop()
@@ -188,7 +208,8 @@ class Session:
         self.said = ""
         self.step()
 
-    flipping = lit = held = False
+    flipping = lit = held = dark = False
+    asked = heard = ""
     trying = ""
 
     def answered(self, _reviewer, card, ease):
@@ -209,17 +230,17 @@ class Session:
         if old == "review" and new == "overview":
             self._sum_up()
         elif new != "resetRequired":
-            self.strip.show_state("ask", "Pip’s ready", "Open a deck and it starts.")
+            self.face.say("ask", "Pip’s ready", "Open a deck and it starts.")
 
     def _sum_up(self):
         """How it went, once there is nothing left in the deck. For the person alone, and kept nowhere."""
         if any(mw.col.sched.counts()):
-            self.strip.show_state("ask", "Pip’s ready", "Carry on when you like.")
+            self.face.say("ask", "Pip’s ready", "Carry on when you like.")
             return
         n, had = len(self.tally), sum(g > 1 for g in self.tally.values())
         self.tally = {}
         line = f"{n} card{'s' * (n != 1)} out loud, and you had {'all of them' if had == n > 1 else had if n > 1 else 'it' if had else 'a go'}." if n else ""
-        self.strip.show_state("cheer", "That’s this deck for now", line or "Open another and Pip carries on.")
+        self.face.say("cheer", "That’s this deck for now", line or "Open another and Pip carries on.")
         if n:
             self.engine.send(do="say", id=0, text="That's this deck for now. " + line)
 
@@ -246,16 +267,19 @@ class Session:
             first, heard = False, None
             if do == "say":
                 self._talking(more[0])
+                self.asked = re.split(r"(?<=[.!?]) ", more[0])[-1] if more[0].endswith("?") else ""
                 self._ask(do="say", text=more[0], lean=more[1] if len(more) > 1 else [],
                           names=(more[2] if len(more) > 2 else self.spoken).names)
                 return
             if do in ("listen", "ask"):
                 first_say = {"first": more.pop(0)} if do == "ask" else {}
+                answers, hints, limit, *other = more
+                if hints[:2] != ["yes", "no"]:
+                    self.asked = ""
                 if first_say:
-                    self._talking(first_say["first"])
+                    self._talking(first_say["first"], bool(other))
                 else:
                     self._listening()
-                answers, hints, limit, *other = more
                 about = other[0] if other else self.spoken
                 self._ask(do="listen", answers=answers, hints=hints, limit=limit, extra=self.extra if answers and not other else [],
                           asked=about.read, names=about.names, word="" if other or not answers else self._word(about), **first_say)
@@ -274,12 +298,15 @@ class Session:
                 _page(f"outLoud.pair({json.dumps(cards)}, {now})")
             elif do == "slower":
                 self.pace = min(60, self.pace + 2)
-                self.on_pace(self.pace)
+                self.keep(pace=self.pace)
             elif do == "status":
-                self.strip.show_state("ask", self.strip.title.text(), more[0])
+                self.heard = more[0]
+                self.face.say("ask", self.face.title, more[0])
             elif do == "tone":
                 self.engine.send(do="tone", grade=more[0])
-                self.strip.show_state("ask" if more[0] == 1 else "cheer", NAMES[more[0]])
+                self.face.say("ask" if more[0] == 1 else "cheer", NAMES[more[0]], self.heard, grade=more[0])
+                if self.dark:
+                    _page(f"outLoud.mood({'2' if more[0] == 1 else '1'}, {json.dumps(' and '.join(self.spoken.answers))})")
             elif do == "flip":
                 self.flipping = True
                 try:
@@ -306,15 +333,17 @@ class Session:
                 self.flow = None
                 QTimer.singleShot(0, self.end)
 
-    def _talking(self, text):
-        self.strip.show_state("talk", "Pip’s talking")
-        s = self.spoken
-        self.lit = any(t and text.startswith(t) for t in (s.read, s.full, s.said_back, s.why if mw.reviewer.state == "answer" else ""))
-        if self.lit:
+    def _talking(self, text, shown=False):
+        """`shown`: it's on the screen some other way, so the little window needn't say it."""
+        s, up = self.spoken, mw.reviewer.state == "answer"
+        self.lit = any(t and text.startswith(t) for t in (s.read, s.full, s.said_back, s.why if up else ""))
+        self.face.on_card = re.sub(r"\bblank\b", "[...]", s.read)
+        self.face.say("talk", "Pip’s talking", line="" if self.lit or shown or s.picture and not up else text)
+        if self.lit or self.dark:
             _page(f"outLoud.read({json.dumps(text)})")
 
     def _listening(self):
-        self.strip.show_state("listen", "Listening")
+        self.face.say("listen", "Listening", "", line=self.heard if self.trying else "", asked=self.asked)
         _page("window.outLoud && outLoud.quiet()")
 
     def _ask(self, **msg):
@@ -362,7 +391,7 @@ class Session:
         if grade:
             self.force = (last["card"], grade)
             self.engine.send(do="tone", grade=grade)
-            self.strip.show_state("cheer", f"Changed to {NAMES[grade]}")
+            self.face.say("cheer", f"Changed to {NAMES[grade]}")
         CollectionOp(mw, lambda col: col.undo()).success(lambda _out: QTimer.singleShot(0, _refresh)).failure(
             lambda _e: setattr(self, "force", None)).run_in_background()
 
@@ -372,27 +401,28 @@ class Session:
 
     def toggle_pause(self):
         self.paused = not self.paused
-        self.strip.pause.setText("Carry on" if self.paused else "Pause")
+        self.face.paused = self.paused
         self.drop()
         if self.paused:
             self.engine.send(do="rest")
-            self.strip.show_state("ask", "Paused", "Pip isn’t listening.")
+            self.face.say("ask", "Paused", "")
         elif self.up:
             self.begin()
 
-    def toggle_hide(self):
-        self.hide = not self.hide
-        self.strip.hiding(self.hide)
-        self.on_hide(self.hide)
-        r = mw.reviewer
-        self._cover(self.hide and self.up and not self.paused and mw.state == "review" and r.state == "question"
-                    and self.spoken and not self.spoken.picture)
+    def set_hide(self, on):
+        self.hide = on
+        self.keep(hide=on)
+        self._cover(on and self.up and not self.paused and mw.state == "review" and self.spoken and not self.spoken.picture)
+        if self.dark and self.flow and mw.reviewer.state == "question":
+            self.question(mw.reviewer.card)
 
     def _cover(self, on):
+        """The lights down: the card is covered, and each word is there once Pip has said it."""
+        self.dark = self.face.dark = bool(on)
         if on:
-            _page(f"outLoud.cover(true, {json.dumps(pip_art.art('listen', theme_manager.night_mode))}, 'Listen, then answer', 'Show this card')")
+            _page("outLoud.lights(true, 'Show this card')")
         elif mw.state == "review":
-            _page("window.outLoud && outLoud.cover(false)")
+            _page("window.outLoud && outLoud.lights(false)")
 
     # ---- what is kept: how this person says an answer, on this computer only
 
@@ -432,7 +462,7 @@ class Session:
         def found(other):
             if other:
                 self.offered.add(pair)
-                self.mixed = mixups.real(self.mixed, s.answers[0], said)
+                self.mixed = mixups.real(self.mixed, s.answers[0], said, other.answers[0].strip(" ."))
                 _save("mixups.json", self.mixed)
             if self.hooks and self.waiting == ident:
                 self.step(dict(times=times, name=other.answers[0].strip(" ."), other=other) if other else None)

@@ -12,11 +12,18 @@ counted or taken back (`user_files/learned.json`).
 - A long answer, or with "I'll grade" on, is read out and you say the grade.
 - An answer said another way counts: another name for it (`said/same.txt`), "low potassium" for hypokalemia, a formula in
   words, or, on a Mac with Apple Intelligence, what the Mac's own model says means the same (it can only offer; you say yes).
-- Your words show in the strip as you say them. With headphones on, you can answer over Pip.
+- Pip has a small window: your words as you say them, and every option behind its "…" (hide the card, the voice, its speed,
+  "I'll grade myself", Teach Pip a word, Stop). Drag it anywhere. It never repeats the card behind it; with another app in
+  front it floats over that one, and there it shows the question and the grades. With headphones on, you can answer over Pip.
 - "Why?" reads the card's own Extra: the last card's, or this one's once its answer shows.
-- Tools › Out loud › Teach Pip a word fixes a name it says wrong, on this computer (`user_files/said.json`).
-- Each word lights up on the card as Pip says it. Or Hide cards, in the strip: the card stays covered till you answer
-  (never one with a picture); "show me" uncovers one.
+- Teach Pip a word fixes a name it says wrong, on this computer (`user_files/said.json`).
+- Each word lights up on the card as Pip says it. Or hide the cards: the lights go down till you answer (never on a card
+  with a picture), and only your own words are on the screen; "show me" uncovers one.
+- The second time one card's answer is said for another's, Pip offers the two side by side: practice, never graded
+  (`user_files/mixups.json`). Now and then Pip gives one of those wrong answers itself, for you to put right.
+- A right answer after a long quiet (`pace`, 8 seconds; half with "um" or "is it") is offered as Hard. Say "no" and it
+  stays Good, and Pip waits longer from then on. Say nothing and it's Hard.
+- A name said with the weight on the wrong part is still right; Pip says it properly and you can say it back.
 - "Hang on", "say that again", "skip", "make that hard", "I had it", "undo", "stop". Space and 1 to 4 work as always.
 
 | File | What |
@@ -29,8 +36,10 @@ counted or taken back (`user_files/learned.json`).
 | `think.py`, `think.swift` | the Mac's own model, asked if a doubtful answer means the same |
 | `teach.py`, `pip_art.py` | Teach Pip a word; your own Pip from Due Crew, when it's installed |
 | `voice_setup.py` | the helper's own Python, once |
-| `strip.py`, `menu.py`, `pip/` | the strip, the menu, Pip |
-| `page.js` | on the card's page: the word being read, the cover |
+| `mixups.py` | what gets said for what, and when to bring it up (pure) |
+| `stumble.py` | was a name said with the weight in the right place, from the sound itself (in the helper) |
+| `window.py`, `menu.py`, `pip/` | Pip's small window, the menu, Pip |
+| `page.js` | on the card's page: the word being read, the lights down, two cards side by side |
 
 `said/words.txt.gz` and `two.txt` are made by `poc/tools/pronunciations.py` from misaki (hexgrad, Apache 2.0) and Wiktionary
 (by way of wiki-pronunciation-dict, CC BY-SA 3.0), so `words.txt.gz` is CC BY-SA 3.0. The rest of `said/` is written by hand.

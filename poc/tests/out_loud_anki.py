@@ -37,7 +37,7 @@ SAID = [
 # --hands: keys and buttons in the middle of it. Said, by turn; then what to do, each once its test is true.
 HANDS_SAID = {1: "Undo.", 2: "Radial.", 4: "Stop."}
 HANDS = [
-    ("they turn the first card over while Pip reads", lambda s, r: s.strip.title.text() == "Pip’s talking", lambda s, r: r._showAnswer()),
+    ("they turn the first card over while Pip reads", lambda s, r: s.face.title == "Pip’s talking", lambda s, r: r._showAnswer()),
     ("and press 3", lambda s, r: s.turn == 0 and r.state == "answer", lambda s, r: r._answerCard(3)),
     ("Pause on the second, once the first was undone and answered again",
      lambda s, r: s.turn == 3 and r.state == "question", lambda s, r: s.toggle_pause()),
@@ -72,6 +72,7 @@ def main():
     ap.add_argument("--due-crew", action="store_true", help="with Due Crew installed beside it")
     ap.add_argument("--hide", action="store_true", help="the cards covered")
     ap.add_argument("--over", action="store_true", help="headphones: they answer while Pip is still talking")
+    ap.add_argument("--night", action="store_true")
     ap.add_argument("--slow", action="store_true", help="Pip takes as long as it really does, a picture every 0.4 s")
     ap.add_argument("--next", action="store_true", help="mix-ups, a stumble, a slow answer, Pip's own mistake")
     ap.add_argument("--one", action="store_true", help="a deck of one card: how it says the deck is done")
@@ -108,12 +109,13 @@ def main():
         os.makedirs(os.path.join(dest, "user_files"))
         with open(os.path.join(dest, "user_files", "mixups.json"), "w") as f:       # as they were days ago
             json.dump([dict(day=-5, key=guids[0] + ":0", card="ulnar", said="radial")] +
-                      [dict(day=-d, key=guids[3] + ":0", card="protamine", said="vitamin k", real=True) for d in (3, 9)], f)
+                      [dict(day=-d, key=guids[3] + ":0", card="protamine", said="vitamin k", real=True, name="vitamin K") for d in (3, 9)], f)
     col.close()
 
     import aqt
     import aqt.main
     import aqt.profiles
+    import aqt.theme
     from aqt import gui_hooks
     from aqt.qt import QTimer
     aqt.profiles.ProfileManager.setDefaultLang = lambda pm, idx: pm.setLang("en_US")
@@ -154,7 +156,7 @@ def main():
                 print("  by hand:", what, flush=True)
                 act(s, aqt.mw.reviewer)
         if s:
-            now = (s.strip.title.text(), s.strip.said.text(), aqt.mw.reviewer.state, aqt.mw.reviewer.card and ids.index(aqt.mw.reviewer.card.id))
+            now = (s.face.title, s.face.main.text(), s.face.small.text(), aqt.mw.reviewer.state, aqt.mw.reviewer.card and ids.index(aqt.mw.reviewer.card.id))
             if not seen or seen[-1] != now:
                 seen.append(now)
                 print(f"{time.time() - began:6.1f}", *now, sep=" | ", flush=True)
@@ -169,6 +171,24 @@ def main():
         shot(f"film-{n:03d}")
         QTimer.singleShot(400, lambda: film(n + 1))
 
+    def poke(n=0):
+        """--next: the little window's own buttons, and what it looks like over another app."""
+        s = sys.modules["due_crew_out_loud.menu"]._now["session"]
+        if not s:
+            QTimer.singleShot(100, lambda: poke(n))
+            return
+        w, card = s.face, aqt.mw.reviewer.card and ids.index(aqt.mw.reviewer.card.id)
+        if n == 0 and s.up and card == 1:
+            w.more.click()
+            shot("options")
+            w.float(True)
+            QTimer.singleShot(200, lambda: (w.grab().save(os.path.join(args.out, "floating.png")), w.float(False), w.more.click(), shot("back")))
+            n = 1
+        elif n == 1 and card == 2:
+            w.card.group.button(1).click()       # Hide
+            n = 2
+        QTimer.singleShot(100, lambda: poke(n))
+
     def later():
         s = sys.modules["due_crew_out_loud.menu"]._now["session"]
         if s:
@@ -178,11 +198,14 @@ def main():
     def go():
         if args.next:
             later()
+            poke()
         aqt.mw.resize(900, 640)
         aqt.mw.col.decks.select(1)
         aqt.mw.moveToState("overview")
         menu = sys.modules["due_crew_out_loud.menu"]
         menu._keep(hide=args.hide)
+        if args.night:
+            aqt.mw.set_theme(aqt.theme.Theme.DARK)
         if args.over:
             os.environ["OUT_LOUD_OVER"] = os.environ["OUT_LOUD_SLOW"] = "1"
         if args.slow:

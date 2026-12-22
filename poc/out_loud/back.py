@@ -55,7 +55,7 @@ def back(question, answer):
             noun = low[i - 1] if i > 1 else ""
             lean = a
             if noun in KIND and noun.rstrip("s") not in a.lower() and noun in ("nerve", "artery", "vein", "muscle", "ligament", "lobe", "nucleus", "valve"):
-                lean = "the " + a + " " + noun
+                lean = "the " + (a.lower() if a.istitle() and " " not in a else a) + " " + noun
             return made("", lean, " ".join(w[i:]))
     return None
 

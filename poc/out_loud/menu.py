@@ -1,12 +1,10 @@
 """Tools › Out loud."""
 from aqt import gui_hooks, mw
-from aqt.qt import QAction, QActionGroup, QKeySequence, QMenu
+from aqt.qt import QAction, QKeySequence, QMenu
 from aqt.utils import askUser, tooltip
 
 from . import teach, voice_setup
 
-VOICES = (("af_heart", "Heart"), ("af_bella", "Bella"), ("am_michael", "Michael"))
-SPEEDS = ((0.85, "Slower"), (1.0, "Normal speed"), (1.2, "Faster"), (1.4, "Fastest"))
 _now = {"session": None, "start": None}
 
 
@@ -30,22 +28,13 @@ def toggle():
             "works offline.\n\nIt goes in a folder of its own, and Tools › Out loud › Remove Pip’s voice takes it away. "
             "Download it now?", title="Out loud"):
         return
-    conf = _conf()
-    _now["session"] = Session(conf.get("voice") or VOICES[0][0], conf.get("speed") or 1.0, bool(conf.get("you_grade")), bool(conf.get("hide")),
-                              conf.get("pace") or 8, _ended,
-                              lambda on: _keep(hide=on), lambda pace: _keep(pace=pace))
+    _now["session"] = Session(_conf(), _keep, _ended, _teach)
     _now["start"].setText("Stop")
 
 
 def _ended():
     _now["session"] = None
     _now["start"].setText("Start")
-
-
-def _voice(**new):
-    _keep(**new)
-    if _now["session"]:
-        _now["session"].sound(**new)
 
 
 def _teach():
@@ -57,12 +46,6 @@ def _teach():
                 lambda words: s and s.teach(words)).exec()
     if s:
         s.let_go()
-
-
-def _you_grade(on):
-    _keep(you_grade=on)
-    if _now["session"]:
-        _now["session"].you_grade = on
 
 
 def _remove():
@@ -79,30 +62,9 @@ def set_up():
     start.triggered.connect(lambda _=False: toggle())
     m.addAction(start)
     m.addSeparator()
-    group = QActionGroup(m)
-    for key, name in VOICES:
-        a = QAction(name, m, checkable=True)
-        a.setChecked((_conf().get("voice") or VOICES[0][0]) == key)
-        a.triggered.connect(lambda _=False, key=key: _voice(voice=key))
-        group.addAction(a)
-        m.addAction(a)
-    m.addSeparator()
-    paces = QActionGroup(m)
-    for speed, name in SPEEDS:
-        a = QAction(name, m, checkable=True)
-        a.setChecked((_conf().get("speed") or 1.0) == speed)
-        a.triggered.connect(lambda _=False, speed=speed: _voice(speed=speed))
-        paces.addAction(a)
-        m.addAction(a)
-    m.addSeparator()
     word = QAction("Teach Pip a word…", m)
     word.triggered.connect(lambda _=False: _teach())
     m.addAction(word)
-    grade = QAction("I’ll grade", m, checkable=True)
-    grade.setChecked(bool(_conf().get("you_grade")))
-    grade.triggered.connect(_you_grade)
-    m.addAction(grade)
-    m.addSeparator()
     gone = QAction("Remove Pip’s voice", m)
     gone.triggered.connect(lambda _=False: _remove())
     m.addAction(gone)

@@ -33,7 +33,7 @@ class Engine:
                 self.proc = subprocess.Popen(
                     [voice_setup.python(), "-I", os.path.join(HERE, "worker.py"), voice_setup.models()], stdin=subprocess.PIPE,
                     stdout=subprocess.PIPE, stderr=err, text=True, encoding="utf-8", env=voice_setup.env(), **voice_setup.FLAGS)
-        except Exception as e:   # noqa: BLE001 - shown in the strip
+        except Exception as e:   # noqa: BLE001 - shown in the little window
             self._tell({"error": str(e), "fatal": True})
             return
         if self.closing:
