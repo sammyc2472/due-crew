@@ -1996,6 +1996,7 @@ class Run:
         day's numbers from this log, inside the table; × puts it away."""
         import due_crew
         from due_crew import app, past
+        from due_crew.words import t  # the languages before this may leave another one on
         from due_crew.stats import StatsQueries
         mw = self.mw
         yield from self.to_base()
@@ -2018,7 +2019,7 @@ class Run:
                             "document.documentElement.scrollWidth<=innerWidth+1];})()")
         said = f"{want['reviews']:,}" if want and want["reviews"] else ""
         self.check("past: the row is right under mine, with that day's count from this log, inside the table",
-                   bool(got) and "you" in got[0].split() and got[1] == said and "You, a month ago" in got[2] and got[3] and got[4], str((got, want)))
+                   bool(got) and "you" in got[0].split() and got[1] == said and t(past.NAMES["month"]) in got[2] and got[3] and got[4], str((got, want)))
         t0 = time.perf_counter()
         for _ in range(20):
             due_crew._past_view(app.cfg())
