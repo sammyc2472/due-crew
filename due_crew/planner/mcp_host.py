@@ -26,6 +26,7 @@ from ..words import later as _later, t as _t
 
 KEY = "mcp"
 MAIN_WAIT = 30      # seconds a tool waits for Anki's main thread
+TURN = 0.01         # seconds Anki's loop has to itself between a tool's steps
 TREE_SECS = 300     # a deck's tags read again after this (a big deck's are seconds of work)
 
 _server = [None]    # the one running, or None
@@ -211,15 +212,25 @@ class Host:
         return ai_flow.tools()
 
     def more(self, name, args):
-        """One of them, done on Anki's main thread (ai_flow.tool)."""
+        """One of them, done on Anki's main thread (ai_flow.steps)."""
         from .. import ai_flow
 
         who = mcp.asker()  # this thread answers the request: Anki's main one, where the tool runs, doesn't know
 
-        def run():
+        work = ai_flow.steps(name, args, who)
+
+        def turn():
             self._live()
-            return ai_flow.tool(name, args, who)
-        return self._main(run)
+            try:
+                next(work)
+            except StopIteration as e:
+                return True, e.value
+            return False, None
+        while True:  # a long one works in steps, and Anki draws and answers between them
+            over, got = self._main(turn)
+            if over:
+                return got
+            time.sleep(TURN)
 
     def _client(self):
         self._live()

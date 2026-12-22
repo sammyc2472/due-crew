@@ -42,6 +42,7 @@ gui_hooks.sync_did_finish.append(_mark_anki_synced)
 
 
 gui_hooks.sync_did_finish.append(_on_anki_sync)
+gui_hooks.sync_did_finish.append(ai_flow.on_sync)  # a lecture whose day came opens after the phone's reviews are in
 
 
 gui_hooks.webview_did_receive_js_message.append(_on_js)

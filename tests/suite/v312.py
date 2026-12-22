@@ -244,7 +244,19 @@ def test_ai_connect_v312():
           kept == '{"theme": "x"}' and "K1" not in kept and was_in and mode == 0o640 and out and not C.disconnect("gemini", "due-crew", home)
           and json.load(open(path)) == {"theme": "x"} and sorted(os.listdir(os.path.join(home, ".gemini"))) == ["settings.json", "settings.json" + C.BACKUP]
           and "isn't on this computer" in no_folder and not os.path.exists(os.path.join(home, ".codex")), (kept, mode, no_folder))
+    far = os.path.join(home, "dotfiles.json")  # a settings file kept elsewhere, linked here; and one with Windows line ends
+    os.replace(path, far)
+    os.symlink(far, path)
+    C.connect("gemini", "due-crew", "u", "Bearer K1", home)
+    linked = os.path.islink(path) and C.connected("gemini", "due-crew", home) and "due-crew" in open(far).read()
     os.mkdir(os.path.join(home, ".codex"))
+    crlf = C.path_of("codex", home)
+    open(crlf, "wb").write(b'# mine\r\nmodel = "x"\r\n')
+    C.connect("codex", "due-crew", "u", "Bearer K", home)
+    C.disconnect("codex", "due-crew", home)
+    check("connect: a linked settings file stays a link; one with Windows line ends comes back byte for byte",
+          linked and open(crlf, "rb").read() == b'# mine\r\nmodel = "x"\r\n', (linked, open(crlf, "rb").read()))
+    os.remove(crlf)
     C.connect("codex", "due-crew", "u", "Bearer K", home)
     check("connect: a settings file that isn't there yet is made mine alone (it holds the key); the apps found are the folders they keep",
           os.stat(C.path_of("codex", home)).st_mode & 0o777 == 0o600 and C.connected("codex", "due-crew", home)
@@ -292,6 +304,26 @@ def test_ai_app_v312():
     check("ai: a new card's field from an app keeps its words and plain markup, and nothing that runs or reaches out "
           "(script, frame, handler, any address, style)", "<b>Loop</b> of {{c1::Henle}}" in safe and ">see</a>" in safe and "<div>ok</div>" in safe
           and not any(w in safe.lower() for w in ("script", "onerror", "evil.example", "javascript:", "iframe", "src=", "href=", "style=", "alert")), safe)
+    sly = ['<img alt=">" src=x onerror=alert(1)>', "<img/src=x/onerror=alert(1)>", '<b title="x"onmouseover=alert(1)>hi</b>', "<img src=x onerror=alert(1) ",
+           "<b><img src=x onerror=alert(1)//", "<<img src=x onerror=alert(1)>", "<a href='java&#115;cript:alert(1)'>x</a>", "<!--><img src=x onerror=alert(1)>-->",
+           "<svg/onload=alert(1)>", "<scr<!-- -->ipt>alert(1)</scr<!-- -->ipt>", "<1<!-- --><img src=x onerror=alert(1)>", "[sound:http://evil.example/a.mp3]"]
+    from html.parser import HTMLParser
+
+    def runs(text):
+        """What a page would read out of it that isn't plain markup."""
+        got = []
+
+        class P(HTMLParser):
+            def handle_starttag(self, tag, attrs):
+                got.extend([tag] if tag not in AF.FIELD_TAGS else [k for k, _v in attrs if k not in AF.FIELD_ATTRS])
+        p = P()
+        p.feed(text + '">')
+        p.close()
+        return got
+    check("ai: ...nor any spelling of them: a > inside an attribute, / for a space, no space after a quote, a tag never closed, a tag made by taking another out",
+          not any(runs(AF.safe_field(x)) for x in sly) and "[sound:" not in AF.safe_field(sly[-1]), [(x, AF.safe_field(x)) for x in sly])
+    keep = 'p < 0.05 and x > 3, a <= b<br><ul class="k"><li>one &amp; two</li></ul><table><td colspan="2">{{c2::x<sub>2</sub>::hint}}</td></table>'
+    check("ai: ...and words with a < in them, lists, tables, classes and clozes come through as written", AF.safe_field(keep) == keep, AF.safe_field(keep))
     check("ai: a field as plain text: markup and sounds out, a cloze's braces kept, cut at its most",
           AF.plain("<div>The {{c1::loop}} of <b>Henle</b></div><br>[sound:a.mp3]next &amp; last<script>x()</script>") == "The {{c1::loop}} of Henle\nnext & last"
           and len(AF.plain("x" * 5000)) == M.TEXT_MAX)
@@ -512,17 +544,39 @@ def test_ai_app_v312():
               and rc["cards"][0]["state"] == "review" and rc["cards"][1]["state"] == "suspended, never seen"
               and rc["cards"][0]["plan_pick"] == ["guid001000", 1] == [rc["cards"][0]["note_guid"], rc["cards"][0]["card_number"]] and rc["cards"][0]["note_id"] == 1005
               and rc["cards"][0]["deck"] == "Big <i>Step" and _state["ai_log"][0]["what"] == "Read 2 cards", rc)
-        searched = []
-        real_find = col.find_cards
-        col.find_cards = lambda q: searched.append(q) or ([1000, 1200, 1001] if "henle" in q.lower() else [])
+        for i, words in ((1000, "the loop of Henle"), (1001, "Henle, a thing\x1fno loop"), (1200, "Henle's LOOP")):
+            conn.execute("UPDATE notes SET flds = ? WHERE id = (SELECT nid FROM cards WHERE id = ?)", (words, i))
         _e, mc = call("match_cards", {"deck": "10", "ideas": ["loop of Henle", "a thing no card has"], "each": 2})
-        col.find_cards = real_find
         check("ai: match_cards: every idea of a lecture against the deck in one call, each with its cards' first field and state",
               not _e and mc["ideas"][0] == {"idea": "loop of Henle", "matches": 3, "direct": 0, "cards": [
                   {"card": 1000, "text": "front 1000", "suspended": False, "seen": True, "score": 0, "match": "mentions"},
-                  {"card": 1200, "text": "front 1200", "suspended": True, "seen": False, "score": 0, "match": "mentions"}]}
-              and mc["none_for"] == ["loop of Henle", "a thing no card has"] and searched[0] == '"deck:Big <i>Step" "loop" "henle"'
-              and "direct" in mc["match_means"] and _state["ai_log"][0]["what"] == "Matched 2 ideas to your cards, read 3", (mc, searched))
+                  {"card": 1001, "text": "front 1001", "suspended": False, "seen": True, "score": 0, "match": "mentions"}]}
+              and mc["none_for"] == ["loop of Henle", "a thing no card has"] and mc["look_at"] == []
+              and "direct" in mc["match_means"] and _state["ai_log"][0]["what"] == "Matched 2 ideas to your cards, read " + str(sum(i["matches"] for i in mc["ideas"])), mc)
+        turns, real_step = 0, AF.STEP
+        AF.STEP = 0
+        try:
+            work = AF.steps("match_cards", {"deck": "10", "ideas": ["loop of Henle"]})
+            while True:
+                next(work)
+                turns += 1
+        except StopIteration as e:
+            stepped = e.value
+        halted = ""
+        try:
+            work = AF.steps("match_cards", {"deck": "10", "ideas": ["loop of Henle"]})
+            next(work)
+            box["mcp"] = dict(cfg()["mcp"], cards=False)
+            AF.app._CFG["text"] = None
+            next(work)
+        except mcp.ToolError as e:
+            halted = str(e)
+        finally:
+            AF.STEP = real_step
+            box["mcp"] = dict(cfg()["mcp"], cards=True)
+            AF.app._CFG["text"] = None
+        check("ai: match_cards works in steps, Anki live between them, to the same answer; My cards turned off halfway stops it there",
+              turns >= 2 and stepped["ideas"][0]["cards"][0] == mc["ideas"][0]["cards"][0] and halted == M.OFF["cards"], (turns, stepped, halted))
         _e, fc = call("find_cards", {"search": "deck:Big", "limit": 2})
         e4, bad = call("find_cards", {"search": "bad("})
         check("ai: find_cards: Anki's own search, how many and the first ids; a search Anki can't read is said",
@@ -622,6 +676,25 @@ def test_ai_app_v312():
         real_today = AF._today
         AF._today = lambda: two
         n_said = len(said)
+        # ---- AnkiWeb's sync is still to come: the lecture waits for it ----
+        from due_crew.glue.refresh import _run
+        real_later, TF._later = TF._later, lambda fn, ms=0: laters.append(ms)
+        had = (getattr(mw, "pm", None), _state.get("anki_synced"), _run.closing)
+        laters = []
+        mw.pm = types.SimpleNamespace(sync_auth=lambda: object())
+        _state["anki_synced"], _state["ai_sync"] = False, None
+        try:
+            AF.on_state("deckBrowser")
+            AF.on_state("overview")
+            waited = len(AF.lectures()) == 1 and len(said) == n_said and laters == [AF.SYNC_WAIT * 1000 + 500]
+            _state["anki_synced"], _run.closing = True, True
+            AF.on_sync()  # the sync Anki closes on
+            waited = waited and len(AF.lectures()) == 1
+        finally:
+            TF._later = real_later
+            mw.pm, _state["anki_synced"], _run.closing = had
+            _state["ai_sync"] = None
+        check("ai: a lecture whose day came waits for AnkiWeb's sync (one timer, three minutes at most), and never opens as Anki closes", waited, laters)
         try:
             AF.on_state("deckBrowser")
             AF.on_state("overview")
@@ -1568,6 +1641,94 @@ def test_ai_media_v3117():
               and added[0][0]["Image"] == '<img src="in-pv loop_1.png">' and added[0][0]["Header"] == "Heart, anterior"
               and added[0][0]["Back Extra"] == "<i>From lab 3</i><br>1. Superior &lt;b&gt;vena&lt;/b&gt; cava<br>2. Pulmonary trunk"
               and added[0][1] == ["anat", "from-ai"] and col.undo_steps[-1][0] == "Due Crew: image occlusion from your AI app" and AF.waiting() == [], added)
+        # ---- the review of 3.11.6 to 3.11.8 (22 Dec 2026) ----
+        was = dict(mine)
+        asks = {"they_asked": "please fix the wording here"}
+        mine["Front"] = 'A <img alt="the loop" src="a.png"> of {{c1::Henle}} and {{c2::sodium}} &amp; water [sound:loop.mp3]'
+        inside = [call("propose_edit", dict(asks, card=1000, field="Front", find=a, replace=b))
+                  for a, b in (("the loop", 'x" onerror="go()'), ("loop", "img onerror=go()"), ("amp", "lt"), ("a.png", "http://x.test/a.png"))]
+        lost = call("propose_edit", dict(asks, card=1000, field="Front", find="{{c2::sodium}}", replace="sodium"))
+        renum = call("propose_edit", dict(asks, card=1000, field="Front", find="{{c2::sodium}}", replace="{{c2::salt}}"))
+        check("ai edit: words inside a tag, a sound's name or an entity can't be reworded into markup; a cloze number can't be lost (its card would go blank), "
+              "its words may change", all(e for e, _w in inside) and lost[0] and "cloze c2" in lost[1] and not renum[0] and len(AF.waiting()) == 1, (inside, lost, renum))
+        press("no:" + str(renum[1]["waiting"]))
+        mine["Front"] = "word " * 200 + "the kidney keeps sodium" + " tail" * 200
+        far = call("propose_edit", dict(asks, card=1000, field="Front", find="keeps sodium", replace="loses sodium"))[1]
+        o = AF.tab_view()["waiting"][-1]["open"]
+        press(f"no:{far['waiting']}")
+        mine["Front"] = "plain words"
+        bold = call("propose_edit", dict(asks, card=1000, field="Front", find="words", replace="<b>words</b>"))[1]
+        o2 = AF.tab_view()["waiting"][-1]["open"]
+        press(f"no:{bold['waiting']}")
+        check("ai edit: a change deep in a long field is what before and after show, not the field's first lines; one to the formatting alone shows it",
+              "keeps sodium" in o["before"] and "loses sodium" in o["after"] and len(o["after"]) < 400 and o["after"].startswith("…")
+              and (o2["before"], o2["after"]) == ("plain words", "plain <b>words</b>"), (o, o2))
+        mine.clear()
+        mine.update(was)
+        # ---- Yes to all is what waited when it was asked ----
+        real_confirm, held = sheets.confirm, []
+        sheets.confirm = lambda title, text, yes, then, **k: held.append((title, text, then))
+        call("propose_tags", {"cards": [1000], "add": ["r1"]})
+        call("propose_tags", {"cards": [1000], "add": ["r2"]})
+        press("yesall")
+        late = call("propose_tags", {"cards": [1000], "add": ["r3"]})[1]
+        held[0][2]()
+        check("ai: Yes to all does what waited when I was asked; a change that came while the question was up waits for its own",
+              held[0][0] == "Yes to all 2?" and [str(w["id"]) for w in AF.waiting()] == [str(late["waiting"])], (held[0][0], AF.waiting()))
+        press(f"no:{late['waiting']}")
+        for n in ("Plan A", "Plan B"):
+            AF._propose("plan", n, "", doc={"units": []}, name=n)
+        call("propose_tags", {"cards": [1000], "add": ["r4"]})
+        call("propose_tags", {"cards": [1000], "add": ["r5"]})
+        html = board.ai_html(dict(AF.tab_view(), on=True, running=True))
+        press("yesall")
+        two_plans = [w["title"] for w in AF.waiting() if w["id"] not in AF.in_all()]
+        for w in list(AF.waiting()):
+            press(f"no:{w['id']}")
+        AF._propose("plan", "Plan A", "", doc={"units": []}, name="Plan A")
+        alone = len(AF.in_all())
+        sheets.confirm = real_confirm
+        check("ai: two whole plans waiting are options: Yes to all leaves each its own yes and says so; one plan alone is in it",
+              two_plans == ["Plan A", "Plan B"] and "Yes to all 2<" in html and "Each plan waits" in held[1][1] and alone == 1, (two_plans, held[1], alone))
+        # ---- a plan being made is known to this session alone ----
+        from due_crew.planner import flow as PFl
+        wp, ends, real_mk = AF.waiting()[0], [], (PFl.StartOps.make, F._signed_in)
+        F._signed_in = lambda: True
+        PFl.StartOps.make = lambda self, owner, name, doc, done, pid=None: ends.append(done)
+        try:
+            press(f"yes:{wp['id']}")
+            press(f"yes:{wp['id']}")
+            pressed = len(ends)
+            AF._save()
+            kept = open(AF._path()).read()
+            _state["ai_making"] = None  # Anki closed before it came back
+            press(f"yes:{wp['id']}")
+        finally:
+            PFl.StartOps.make, F._signed_in = real_mk
+        check("ai: a plan being made isn't made twice, and an Anki closed meanwhile leaves it answerable", pressed == 1 and len(ends) == 2 and "busy" not in kept, (pressed, len(ends)))
+        press(f"no:{wp['id']}")
+        _state["ai_making"] = None
+        # ---- the rest ----
+        real_lec = AF.lectures
+        AF.lectures = lambda: [{"name": str(i)} for i in range(AF.LECTURES_MAX)]
+        full = call("propose_lecture", {"name": "One more", "date": (TODAY + datetime.timedelta(days=2)).isoformat(), "cards": [1000]})
+        AF.lectures = real_lec
+        check("ai: a lecture past the most is refused, never an earlier one dropped", full[0] and "scheduled already" in full[1], full)
+        looked, real_real = [], AM.os.path.realpath
+        AM.os.path.realpath = lambda p, **k: looked.append(p) or real_real(p, **k)
+        try:
+            share = [why(x) for x in (r"\\evil.example\share\a.png", "//evil.example/share/a.png", r"/\evil.example\a.png")]
+        finally:
+            AM.os.path.realpath = real_real
+        check("ai media: a path on another computer is refused before anything looks at it", all("not on another" in x for x in share) and looked == [], (share, looked))
+        call("propose_cards", {"deck": "Other", "note_type": "Basic", "notes": [{"fields": {"Front": "Which way?", "Back": "To the <right>\n & up"}}]})
+        wl = AF.waiting()[-1]
+        press(f"look:{wl['id']}")
+        html = board.ai_html(dict(AF.tab_view(), on=True, running=True))
+        check("board: Look shows a new card's other fields too, escaped: the answer is what the yes is about",
+              "Which way?" in html and AF.tab_view()["waiting"][-1]["open"]["items"][0]["rest"].startswith("To the")
+              and "up</span>" in html and "<right>" not in html, AF.tab_view()["waiting"][-1]["open"])
+        press(f"no:{wl['id']}")
         # ---- the AI is told how ----
         sh = M.start_here({"numbers": True, "cards": True, "changes": True})
         desc = {t["name"]: t["description"] for t in M.TOOLS}

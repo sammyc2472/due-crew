@@ -48,6 +48,9 @@ def labs():
     return True
 
 
+_SOUND = re.compile(r"\[sound:[^\]]*\]")
+
+
 def _tip(text, **k):
     """A tooltip, its words escaped: a lecture's name, a tag or a deck's name in it may be an AI app's (Qt draws
     a tooltip as rich text)."""
@@ -55,21 +58,49 @@ def _tip(text, **k):
 
 
 _UNSAFE_BLOCK = re.compile(r"<\s*(script|style|iframe|object|embed|form|svg|math)\b.*?<\s*/\s*\1\s*>", re.I | re.S)
-_UNSAFE_TAG = re.compile(r"<\s*/?\s*(script|style|iframe|object|embed|form|link|meta|base|svg|math|input|button|textarea|audio|video|source)\b[^>]*>?", re.I)
-_UNSAFE_ON = re.compile(r"""\s+on[a-z]+\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)""", re.I)
-_UNSAFE_URL = re.compile(r"""\s+(?:src|href|srcset|background|poster|action|formaction|xlink:href|style)\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)""", re.I)
+_COMMENT = re.compile(r"<!--.*?-->", re.S)
+_TAG = re.compile(r"""<(/?)([a-zA-Z][a-zA-Z0-9-]*)((?:[\s/](?:[^>"']|"[^"]*"|'[^']*')*)?)>""")
+_ATTR = re.compile(r"""([a-zA-Z][a-zA-Z0-9_-]*)(?:\s*=\s*("[^"]*"|'[^']*'|[^\s"'>]+))?""")
+FIELD_TAGS = frozenset("a abbr anki-mathjax b bdi bdo big blockquote br caption center cite code col colgroup dd del dfn div dl dt em "
+                       "figcaption figure font h1 h2 h3 h4 h5 h6 hr i img ins kbd li mark ol p pre q rp rt ruby s samp small span strike "
+                       "strong sub sup table tbody td tfoot th thead tr tt u ul var wbr".split())
+FIELD_ATTRS = frozenset("align alt block border cellpadding cellspacing class color colspan dir face height lang rowspan size start title "
+                        "type valign value width".split())
+
+
+def _safe_tag(m):
+    """One tag, written again from its name and the attributes a card's words need; "" for any other tag."""
+    name = m.group(2).lower()
+    if name not in FIELD_TAGS:
+        return ""
+    if m.group(1):
+        return f"</{name}>"
+    out = ""
+    for k, v in _ATTR.findall(m.group(3) or ""):
+        if k.lower() in FIELD_ATTRS:
+            v = v[1:-1] if v[:1] in "\"'" else v
+            out += f' {k.lower()}="' + v.replace('"', "&quot;").replace("<", "&lt;").replace(">", "&gt;") + '"'
+    return f"<{name}{out}>"
 
 
 def safe_field(text):
     """A new note's field as an AI app wrote it, with nothing that runs or reaches out: no script, frame, form or
-    style, no on-handler, no link or picture address (a card's own script runs on the review screen, and a remote
-    picture tells its server when the card is studied). Bold, italics, lists, tables and a cloze's braces stay."""
-    t = str(text or "")
-    for _ in range(3):  # a tag hidden inside another's remains
-        t = _UNSAFE_BLOCK.sub("", t)
-        t = _UNSAFE_TAG.sub("", t)
-        t = re.sub(r"<[^>]*>", lambda m: _UNSAFE_URL.sub("", _UNSAFE_ON.sub("", m.group(0))), t)
-    return t
+    style, no on-handler, no link or picture address, no [sound:] (a card's own script runs on the review screen, and
+    a remote picture tells its server when the card is studied). Bold, italics, lists, tables and a cloze's braces stay.
+
+    Dec 2026 (the review of 3.11.6 to 3.11.8): what's kept is written again from a list of tags and attributes, and
+    any other "<" that could begin a tag becomes &lt;. Taking the bad parts out by pattern let four spellings
+    through (a ">" inside an attribute, "/" for a space, no space after a quote, a tag never closed)."""
+    t = _SOUND.sub("", _COMMENT.sub("", _UNSAFE_BLOCK.sub("", str(text or ""))))
+    out, at = [], 0
+
+    def words(x):
+        # "p < 0.05" is words; a "<" before anything else may begin a tag once its neighbours are gone
+        return re.sub(r"<(?![\s\d=])", "&lt;", x)
+    for m in _TAG.finditer(t):
+        out += [words(t[at:m.start()]), _safe_tag(m)]
+        at = m.end()
+    return "".join(out + [words(t[at:])])
 
 
 def _pf():
@@ -148,7 +179,6 @@ def _propose(kind, title, why="", lines=(), **data):
 _TAGS = re.compile(r"<[^>]*>")
 _BREAK = re.compile(r"<\s*(br|/div|/p|/li|/tr)\b[^>]*>", re.I)
 _DROP = re.compile(r"<(script|style)\b.*?</\1\s*>", re.S | re.I)
-_SOUND = re.compile(r"\[sound:[^\]]*\]")
 
 
 def plain(text, most=M.TEXT_MAX):
@@ -444,8 +474,22 @@ def _t_plan_progress(args):
     return {"day": today, "plans": out, "seen_means": "answered at least once (no longer new); open means in their reviews, not suspended"}
 
 
+def _drain(steps):
+    """A tool that works in steps, done in one go: what it returns."""
+    while True:
+        try:
+            next(steps)
+        except StopIteration as e:
+            return e.value
+
+
 def _t_on_track(args):
-    """Am I on track, in one call: each part as its own tool gives it; one that can't be worked out says so."""
+    return _drain(_on_track_steps(args))
+
+
+def _on_track_steps(args):
+    """Am I on track, in one call: each part as its own tool gives it; one that can't be worked out says so.
+    Anki gets a turn between the parts (steps)."""
     did, name = _deck(args)
     a = {"deck": str(did)}
     out = {"deck": name}
@@ -456,6 +500,7 @@ def _t_on_track(args):
             out[key] = fn(dict(more))
         except mcp.ToolError as e:
             out[key] = {"not_here": str(e)}
+        yield
     return out
 
 
@@ -498,58 +543,81 @@ def rank_note(words, fields, ords):
     return int(round(min(100.0, score))), best
 
 
+STEP = 0.03       # seconds of a tool's work at a time, before Anki's loop gets a turn
+NOTES_STEP = 250  # notes read at a time
+
+
 def _t_match_cards(args):
+    return _drain(_match_steps(args))
+
+
+def _match_steps(args):
+    """Every idea against the deck. The deck's notes are gone through once, for every idea's words together (an
+    Anki search a word, and again with a word left out, held a big deck's window for 40 seconds: Dec 2026's review),
+    then each idea's notes are read and ranked; STEP at a time, Anki live between."""
     col = _col()
     did, name = _deck(args)
     ideas = [" ".join(str(x).split())[:120] for x in (args.get("ideas") if isinstance(args.get("ideas"), list) else []) if str(x).strip()][:M.IDEAS_MAX]
     if not ideas:
         raise mcp.ToolError("ideas is a list, each two to four key words.")
     each = args.get("each") if isinstance(args.get("each"), int) and 1 <= args["each"] <= 10 else 5
-    scope = '"deck:' + name.replace('"', '\\"') + '" '
+    words_of = [_idea_words(idea) for idea in ideas]
+    held = {w: set() for ws in words_of for w in ws}  # a word: the notes that have it
+    cards = {}  # a note: its cards in the deck
+    for nid, cid in col.db.all(f"SELECT nid, id FROM cards WHERE id IN ({_sql(did)}) ORDER BY id"):
+        cards.setdefault(int(nid), []).append(int(cid))
+    nids, t = sorted(cards), time.perf_counter()
+    for i in range(0, len(nids), NOTES_STEP):
+        for nid, flds in col.db.all(f"SELECT id, flds FROM notes WHERE id IN ({','.join(map(str, nids[i:i + NOTES_STEP]))})"):
+            low = str(flds or "").lower()
+            for w, have in held.items():
+                if w in low:
+                    have.add(int(nid))
+        if time.perf_counter() - t >= STEP:
+            yield
+            t = time.perf_counter()
 
     def find(use):
-        try:
-            return [int(c) for c in col.find_cards(scope + " ".join(f'"{w}"' for w in use))] if use else []
-        except Exception:
-            return []
+        return sorted(set.intersection(*(held[w] for w in use))) if use else []
     out, read = [], 0
-    for idea in ideas:
-        words = _idea_words(idea)
-        cids = find(words)
-        if len(cids) < 2 and len(words) > 2:  # every word, then the idea less one word at a time, then its two longest
+    for idea, words in zip(ideas, words_of):
+        found = find(words)
+        if len(found) < 2 and len(words) > 2:  # every word, then the idea less one word at a time, then its two longest
             for i in range(len(words)):
-                cids += [c for c in find(words[:i] + words[i + 1:]) if c not in cids]
-                if len(cids) >= MATCH_READ:
+                found += [n for n in find(words[:i] + words[i + 1:]) if n not in found]
+                if len(found) >= MATCH_READ:
                     break
-        if not cids:
-            cids = find(sorted(words, key=len, reverse=True)[:2])
-        notes = {}  # a note once: its cards are siblings, and five of one note's clozes aren't five matches
-        for cid in cids:
-            if len(notes) >= MATCH_READ and cid not in notes:
-                break
-            card = col.get_card(cid)
-            note = card.note()
-            key = getattr(note, "id", None) or getattr(note, "guid", cid)
-            notes.setdefault(key, (note, []))[1].append(card)
+        if not found:
+            found = find(sorted(words, key=len, reverse=True)[:2])
         rows = []
-        for note, cards in notes.values():
-            fields = [v for _k, v in note.items()]
-            by_ord = {int(getattr(c, "ord", 0) or 0): c for c in cards}
+        for nid in found[:MATCH_READ]:  # a note once: its cards are siblings, and five of one note's clozes aren't five matches
+            try:
+                mine = [col.get_card(c) for c in cards[nid]]
+                fields = [v for _k, v in mine[0].note().items()]
+            except Exception:
+                continue  # it went between two steps
+            by_ord = {int(getattr(c, "ord", 0) or 0): c for c in mine}
             score, o = rank_note(words, fields, sorted(by_ord))
-            card = by_ord.get(o) or cards[0]
+            card = by_ord.get(o) or mine[0]
             row = {"card": int(card.id), "text": next((plain(v, 200) for v in fields if str(v or "").strip()), ""),
                    "suspended": int(card.queue) == -1, "seen": int(card.type) != 0, "score": score,
                    "match": "direct" if score >= 75 else "partial" if score >= 40 else "mentions"}
-            if len(cards) > 1:
-                row["same_note"] = [int(c.id) for c in cards if c is not card][:10]
+            if len(mine) > 1:
+                row["same_note"] = [int(c.id) for c in mine if c is not card][:10]
             rows.append(row)
+            if time.perf_counter() - t >= STEP:
+                yield
+                t = time.perf_counter()
         rows.sort(key=lambda r: -r["score"])
         read += len(rows)
-        out.append({"idea": idea, "matches": len(notes), "direct": sum(1 for r in rows if r["match"] == "direct"), "cards": rows[:each]})
+        out.append({"idea": idea, "matches": len(rows), "direct": sum(1 for r in rows if r["match"] == "direct"), "cards": rows[:each]})
     _log(f"Matched {len(ideas)} idea{'s' if len(ideas) != 1 else ''} to your cards, read {read}")
-    return {"deck": name, "ideas": out, "none_for": [x["idea"] for x in out if not x["direct"]],
+    best = {x["idea"]: x["cards"][0]["match"] if x["cards"] else "" for x in out}
+    return {"deck": name, "ideas": out, "none_for": [i for i, m in best.items() if m in ("", "mentions")],
+            "look_at": [i for i, m in best.items() if m == "partial"],
             "match_means": "direct: the note asks it. partial: most of its words are there. mentions: the words appear beside another point. "
-                           "A row is a note; card is the one of its cards that tests the idea, same_note its other cards."}
+                           "none_for: the ideas this deck has no card for. look_at: read the card, it usually tests the idea. "
+                           "A row is a note; card is the one of its cards that tests the idea, same_note its other cards: pass them too when the whole note fits."}
 
 
 def _t_week_ahead(args):
@@ -891,7 +959,7 @@ def _t_card_media(args):
     card = col.get_card(cids[0])
     note = card.note()
     raw = " ".join(str(v or "") for _k, v in note.items())
-    names = list(dict.fromkeys([urllib.parse.unquote(x) for x in _IMG.findall(raw)] + _SND.findall(raw)))
+    names = list(dict.fromkeys([urllib.parse.unquote(html.unescape(x)) for x in _IMG.findall(raw)] + _SND.findall(raw)))
     folder = os.path.realpath(col.media.dir())
     files, blocks, left = [], [], MEDIA_FILES
     for name in names[:20]:
@@ -1220,8 +1288,14 @@ def _files_said(files):
     return ", ".join(x for x in (_n(p, "picture") if p else "", _n(a, "sound") if a else "") if x)
 
 
-def _note_line(n, first):
-    return plain(n["fields"].get(first) or next(iter(n["fields"].values()), ""), 140) or "(a picture)"
+def _note_line(n, first, most=140):
+    return plain(n["fields"].get(first) or next(iter(n["fields"].values()), ""), most) or "(a picture)"
+
+
+def _note_rest(n, first):
+    """A new card's other fields, each on its line: the answer is what the yes is about, not the question alone."""
+    said = first if n["fields"].get(first) else next(iter(n["fields"]), "")
+    return "\n".join(x for x in (plain(v, 600) for k, v in n["fields"].items() if k != said) if x)
 
 
 def _cards_title(deck, notes):
@@ -1241,6 +1315,32 @@ def _sha(text):
 
 
 ASKED_MIN = 8  # their words asking for a reword: at least a few
+_WHOLE = re.compile(r"<[^>]*>|\[sound:[^\]]*\]|&#?\w+;")  # what a reword can't change the inside of
+_CLOZE_N = re.compile(r"\{\{c(\d+)::")
+
+
+def _splits(text, a, b):
+    """Whether text[a:b] begins or ends inside a tag, a sound's name or an &entity; (words put there would be
+    markup, and pass safe_field as words)."""
+    return any(m.start() < b and a < m.end() and not (a <= m.start() and m.end() <= b) for m in _WHOLE.finditer(text))
+
+
+def _before_after(before, after, most=400):
+    """A reword as the person sees it: both sides whole when they're short, else the part that changes with a little
+    around it, however long that part is. A change to the markup alone is shown as markup."""
+    p, q = plain(before, 10 ** 6), plain(after, 10 ** 6)
+    if p == q and before != after:
+        p, q = before, after
+    if max(len(p), len(q)) <= most:
+        return p, q
+    a = next((i for i, (x, y) in enumerate(zip(p, q)) if x != y), min(len(p), len(q)))
+    z = next((i for i, (x, y) in enumerate(zip(p[a:][::-1], q[a:][::-1])) if x != y), min(len(p), len(q)) - a)
+    lo = max(0, a - 120)
+
+    def cut(x):
+        hi = len(x) - z + 120
+        return ("…" if lo else "") + x[lo:hi] + ("…" if hi < len(x) else "")
+    return cut(p), cut(q)
 
 
 def _t_propose_edit(args):
@@ -1273,11 +1373,17 @@ def _t_propose_edit(args):
         hit = hits[0]
         if before.count(hit) > 1:
             raise mcp.ToolError(f"Those words are in {field} more than once. find a longer stretch, so it's the one.")
+        at = before.index(hit)
+        if _splits(before, at, at + len(hit)):
+            raise mcp.ToolError(f"Those words begin or end inside {field}'s formatting, a picture or a sound. find words the person reads on the card.")
         after = before.replace(hit, rep, 1)
         if after == before:
             raise mcp.ToolError("replace is the same as find: nothing would change.")
         if names[0] == field and "{{c" in before and not re.search(r"\{\{c\d+::", after):
             raise mcp.ToolError("That would take the card's last cloze out: its cards would go. Keep a {{c1::…}}.")
+        lost = sorted(set(_CLOZE_N.findall(before)) - set(_CLOZE_N.findall(after)), key=int)
+        if lost:
+            raise mcp.ToolError(f"That would take cloze c{lost[0]} out: its card would go blank, and its reviews with it. Keep a {{{{c{lost[0]}::…}}}}.")
         if names[0] == field and not plain(after) and not _IMG.search(after):
             raise mcp.ToolError(f"A card needs its first field, {field}.")
     media = _media_of(args.get("media"), names, [AM.FILES_MAX], field=field)
@@ -1286,9 +1392,10 @@ def _t_propose_edit(args):
     added = _files_said(media).replace("1 picture", "a picture").replace("1 sound", "a sound")
     title = (f"Reword {field} on a card you have" + (f", and add {added}" if added else "")) if hit else f"Add {added} to a card you have"
     shared = any(seg[:1] in MARKS for t in getattr(note, "tags", []) or [] for seg in str(t).split("::"))
+    old, new = _before_after(before, after) if hit else (plain(before, 400),) * 2
     return _propose("edit", title, args.get("why"), cid=cids[0], nid=int(getattr(note, "id", 0) or 0), field=field, was=_sha(before),
                     find=hit, replace=rep, media=media, asked=asked, shared=shared,
-                    before=plain(before, 400), after=plain(AM.add_to(after, []), 400))
+                    before=old, after=new)
 
 
 def _t_propose_occlusion(args):
@@ -1343,6 +1450,8 @@ def _t_propose_lecture(args):
         raise mcp.ToolError("A lecture needs cards the deck has (cards) or new notes (deck, note_type, notes).")
     if any(lec.get("name", "").lower() == name.lower() for lec in lectures()):
         raise mcp.ToolError(f"{name} is scheduled already (scheduled lists it). They cancel it in Anki first, or give this one another name.")
+    if len(lectures()) >= LECTURES_MAX:
+        raise mcp.ToolError(f"{LECTURES_MAX} lectures are scheduled already. The next can wait till some have opened.")
     ideas = _ideas_arg(args.get("ideas"), cids, len(notes))
     cov = args.get("covers") if isinstance(args.get("covers"), dict) else {}
     said = ""
@@ -1498,13 +1607,17 @@ def _make_plan(w):
     if not _pf()._signed_in():
         _tip("Sign in to Due Crew to make a plan. It's still waiting.")
         return
-    if w.get("busy"):
-        return
-    w["busy"] = True
+    # in this session's mind, never on the change: kept in ai.json, an Anki closed meanwhile left it unanswerable
+    making = _state.get("ai_making")
+    if not isinstance(making, set):
+        making = _state["ai_making"] = set()
     wid, name = w["id"], str(d.get("name") or "Plan")
+    if wid in making:
+        return
+    making.add(wid)
 
     def done(got):
-        w["busy"] = False
+        making.discard(wid)
         if got and got[0] == "saved":
             _answered(w, "yes")
             _drop(wid)
@@ -1521,11 +1634,18 @@ def _make_plan(w):
     flow.StartOps().make(types.SimpleNamespace(_alive=True), name, d["doc"], done, pid=d.get("pid"))
 
 
-def yes_all():
-    """Every change waiting, said yes to, oldest first; but one to a card I have, which takes its own yes."""
-    for w in list(waiting()):
-        if w["kind"] not in OWN_YES:
-            yes(w["id"])
+def in_all():
+    """What Yes to all is: every change waiting, but one to a card I have, and whole plans when there are two or more
+    (an app offers options that way: each takes its own yes)."""
+    ws = [w for w in waiting() if w["kind"] not in OWN_YES]
+    plans = [w["id"] for w in ws if w["kind"] == "plan"]
+    return [w["id"] for w in ws if len(plans) < 2 or w["id"] not in plans]
+
+
+def yes_all(ids):
+    """These, said yes to, oldest first: the ones that waited when it was asked, never one that came since."""
+    for wid in ids:
+        yes(wid)
 
 
 _TOOLS = {n: globals()["_t_" + n] for n in M.NAMES}
@@ -1537,14 +1657,36 @@ def tools():
 
 
 def tool(name, args, who=""):
-    """One tool, done. Its switch off: said, in words the app passes on. who: the app that asked, when its
-    address says (mcp.asker)."""
+    """One tool, done in one go (steps)."""
+    return _drain(steps(name, args, who))
+
+
+# the tools that work in steps: mcp_host.Host.more gives Anki's loop a turn between them
+_STEPS = {"on_track": _on_track_steps, "match_cards": _match_steps}
+
+
+def steps(name, args, who=""):
+    """One tool, a step at a time; what it returns is the answer. Its switch off: said, in words the app passes
+    on (turned off halfway: it stops there). who: the app that asked, when its address says (mcp.asker)."""
     if not labs() or name not in _TOOLS:
         raise mcp.ToolError(f"There's no tool called {name}.")
     level = M.LEVEL[name]
     if level and not switches()[level]:
         raise mcp.ToolError(M.OFF[level])
-    out = _TOOLS[name](args if isinstance(args, dict) else {})
+    args = args if isinstance(args, dict) else {}
+    if name in _STEPS:
+        work = _STEPS[name](args)
+        while True:
+            try:
+                next(work)
+            except StopIteration as e:
+                out = e.value
+                break
+            yield
+            if level and not switches()[level]:
+                raise mcp.ToolError(M.OFF[level])
+    else:
+        out = _TOOLS[name](args)
     d = _data()
     now = int(time.time())
     by = d.get("heard_by") if isinstance(d.get("heard_by"), dict) else {}
@@ -1659,14 +1801,28 @@ class Gone(Exception):
     """A change that can't be done any more (its file or its card changed since): said, and dropped."""
 
 
+def _image(data):
+    """A picture's bytes as Qt has it, the right way up: a phone's photo says how it's turned beside its pixels, and
+    a copy made from the pixels alone lay on its side."""
+    from aqt.qt import QBuffer, QByteArray, QImageReader, QIODevice
+    arr = QByteArray(data)
+    buf = QBuffer(arr)
+    buf.open(QIODevice.OpenModeFlag.ReadOnly)
+    r = QImageReader(buf)
+    r.setAutoTransform(True)
+    img = r.read()
+    buf.close()
+    return img
+
+
 def _smaller(data, name):
     """A picture wider than ai_media.WIDE, made that wide (PNG and JPEG; any other, or without Qt, as it is)."""
     ext = name.rsplit(".", 1)[-1].lower()
     if ext not in ("png", "jpg"):
         return data
     try:
-        from aqt.qt import QBuffer, QByteArray, QImage, QIODevice, Qt
-        img = QImage.fromData(data)
+        from aqt.qt import QBuffer, QByteArray, QIODevice, Qt
+        img = _image(data)
         if img.isNull() or img.width() <= AM.WIDE:
             return data
         img = img.scaledToWidth(AM.WIDE, Qt.TransformationMode.SmoothTransformation)
@@ -1801,7 +1957,7 @@ def _thumb(m, px):
         import base64
         from aqt.qt import QBuffer, QByteArray, QImage, QIODevice, Qt
         data = AM.same(m)
-        img = QImage.fromData(data) if data else QImage()
+        img = _image(data) if data else QImage()
         if not img.isNull():
             if img.width() > px:
                 img = img.scaledToWidth(px, Qt.TransformationMode.SmoothTransformation)
@@ -1843,14 +1999,15 @@ def _detail(w):
                 "boxes": [dict(b, i=i) for i, b in enumerate(d.get("boxes") or [])]}
     first = str(d.get("first") or "")
     out = {"kind": "cards", "note_type": str(d.get("note_type") or ""), "x": kind in ("cards", "lecture"),
-           "items": [{"i": i, "text": _note_line(n, first), "files": _file_rows(w, n.get("media"), 264)} for i, n in enumerate(d.get("notes") or [])]}
+           "items": [{"i": i, "text": _note_line(n, first, 600), "rest": _note_rest(n, first), "files": _file_rows(w, n.get("media"), 264)} for i, n in enumerate(d.get("notes") or [])]}
     cov = coverage(d) if kind == "lecture" else None
     if cov:
         # 3.11.8, lecture coverage: the gaps first, each with the new card written for it; what the deck has, folded
         ideas = d.get("ideas") or []
         for x in ideas:
             if x.get("note") is not None and 0 <= int(x["note"]) < len(out["items"]):
-                out["items"][int(x["note"])].setdefault("idea", x["idea"])
+                it = out["items"][int(x["note"])]
+                it["idea"] = (it["idea"] + " · " if it.get("idea") else "") + x["idea"]  # one card may be written for two
         seen = _state.get("ai_ideas") == w["id"]
         out["cover"] = dict(cov, cards=len(d.get("cids") or []), new=len(out["items"]), when=_when(d.get("day")) if str(d.get("day")) > _today() else "",
                             open=[x["idea"] for x in ideas if x.get("note") is None and not x.get("cids")], seen=seen,
@@ -1949,7 +2106,7 @@ def play(wid, k):
 
 # ---- a lecture, scheduled ahead ----
 
-LECTURES_MAX = 60
+LECTURES_MAX = 300  # scheduled at once: a year of them. One more is refused, never one dropped (its cards would stay shut)
 
 
 def lectures():
@@ -1964,14 +2121,16 @@ def _lecture_yes(col, d):
     name, day = str(d.get("name") or "Lecture"), str(d.get("day") or "")
     tag = lecture_tag(name)
     cids = _real([int(c) for c in d.get("cids") or []])
-    names = _put_all(col, [m for x in d.get("notes") or [] for m in x.get("media") or []])
-    pos = _undo(col, "Due Crew: a lecture from your AI app")
-    made = []
+    did = model = None
     if d.get("notes"):
         did = col.decks.id_for_name(str(d.get("deck") or ""))
         model = col.models.by_name(str(d.get("note_type") or ""))
         if not did or not model:
             raise RuntimeError("deck or note type gone")
+    names = _put_all(col, [m for x in d.get("notes") or [] for m in x.get("media") or []])
+    pos = _undo(col, "Due Crew: a lecture from your AI app")
+    made = []
+    if d.get("notes"):
         for note in _new_notes(col, model, did, d["notes"], names):
             made += [int(c) for c in col.db.list("SELECT id FROM cards WHERE nid = ?", int(getattr(note, "id", 0) or 0))]
     every = cids + made
@@ -1991,7 +2150,7 @@ def _lecture_yes(col, d):
         return f"{name}: {_n(len(every), 'card')} ready, tagged {tag}. Edit › Undo takes it back."
     data = _data()
     data["n"] = int(data.get("n") or 0) + 1
-    data["lectures"] = (lectures() + [{"id": str(data["n"]), "name": name, "day": day, "tag": tag, "cids": every, "new": len(made)}])[-LECTURES_MAX:]
+    data["lectures"] = (lectures() + [{"id": str(data["n"]), "name": name, "day": day, "tag": tag, "cids": every, "new": len(made)}])
     return f"{name} is set for {_day_words(datetime.date.fromisoformat(day))}. Its cards open that morning."
 
 
@@ -2031,12 +2190,37 @@ def open_lecture(lid, quiet=False):
     return len(held)
 
 
+SYNC_WAIT = 180  # seconds from a profile's open that a lecture waits for AnkiWeb's sync (the plans' morning waits as long)
+
+
+def _sync_first():
+    """AnkiWeb's sync is still to come: what opens before it is lost if the sync brings the whole collection down,
+    and the lecture is off the list by then. Asked again when it ends (joined), or after SYNC_WAIT without one."""
+    from .glue.profile import _awaiting_phone
+    if not _awaiting_phone():
+        return False
+    w = _state.get("ai_sync")
+    if not isinstance(w, dict) or w.get("gen") != app.generation:
+        from .team_flow import _later
+        gen = app.generation
+        w = _state["ai_sync"] = {"gen": gen, "till": time.time() + SYNC_WAIT}
+        _later(lambda: gen == app.generation and open_due(), SYNC_WAIT * 1000 + 500)
+    return time.time() < w["till"]
+
+
+def on_sync(*_args):
+    """AnkiWeb's sync ended (not the one Anki closes on: the day's lectures opened long before)."""
+    from .glue.refresh import _run
+    if not _run.closing:
+        open_due()
+
+
 def open_due():
     """The lectures whose day has come, opened (each morning's first look at Anki). What it opened, in words."""
     if not labs() or not mw.col:
         return ""
     try:
-        if not _data().get("lectures"):
+        if not any(str(x["day"]) <= _today() for x in lectures()) or _sync_first():
             return ""
         today = _today()
         due = [x for x in lectures() if str(x["day"]) <= today]
@@ -2118,8 +2302,8 @@ def look(wid):
     cids = [int(c) for c in d.get("cids") or []] or [int(t["cid"]) for t in d.get("tips") or []]
     if d.get("fdid"):  # a filtered deck's change: what's in it now (and in the one merging in)
         cids = [int(c) for c in _col().db.list("SELECT id FROM cards WHERE did IN (?, ?)", int(d["fdid"]), int(d.get("other") or 0))]
-    if cids:
-        _pf()._browse(_real(cids), empty="Those cards aren't here any more.")
+    if cids or d.get("fdid"):
+        _pf()._browse(_real(cids), empty="That deck is empty now." if d.get("fdid") else "Those cards aren't here any more.")
 
 
 # ---- You › AI ----
@@ -2171,7 +2355,8 @@ def _wait_row(w):
     d = w.get("data") or {}
     opens = w["kind"] in OPENS and bool(d.get("notes") or d.get("boxes") or d.get("ideas"))
     row = {"id": w["id"], "kind": w["kind"], "title": w["title"], "why": w.get("why") or "", "lines": list(w.get("lines") or []),
-           "look": bool(d.get("cids") or d.get("tips") or opens), "own": w["kind"] in OWN_YES}
+           "look": bool(d.get("cids") or d.get("tips") or d.get("fdid") or opens), "own": w["kind"] in OWN_YES,
+           "all": w["id"] in in_all()}
     files = _files(w)
     if w["kind"] in OWN_YES or (opens and _state.get("ai_open") == w["id"]):
         row["open"] = _detail(w)
@@ -2498,11 +2683,15 @@ def on_message(parts):
         _state["ai_more"] = not _state.get("ai_more")
         app.swap(cfg())
     elif act == "yesall":
-        n = sum(1 for w in waiting() if w["kind"] not in OWN_YES)
+        ids = in_all()
+        n = len(ids)
+        own = any(w["kind"] in OWN_YES for w in waiting())
+        plans = any(w["kind"] == "plan" and w["id"] not in ids for w in waiting())
         if n > 1:
             sheets.confirm(f"Yes to all {n}?", "Each is done as if you'd said yes to it. Edit \u203a Undo takes back the last."
-                           + (" A change to a card you have waits for its own yes." if n < len(waiting()) else ""),
-                           "Yes to all", yes_all)
+                           + (" A change to a card you have waits for its own yes." if own else "")
+                           + (" Each plan waits for its own yes." if plans else ""),
+                           "Yes to all", lambda: yes_all(ids))
     elif act == "first":
         if _copy(M.FIRST_MESSAGE):
             _tip("Copied. Paste it as your first message to your AI app.")
