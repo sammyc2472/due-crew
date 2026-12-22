@@ -29,10 +29,11 @@ import urllib.parse
 from aqt import mw
 from aqt.utils import tooltip
 
-from . import app, errs
+from . import app
 from . import gamenight as G
 from .app import _bg, _profile_files, cfg, client, save_cfg
 from .errs import oops
+from . import errs
 
 # None: the tab is everyone's signed in (3.9.5's release); a tuple of uids
 # (the admin's, the Worker's ADMIN_UIDS secret) makes it theirs alone, as while the maintainer tested it
