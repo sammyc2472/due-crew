@@ -8,7 +8,7 @@ import html
 import json
 import os
 
-from . import board
+from . import board, store
 from .app import (CREW_HOUR_MILESTONE_MS, CREW_REVIEW_MILESTONES, RETURN_QUIET_DAYS,
                   _profile_files, _profile_key, _state, _wrap)
 
@@ -36,17 +36,13 @@ def _sane(data):
 
 def _wrap_data():
     key = _profile_key()
-    if _wrap["profile"] != key:
+    path = os.path.join(_profile_files(), "wrap.json")
+    if _wrap["profile"] != key or store.held(path):
+        got, text = store.read_mine(path)
+        if got is not None or _wrap["profile"] != key:
+            _wrap["data"] = _sane(got)
+            _wrap["disk"] = None if got is None else (path, text)
         _wrap["profile"] = key
-        path = os.path.join(_profile_files(), "wrap.json")
-        _wrap["disk"] = None
-        try:
-            with open(path) as f:
-                text = f.read()
-            _wrap["data"] = _sane(json.loads(text))
-            _wrap["disk"] = (path, text)
-        except Exception:
-            _wrap["data"] = {}
     return _wrap["data"]
 
 
@@ -85,7 +81,6 @@ def _save_wrap():
     text = json.dumps(_wrap["data"])
     if _wrap.get("disk") == (path, text):
         return
-    from . import store
     if store.write_text(path, text):
         _wrap["disk"] = (path, text)
 

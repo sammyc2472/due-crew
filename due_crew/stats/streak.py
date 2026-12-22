@@ -17,8 +17,9 @@ after a day studied here needs no scan (a 1,459-day streak's took four,
 233 to 373 ms at 1.1 million reviews, on the day's first push).
 """
 
-import json
 import os
+
+from .. import store
 
 
 class StreakTracker:
@@ -78,19 +79,14 @@ class StreakTracker:
             window *= 4
 
     def _load(self):
-        try:
-            with open(self.path) as f:
-                return json.load(f)
-        except Exception:
-            return {}
+        return store.read_json(self.path, {})[0]
 
     def _save(self, data):
         try:
             os.makedirs(os.path.dirname(self.path), exist_ok=True)
-            with open(self.path, "w") as f:
-                json.dump(data, f)
         except OSError:
-            pass
+            return
+        store.write_json(self.path, data)
 
 
 def _int(value):

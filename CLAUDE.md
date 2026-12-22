@@ -284,7 +284,9 @@ clean `main` does the migrations, the API, then the site, then
   four languages in the same commit (`python3 tools/words.py`). Surfaces not wrapped yet read English.
 - A file Due Crew keeps is written by `store.py` (3.9.12: whole to a .tmp,
   swapped in; `load`/`save` for one kept in memory), never by a module's own
-  open-and-replace. The colours are `board.palette`: every add-on page reads
+  open-and-replace. One a person can't get back (scrapbook, tips, totals, plans, drafts) is read by
+  `store.read_mine` (or `load`): held by another program, it's never written over; damaged, it's moved to `.bad`.
+  The colours are `board.palette`: every add-on page reads
   it, and the site's shared tokens are checked against it.
 - Requests, not reads, are the budget now: a refresh is one request and a
   sync is one. Don't add polling, per-friend requests, or unbounded

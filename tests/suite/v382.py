@@ -1344,6 +1344,132 @@ def test_the_site_wears_the_boards_tokens_v3912():
           all(want_ in open(os.path.join(REPO, "due_crew", f), encoding="utf-8").read() for f, want_ in pages.items()))
 
 
+class _Locked:
+    """Another program holds this file: every read of it fails while `on`."""
+
+    def __init__(self, path):
+        self.path, self.on, self.asked = str(path), True, 0
+
+    def __enter__(self):
+        import builtins
+        self.real = builtins.open
+
+        def held(f, mode="r", *a, **k):
+            if self.on and str(f) == self.path and "w" not in mode:
+                self.asked += 1
+                raise PermissionError(13, "held")
+            return self.real(f, mode, *a, **k)
+        builtins.open = held
+        return self
+
+    def __exit__(self, *_exc):
+        import builtins
+        builtins.open = self.real
+
+
+def test_a_file_that_wont_read_is_never_written_over():
+    """Dec 2026, the foundations round: a file that couldn't be read was taken for an empty one, and the next
+    save wrote over it (a scrapbook of 400 things became one). Held by another program: left alone and asked
+    again. Damaged: moved aside. Every file a person can't get back, through its own module."""
+    from due_crew import bingo_flow, gamenight_flow, hooks, plan_flow, scrap_flow, store, wrap
+    from due_crew import app
+    from due_crew.backend.api import ApiClient
+    from due_crew.plan_flow import state as PS
+    from due_crew.planner import flow as PF
+    d = tempfile.mkdtemp()
+    was, sleep = [(m, n, getattr(m, n)) for m, n in ((wrap, "_profile_files"), (bingo_flow, "_profile_files"),
+                  (gamenight_flow, "_profile_files"), (app, "_profile_files"))], store.time.sleep
+    for m, n, _f in was:
+        setattr(m, n, lambda: d)
+    store.time.sleep = lambda _s: None
+
+    def forget():
+        wrap._wrap.update(profile=None, data=None, disk=None)
+        bingo_flow._mem.update(profile=None, data=None)
+        for c in (hooks._STORE, scrap_flow._BOOK):
+            c.update(path=None, data=None, disk=None)
+        PF._drafts_store.update(profile=None, data=None)
+        PS._store.update(profile=None, data=None)
+    keep = {"by": {"g1": {"t": "mine"}}, "kept": [{"name": "Heart", "picks": [{"by": "tag", "path": "x"}], "of": "all"}],
+            "plans": {"p1": {"held": [1, 2]}}, "drafts": {"p1": {}}, "life": {"reviews": 900}, "wk": "2026-W50"}
+    files = (("wrap.json", lambda: (wrap._wrap_data().update(new=1), wrap._save_wrap())),
+             ("bingo.json", lambda: (bingo_flow._data().update(new=1), bingo_flow._save())),
+             ("hooks.json", lambda: (hooks._data().update(new=1), hooks._save())),
+             ("scrapbook.json", lambda: (scrap_flow._data().update(new=1), scrap_flow._save())),
+             ("game_night.json", lambda: gamenight_flow._write(gamenight_flow.kept())),
+             ("plan_drafts.json", lambda: PF._save_drafts(dict(PF._drafts(), new=1))),
+             ("plans.json", lambda: plan_flow._psave(dict(plan_flow._pcfg(), new=1))))
+    toasts, PS.tooltip = PS.tooltip, lambda *a, **k: None
+    try:
+        for name, change in files:
+            path = os.path.join(d, name)
+            text = json.dumps(keep)
+            with open(path, "w") as f:
+                f.write(text)
+            forget()
+            with _Locked(path) as lock:
+                change()
+                first = lock.asked
+                change()
+            check(f"held file: {name} is asked for a moment, then left as it was",
+                  open(path).read() == text and first >= store.TRIES and store.held(path), open(path).read()[:80])
+            change()
+            got = json.loads(open(path).read())
+            check(f"held file: {name}, let go, is read again and saved with what it held",
+                  not store.held(path) and ("kept" in got if name == "game_night.json" else got.get("life") == {"reviews": 900}
+                                            and got.get("new") == 1) and not os.path.exists(path + ".bad"), got)
+            with open(path, "w") as f:
+                f.write(text[:40])
+            forget()
+            change()
+            check(f"damaged file: {name} is moved aside whole, and a new one starts",
+                  open(path + ".bad").read() == text[:40] and isinstance(json.loads(open(path).read()), dict))
+        # a session: held at launch reads as signed in once it's let go; damaged, no copy of it (a token) is left
+        p = os.path.join(d, "session.json")
+        with open(p, "w") as f:
+            json.dump({"token": "t", "user_id": "u"}, f)
+        with _Locked(p):
+            cl = ApiClient(p)
+            out = cl.signed_in
+            cl._save_session()
+        check("held file: the session isn't lost to it", out is False and cl.signed_in and cl.user_id == "u")
+        with open(p, "w") as f:
+            f.write('{"token": "t')
+        cl = ApiClient(p)
+        check("damaged file: a session's isn't kept aside", not cl.signed_in and not [x for x in os.listdir(d) if x.startswith("session.json.")])
+        # plans that can't be read open nothing
+        path = os.path.join(d, "plans.json")
+        with open(path, "w") as f:
+            json.dump(keep, f)
+        forget()
+        with _Locked(path):
+            check("held file: plans.json, and no morning runs over what it can't see", plan_flow.unread())
+        check("held file: and once it reads, it does", not plan_flow.unread())
+        bad = store.os.replace
+        with open(path, "w") as f:
+            f.write("half")
+        forget()
+
+        def no_move(a, b):
+            if str(a) == path:
+                raise PermissionError(13, "held")
+            return bad(a, b)
+        store.os.replace = no_move
+        try:
+            plan_flow._pcfg()
+            plan_flow._psave({"plans": {}})
+        finally:
+            store.os.replace = bad
+        check("damaged file: one that can't be moved aside isn't written over", open(path).read() == "half")
+    finally:
+        for m, n, f in was:
+            setattr(m, n, f)
+        store.time.sleep = sleep
+        PS.tooltip = toasts
+        forget()
+        store._HELD.clear()
+
+
 def test_one_way_to_keep_a_file_v3912():
     """3.9.12, the foundations round: every file Due Crew keeps is written by
     store.py (whole to a .tmp, then swapped in; a failed write takes its

@@ -21,7 +21,7 @@ from ..app import client
 from ..errs import oops
 
 from .cards import _aside, _opened_cids, ask_later, first_here, new_state, run
-from .state import _deck_ok, _pcfg, _plan_doc, _psave, _swap, _today, followed, mine
+from .state import _deck_ok, _pcfg, _plan_doc, _psave, _swap, _today, followed, mine, unread
 
 
 # ---- the glue (aqt) ----
@@ -65,7 +65,7 @@ def _tags_said(name, new):
 def _open_now(plan_list, mode=None, everything=False, toast=True):
     """Main thread: run, remember, say so (or leave the line to the
     caller's toast), redraw."""
-    if not mw.col:
+    if not mw.col or unread():
         return None
     c = _pcfg()
     state = _state_cfg(c)
@@ -265,7 +265,7 @@ def maybe_morning(awaiting_sync, fresh=False, toast=True, update=False):
     yesterday's cached plans; what's applied doesn't open twice).
     toast=False returns the line for the caller's own toast (one tooltip
     replaces another)."""
-    if not mw.col or not client().signed_in:
+    if not mw.col or not client().signed_in or unread():
         return None
     from .. import plan_share_flow
     plan_share_flow.sync()  # 3.10.2: a plan already running shares its deck too, once, with a line at the board's foot
@@ -396,7 +396,7 @@ def midday(plan_list, toast=True):
     follower chose Hold back holds the new cards of its later dates too;
     what the update adds to today and earlier waits for my Open
     (`_state["plan_updates"]`: {plan id: {n, names, units}})."""
-    if not mw.col:
+    if not mw.col or unread():
         return None
     if getattr(mw, "state", "") != "deckBrowser":
         _state["plans_midday"] = True

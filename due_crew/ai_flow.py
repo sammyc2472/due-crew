@@ -134,9 +134,11 @@ def _path():
 def _data():
     from . import store
     have = _state.get("ai_store")
-    if not isinstance(have, dict) or have.get("path") != _path():
-        got = store.read_json(_path(), {})[0]
-        got = got if isinstance(got, dict) else {}
+    if not isinstance(have, dict) or have.get("path") != _path() or store.held(_path()):
+        got = store.read_mine(_path())[0]
+        if got is None and isinstance(have, dict) and have.get("path") == _path():
+            return have["data"]  # held still: what I have here stays
+        got = got or {}
         got["waiting"] = [w for w in got.get("waiting") or [] if isinstance(w, dict) and w.get("id") and w.get("kind")]
         have = _state["ai_store"] = {"path": _path(), "data": got}
     return have["data"]

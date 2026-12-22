@@ -6,7 +6,6 @@ plan_flow's own (Browse's open, a date's Study), so the morning, Not today
 and at-my-own-pace keep counting what the window does.
 """
 
-import json
 import os
 
 from aqt import mw
@@ -503,14 +502,11 @@ def _drafts():
     """This profile's waiting changes (plan_drafts.json): {drafts: {plan
     id: draft}}. Never sent; read once a profile. Main thread."""
     key = app._profile_key()
-    if _drafts_store["profile"] == key and _drafts_store["data"] is not None:
+    if _drafts_store["profile"] == key and _drafts_store["data"] is not None and not store.held(_drafts_path()):
         return _drafts_store["data"]
-    try:
-        with open(_drafts_path()) as f:
-            data = json.load(f)
-        data = data if isinstance(data, dict) else {}
-    except (OSError, ValueError):
-        data = {}
+    data = store.read_mine(_drafts_path())[0]
+    if data is None:  # none, or held still: what I have here stays
+        data = (_drafts_store["data"] if _drafts_store["profile"] == key else None) or {}
     _drafts_store.update(profile=key, data=data)
     return data
 
