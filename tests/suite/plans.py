@@ -1763,6 +1763,11 @@ def test_morning_waits_for_decks_v380():
     import due_crew as dc
     from due_crew import plan_flow as F
     from due_crew.app import _state
+    import threading
+    for left in threading.enumerate():  # an earlier test's refresh, still landing on a busy computer, leaves a morning waiting
+        if left is not threading.current_thread() and left.name.endswith("(job)"):
+            left.join(5)
+    _state["plans_morning"] = None
     store = world({"dre": "Dre", "maya": "Maya"})
     pid, code = store.add_plan("dre", "Step 1", "Step 1", _plan_units())
     maya = new_client(store, "maya", "Maya")

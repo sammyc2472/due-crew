@@ -565,8 +565,8 @@ def test_you_bubble_v380():
     plans = {"cards": [{"id": "p1", "title": "Block <b>", "sub": "week 1 of 4", "rows": [], "lines": []}], "offers": []}
     tabs = lambda h: re.findall(r"duecrew:duetab:([a-z]+)", h.split('class="dc-sheet"')[0])
     html = board.render(data, {"period": "today"}, 0, plans=plans, due=dv, you={"tab": "today", "plans": plans})
-    check("you: over the board, Due's lists then Plans and Insights",
-          tabs(html) == ["today", "upcoming", "plans", "insights"] and 'class="du-tabs du-more"' in html
+    check("you: over the board, Today, then Plans while I follow one, Insights; no Upcoming with nothing in it",
+          tabs(html) == ["today", "plans", "insights"] and "du-more" not in html
           and html.index('class="du"') < html.index('class="dc-sheet"') and "dc-split" in html, tabs(html))
     check("you: Today's list, escaped; the board under it is Crew and Squads",
           "Read &lt;b&gt;ch 3&lt;/b&gt;" in html and "<b>ch 3" not in html and "period:squads" in html
@@ -577,7 +577,7 @@ def test_you_bubble_v380():
     hid = board.render(data, {"period": "today", "hidden_tabs": ["plans"]}, 0, plans=plans, due=dv,
                        you={"tab": "plans", "plans": plans})
     check("you: a tab hidden in Settings is gone, and a saved one falls back to Today",
-          tabs(hid) == ["today", "upcoming", "insights"] and "Block &lt;b&gt;" not in hid and "Read &lt;b&gt;" in hid)
+          tabs(hid) == ["today", "insights"] and "Block &lt;b&gt;" not in hid and "Read &lt;b&gt;" in hid)
     off = board.render(data, {"period": "today", "due_show": False}, 0, plans=plans, due=None, you={"tab": "today", "plans": plans})
     check("you: Due off, Plans and Insights still there, Plans first", tabs(off) == ["plans", "insights"]
           and "Block &lt;b&gt;" in off and "Hide &#9652;" in off)
@@ -614,15 +614,40 @@ def test_you_bubble_v380():
     l3 = board._due_html(dv3)
     check("simpler: Later shows, with its count, once it holds something",
           ">Later 1</a>" in l3 and "Some day" in l3 and ('class="on" onclick="pycmd(\'duecrew:duetab:later|' + KK + '\')') in l3, l3[:1500])
+    # 3.13.0: Upcoming only while it has something past today, and Plans comes after Later while I follow none
+    mine = lambda **k: [dict({"id": "item01", "t": "x", "d": "", "done": False}, **k)]
+    seen_tabs = lambda v: re.findall(r"duecrew:duetab:([a-z]+)", board._due_html(v, (("plans", "Plans"), ("insights", "Insights")), second=v.get("2nd", "")))
+    far = (TODAY + datetime.timedelta(days=40)).isoformat()
+    soon = [seen_tabs(DUE.view(lb0, *a[:3], **a[3])) for a in (
+        ([], [], {}, {}), ([], mine(d=lb0), {}, {}), ([], mine(d=far), {}, {}),
+        ([], mine(d=tm), {}, {}), (dates[2:], [], {}, {}), ([], [], {}, {"events": [{"day": tm, "name": "Quiz", "plan": ""}]}),
+        ([], [], {}, {"review_days": [{"day": tm, "plan": ""}]}))]
+    check("Upcoming shows only when something's past today: a to-do, a plan's date, an exam, a review day",
+          soon == [["today", "plans", "insights"]] * 3 + [["today", "upcoming", "plans", "insights"]] * 4, soon)
+    rep = mine(d=lb0, r=str(TODAY.weekday()))
+    check("…a repeat keeps it there, ticked today or not",
+          [DUE.view(lb0, [], [dict(rep[0], done=x)], {})["soon"] for x in ("", lb0)] == [True, True])
+    check("Plans right after Today while I follow one, then Upcoming and Later",
+          seen_tabs(dict(dv3, **{"2nd": "plans"})) == ["today", "plans", "upcoming", "later", "insights"], seen_tabs(dict(dv3, **{"2nd": "plans"})))
+    nowhere = board._due_html(dict(DUE.view(lb0, [], mine(d=far), {}), toast={"text": "Added to Fri", "tab": "upcoming"}))
+    there = board._due_html(dict(dv3, tab="today", toast={"text": "Added to Later", "tab": "later"}))
+    check("a line saying where it went offers Show only when there's a tab to show", "Added to Fri" in nowhere and "dueshow" not in nowhere
+          and "dueshow:later" in there)
     check("refined: Behind is Today's alone", "du-sec warn" in th and "du-sec warn" not in up and "Old" not in up)
     bh = board.render(dict(data, pending=["Jules"]), {"period": "today"}, 0, due=dv2, plans=plans, you={"tab": "today", "plans": plans})
-    check("refined: the box's tabs are words, Hide a word", 'class="du-tabs du-more"' in bh and "border: 1px solid var(--dc-line);\n"
+    check("refined: the box's tabs are words, Hide a word", bh.count('class="du-tabs"') == 1 and "border: 1px solid var(--dc-line);\n"
           "      border-radius: 99px; padding: 2px 10px" not in bh and ">Hide &#9652;</a>" in bh)
     foot = bh.split('class="dc-foot"')[1]
-    # 3.9.10: three words, each saying what it opens
+    # 3.9.10: three words, each saying what it opens. 3.13.0: Closet took Share my stats' place, which is an icon beside Refresh
     words = re.findall(r'<a [^>]*onclick="pycmd\(\'duecrew:([a-z]+)\|[^>]*>([^<]+)</a>', foot.split('class="sp"')[0])
-    check("the foot: Friends opens the Friends window, Scrapbook the scrapbook, Share my stats the share menu; no pill, no room, no Crew menu; who's waiting stays",
-          words[:3] == [("friends", "Friends"), ("scrapbook", "Scrapbook"), ("sharemenu", "Share my stats")] and 'class="pb' not in foot
+    check("the box's tabs wrap in a narrow window: none cut off", ".du-tabs { display: inline-flex; flex-wrap: wrap;" in board.DUE_CSS)
+    icons = re.findall(r'<a class="ic" [^>]*aria-label="([^"]+)" onclick="pycmd\(\'duecrew:([a-z]+)\|', foot)
+    check("the foot's icons: Share my stats, Refresh, Settings, each named", icons == [("Share my stats", "sharemenu"), ("Refresh", "refresh"),
+                                                                                      ("Settings", "settings")], icons)
+    no_pip = board.render(data, {"period": "today", "sev": False}, 0, plans=plans, you={"tab": "today", "plans": plans})
+    check("the foot: no Pip, no Closet", ">Closet</a>" in foot and ">Closet</a>" not in no_pip and ">Scrapbook</a>" in no_pip)
+    check("the foot: Friends opens the Friends window, Closet Pip's closet, Scrapbook the scrapbook; no pill, no room, no Crew menu; who's waiting stays",
+          words[:3] == [("friends", "Friends"), ("closet", "Closet"), ("scrapbook", "Scrapbook")] and 'class="pb' not in foot
           and "Open a room" not in foot and ">Crew</a>" not in foot and 'class="warn"' in foot and "1 waiting" in foot, words)
     css = board.render(data, {"period": "today"}, 0, due=dv2, plans=plans, you={"tab": "today", "plans": plans})
     check("simpler: the box is a card like the board's, no border of its own; one underline for every word tab",
@@ -1152,7 +1177,8 @@ def test_due_board_and_clicks():
                                                                                   "url": "javascript:alert(1)"}]},
              {"pid": "p1", "uid": "u1", "plan": "Big <Step>", "name": "Cardio", "opens": "2026-10-01", "seen": 3, "total": 10}]
     items = [{"id": "aaaa1", "t": "Email <the> director", "d": T, "done": "", "at": T},
-             {"id": "aaaa2", "t": "Someday", "d": "", "done": "", "at": T}]
+             {"id": "aaaa2", "t": "Someday", "d": "", "done": "", "at": T},
+             {"id": "aaaa3", "t": "Pack", "d": "2026-10-04", "done": "", "at": T}]  # 3.13.0: Upcoming has something, so it shows
     v = D.view(T, dates, items, {}, reviews={"due": 12, "done": 3}, suggestions=[{"key": "again", "text": "Go <over>", "go": "Study"}])
     h = board._due_html(v)
     check("due board: escaped, no raw markup from names or lines",
@@ -3237,9 +3263,9 @@ def test_head_row_b_v380():
     check("Open a room is the top bar's: ▶ Fifteen?'s arrow sends its own keyed command, which offers the two ways",
           "send('room15menu')" in rw and "e.stopPropagation()" in rw
           and [k for _l, k in _rooms.START_WAYS] == ["fifteen", "room"] and 'cmd == "room15menu"' in open(_rooms.__file__, encoding="utf-8").read())
-    check("footer: Friends and Share my stats, without carets",
+    check("footer: Friends, and Share's icon, without carets",
           ("duecrew:friends|" + KK + "'); return false;\">Friends</a>") in today
-          and ("duecrew:sharemenu|" + KK + "'); return false;\">Share my stats</a>") in today
+          and ("duecrew:sharemenu|" + KK + "'); return false;\"><svg") in today
           and "&#9662;" not in today.split('class="dc-foot"')[1])
     js = open(os.path.join(REPO, "site", "public", "app.js"), encoding="utf-8").read()
     css = open(os.path.join(REPO, "site", "public", "app.css"), encoding="utf-8").read()

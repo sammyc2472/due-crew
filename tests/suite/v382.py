@@ -515,7 +515,7 @@ def test_closet_site_rows_v382():
           and "script-src 'self'" in open(os.path.join(REPO, "site", "src", "index.ts"), encoding="utf-8").read())
     table, presence = app_js.split("  function nameCell(r, period) {")[1], app_js.split("  function presence(people, today, picker = null) {")[1]
     check("the site's crew rows (Today, Week and the days view) say who with Pip, no emoji; so do squads (3.8.21)",
-          table.split("\n")[2].strip() == 'const cell = h("td", { class: "nm" }, who(p));'
+          'const cell = h("span", { class: "nmt" }, who(p));' in table.split("\n")[3]
           and 'h("td", { class: "nm" }, who(r.p), note(r))' in presence.split("  function decks(")[0]
           and "Sev.row(p.look, accentPair(p.accent)" in app_js and "you: true, accent: me?.accent || worn }" in app_js
           and 'squadPip(r, pips) || (r.emoji ? r.emoji + " " : ""), r.name)' in app_js)
@@ -2227,9 +2227,8 @@ def test_more_emoji_v392():
 
 
 def test_cheer_pill_and_window_v391():
-    """3.9.1: a crewmate's row has a "🎉 Cheer"
-    pill after the name (only while the pointer or a key is on the name:
-    "not persistent all the time"), the 🎉 column is gone, and the
+    """3.9.1: a crewmate's row has a cheer pill after the name (3.13.0:
+    always there, drawn), the 🎉 column is gone, and the
     Cheer window is drawn on the Decks screen in the board's look, its Send
     checked again in Python."""
     labels = [(TODAY - datetime.timedelta(days=i)).isoformat() for i in range(7)]
@@ -2248,17 +2247,20 @@ def test_cheer_pill_and_window_v391():
           'class="chc"' not in page and "dc-cheer" not in page
           and dres.count("<td") == head.count("<th") + head.count('colspan="2"'), (dres.count("<td"), head.count("<th")))
     check("a crewmate's cheer is a pill after the name (escaped), opening the Cheer window; never on my own row",
-          "duecrew:cheerpick:dre" in nm and "&#127881; Cheer" in nm and 'aria-label="Cheer Dre &lt;b&gt;"' in nm
+          "duecrew:cheerpick:dre" in nm and board.CHEER_IC + "</a>" in nm and "&#127881;" not in nm and 'aria-label="Cheer Dre &lt;b&gt;"' in nm
           and nm.index("dc-pl") < nm.index("dc-cpill") and "dc-cpill" not in mine)
-    check("the pill shows only while the pointer (or a key) is on the name, never on every row; a long name gives way so it's never cut off",
-          "td.nm:hover a.dc-cpill" in page and "td.nm:focus-within a.dc-cpill" in page and "max-width: 56%" in page
-          and "tr:hover a.dc-cpill" not in page and "dc-pills" not in page and not hasattr(board, "pills_always")
-          and "dc-pills" not in board.render(data, {"period": "today", "cheer_pill_from": labels[6]}, 0))
+    css = page[page.index("#due-crew a.dc-cpill {"):].split("}")[0]
+    check("3.13.0: the pill is always there, no pointer needed; a long line gives way so it's never cut off",
+          "display: inline-flex" in css and "flex: none" in css and "td.nm:hover" not in page and "td.nm:focus-within" not in page
+          and nm.startswith('<span class="nml"><span class="nmt">') and "td.nm .nmt { min-width: 0; overflow: hidden; text-overflow: ellipsis;" in page
+          and '<span class="nml">' not in mine)
     app_js = open(os.path.join(REPO, "site", "public", "app.js")).read()
     app_css = open(os.path.join(REPO, "site", "public", "app.css")).read()
-    check("the site's twin: the pill after the name, only while the pointer's on the name; no 🎉 column, never on every row",
+    drawn = re.search(r"const CHEER_IC = (.*?);\n", app_js, re.S).group(1)
+    check("the site's twin: the same drawing", "".join(re.findall(r"'([^']*)'", drawn)) == board.CHEER_IC)
+    check("the site's twin: the pill after the name, always there; no 🎉 column",
           '"linkish cpill"' in app_js and 'class: "chc"' not in app_js and "dc-pill-from" not in app_js and "cpills" not in app_js
-          and ".brdt td.nm:hover .cpill, .brdt td.nm:focus-within .cpill" in app_css
+          and ".brdt .cpill { flex: none; display: inline-flex;" in app_css and "nm:hover" not in app_css
           and "tr:hover .cpill" not in app_css and "hover: none" not in app_css and ".chc" not in app_css)
     import shutil
     import subprocess
@@ -2269,15 +2271,15 @@ def test_cheer_pill_and_window_v391():
         body = app_js[app_js.index("  function nameCell(r, period) {"):app_js.index("  /** board._corner", app_js.index("  function nameCell(r, period) {"))]
         prog = ("function h(tag, attrs, ...kids) { const n = { tag, attrs, kids: [] }; n.append = (...k) => n.kids.push(...k);"
                 " n.append(...kids.flat().filter((x) => x != null)); return n; }\n"
-                "const text = (n) => typeof n === 'string' ? n : (n.kids || []).map(text).join('');\n"
-                "const nameCell = new Function('h', 'who', 'ago', 'planTarget', 'cheerMenu', " + json.dumps(body + "\nreturn nameCell;")
-                + ")(h, (p) => p.name, () => ['2h'], () => null, () => {});\n"
+                "const text = (n) => typeof n === 'string' ? n : n.innerHTML ? '[pill]' : (n.kids || []).map(text).join('');\n"
+                "const nameCell = new Function('h', 'who', 'ago', 'planTarget', 'cheerMenu', 'CHEER_IC', " + json.dumps(body + "\nreturn nameCell;")
+                + ")(h, (p) => p.name, () => ['2h'], () => null, () => {}, 'svg');\n"
                 "const base = { p: { name: 'Priya', uid: 'u1' }, you: false };\n"
                 "console.log(JSON.stringify([nameCell({ ...base, stale: true }, 'today'), nameCell({ ...base, showup: true, daysWk: 3 }, 'today'),"
                 " nameCell({ ...base, you: true, stale: true }, 'today')].map(text)));")
         run = subprocess.run([node, "-e", prog], capture_output=True, text=True, timeout=60)
         check("the site's row (the bug hunt): a crewmate's line still shows, then the pill; mine has the line and no pill",
-              run.stdout.strip() == json.dumps(["Priya · yesterday🎉 Cheer", "Priya · 3 days this week🎉 Cheer", "Priya · yesterday"],
+              run.stdout.strip() == json.dumps(["Priya · yesterday[pill]", "Priya · 3 days this week[pill]", "Priya · yesterday"],
                                                separators=(",", ":"), ensure_ascii=False), run.stdout + run.stderr[-1500:])
     # the Cheer window, in the board's look
     js = board.cheer_overlay_js({"uid": "dre", "name": "Dre </script><b>", "emojis": ["🎉", "💪"], "pip": None,

@@ -599,6 +599,8 @@ def view(today, dates, items, ticks, tab="today", events=(), review_days=(), rev
             "behind_plans": behind_plans, "behind_mine": behind_mine[:SHOW_BEHIND],
             "behind_more": max(0, len(behind_mine) - SHOW_BEHIND),
             "behind_n": len(behind_mine) + sum(p["dates"] for p in behind_plans),
+            # 3.13.0: Upcoming has something past today (a repeat always comes round again, ticked today or not)
+            "soon": (any(x.get("day") and not x["today"] for x in days) or any(it.get("r") for it in items) or any(_every_all(every))),
             "days": days, "later": later, "later_n": sum(1 for r in later if not r["done"]),
             "tomorrow": tom, "next": next_up,
             "event": ({"name": ev_soon[0].get("name") or "?", "when": fmt_day(ev_soon[0]["day"], today),

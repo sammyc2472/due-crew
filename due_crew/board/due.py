@@ -37,14 +37,13 @@ DUE_CSS = """
     #due-crew .du-one .du-fold { color: var(--dc-accent); font-weight: 700; }
     #due-crew .du-tm { overflow: hidden; text-overflow: ellipsis; min-width: 0; flex: 0 1 auto; }
     /* 3.8.0: the box's tabs are words (the board's pills are the buttons): the
-       one on screen in ink, underlined; Plans and Insights after a rule */
-    #due-crew .du-tabs { display: inline-flex; gap: 14px; white-space: nowrap; }
+       one on screen in ink, underlined, in one row (3.13.0: no rule in it) */
+    #due-crew .du-tabs { display: inline-flex; flex-wrap: wrap; gap: 2px 14px; min-width: 0; white-space: nowrap; }
     #due-crew .du-tabs a { font-size: 12px; font-weight: 700; color: var(--dc-muted); padding: 1px 0 3px; }
     #due-crew .du-tabs a:hover { color: var(--dc-ink); }
     #due-crew .du-tabs a i { font-style: normal; font-size: 10px; font-weight: 700; color: var(--dc-accent-ink); background: var(--dc-accent);
       border-radius: 99px; padding: 0 5px; margin-left: 3px; }
     #due-crew .du-tabs a.on { color: var(--dc-ink); box-shadow: inset 0 -2px var(--dc-accent); }
-    #due-crew .du-tabs.du-more { padding-left: 14px; border-left: 1px solid var(--dc-line); }
     #due-crew .du-tabs .du-beta { margin-left: 5px; padding: 0 4px; border: 1px solid var(--dc-line); border-radius: 4px;
       font-size: 9px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--dc-muted);
       vertical-align: 1px; }
@@ -847,13 +846,14 @@ def magic_field(cfg):
             f'<kbd>{MAGIC_KBD}</kbd></div><script>{js}</script>')
 
 
-def _due_html(v, more=(), more_tab=None, more_body="", folded=None, magic=False):
+def _due_html(v, more=(), more_tab=None, more_body="", folded=None, magic=False, second=""):
     """The You bubble (3.8.0; Due above the board until then): Due's lists,
     Today, Upcoming and Later, when Due is on (v: due.view, from
     due_flow.view), then `more`, [(key, label)] (Plans, Insights), with
     `more_tab` picked and `more_body` drawn. Every string in v is escaped
     here; `more_body` comes drawn. folded: when there are no lists to say
-    it (Due off)."""
+    it (Due off). second (3.13.0): the one of `more` that comes right after
+    Today (Plans, while I follow one)."""
     if not v and not more:
         return ""
     e = _html.escape
@@ -896,18 +896,17 @@ def _due_html(v, more=(), more_tab=None, more_body="", folded=None, magic=False)
                 f'<span class="sp"></span>{go}{qids}<a href="#" class="du-fold" title="{_t("Show the whole list")}" '
                 f'onclick="{_pycmd("duefold")}">{_t("Show")} &#9662;</a></div>')
     tab = more_tab if more_tab in dict(more) else v["tab"]
-    # 3.8.0: Later shows only when it holds something; adding one shows it
-    lists = (("today", _t("Today")), ("upcoming", _t("Upcoming"))) + (
-        (("later", _t("Later") + (" " + str(v["later_n"]) if v["later_n"] else "")),) if v["later"] else ())
+    # 3.8.0: Later shows only when it holds something; adding one shows it. 3.13.0: so does Upcoming
+    lists = ((("today", _t("Today")),) + ((("upcoming", _t("Upcoming")),) if v["soon"] else ())
+             + ((("later", _t("Later") + (" " + str(v["later_n"]) if v["later_n"] else "")),) if v["later"] else ()))
     if tab not in dict(lists) and tab not in dict(more):
         tab = "today"
+    # 3.13.0: one row, no rule in it: the tabs people open come first
+    drawn = [(k, _tab_word(k, lb)) for k, lb in more]
+    row = [lists[0]] + [x for x in drawn if x[0] == second] + list(lists[1:]) + [x for x in drawn if x[0] != second]
     tabs = "".join(
         f'<a href="#" role="tab" aria-selected="{"true" if k == tab else "false"}" class="{"on" if k == tab else ""}" onclick="{_pycmd("duetab:" + k)}">{lb}</a>'
-        for k, lb in lists)
-    if more:
-        # 3.8.0: Plans and Insights, after a gap: what's mine beyond the day
-        tabs += '</span><span class="du-tabs du-more" role="tablist" aria-label="' + _t("Plans and Insights") + '">' + "".join(
-            f'<a href="#" role="tab" aria-selected="{"true" if k == tab else "false"}" class="{"on" if k == tab else ""}" onclick="{_pycmd("duetab:" + k)}">{_tab_word(k, lb)}</a>' for k, lb in more)
+        for k, lb in row)
     if v.get("done") and tab == "today":
         count = "&#10003; " + _t("Done for today")  # 3.8.0: as the folded line says it (and motion.js lights the box once)
     head = (f'<div class="du-h"><span class="du-tabs" role="tablist" aria-label="{e(v["name"])}">{tabs}</span>'
@@ -919,7 +918,8 @@ def _due_html(v, more=(), more_tab=None, more_body="", folded=None, magic=False)
     toast = ""
     if v.get("toast"):
         toast = (f'<div class="du-line"><span>{e(v["toast"]["text"])}</span>'
-                 f'<a href="#" onclick="{_pycmd("dueshow:" + v["toast"]["tab"])}">{_t("Show")}</a></div>')
+                 + (f'<a href="#" onclick="{_pycmd("dueshow:" + v["toast"]["tab"])}">{_t("Show")}</a>' if v["toast"]["tab"] in dict(lists) else "")
+                 + '</div>')
     body = ""
     if tab == "today":
         if v.get("nudge"):

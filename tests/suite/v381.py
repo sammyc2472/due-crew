@@ -3447,7 +3447,7 @@ def test_fifteen_board_v381():
               for m in ("stack", "cheer", "hug", "giftspin", "wobble", "catch"))
           and ".sv.rest .spark" in sev.CSS)
     v = {"today": "2026-10-13", "name": "Due", "done_n": 0, "total_n": 2, "behind_n": 0, "folded": False, "tab": "today",
-         "rows": [], "suggestions": [], "notes": [], "later": [], "later_n": 0, "nudge": True, "nudge_sev": sev.svg("peek")}
+         "rows": [], "suggestions": [], "notes": [], "soon": False, "later": [], "later_n": 0, "nudge": True, "nudge_sev": sev.svg("peek")}
     try:
         nud = board._due_html(v)
     except Exception as ex:  # the view's other keys: from a real one
