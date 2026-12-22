@@ -40,6 +40,8 @@ BUDGETS = (
     ("the week across plans, worked out", 50, "fail"),
     ("my pace, read once a day", 150, "fail"),
     ("reviews due by day, nine weeks", 150, "fail"),
+    # 3.11.8's review: 40 ideas held Anki for 41 seconds when each word was a search
+    ("the AI app's match_cards, 40 ideas, the longest hold", 400, "fail"),
 )
 
 
@@ -104,8 +106,8 @@ def main():
     cids = col.db.list("SELECT id FROM cards WHERE queue IN (0, 2) LIMIT 2000")
     timed(BUDGETS[7][0], lambda: MF.Ops().open_kinds(cids))
 
-    def longest_hold():
-        g, worst = TF._work_steps(root, None, ""), 0.0
+    def longest_hold(g):
+        worst = 0.0
         while True:
             t = time.perf_counter()
             try:
@@ -114,7 +116,7 @@ def main():
                 return max(worst, time.perf_counter() - t)
             worst = max(worst, time.perf_counter() - t)
     _state["insights"] = {}
-    got[BUDGETS[8][0]] = longest_hold() * 1000
+    got[BUDGETS[8][0]] = longest_hold(TF._work_steps(root, None, "")) * 1000
     _state.pop("you_decks", None)
     timed(BUDGETS[9][0], TF.you_decks)
 
@@ -150,6 +152,10 @@ def main():
     timed(BUDGETS[13][0], lambda: F.load_view(F.followed(), F._state_cfg(), day(0)))
     timed(BUDGETS[14][0], lambda: MF.Ops().pace())
     timed(BUDGETS[15][0], lambda: F.reviews_by_day(col, day(0)))
+    from due_crew import ai_flow as AF
+    words = ["front", "about", "renal", "loop", "sodium", "murmur", "aortic", "nephron", "valve", "acid"]
+    got[BUDGETS[16][0]] = longest_hold(AF._match_steps({"deck": "Big Step 1", "ideas": [
+        f"{words[i % 10]} {words[(i * 3 + 1) % 10]} {i}" for i in range(40)]})) * 1000
     left = col.db.scalar(f"SELECT count() FROM cards WHERE queue = -1 AND id IN ({','.join(map(str, every))})")
     print(f"the plan: {len(units)} sets, {len(every):,} cards; the morning opened {len(every) - left:,}")
     if len(units) < 10 or left == len(every):
