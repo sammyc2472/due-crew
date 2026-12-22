@@ -31,8 +31,8 @@ type Authed = (req: Request, s: A.Session, env: Env, params: string[]) => Promis
 
 const routes: [string, RegExp, Open][] = [];
 const open = (method: string, re: RegExp, h: Open) => routes.push([method, re, h]);
-const authed = (method: string, re: RegExp, h: Authed) =>
-  routes.push([method, re, async (req, env, p) => h(req, await A.authenticate(req, env), env, p)]);
+const authed = (method: string, re: RegExp, h: Authed, often?: string) =>
+  routes.push([method, re, async (req, env, p) => h(req, await A.authenticate(req, env, often), env, p)]);
 
 const ID = "([A-Za-z0-9_-]{1,128})";
 const r = (path: string) => new RegExp(`^${path}$`);
@@ -62,8 +62,8 @@ open("GET", r("/table/([A-Za-z]{4})/ws"), (q, env, p) => {
 });
 
 
-authed("GET", r("/board"), B.board);
-authed("POST", r("/sync"), B.sync);
+authed("GET", r("/board"), B.board, "board");  // made all day: a ceiling on how often (limits.ts tooOften)
+authed("POST", r("/sync"), B.sync, "sync");
 authed("GET", r("/decks"), (_q, s, env) => B.getDecks(s, env));
 authed("GET", r(`/heatmap/${ID}`), (_q, s, env, p) => B.getHeatmap(s, env, p));
 authed("GET", r("/settings"), (_q, s, env) => B.getSettings(s, env));
@@ -129,6 +129,7 @@ authed("PATCH", r("/admin/reports/([0-9A-Z]{26})"), Rp.mark);
 authed("DELETE", r("/admin/reports/([0-9A-Z]{26})"), (_q, s, env, p) => Rp.remove(s, env, p));
 // 3.9.9: what went wrong in the add-on, by code, a day of it (field.ts)
 authed("GET", r("/admin/field"), Field.field);
+authed("GET", r("/admin/use"), Field.use);
 authed("PUT", r("/admin/bingo/([a-z0-9]{1,12})"), Bingo.adminPut);
 // 3.2.1: the admin's notice on everyone's board
 authed("GET", r("/admin/notices"), N.list);

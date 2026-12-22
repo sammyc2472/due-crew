@@ -10,6 +10,7 @@ import math
 
 from . import plans as P
 from . import schedule as S
+from .runtime import whole
 from .words import month as _month, t as _t
 
 DAYS = 14          # the window; the trend compares it with the 14 before
@@ -45,12 +46,7 @@ def topic_list(doc):
 # collection): only what's counted, or Anki's own memory model, is said.
 
 STUCK_MIN = 20     # a topic shows with this many cards reviewed in the window
-FSRS_GAP = 3       # points under the target, on cards 1-3 days since their last review...
-FSRS_MIN = 300     # ...with this many answers behind it
 AIM_DAYS = 21      # the hero aims at the next event this close, else a week out
-HIDE_DAYS = 30     # Optimize FSRS (or the Hard habit), dismissed, stays away this long
-HARD_SHARE = 15    # % of review answers on Hard before Insights says so (3.8.0)...
-HARD_MIN = 200     # ...with this many answers behind it
 
 
 def recall(t, s, decay=0.5):
@@ -182,6 +178,11 @@ ANKI_TAGS = ("leech", "marked")  # Anki's own: never a topic
 
 
 def deck_topics(tags_of, reviewed, min_n=None):
+    """topic_steps, whole."""
+    return whole(topic_steps(tags_of, reviewed, min_n))
+
+
+def topic_steps(tags_of, reviewed, min_n=None):
     """3.8.0, Insights with no plan on the deck: topics from the deck's own
     tags, as topic_list makes them from a plan's. Each reviewed card counts
     under its most specific tags (none of them a parent of another of its
@@ -199,17 +200,18 @@ def deck_topics(tags_of, reviewed, min_n=None):
     for cid in reviewed:
         # 3.8.0: a question bank's id ("…::Step::104523") is never a topic
         # 3.8.1: never a plan's own tags (DueCrew::…): the plan's way on the map shows those
-        tags, low = [], []
+        mine = []
         for t in tags_of.get(cid) or ():
             got = kept.get(t)
             if got is None:
                 st = str(t) if t else ""
-                got = kept[t] = ((st, st.lower()) if st and st.lower() not in ANKI_TAGS and not _bank_id(st) and not _ours(st)
+                got = kept[t] = ((st, st.lower(), st.lower() + P._SEP) if st and st.lower() not in ANKI_TAGS and not _bank_id(st) and not _ours(st)
                                  else False)
             if got:
-                tags.append(got[0])
-                low.append(got[1])
-        leaves[cid] = [t for t, lt in zip(tags, low) if not any(o.startswith(lt + P._SEP) for o in low)]
+                mine.append(got)
+        leaves[cid] = [t for t, _lt, up in mine if not any(o[1].startswith(up) for o in mine)] if len(mine) > 1 else [
+            got[0] for got in mine]
+    yield
     under = {}
     for cid, ls in leaves.items():
         seen = set()
@@ -221,6 +223,7 @@ def deck_topics(tags_of, reviewed, min_n=None):
             seen.update(up)
         for k in seen:
             under[k] = under.get(k, 0) + 1
+    yield
     groups, first, at = {}, {}, {}
     for cid in sorted(leaves):
         for t in leaves[cid]:
@@ -613,6 +616,11 @@ def _bank_id(tag):
 
 
 def subjects_by(paths_of, know, active=None, decks=False, by=None):
+    """subjects_steps, whole."""
+    return whole(subjects_steps(paths_of, know, active, decks, by))
+
+
+def subjects_steps(paths_of, know, active=None, decks=False, by=None):
     """3.8.0, the topic map's tiles: the cards in play (active: unsuspended,
     started or not; know's when not given) split the way that tells them
     apart best, not by the deck's top level. paths_of: {cid: [tags]}, or
@@ -627,7 +635,8 @@ def subjects_by(paths_of, know, active=None, decks=False, by=None):
     (0-100 over the started, None with none), find, kids}] biggest first:
     find says how to Browse all of a tile's cards; kids, the same inside
     it. ways: the families that split, best first, [{key, name, score,
-    on}], so a person can pick another (by: a way's key)."""
+    on}], so a person can pick another (by: a way's key). In steps, for a
+    big deck's thousands of tags (3.11.8)."""
     active = set(know) if active is None else set(active)
     seen, names = {}, {}  # a tag read once; a family's name as spelled
 
@@ -663,6 +672,7 @@ def subjects_by(paths_of, know, active=None, decks=False, by=None):
     pick = ids[::max(1, len(ids) // MAP_SAMPLE)]
     fams = gather(pick)
     n, m = len(ids), len(pick)
+    yield
     cuts = _family_cuts(fams, m, MAP_FIT, True, max(2, _min_n(n, True) * m // max(1, n)))
     order = sorted(cuts, key=lambda f: (-cuts[f][0], -len(fams[f]), f))
     key = lambda f: P._SEP.join(f) if f else TAGS_WAY  # noqa: E731
@@ -674,12 +684,17 @@ def subjects_by(paths_of, know, active=None, decks=False, by=None):
         return [], ways
     cut = cuts[fam][1]
     if m < n:
+        yield
         fams = gather(ids, fam)
+        yield
         cut, _clean, _deep = _cut(fams.get(fam) or {}, cut[0][3], _min_n(n, True))
+    yield
     out = _tiles(fams[fam], cut, know, decks, 1) if cut else []
     while len(out) == 1 and expand(out[0], know):
         out = out[0]["kids"]  # every tag under one root ("Step1::…"): what's under it
-    for t in out:
+    for i, t in enumerate(out):
+        if i % 6 == 5:
+            yield
         expand(t, know)
     return out, ways
 
@@ -727,27 +742,6 @@ def missed_in(t, missed):
 def study_missed(n):
     """The map's Study, in words: "Study the 41 you missed"."""
     return _t("Study the one you missed") if n == 1 else _t("Study the {n} you missed", n=f"{n:,}")
-
-
-def fsrs_gap(right, n, target):
-    """{right, n, target} when my newest cards (1-3 days since their last
-    review) come back FSRS_GAP points or more under my target, with
-    FSRS_MIN answers behind it; else None."""
-    if n < FSRS_MIN or right is None:
-        return None
-    pct, tgt = int(round(100.0 * right / n)), int(round(100 * target))
-    return {"right": pct, "n": n, "target": tgt} if tgt - pct >= FSRS_GAP else None
-
-
-def hard_habit(hard, n):
-    """3.8.0: {pct, n} when Hard is HARD_SHARE% or more of my review answers
-    (4 weeks), with HARD_MIN answers behind it; else None. Anki counts Hard
-    as remembered, so a Hard that meant "forgot" schedules it as known.
-    Said, never changed: my history stays as it is."""
-    if n < HARD_MIN:
-        return None
-    pct = int(round(100.0 * hard / n))
-    return {"pct": pct, "n": n} if pct >= HARD_SHARE else None
 
 
 # ---- the team ----

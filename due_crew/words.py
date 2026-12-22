@@ -111,6 +111,13 @@ def weekday(number):
     return t(DAYS[int(number) % 7])
 
 
+def length(minutes, round_hours=False):
+    """3.11.8: a length of time where it stands alone, one way everywhere: "45m", "1h 05m" ("2h", not "2h 00m",
+    with `round_hours`: a choice, or said in a line). Inside a sentence about minutes ("25 min left") it's words."""
+    h, m = divmod(max(0, int(minutes)), 60)
+    return f"{m}m" if not h else f"{h}h" if round_hours and not m else f"{h}h {m:02d}m"
+
+
 def names_of(phrase):
     """The {names} a phrase takes, sorted: a translation must take the same."""
     return sorted(set(re.findall(r"\{([a-z_]+)\}", phrase)))

@@ -37,7 +37,7 @@ def _board_on_screen():
 
 
 def _settings_view():
-    """What the You tab shows. Main thread (deck names come from the collection)."""
+    """What the You tab shows. Main thread."""
     from ..board import _ago
     c, cl = cfg(), client()
     if cl.session_dead:
@@ -46,20 +46,28 @@ def _settings_view():
         ago, _tone = _ago(cl.session.get("last_ok", ""))
         state = _t("Synced {ago}", ago=ago) if ago else _t("Not synced yet")
     sync = " · ".join(x for x in (cl.email, state, f"v{ADDON_VERSION}" if ADDON_VERSION else "") if x)
-    decks = []
-    for did in c.get("shared_decks") or []:
-        try:
-            decks.append(mw.col.decks.name(int(did)))
-        except Exception:
-            continue
-    crew = sum(1 for e in (_state["entries"] or []) if not e.get("you"))
     return {"tab": _state.get("settings_tab"), "signed_in": cl.signed_in, "name": cl.display_name,
-            "emoji": c.get("emoji"), "status": c.get("status"), "sync": sync, "crew": crew,
-            "squads": [s.get("name") for s in (c.get("squads") or []) if isinstance(s, dict) and s.get("name")],
-            "decks": decks,
+            "emoji": c.get("emoji"), "status": c.get("status"), "sync": sync,
             "fsrs": _fsrs_on(),  # 3.9.1: two buttons' note, with FSRS off
             "leech_reach": _leech_reach(),  # 3.9.3: Recover leeches' line, by this profile's answer
+            "past": _past_times(c),  # 3.11.8: Past you: the times this log reaches, and the one drawn
             "new_stops": _new_stops()}  # 3.9.10: new cards stopped (Reviews ahead's, till then): Settings › Study turns them back on
+
+
+def _past_times(c):
+    """{have: the times Past you can be, when: the one picked, or on by itself} for Settings › Board."""
+    try:
+        if mw.col is None or _state.get("settings_tab") is None:
+            return {}
+        from .. import past
+        from ..stats import StatsQueries
+        have = past.known(StatsQueries(mw.col), c)
+        choice = c.get("past_you")
+        alone = len(_state.get("entries") or []) == 1
+        return {"have": list(have), "when": choice if choice in past.WHEN else past.pick(choice, have, alone) or "off"}
+    except Exception:
+        oops()
+        return {}
 
 
 def _new_stops():
@@ -240,7 +248,7 @@ def _rename():
 
         def done(result):
             if not result:
-                tooltip(_t("Couldn't save the name. Try again."))
+                tooltip(_t("Couldn’t save the name. Try again."))
                 return
             tooltip(_t("Name changed."))
             _swap(cfg())
@@ -254,14 +262,14 @@ def _delete_account():
 
         def done(result):
             if not result:
-                tooltip(_t("Couldn't delete. Check your connection and try again."))
+                tooltip(_t("Couldn’t delete. Check your connection and try again."))
                 return
             _state["settings_tab"] = None
             _on_signed_out()
             tooltip(_t("Account deleted."))
         _bg(lambda: cl.delete_account() or True, done)
     sheets.confirm(_t("Delete account?"), _t("This deletes your stats, your code, and your account for good. No undo."),
-                   _t("Delete Account"), go, danger=True)
+                   _t("Delete account"), go, danger=True)
 
 
 def open_feedback():

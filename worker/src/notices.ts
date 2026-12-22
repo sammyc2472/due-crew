@@ -5,7 +5,7 @@
 
 import type { Session } from "./auth";
 import * as V from "./validate";
-import { Env, HttpError, json, nowSec, readJson } from "./util";
+import { query, Env, HttpError, json, nowSec, readJson } from "./util";
 
 export const NOTICE_MAX = 200;
 const LINK_MAX = 300;
@@ -90,10 +90,12 @@ export async function remove(s: Session, env: Env, [id]: string[]): Promise<Resp
  *  an older one for everyone (the admin posts a handful a month).
  *  A version the server doesn't know yet (the add-on hasn't synced) gets
  *  only the notices for everyone. */
-export async function forBoard(env: Env, clientVersion: string | null): Promise<{ id: number; text: string; link: string | null } | null> {
-  const rows = await env.DB.prepare("SELECT id, text, link, below FROM notices WHERE until > ? ORDER BY id DESC LIMIT 50")
-    .bind(nowSec()).all<{ id: number; text: string; link: string | null; below: string | null }>();
-  for (const n of rows.results) {
+export const boardQuery = (env: Env) => query(
+  env.DB.prepare("SELECT id, text, link, below FROM notices WHERE until > ? ORDER BY id DESC LIMIT 50").bind(nowSec()),
+  (rows: { id: number; text: string; link: string | null; below: string | null }[]) => rows);
+
+export function forBoard(rows: { id: number; text: string; link: string | null; below: string | null }[], clientVersion: string | null) {
+  for (const n of rows) {
     if (!n.below || (clientVersion && VERSION.test(clientVersion) && older(clientVersion, n.below))) {
       return { id: n.id, text: n.text, link: n.link };
     }

@@ -473,16 +473,16 @@ def pick_photo():
     path = path if isinstance(path, str) else list(path)[0]
     try:
         if not backdrop.photo_ok(path, os.path.getsize(path)):
-            tooltip(t("That file can't be used as a background."))
+            tooltip(t("That file can’t be used as a background."))
             return
         os.makedirs(_dir(), exist_ok=True)
         name = "photo-%d.%s" % (int(time.time() * 1000), path.rpartition(".")[2].lower())
         if not store.copy_in(path, os.path.join(_dir(), name)):
-            tooltip(t("That file can't be used as a background."))
+            tooltip(t("That file can’t be used as a background."))
             return
     except OSError:
         oops()
-        tooltip(t("That file can't be used as a background."))
+        tooltip(t("That file can’t be used as a background."))
         return
     c = app.cfg()
     c["backdrop_photos"] = backdrop.photos(c) + [name]

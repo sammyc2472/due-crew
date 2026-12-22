@@ -700,14 +700,14 @@ def ask_reach(n, counts):
     from . import sheets
     gen = app.generation
     if len(counts) == 1:
-        said = _tn("Anki tagged it at your deck's leech count ({lapses} lapses) and kept it in your reviews. Recover took only "
+        said = _tn("Anki tagged it at your deck’s leech count ({lapses} lapses) and kept it in your reviews. Recover took only "
                    "suspended leeches and ones at 8 lapses. Edit › Undo puts it back.",
-                   "Anki tagged them at your deck's leech count ({lapses} lapses) and kept them in your reviews. Recover took only "
+                   "Anki tagged them at your deck’s leech count ({lapses} lapses) and kept them in your reviews. Recover took only "
                    "suspended leeches and ones at 8 lapses. Edit › Undo puts them back.", n, lapses=counts[0])
     else:
-        said = _tn("Anki tagged it at your decks' leech counts and kept it in your reviews. Recover took only "
+        said = _tn("Anki tagged it at your decks’ leech counts and kept it in your reviews. Recover took only "
                    "suspended leeches and ones at 8 lapses. Edit › Undo puts it back.",
-                   "Anki tagged them at your decks' leech counts and kept them in your reviews. Recover took only "
+                   "Anki tagged them at your decks’ leech counts and kept them in your reviews. Recover took only "
                    "suspended leeches and ones at 8 lapses. Edit › Undo puts them back.", n)
     sheets.confirm(_tn("Learn {n} more leech fresh?", "Learn {n} more leeches fresh?", n), said,
                    _t("Learn them fresh") if n != 1 else _t("Learn it fresh"),
@@ -823,7 +823,7 @@ def add(c, when, text, raw=False):
     items = D.prune(_items(c), today)
     items, it = D.add(items, text, day, today, rule=rule)
     if not it:
-        tooltip(_t("That's 60 open. Tick or delete some first.") if D.open_count(items) >= D.MAX_OPEN else _t("Nothing to add."))
+        tooltip(_t("That’s 60 open. Tick or delete some first.") if D.open_count(items) >= D.MAX_OPEN else _t("Nothing to add."))
         return
     _save(c, items=items)
     tab = c.get("due_tab", "today")

@@ -3,7 +3,10 @@
 One Cloudflare Worker with D1 underneath, served at `https://api.duecrew.com`.
 Every consent rule lives in this code.
 JSON in and out. Errors are `{error: "<code>"}` with a status, and 429s also
-carry `retryAfter` (seconds) and a `retry-after` header.
+carry `retryAfter` (seconds) and a `retry-after` header. `GET /board` and
+`POST /sync` take 60 a minute each from one sign-in (429 `slow_down`, 60 s),
+counted by Cloudflare's rate limiter (`OFTEN` in `wrangler.toml`) before the
+database is asked.
 
 ```
 npm ci
@@ -11,6 +14,12 @@ npx vitest run      # real workerd, local D1, migrations applied per test
 npx tsc --noEmit
 npx wrangler dev    # local; with DEV_MAIL_LOG=1 in .dev.vars and no mail, codes are logged, not sent
 ```
+
+**Trips.** Each `await` on the database is a wait of its own, and those waits are nearly all of a request's
+time. A question that needs no other's answer is a `Query` (`src/util.ts`: its statements, and how to read
+their rows) and goes with the rest in one `together(...)`; writes gather and go together at the end.
+`test/trips.test.ts` counts the waits of a refresh and a sync, and fails when one is added. The Worker runs
+beside the database (`[placement]` in `wrangler.toml`).
 
 ## Endpoints
 
@@ -98,7 +107,8 @@ cookie) except these, which need no sign-in: `GET /version`,
 | `POST /cheers/{to} {emoji, note?, luck?, guid?, doodle?}` | Only to someone who added me. 3.9.1: `doodle` is a drawing, `{k: "draw", s: [[pen 0-15, x, y, ...], ...]}` (pen: bit 0 thick, `pen >> 1` the colour: 0 the sender's accent, 1 black, 2-7 the six accents in `shapes.DOODLE_INKS` order) in whole points on the 300 x 170 pad (200 strokes, 2,000 points at most), or a sign, `{k: "sign", t}` (one line, 24 at most); kept as canonical JSON (migration 0029), on a plain cheer only (never with `luck` or `guid`), and it goes with the cheer: the next one without takes it away. `GET /board` returns it on the cheer. 3.8.1: from someone they muted (the `muted` list in their settings) it reads as sent and goes nowhere; one waiting from before the mute is dropped as read, on `GET /board` and the site's `keep=1` alike. One per sender; it overwrites the last. A cheer with a `guid` (a tip) from a mutual friend takes that flag off the recipient's week, for the whole crew (3.0.1). 3.2: a tip with words is also kept on its card (`tips`), one per author per card (5,000 a person), for mutual friends stuck on it. |
 | `GET /knocks`, `DELETE /knocks/{from}` | Mine. Names come from profiles, never the knock. |
 | `POST /knocks/{to} {squad}` | Only between two members of that squad. 3.8.1: 60 an hour a sender (429); one a day a pair, so a knock dismissed isn't back within the day; never from someone the recipient muted (both read as sent). A knock from someone muted isn't listed, and is again after an unmute. Adding by code or a used invite knocks nobody who muted me. |
-| `GET /admin/field[?day=]` | 3.9.9, Know when it breaks: a day of `field_errs` (yesterday's, UTC, unless asked): `{day, before, beforeCodes, rows: [{code, n, people, versions}], new}`, most first (500 at most), `new` the codes that day has and the day before hadn't; the admin's Inbox shows it as In the field, yesterday. 404 for everyone else. |
+| `GET /admin/field[?day=]` | 3.9.9, Know when it breaks: a day of `field_errs` (yesterday's, UTC, unless asked): `{day, before, beforeCodes, rows: [{code, n, people, versions}], new}`, most first (500 at most), `new` the codes that day has and the day before hadn't; the admin's Inbox shows it as In the field, yesterday. What gets used isn't in it (3.11.8: `/admin/use`). 404 for everyone else. |
+| `GET /admin/use` | 3.11.8: what gets used, the last 28 whole days together: `{from, to, days, active, told, has, board, parts: [{part, people}]}`. `parts` are person-days (a person once a day a part, the add-on's `uses.py`) of `board`, from those told with the switch on (`told` of `active`, seen this week); `has` counts who has each thing set up, of everyone active. Counts only. 404 for everyone else. |
 | `POST /reports {uid, reason, note?}` | `reason` is `cheers`, `name` or `other`; `note` at most 500. 3.8.1: kept for the admin's Inbox (`reports`, migration 0027: who, whom, the reason, the note, their cheer to me if one is still unread), and mailed to `REPORT_TO` when it's set; a mail that fails doesn't fail the report. Never the reporter's email. Kept 180 days; gone with either account; in the reporter's `GET /account/data` (`reportsYouMade`, without whom). 10 an hour. Muting is the reporter's own setting (the client mutes as it reports, and the server honours it); nobody is told. `GET /admin/reports?state=new\|done\|all` (newest first, 100, both names and emoji as they are now, `open`), `PATCH /admin/reports/{id} {done}`, `DELETE /admin/reports/{id}`; `GET /admin/stats` carries `reportsOpen`. 404 for everyone else. |
 | `POST /feedback {text, ver?}` | 3.6.5, P6: feedback for the admin's page (3.10.1: and a copy mailed to `FEEDBACK_TO`, with the sender's name, never their address). `text` 1–2,000 characters, `ver` one line of at most 120 (the add-on's and Anki's versions, or the site page it came from). 5 a day a person (429 `too_many`). Kept a year (housekeeping) and deleted with the account. `GET /admin/feedback?state=new\|done\|all` (newest first, 100, with each sender's name and emoji, never an email, and `open`, the count not done), `PATCH /admin/feedback/{id} {done}`, `DELETE /admin/feedback/{id}`, `POST /admin/feedback/{id}/reply {text}` (mailed from Due Crew to the sender with what they wrote quoted, as "Sam from Due Crew", Reply-To `FEEDBACK_REPLY_TO`, the maintainer's mailbox; marks it replied and done). 404 for everyone else. |
 
@@ -185,7 +195,7 @@ the lean `authored` docs carry each date's searches. `GET
 it at `/p/CODE.ics` (1,000 an hour an address). `POST /plans/follow`
 shares peek's 60 an hour. `GET /plans/mine` leaves each date's single
 cards and note ids out (`cards`, `ids`; its `idr`, `notes` and the plan
-tags' lists stay: Export cards for my AI, Tag for a plan and the log page
+tags' lists stay: Tag for a plan and the log page
 read them); `GET /plans/{id}/progress` is for co-authors too.
 The UI review: `GET /plans/public?code=` (no sign-in, code plans only) is
 what a plan's link shows before signing in: `{name, ownerName, line,

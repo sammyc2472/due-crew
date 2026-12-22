@@ -198,14 +198,14 @@ class MapCardDialog(QDialog):
         self.pct = QCheckBox(_t("Percentages"))
         self.pct.setChecked(True)
         self.pct.setToolTip(_t("Off: the names and shades only"))
-        self.change = QCheckBox(_t("This week's change"))
+        self.change = QCheckBox(_t("This week’s change"))
         self.change.setEnabled(prev is not None)
         when = ""
         if prev is not None and since:
             d = datetime.date.fromisoformat(since)
             when = _t("Since {day}", day=f"{_weekday(d.weekday())} {d.day} {_month(d.month)}")
-        self.change_note = QLabel(when or (_t("For the whole deck's map, not its parts") if part
-                                           else _t("From next week: it needs last week's map")))
+        self.change_note = QLabel(when or (_t("For the whole deck’s map, not its parts") if part
+                                           else _t("From next week: it needs last week’s map")))
         note(self.change_note).setContentsMargins(24, 0, 0, 0)  # under its box's words
         self.light = QRadioButton(_t("Light"))
         self.dark = QRadioButton(_t("Dark"))

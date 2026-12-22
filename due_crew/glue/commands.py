@@ -11,6 +11,7 @@ from .. import cards as crew_cards
 from .. import errs
 from .. import plan_flow
 from .. import rooms
+from .. import uses
 from ..app import _pending_cheers
 from ..app import _state
 from ..app import cfg
@@ -58,11 +59,13 @@ def _on_js(handled, message, context):
         return (True, None)
     if message == "duecrew:dancechip" and type(context).__name__ == "DeckBrowserBottomBar":
         from .. import backdrop_flow
+        errs.used("dance")
         backdrop_flow.open_floor()  # 3.11.4: the folded dance floor's chip, on the bar's line
         return (True, None)
     if message == "duecrew:lookopen" and type(context).__name__ in ("DeckBrowserBottomBar", "OverviewBottomBar"):
         # 3.11.4: the Look button in the Decks and Overview bars (Anki's own pages: no card's or deck's script runs there)
         from .. import backdrop_flow
+        errs.used("look")
         backdrop_flow.open_look()
         return (True, None)
     if message.startswith("duecrew:hm") and type(context).__name__ == "Overview":
@@ -70,6 +73,7 @@ def _on_js(handled, message, context):
         # on that page and only these are taken from it: a day's cards in Browse, the crew's fold (heat_flow.ok)
         from .. import heat_flow
         parts = message.split(":")
+        errs.used(uses.part_of(*parts[1:3]))
         heat_flow.on_message(parts[1], parts)
         return (True, None)
     card_page = False
@@ -99,6 +103,7 @@ def _on_js(handled, message, context):
         try:
             parts = message.split(":")
             crew_cards.on_message(parts[1], parts, from_card_page=card_page)
+            errs.used(uses.part_of(*parts[1:3]))
         except Exception:
             oops()
         return (True, None)
@@ -106,7 +111,7 @@ def _on_js(handled, message, context):
         # 2.12: study rooms answer from the top bar and the review screen too
         parts = message.split(":")
         try:
-            errs.used("fifteen" if "fifteen" in parts[1] else "rooms")
+            errs.used(uses.part_of(*parts[1:3]))
             done = rooms.on_message(parts[1], parts)
         except Exception:
             oops()
@@ -125,7 +130,7 @@ def _on_js(handled, message, context):
         errs.count(errs.cmd_code(cmd, BOARD_CMDS))
     else:
         run(cfg(), parts)
-        errs.used(errs.use_of(cmd))  # 3.9.9: which part was opened today (once a day; Privacy's switch)
+        errs.used(uses.part_of(*parts[1:3]))  # 3.9.9: which part was used today (once a day; Privacy's switch)
     return (True, None)
 
 

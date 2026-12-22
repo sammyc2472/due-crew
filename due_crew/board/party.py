@@ -13,7 +13,7 @@ from .insights import word_pick
 from ..words import later as _later, t as _t
 
 
-_GAME_KIND = {"trivia": _later("Your cards, four shapes"), "imposter": _later("One of you doesn't know"), "links": _later("Two teams, one board")}
+_GAME_KIND = {"trivia": _later("Your cards, four shapes"), "imposter": _later("One of you doesn’t know"), "links": _later("Two teams, one board")}
 _GAME_UNIT = {"trivia": (_later("{n} question"), _later("{n} questions")), "imposter": (_later("{n} topic"), _later("{n} topics")),
               "links": (_later("{n} word"), _later("{n} words"))}
 # a tile's tooltip, by its pick: (one card, many)

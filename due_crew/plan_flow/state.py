@@ -1,12 +1,11 @@
 """Plans, the glue: what this computer keeps (plans.json), and the small helpers every part leans on."""
 
-import json
 import os
 
 from aqt import mw
 from aqt.utils import tooltip
 
-from .. import app
+from .. import app, store
 from .. import plans as P
 from ..words import t as _t
 from ..app import cfg
@@ -31,7 +30,6 @@ _kept_searches = {"profile": None, "data": None}
 def _searches_doc():
     key = app._profile_key()
     if _kept_searches["profile"] != key or _kept_searches["data"] is None:
-        from .. import store
         got = store.read_json(os.path.join(_files(), "plan_searches.json"), {})[0]
         got = got if isinstance(got, dict) and isinstance(got.get("decks"), dict) else {"decks": {}}
         _kept_searches.update(profile=key, data=got)
@@ -44,7 +42,7 @@ def _searches_load(did, sig):
 
 
 def _searches_save(did, sig, qs):
-    from .. import errs, store
+    from .. import errs
     doc = _searches_doc()
     if qs:
         doc["decks"][str(int(did))] = {"sig": sig, "q": qs}
@@ -68,28 +66,35 @@ def _pcfg():
     Main thread. The first load after 3.1.1 takes the plans in the old
     shared config whose decks are in this collection."""
     key = app._profile_key()
-    if _store["profile"] == key and _store["data"] is not None:
-        return _store["data"]
     path = os.path.join(_files(), "plans.json")
-    try:
-        with open(path) as f:
-            data = json.load(f)
-        data = data if isinstance(data, dict) else {}
+    if _store["profile"] == key and _store["data"] is not None and not store.held(path):
+        return _store["data"]
+    there = os.path.lexists(path)
+    data = store.read_mine(path, aside=_set_aside)[0]
+    if data is None and store.held(path):
+        return _store["data"] if _store["profile"] == key and _store["data"] is not None else {}  # asked again next time
+    if data is not None:
         if _upgrade(data):
             _store.update(profile=key, data=data)
             _psave(data)
-    except FileNotFoundError:
+    elif there:
+        data = {}  # damaged: it's aside
+    else:
         if not mw.col:
             return {}  # nothing to claim with yet; asked again once it's open
         data = _migrate()
         _upgrade(data)
         _store.update(profile=key, data=data)
         _psave(data)
-    except Exception:
-        data = {}
-        _set_aside(path)
     _store.update(profile=key, data=data)
     return data
+
+
+def unread():
+    """Whether plans.json is there but couldn't be read (another program holds it): what's open isn't known, so no
+    morning runs over it."""
+    _pcfg()
+    return store.held(os.path.join(_files(), "plans.json"))
 
 
 def _upgrade(data):
@@ -112,22 +117,16 @@ def _set_aside(path):
     """3.8.0: a plans.json that won't read is moved aside, not written
     over: it lists the cards a plan held back, which nothing else does.
     Said once, when it happens."""
-    bad = path + ".bad"
-    n = 2
-    while os.path.exists(bad):
-        bad, n = f"{path}.bad{n}", n + 1
-    try:
-        os.replace(path, bad)
-    except OSError:
+    bad = store.set_aside(path)
+    if bad is None:
         return
-    tooltip(_t("Due Crew couldn't read this profile's plan file, so it's kept as {file}.", file=os.path.basename(bad)),
+    tooltip(_t("Due Crew couldn’t read this profile’s plan file, so it’s kept as {file}.", file=os.path.basename(bad)),
             period=8000)
 
 
 def _psave(data):
     """Written whole, then swapped in (as wrap.json)."""
     _store.update(profile=app._profile_key(), data=data)
-    from .. import store
     if not store.write_json(os.path.join(_files(), "plans.json"), data):
         # 3.9.9 (the plans review): this went by unsaid, and a plan's state that isn't kept is a morning
         # that opens again; counted for the field's sheet (a code, never the path)

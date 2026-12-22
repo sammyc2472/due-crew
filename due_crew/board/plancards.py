@@ -122,7 +122,7 @@ def _load_html(load):
                          day=e(P.weekday_or_day_said(mv["to"], load["days"][0]["day"]))) + '</a>')
         foot += (f'<div class="lwh"><span><b>{_t("{day} is heavy:", day=e(day))}</b> {what}</span>{link}</div>')
     note = (_t("Times use your own pace per card.") if load.get("known")
-            else _t("Times use a typical pace until there's more of yours to read."))
+            else _t("Times use a typical pace until there’s more of yours to read."))
     return (f'<div class="lw"><div class="pwh"><b>{_t("Everything this week")}</b></div><div class="lwk">{key}</div>{rows}{foot}'
             f'<div class="lwx">{note}</div></div>')
 
@@ -195,8 +195,8 @@ def _plans_empty_html(plans=None):
     plans = plans or {}
     add = ("var v=(document.getElementById('dc-plancode').value||'').trim().slice(0,300);"
            "pycmd('duecrew:planfollowcode:'+encodeURIComponent(v)+'|'+window.dcBK);return false;")
-    out = (f'<div class="dc-pways"><div class="pfw"><input id="dc-plancode" placeholder="{_t("A plan&rsquo;s code or link")}" '
-           f'aria-label="{_t("A plan&rsquo;s code or link")}" onkeydown="if(event.key===\'Enter\'){{{add}}}">'
+    out = (f'<div class="dc-pways"><div class="pfw"><input id="dc-plancode" placeholder="{_t("Code, or paste the link")}" '
+           f'aria-label="{_t("Code, or paste the link")}" onkeydown="if(event.key===\'Enter\'){{{add}}}">'
            f'<a class="pbt" href="#" onclick="{add}">{_t("Follow")}</a></div>')
     ex = plans.get("exam") or {}
     if ex.get("day") and int(ex.get("days") or 0) > 0:

@@ -21,7 +21,7 @@ from ..app import client
 from ..errs import oops
 
 from .cards import _aside, _opened_cids, ask_later, first_here, new_state, run
-from .state import _deck_ok, _pcfg, _plan_doc, _psave, _swap, _today, followed, mine
+from .state import _deck_ok, _pcfg, _plan_doc, _psave, _swap, _today, followed, mine, unread
 
 
 # ---- the glue (aqt) ----
@@ -58,14 +58,14 @@ def opened_line(res):
 def _tags_said(name, new):
     """A plan's tags that came today, as the toast says them (escaped): the first three, "and more" past them."""
     tags = ", ".join(html.escape(x) for x in new[:3])
-    return (_t("{name}'s tags are in your Anki: {tags} and more.", name=name, tags=tags) if len(new) > 3
-            else _t("{name}'s tags are in your Anki: {tags}.", name=name, tags=tags))
+    return (_t("{name}’s tags are in your Anki: {tags} and more.", name=name, tags=tags) if len(new) > 3
+            else _t("{name}’s tags are in your Anki: {tags}.", name=name, tags=tags))
 
 
 def _open_now(plan_list, mode=None, everything=False, toast=True):
     """Main thread: run, remember, say so (or leave the line to the
     caller's toast), redraw."""
-    if not mw.col:
+    if not mw.col or unread():
         return None
     c = _pcfg()
     state = _state_cfg(c)
@@ -265,7 +265,7 @@ def maybe_morning(awaiting_sync, fresh=False, toast=True, update=False):
     yesterday's cached plans; what's applied doesn't open twice).
     toast=False returns the line for the caller's own toast (one tooltip
     replaces another)."""
-    if not mw.col or not client().signed_in:
+    if not mw.col or not client().signed_in or unread():
         return None
     from .. import plan_share_flow
     plan_share_flow.sync()  # 3.10.2: a plan already running shares its deck too, once, with a line at the board's foot
@@ -356,7 +356,7 @@ def maybe_morning(awaiting_sync, fresh=False, toast=True, update=False):
         line = opened_line(_open_now([p for p in plan_list if not p.get("paused")], toast=toast))
         if tagged:
             line = f"{line} {tagged}" if line else tagged
-            if toast and not _state.get("plans_opened_said"):
+            if toast:
                 tooltip(tagged, period=5000)
         backs = [p["id"] for p in plan_list if p.get("paused") and p.get("until") and str(p["until"]) < today]
         if backs:
@@ -396,7 +396,7 @@ def midday(plan_list, toast=True):
     follower chose Hold back holds the new cards of its later dates too;
     what the update adds to today and earlier waits for my Open
     (`_state["plan_updates"]`: {plan id: {n, names, units}})."""
-    if not mw.col:
+    if not mw.col or unread():
         return None
     if getattr(mw, "state", "") != "deckBrowser":
         _state["plans_midday"] = True
@@ -1006,7 +1006,7 @@ def untils():
     return {int(k): str(v) for k, v in (_pcfg().get("until") or {}).items() if str(k).isdigit() and v}
 
 
-RETIRED = ("Today's misses", "Slow but right")  # 3.9.5: decks Due Crew no longer makes
+RETIRED = ("Today's misses", "Slow but right")  # 3.9.5: decks Due Crew no longer makes (names as they were)
 
 
 def tidy_decks(col):

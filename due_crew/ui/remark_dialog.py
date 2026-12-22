@@ -27,7 +27,7 @@ class RemarkDialog(QDialog):
         self.client, self.card, self.on_done = client, [str(guid), int(ord_)], on_done
         self.plans = []
         attach_alive(self)
-        self.setWindowTitle(_t("Note for the plan's followers"))
+        self.setWindowTitle(_t("Note for the plan’s followers"))
         self.setMinimumWidth(440)
         root = QVBoxLayout(self)
         heading(self, root)
@@ -66,11 +66,11 @@ class RemarkDialog(QDialog):
 
     def _loaded(self, plans):
         if plans is None:
-            self.status.setText(_t("Couldn't reach Due Crew. Check your connection."))
+            self.status.setText(_t("Couldn’t reach Due Crew. Check your connection."))
             return
         self.plans = plans
         if not plans:
-            self.status.setText(_t("Only a plan's author or co-authors write notes for its followers."))
+            self.status.setText(_t("Only a plan’s author or co-authors write notes for its followers."))
             return
         self.status.setText("")
         self.plan.blockSignals(True)
@@ -98,9 +98,9 @@ class RemarkDialog(QDialog):
         self.remove_btn.setVisible(bool(had))
         self.where.setText("" if not p else
                            _t("Everyone following {plan} sees it when this card comes up. "
-                              "Only the card's ID goes to the plan; its text stays here.", plan=p["name"]) if p.get("name") else
+                              "Only the card’s ID goes to the plan; its text stays here.", plan=p["name"]) if p.get("name") else
                            _t("Everyone following it sees it when this card comes up. "
-                              "Only the card's ID goes to the plan; its text stays here."))
+                              "Only the card’s ID goes to the plan; its text stays here."))
         self._ready()
 
     def _ready(self):
@@ -137,11 +137,11 @@ class RemarkDialog(QDialog):
             if got is None:
                 self.save_btn.setEnabled(True)
                 self.remove_btn.setEnabled(True)
-                self.status.setText({403: _t("Only the plan's author or co-authors write notes for its followers."),
+                self.status.setText({403: _t("Only the plan’s author or co-authors write notes for its followers."),
                                      404: _t("That note is gone already.") if remove else _t("That plan is gone."),
-                                     400: _t("That note didn't take. Try it shorter, on one line."),
-                                     409: _t("That's more than the plan holds: 300 notes a plan.")}.get(
-                    status, _t("Couldn't save it. Check your connection.")))
+                                     400: _t("That note didn’t take. Try it shorter, on one line."),
+                                     409: _t("That’s more than the plan holds: 300 notes a plan.")}.get(
+                    status, _t("Couldn’t save it. Check your connection.")))
                 return
             if self.on_done:
                 name = p.get("name")

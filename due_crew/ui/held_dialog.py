@@ -41,7 +41,7 @@ class HeldDialog(QDialog):
         self.list.setVisible(bool(lines))
         root.addWidget(self.list)
         lee = int(view.get("leeches") or 0)
-        note = (_t("Open them: one undo step.")
+        note = (_t("Unsuspend them: one undo step.")
                 + (" " + _t(_later("{n} more is a leech and stays suspended.") if lee == 1 else _later("{n} more are leeches and stay suspended."), n=f"{lee:,}")
                    if lee else "")
                 + (" " + _t("What an author adds to later sets is still held back.") if view.get("holding") else ""))
@@ -54,7 +54,7 @@ class HeldDialog(QDialog):
         self.stop_btn.clicked.connect(lambda: self._go("stop"))
         buttons.addButton(self.stop_btn, QDialogButtonBox.ButtonRole.ActionRole)
         self.stop_btn.setVisible(bool(view.get("holding")))  # after addButton, which shows it
-        self.open_btn = QPushButton(_t("Open them"))
+        self.open_btn = QPushButton(_t("Unsuspend them"))
         self.open_btn.setDefault(True)
         self.open_btn.clicked.connect(lambda: self._go("open"))
         buttons.addButton(self.open_btn, QDialogButtonBox.ButtonRole.AcceptRole)

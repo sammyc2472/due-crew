@@ -19,7 +19,6 @@ import bisect
 import weakref
 import datetime
 import hashlib
-import html
 import json
 import re
 
@@ -338,7 +337,6 @@ class DeckIndex:
         rows = col.db.all(
             "SELECT c.id, CASE WHEN c.odid != 0 THEN c.odid ELSE c.did END, c.ord, n.guid, n.tags, n.id "
             f"FROM cards c JOIN notes n ON n.id = c.nid {where}")
-        self.leech = set()   # cids whose note Anki tagged leech: a plan never opens them
         self.by_deck = {}    # did -> [cid]
         self.by_ref = {}     # (guid, ord) -> cid
         self.home = set()    # the cids in this deck and its subdecks
@@ -347,6 +345,7 @@ class DeckIndex:
         by_tag = {}          # lowercased tag -> [cid]
         self.tag_names = {}  # lowercased tag -> as written
         treeset = set(tree)
+        puts = {}            # 3.11.8: a tag as written -> its cards' list's append (a deck's cards share its tags)
         for cid, home, ord_, guid, tags, nid in rows:
             if int(home) not in treeset:
                 continue
@@ -357,11 +356,13 @@ class DeckIndex:
             self.by_deck.setdefault(int(home), []).append(cid)
             self.by_ref[(str(guid), int(ord_))] = cid
             for t in str(tags or "").split():
-                low = t.lower()
-                if low == "leech":
-                    self.leech.add(cid)
-                by_tag.setdefault(low, []).append(cid)
-                self.tag_names.setdefault(low, t)
+                put = puts.get(t)
+                if put is None:
+                    low = t.lower()
+                    put = puts[t] = by_tag.setdefault(low, []).append
+                    self.tag_names.setdefault(low, t)
+                put(cid)
+        self.leech = set(by_tag.get("leech", ()))  # cids whose note Anki tagged leech: a plan never opens them
         self.by_tag = by_tag
         self.tag_keys = sorted(by_tag)
         # searches run through the collection; note ids back a renamed tag
@@ -614,15 +615,22 @@ class DeckIndex:
         deck itself, 3.3), every card in it and below. At most `cap` of each, shallowest and biggest first."""
         tags = []
         if with_tags:
-            counts = {}
+            # one spelling per path, case-insensitively: {lowercased: [as first written, its cards]}
+            merged, up = {}, {}
             for low, cids in self.by_tag.items():
-                parts = _parts(self.tag_names[low])
+                parts, over = _parts(self.tag_names[low]), None
                 for i in range(1, len(parts) + 1):
-                    counts.setdefault(_SEP.join(parts[:i]), set()).update(cids)
-            # one spelling per path, case-insensitively
-            merged = {}
-            for path, cids in counts.items():
-                merged.setdefault(path.lower(), [path, set()])[1].update(cids)
+                    path = _SEP.join(parts[:i])
+                    key = path.lower()
+                    if key not in merged:
+                        merged[key] = [path, set()]
+                        up[key] = over
+                    over = key
+                merged[over][1].update(cids)
+            # 3.11.8: each path's cards go up a level once, from the deepest, not once for every tag below it
+            for key in sorted(up, key=lambda k: -k.count(_SEP)):
+                if up[key] is not None:
+                    merged[up[key]][1].update(merged[key][1])
             tags = [[p, len(c)] for p, c in merged.values()]
             tags.sort(key=lambda x: (x[0].count(_SEP), -x[1], x[0].lower()))
             tags = sorted(tags[:cap] if cap else tags, key=lambda x: x[0].lower())
@@ -1090,9 +1098,8 @@ def load_week(sets, reviews, today, pace, days=LOAD_DAYS, back=None):
 
 
 def load_time(minutes):
-    """A day's minutes as the load view says them: "45 min", "1 h 10"."""
-    m = max(0, int(round(minutes)))
-    return _words.t("{n} min", n=m) if m < 60 else _words.t("{h} h {m}", h=m // 60, m=f"{m % 60:02d}")
+    """A day's minutes as the load view says them: "45m", "1h 10m"."""
+    return _words.length(round(minutes))
 
 
 def waiting_new(doc, prog, today):
@@ -1184,7 +1191,7 @@ def late_start(doc, today):
            if isinstance(e, dict) and e.get("day")]
     end = (doc or {}).get("end")
     if end:
-        evs.append((_words.t("the plan's end"), str(end)))
+        evs.append((_words.t("the plan’s end"), str(end)))
     after = max((x for x in evs if x[1] < ends and x[1] >= last), key=lambda x: x[1], default=None)
     return {"passed": passed, "shift": shift, "ends": ends, "after": after}
 
@@ -1868,12 +1875,12 @@ def plan_at(doc, today):
         return ""
     past = [u for u in us if str(u.get("opens") or "") <= today]
     if not past:
-        return _words.t("The plan's dates start {day}.", day=day_said(us[0]["opens"]))
+        return _words.t("The plan’s dates start {day}.", day=day_said(us[0]["opens"]))
     last = past[-1]
     end = str(last.get("due") or last.get("opens") or "")
     if len(past) == len(us) and end < today:
-        return _words.t("The plan's dates ended {day}.", day=day_said(end))
-    return _words.t("The plan's dates are at {name} today.", name=last.get("name") or "?")
+        return _words.t("The plan’s dates ended {day}.", day=day_said(end))
+    return _words.t("The plan’s dates are at {name} today.", name=last.get("name") or "?")
 
 
 def recent_opens(opened_days, today, days=PACE_DAYS):
@@ -1892,7 +1899,7 @@ def finish_check(doc, left, recent, today, days=PACE_DAYS):
     if evs:
         day, name = evs[-1]["day"], str(evs[-1].get("name") or _words.t("the exam"))
     elif doc.get("end") and str(doc["end"]) >= today:
-        day, name = doc["end"], _words.t("the plan's end")
+        day, name = doc["end"], _words.t("the plan’s end")
     else:
         return None
     need = -(-left * days // recent)  # days, rounded up
@@ -2088,7 +2095,7 @@ def behind_sheet(name, b, p, waiting, shift=0):
         ways.append({"key": "fit", "days": d, "extra": extra, "waiting": waiting, "yes": _words.t("Fit it in…"), "label": _words.t("Fit it in…"),
                      "note": tn("Over the days you pick: about {n} more new card a day for three days.",
                                 "Over the days you pick: about {n} more new cards a day for three days.", extra)})
-    ways.append({"key": "skip", "uids": list(b["uids"]), "label": _words.t("Skip what's left"),
+    ways.append({"key": "skip", "uids": list(b["uids"]), "label": _words.t("Skip what’s left"),
                  "yes": _words.t("Skip it") if n_late == 1 else _words.t("Skip them"),
                  "note": _words.t("The {n} left stay open in your deck, no longer behind.", n=f"{left:,}")})
     return {"title": _words.tn("A day behind on {name}", "{n} days behind on {name}", days, name=name), "text": text, "ways": ways}
@@ -2722,44 +2729,6 @@ def selector(col, cids=(), nids=()):
     return ("cards:" + " ".join(f"{g}:{o + 1}" for g, o in refs), len(refs)) if refs else ("", 0)
 
 
-# ---- my cards, for my own AI (3.6.5, P3) ----
-
-_TAG_RE = re.compile(r"<[^>]*>")
-_MEDIA_RE = re.compile(r"\[sound:[^\]]*\]")
-
-
-def _plain(text):
-    """A field without its formatting or media: what an AI needs to read it."""
-    t = _MEDIA_RE.sub(" ", str(text or ""))
-    t = re.sub(r"(?i)<br\s*/?>|</div>|</p>|</li>", " ", t)
-    t = html.unescape(_TAG_RE.sub("", t))
-    return re.sub(r"\s+", " ", t).strip()
-
-
-def _cell(text):
-    """One tab-separated cell: no tabs or line breaks inside; a quote quoted."""
-    t = re.sub(r"[\t\r\n]+", " ", str(text or ""))
-    return '"' + t.replace('"', '""') + '"' if '"' in t else t
-
-
-def export_scope(idx, doc, scope, swap=None):
-    """{note id} a plan's export takes from this deck: "dates" (what its dates
-    open here), "cover" (the tags and subdecks the builder ticked), or
-    "deck" (all of it)."""
-    if scope == "deck":
-        cids = set(idx.cards)
-    elif scope == "cover":
-        keys = list(((doc or {}).get("pace") or {}).get("cover") or [])
-        unit = {"tags": [k[4:] for k in keys if str(k).startswith("tag:")],
-                "decks": [k[5:] for k in keys if str(k).startswith("deck:")]}
-        cids = idx.match(unit, swap, doc or {})
-    else:
-        cids = set()
-        for u in units(doc or {}):
-            cids |= idx.match(u, swap, doc or {})
-    return {n for n, cs in idx.by_nid.items() if any(c in cids for c in cs)}
-
-
 CARDS_TEXT = 500  # builder.js CARDS_TEXT: past this, a date's single cards are a count in its text
 
 
@@ -2784,89 +2753,6 @@ def _date_line(u, doc):
              f"for {evs[u['for']].get('name')}" if u.get("for") in evs else "",
              *[f"{x.get('k')}: {x.get('t')}" + (f" {x['url']}" if x.get("url") else "") for x in u.get("todo") or []]]
     return " | ".join(p for p in parts[:2]) + "".join(f" | {p}" for p in parts[2:] if p)
-
-
-def export_plan_lines(idx, doc, name="", swap=None):
-    """3.8.1, Export cards for my AI, with the plan: comment lines for the top
-    of the file. Each date in the plan's text format with how many cards it
-    has in this copy and how many of those another date has too; its events;
-    the plan's tags (name, full path, cards here); the authors' notes (tag
-    and card ones). Names, tags, ids, counts and the authors' own words:
-    never a card's text (those are the rows, by #guid and #cards)."""
-    us = units(doc)
-    ms = {u["id"]: idx.match(u, swap, doc or {}) for u in us}
-    seen = {}
-    for cs in ms.values():
-        for c in cs:
-            seen[c] = seen.get(c, 0) + 1
-    out = [f'# The plan "{name or "Plan"}", as its Text tab writes it (duecrew.com/plan-text): each set with its cards '
-           "in this copy and how many of those another set has too; its tags; its notes. Its cards are the rows below, "
-           "by their #guid and #cards columns."]
-    lines = []
-    for u in us:
-        n, also = len(ms[u["id"]]), sum(1 for c in ms[u["id"]] if seen[c] > 1)
-        lines.append(f"{_date_line(u, doc)} | {n:,} card{'s' if n != 1 else ''} here, {also:,} also on another set")
-    lines += [f"{e['day']} | event | {e.get('name') or '?'}" for e in (doc or {}).get("events") or []
-              if isinstance(e, dict) and e.get("day")]
-    out += [f"# {x}" for x in sorted(lines)]
-    for t in plan_tags(doc):
-        n = len(idx.plan_tag_cards(doc, t, swap))
-        out.append(f"# tag | {t.get('name')} | {tag_path(doc, t)} | {n:,} card{'s' if n != 1 else ''} here")
-    for r in (doc or {}).get("remarks") or []:
-        if r.get("tag"):
-            out.append(f"# note | tag:{r['tag']} | {r.get('text')}")
-        elif r.get("card"):
-            out.append(f"# note | card:{r['card'][0]}:{int(r['card'][1]) + 1} | {r.get('text')}")
-    return [re.sub(r"[\r\n\t]+", " ", x) for x in out]
-
-
-def export_notes(col, nids, plain=True, plan_lines=None):
-    """(text, notes): the notes in Anki's own plain-text export format, with
-    the unique identifier (a note's guid, the same in every copy of a deck)
-    first, so an AI can answer with notes: lines; 3.8.1, and each note's
-    card numbers (cards:ID:N, a cloze's N its cloze number), and (with the
-    plan) its plan_lines after Anki's header lines. Written to a file on
-    this computer only; nothing here is sent anywhere."""
-    nl = sorted({int(n) for n in nids})
-    rows = []
-    names = {}
-    nums = {}
-    for i in range(0, len(nl), 500):
-        chunk = ",".join(str(n) for n in nl[i:i + 500])
-        rows += col.db.all(
-            f"SELECT n.id, n.guid, n.mid, n.flds, n.tags, (SELECT c.did FROM cards c WHERE c.nid = n.id "
-            f"ORDER BY c.ord LIMIT 1) FROM notes n WHERE n.id IN ({chunk})")
-        for nid, ord_ in col.db.all(f"SELECT nid, ord FROM cards WHERE nid IN ({chunk})"):
-            nums.setdefault(int(nid), set()).add(int(ord_) + 1)
-    out = ["#separator:tab", f"#html:{'false' if plain else 'true'}", "#guid column:1",
-           "#notetype column:2", "#deck column:3", "#tags column:4", "#cards column:5"]
-    out += [str(x) for x in plan_lines or []]  # 3.8.1: the plan, as comment lines
-    for nid, guid, mid, flds, tags, did in rows:
-        if mid not in names:
-            try:
-                names[mid] = str((col.models.get(mid) or {}).get("name") or "")
-            except Exception:
-                names[mid] = ""
-        try:
-            deck = col.decks.name(did) if did else ""
-        except Exception:
-            deck = ""
-        fields = str(flds or "").split("\x1f")
-        fields = [_plain(f) if plain else f for f in fields]
-        card_nums = " ".join(str(n) for n in sorted(nums.get(int(nid), ())))
-        out.append("\t".join(_cell(x) for x in [guid, names[mid], deck, str(tags or "").strip(), card_nums] + fields))
-    return "\n".join(out) + "\n", len(rows)
-
-
-def export_size(col, nids):
-    """About how many bytes export_notes writes for these notes, from the
-    fields' length (formatting counted, so it errs high)."""
-    nl = sorted({int(n) for n in nids})
-    total = 0
-    for i in range(0, len(nl), 500):
-        chunk = ",".join(str(n) for n in nl[i:i + 500])
-        total += col.db.scalar(f"SELECT COALESCE(SUM(LENGTH(flds) + LENGTH(tags) + 40), 0) FROM notes WHERE id IN ({chunk})") or 0
-    return int(total)
 
 
 # ---- which of my decks ----

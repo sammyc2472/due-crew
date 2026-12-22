@@ -178,10 +178,10 @@ def _add_back(uid):
         if ok:
             if not already:
                 _state["my_friends"] = friends + [uid]
-            tooltip(_t("You're crew."))
+            tooltip(_t("You’re crew."))
             app.refresh(full=True)
         else:
-            tooltip(_t("Couldn't add them. Check your connection."))
+            tooltip(_t("Couldn’t add them. Check your connection."))
             app.swap(cfg())
 
     _bg(job, done)
@@ -303,7 +303,7 @@ def _toggle_squad_lock():
             tooltip(_t("Open.") if new_open else _t("Locked."))
             app.swap(cfg())
         else:
-            tooltip(_t("Couldn't change that."))
+            tooltip(_t("Couldn’t change that."))
 
     _bg(lambda: cl.set_squad_open(cur["id"], new_open), done)
 
@@ -319,7 +319,7 @@ def _block_member(uid, sure=False):
     if row is None:
         return
     if not sure:
-        sheets.confirm(_t("Block?"), _t("Block {name}? They leave {squad} and can't rejoin.", name=row["name"], squad=cur.get("name") or _t("the squad")),
+        sheets.confirm(_t("Block?"), _t("Block {name}? They leave {squad} and can’t rejoin.", name=row["name"], squad=cur.get("name") or _t("the squad")),
                        _t("Block"), lambda: _block_member(uid, True), danger=True)
         return
     cl = client()
@@ -332,7 +332,7 @@ def _block_member(uid, sure=False):
             tooltip(_t("Blocked."))
             app.swap(cfg())
         else:
-            tooltip(_t("Couldn't block them."))
+            tooltip(_t("Couldn’t block them."))
 
     _bg(lambda: cl.block_member(cur["id"], uid), done)
 
@@ -349,8 +349,8 @@ def _make_founder(uid, sure=False):
         return
     if not sure:
         sheets.confirm(_t("Hand the squad on?"),
-                       _t("Make {name} the founder of {squad}? You can't undo this.", name=row["name"], squad=cur.get("name") or _t("the squad")),
-                       _t("Make Founder"), lambda: _make_founder(uid, True), danger=True)
+                       _t("Make {name} the founder of {squad}? You can’t undo this.", name=row["name"], squad=cur.get("name") or _t("the squad")),
+                       _t("Make founder"), lambda: _make_founder(uid, True), danger=True)
         return
     cl = client()
 
@@ -365,7 +365,7 @@ def _make_founder(uid, sure=False):
             tooltip(_t("{name} is the founder now.", name=html.escape(row["name"])))
             app.swap(cfg())
         else:
-            tooltip(_t("Couldn't hand it off."))
+            tooltip(_t("Couldn’t hand it off."))
 
     _bg(lambda: cl.set_founder(cur["id"], uid), done)
 
@@ -383,7 +383,7 @@ def _share_squad():
                              [(r["name"], r.get("emoji") or "", r.get("reviews")) for r in live],
                              len(live), view.get("reviews") or 0)
     if text is None:
-        tooltip(_t("No one's studied yet today."))
+        tooltip(_t("No one’s studied yet today."))
         return
     copy_text(text)
     tooltip(_t("Copied."))
@@ -410,7 +410,7 @@ def _kick_member(uid, sure=False):
             tooltip(_t("Removed."))
             app.swap(cfg())
         else:
-            tooltip(_t("Couldn't remove them."))
+            tooltip(_t("Couldn’t remove them."))
 
     _bg(lambda: cl.remove_member(cur["id"], uid), done)
 
@@ -435,9 +435,9 @@ def _send_knock(to_uid):
     def done(ok):
         if ok:
             _state["my_friends"] = friends + [to_uid]
-            tooltip(_t("Added. You're crew when they add back."))
+            tooltip(_t("Added. You’re crew when they add back."))
             app.swap(cfg())
         else:
-            tooltip(_t("Couldn't add them. Check your connection."))
+            tooltip(_t("Couldn’t add them. Check your connection."))
 
     _bg(job, done)

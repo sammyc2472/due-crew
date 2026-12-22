@@ -19,14 +19,14 @@ from .edits import _cut
 # a refused save, in words (builder.js SAVE_ERRORS, as the window says them)
 SAVE_WORDS = {
     "plans_full": "Your plans hold as much as one account can. Make this one smaller, or delete a plan.",
-    "bad_plan": "The plan didn't take that change.",
+    "bad_plan": "The plan didn’t take that change.",
     "bad_name": "A set or an event has no name. Name it, then save.",
-    "not_author": "You're not one of this plan's authors any more.",
+    "not_author": "You’re not one of this plan’s authors any more.",
     "no_plan": "This plan was deleted.",
     "too_big": "The plan is too big to save.",
-    "slow_down": "That's a lot of saves today. Try again tomorrow.",
+    "slow_down": "That’s a lot of saves today. Try again tomorrow.",
     "too_many_plans": "You have 50 plans, as many as one account keeps. Delete one first (its Settings › Delete this plan…).",
-    "nothing_to_undo": "There's nothing to undo.",
+    "nothing_to_undo": "There’s nothing to undo.",
 }
 
 # 3.9.9: a save refused at one of the plan's ceilings (build.CEILINGS), with the
@@ -41,7 +41,7 @@ LIMIT_WORDS = {
     "tags": "A plan holds up to {max} tags. This makes {have}.",
     "cards": "A plan holds up to {max} picked cards and IDs. This makes {have}.",
     "size": "A plan can be up to {max} MB. This makes {have} MB. Pasted IDs take the most room.",
-    "total": "Your plans can be up to {max} MB together. They're at {have} MB. Delete one, or make this one smaller.",
+    "total": "Your plans can be up to {max} MB together. They’re at {have} MB. Delete one, or make this one smaller.",
 }
 # Review and send's line for each ceiling the plan as sent is past 90% of (near)
 NEAR_WORDS = {"sets": "Sets", "events": "Events", "reviews": "Review days", "tags": "Tags",
@@ -91,7 +91,7 @@ def said(data, waits=False):
     code = str(d.get("error") or "")
     if code == "slow_down" and waits:
         return SLOW_WAITS
-    return limit_words(d) or SAVE_WORDS.get(code, "That didn't save. Try again.")
+    return limit_words(d) or SAVE_WORDS.get(code, "That didn’t save. Try again.")
 
 
 def _refused(data, waits=False):
@@ -206,7 +206,7 @@ def post(client, pid, text):
     if status == 200 and data.get("id"):
         return "saved", data
     _said_no(data)
-    return "refused", POST_WORDS.get(str((data or {}).get("error") or ""), "That didn't post. Try again.")
+    return "refused", POST_WORDS.get(str((data or {}).get("error") or ""), "That didn’t post. Try again.")
 
 
 def unpost(client, pid, post_id):
@@ -215,9 +215,9 @@ def unpost(client, pid, post_id):
     return status == 200
 
 
-NOTE_WORDS = {"too_many_notes": "That's as many notes as this plan holds from you. Remove one first.",
+NOTE_WORDS = {"too_many_notes": "That’s as many notes as this plan holds from you. Remove one first.",
               "authors_only": "On a plan in the library, only its authors write notes.",
-              "slow_down": "That's a lot of notes. Try again in an hour.",
+              "slow_down": "That’s a lot of notes. Try again in an hour.",
               "bad_note": "A note is one line, 280 characters at most."}
 
 
@@ -236,7 +236,7 @@ def add_note(client, pid, day, text):
     if status == 200 and data.get("id"):
         return "saved", data
     _said_no(data)
-    return "refused", NOTE_WORDS.get(str((data or {}).get("error") or ""), "That note didn't post. Try again.")
+    return "refused", NOTE_WORDS.get(str((data or {}).get("error") or ""), "That note didn’t post. Try again.")
 
 
 def remove_note(client, pid, note_id):
@@ -248,15 +248,15 @@ def remove_note(client, pid, note_id):
 # the builder's Settings, said as it says them
 SETTINGS_WORDS = dict(SAVE_WORDS, **{
     "not_owner": "Only its owner changes that.",
-    "bad_squad": "That squad isn't one of yours.",
+    "bad_squad": "That squad isn’t one of yours.",
     "too_many_listed": "You have 20 plans in the library. Take one out first.",
     "squad_plan": "Only a plan anyone with the code can follow goes in the library.",
     "no_dates": "Put some sets on it first.",
-    "taken_out": "It was taken out of the library. Send feedback if that's a mistake.",
+    "taken_out": "It was taken out of the library. Send feedback if that’s a mistake.",
     "too_many_editors": "A plan has up to 10 co-authors.",
     "not_crew": "Co-authors come from your crew: you add each other.",
     "not_coauthor": "Only a co-author who said yes can be handed it.",
-    "slow_down": "That's a lot of changes for now. Try again later.",
+    "slow_down": "That’s a lot of changes for now. Try again later.",
 })
 
 
@@ -269,7 +269,7 @@ def _view(status, data):
     if status == 200 and isinstance(data.get("doc"), dict) and data.get("id"):
         return "saved", data
     _said_no(data)
-    return "refused", SETTINGS_WORDS.get(str((data or {}).get("error") or ""), "That didn't work. Try again.")
+    return "refused", SETTINGS_WORDS.get(str((data or {}).get("error") or ""), "That didn’t work. Try again.")
 
 
 def save_meta(client, pid, version, fields, summary):

@@ -565,8 +565,8 @@ def test_you_bubble_v380():
     plans = {"cards": [{"id": "p1", "title": "Block <b>", "sub": "week 1 of 4", "rows": [], "lines": []}], "offers": []}
     tabs = lambda h: re.findall(r"duecrew:duetab:([a-z]+)", h.split('class="dc-sheet"')[0])
     html = board.render(data, {"period": "today"}, 0, plans=plans, due=dv, you={"tab": "today", "plans": plans})
-    check("you: over the board, Due's lists then Plans and Insights",
-          tabs(html) == ["today", "upcoming", "plans", "insights"] and 'class="du-tabs du-more"' in html
+    check("you: over the board, Today, then Plans while I follow one, Insights; no Upcoming with nothing in it",
+          tabs(html) == ["today", "plans", "insights"] and "du-more" not in html
           and html.index('class="du"') < html.index('class="dc-sheet"') and "dc-split" in html, tabs(html))
     check("you: Today's list, escaped; the board under it is Crew and Squads",
           "Read &lt;b&gt;ch 3&lt;/b&gt;" in html and "<b>ch 3" not in html and "period:squads" in html
@@ -577,7 +577,7 @@ def test_you_bubble_v380():
     hid = board.render(data, {"period": "today", "hidden_tabs": ["plans"]}, 0, plans=plans, due=dv,
                        you={"tab": "plans", "plans": plans})
     check("you: a tab hidden in Settings is gone, and a saved one falls back to Today",
-          tabs(hid) == ["today", "upcoming", "insights"] and "Block &lt;b&gt;" not in hid and "Read &lt;b&gt;" in hid)
+          tabs(hid) == ["today", "insights"] and "Block &lt;b&gt;" not in hid and "Read &lt;b&gt;" in hid)
     off = board.render(data, {"period": "today", "due_show": False}, 0, plans=plans, due=None, you={"tab": "today", "plans": plans})
     check("you: Due off, Plans and Insights still there, Plans first", tabs(off) == ["plans", "insights"]
           and "Block &lt;b&gt;" in off and "Hide &#9652;" in off)
@@ -614,15 +614,40 @@ def test_you_bubble_v380():
     l3 = board._due_html(dv3)
     check("simpler: Later shows, with its count, once it holds something",
           ">Later 1</a>" in l3 and "Some day" in l3 and ('class="on" onclick="pycmd(\'duecrew:duetab:later|' + KK + '\')') in l3, l3[:1500])
+    # 3.11.8: Upcoming only while it has something past today, and Plans comes after Later while I follow none
+    mine = lambda **k: [dict({"id": "item01", "t": "x", "d": "", "done": False}, **k)]
+    seen_tabs = lambda v: re.findall(r"duecrew:duetab:([a-z]+)", board._due_html(v, (("plans", "Plans"), ("insights", "Insights")), second=v.get("2nd", "")))
+    far = (TODAY + datetime.timedelta(days=40)).isoformat()
+    soon = [seen_tabs(DUE.view(lb0, *a[:3], **a[3])) for a in (
+        ([], [], {}, {}), ([], mine(d=lb0), {}, {}), ([], mine(d=far), {}, {}),
+        ([], mine(d=tm), {}, {}), (dates[2:], [], {}, {}), ([], [], {}, {"events": [{"day": tm, "name": "Quiz", "plan": ""}]}),
+        ([], [], {}, {"review_days": [{"day": tm, "plan": ""}]}))]
+    check("Upcoming shows only when something's past today: a to-do, a plan's date, an exam, a review day",
+          soon == [["today", "plans", "insights"]] * 3 + [["today", "upcoming", "plans", "insights"]] * 4, soon)
+    rep = mine(d=lb0, r=str(TODAY.weekday()))
+    check("…a repeat keeps it there, ticked today or not",
+          [DUE.view(lb0, [], [dict(rep[0], done=x)], {})["soon"] for x in ("", lb0)] == [True, True])
+    check("Plans right after Today while I follow one, then Upcoming and Later",
+          seen_tabs(dict(dv3, **{"2nd": "plans"})) == ["today", "plans", "upcoming", "later", "insights"], seen_tabs(dict(dv3, **{"2nd": "plans"})))
+    nowhere = board._due_html(dict(DUE.view(lb0, [], mine(d=far), {}), toast={"text": "Added to Fri", "tab": "upcoming"}))
+    there = board._due_html(dict(dv3, tab="today", toast={"text": "Added to Later", "tab": "later"}))
+    check("a line saying where it went offers Show only when there's a tab to show", "Added to Fri" in nowhere and "dueshow" not in nowhere
+          and "dueshow:later" in there)
     check("refined: Behind is Today's alone", "du-sec warn" in th and "du-sec warn" not in up and "Old" not in up)
     bh = board.render(dict(data, pending=["Jules"]), {"period": "today"}, 0, due=dv2, plans=plans, you={"tab": "today", "plans": plans})
-    check("refined: the box's tabs are words, Hide a word", 'class="du-tabs du-more"' in bh and "border: 1px solid var(--dc-line);\n"
+    check("refined: the box's tabs are words, Hide a word", bh.count('class="du-tabs"') == 1 and "border: 1px solid var(--dc-line);\n"
           "      border-radius: 99px; padding: 2px 10px" not in bh and ">Hide &#9652;</a>" in bh)
     foot = bh.split('class="dc-foot"')[1]
-    # 3.9.10: three words, each saying what it opens
+    # 3.9.10: three words, each saying what it opens. 3.11.8: Closet took Share my stats' place, which is an icon beside Refresh
     words = re.findall(r'<a [^>]*onclick="pycmd\(\'duecrew:([a-z]+)\|[^>]*>([^<]+)</a>', foot.split('class="sp"')[0])
-    check("the foot: Friends opens the Friends window, Scrapbook the scrapbook, Share my stats the share menu; no pill, no room, no Crew menu; who's waiting stays",
-          words[:3] == [("friends", "Friends"), ("scrapbook", "Scrapbook"), ("sharemenu", "Share my stats")] and 'class="pb' not in foot
+    check("the box's tabs wrap in a narrow window: none cut off", ".du-tabs { display: inline-flex; flex-wrap: wrap;" in board.DUE_CSS)
+    icons = re.findall(r'<a class="ic" [^>]*aria-label="([^"]+)" onclick="pycmd\(\'duecrew:([a-z]+)\|', foot)
+    check("the foot's icons: Share my stats, Refresh, Settings, each named", icons == [("Share my stats", "sharemenu"), ("Refresh", "refresh"),
+                                                                                      ("Settings", "settings")], icons)
+    no_pip = board.render(data, {"period": "today", "sev": False}, 0, plans=plans, you={"tab": "today", "plans": plans})
+    check("the foot: no Pip, no Closet", ">Closet</a>" in foot and ">Closet</a>" not in no_pip and ">Scrapbook</a>" in no_pip)
+    check("the foot: Friends opens the Friends window, Closet Pip's closet, Scrapbook the scrapbook; no pill, no room, no Crew menu; who's waiting stays",
+          words[:3] == [("friends", "Friends"), ("closet", "Closet"), ("scrapbook", "Scrapbook")] and 'class="pb' not in foot
           and "Open a room" not in foot and ">Crew</a>" not in foot and 'class="warn"' in foot and "1 waiting" in foot, words)
     css = board.render(data, {"period": "today"}, 0, due=dv2, plans=plans, you={"tab": "today", "plans": plans})
     check("simpler: the box is a card like the board's, no border of its own; one underline for every word tab",
@@ -850,7 +875,7 @@ def test_crew_menu_pictures():
         check(f"{fn[4:]}: every key handled", keys <= handled, sorted(keys - handled))
     full = board.share_menu_items(False, True)
     check("share menu: as text, then as a picture, year and all time made here (3.8.0)",
-          [l or k for l, k in full] == ["As text", "My day", "Our week", "The squad's day", "As a picture",
+          [l or k for l, k in full] == ["As text", "My day", "Our week", "The squad’s day", "As a picture",
                                         "My day…", "My week…", "My year…", "All time…"]
           and "head.setEnabled(False)" in text
           and 'share_picture("picturealltime")' in text and 'share_picture("pictureyear")' in text)
@@ -933,7 +958,7 @@ def test_long_quiet_friends_fold():
                      {"user_id": "c", "name": "Cy", "day": "2026-01-02", "reviews": 4, "week": 0}],
             "day": labels[0], "yesterday": labels[1], "people": 3, "reviews": 9}
     sq = board._squads_html(view, {})
-    check("quiet fold: on a squad board too, after the recent ones", "1 quiet" in sq and "Cy hasn't been here since Jan" in sq
+    check("quiet fold: on a squad board too, after the recent ones", "1 quiet" in sq and "Cy hasn’t been here since Jan" in sq
           and sq.count('<tr class="qh') == 1 and sq.index(">Bo<") < sq.index("qfold"), sq[sq.find("qfold") - 20:sq.find("qfold") + 300])
 
 
@@ -1152,7 +1177,8 @@ def test_due_board_and_clicks():
                                                                                   "url": "javascript:alert(1)"}]},
              {"pid": "p1", "uid": "u1", "plan": "Big <Step>", "name": "Cardio", "opens": "2026-10-01", "seen": 3, "total": 10}]
     items = [{"id": "aaaa1", "t": "Email <the> director", "d": T, "done": "", "at": T},
-             {"id": "aaaa2", "t": "Someday", "d": "", "done": "", "at": T}]
+             {"id": "aaaa2", "t": "Someday", "d": "", "done": "", "at": T},
+             {"id": "aaaa3", "t": "Pack", "d": "2026-10-04", "done": "", "at": T}]  # 3.11.8: Upcoming has something, so it shows
     v = D.view(T, dates, items, {}, reviews={"due": 12, "done": 3}, suggestions=[{"key": "again", "text": "Go <over>", "go": "Study"}])
     h = board._due_html(v)
     check("due board: escaped, no raw markup from names or lines",
@@ -1336,11 +1362,11 @@ def test_plan_windows_ways_in_v393():
     ix = board.settings_index({"tab": "board", "signed_in": True}, {"accent": "green"})
     wins = {x["l"]: x for x in ix if x.get("p")}
     check("ways in: Find a setting finds the windows by the words people use, after every setting (3.9.7: Magic search)",
-          set(wins) == {"Your plans", "New plan", "Magic search"}
+          set(wins) == {"Friends", "Squads", "Shared decks", "Your plans", "New plan", "Magic search"}  # (3.11.8: the first three's rows went)
           and "calendar" in wins["New plan"]["k"] and "missed" in wins["Magic search"]["k"] and "qids" in wins["Magic search"]["k"]
           and "filtered" in wins["Magic search"]["k"]
           and wins["Your plans"]["p"] == "planyours" and wins["Magic search"]["p"] == "magic"
-          and all(x.get("p") for x in ix[-3:]) and not ix[-4].get("p"), list(wins))
+          and all(x.get("p") for x in ix[-6:]) and not ix[-7].get("p"), list(wins))
     check("ways in: a window picked in Find a setting is opened, not looked for on a tab",
           "if (h.p) { pycmd('duecrew:' + h.p + '|' + window.dcBK); return; }" in board.FIND_JS)
 
@@ -1428,7 +1454,7 @@ def test_recover_by_deck_count_v393():
     st_html = board.settings_html({"tab": "study"}, {"due_leeches": True})
     st_eight = board.settings_html({"tab": "study", "leech_reach": "eight"}, {"due_leeches": True})
     check("recover 3.9.3: Settings says which line it uses",
-          "at each deck&#x27;s leech count" in st_html or "at each deck's leech count" in st_html, st_html[-400:])
+          "at each deck’s leech count" in st_html, st_html[-400:])
     check("recover 3.9.3: and after Not these, 8 lapses", "at 8 lapses" in st_eight)
     import inspect
     src = inspect.getsource(F.ask_reach)
@@ -2209,9 +2235,7 @@ def test_insights_379():
     the started cards Anki won't show me before the plan's next event that
     FSRS has under my target by then; Not sticking yet is cards never right in
     a review yet (as of now) plus those forgotten after being right, for a
-    topic with 20+ reviewed; my week is in minutes at my own pace; Optimize
-    FSRS shows when my newest cards fall 3+ points short with 300+ answers,
-    and Not now puts it away for 30 days. 3.8.0: for everyone, a deck at a
+    topic with 20+ reviewed; my week is in minutes at my own pace. 3.8.0: for everyone, a deck at a
     time (You › Insights): with no plan on it, my own exam date aims the box,
     the deck's tags (or subdecks) name the topics, and the week is what Anki
     has due. Every click reaches its handler."""
@@ -2241,9 +2265,6 @@ def test_insights_379():
     rows = T.not_sticking(topics, lambda t: of[t], set(range(1, 31)) | set(range(40, 50)), {1, 2, 3, 40, 41}, {3, 4, 5})
     check("not sticking: never right yet, plus forgot (not counted twice); a thin topic stays out",
           [(r["name"], r["of"], r["stuck"], r["forgot"], r["cids"]) for r in rows] == [("Renal", 30, 3, 2, [1, 2, 3, 4, 5])], rows)
-    check("fsrs: 3+ points short with 300+ answers, else nothing",
-          T.fsrs_gap(255, 300, 0.9) == {"right": 85, "n": 300, "target": 90} and T.fsrs_gap(264, 300, 0.9) is None
-          and T.fsrs_gap(200, 250, 0.9) is None)
     rd = T.right_days([(1, 0, 3), (1, 0, 1), (2, 0, 1), (3, 20, 3)])
     check("right: the first answer of each card each day; now and before",
           rd["now"] == [1, 2] and rd["before"] == [1, 1] and rd["days"][-1] == 50 and rd["days"][0] is None, rd)
@@ -2264,24 +2285,23 @@ def test_insights_379():
     # ---- the board ----
     bad = "<img src=x onerror=alert(1)>"
     view = {"target": 90, "right": {"now": [86, 100], "before": [87, 100], "days": [80, None, 90]},
-            "aim": {"day": "2026-09-04", "name": bad, "in": 3, "scoped": True}, "hero": [1, 2, 3], "behind": 12, "pid": "p1",
+            "aim": {"day": "2026-09-04", "name": bad, "in": 3, "scoped": True}, "hero": [1, 2, 3],
             "rows": [{"name": bad, "src": bad, "of": 27, "stuck": 9, "forgot": 1, "cids": [1]}],
             "ahead": _ahead_sample(exam_in=3),
-            "fsrs": {"right": 85, "n": 486, "target": 90}, "leeches": 2}
+            "leeches": 2}
     html = board._insights_html(10, view)
     check("insights: the board escapes the plan's words", "<img" not in html and "&lt;img" in html)
-    check("insights: header, hero with Study, behind with Catch up (3.8.0: a deck's id in each command)",
+    check("insights: header, hero with Study (3.8.0: a deck's id in each command); 3.11.8, no line on what's behind (the plan's card says it)",
           "<b>86%</b>" in html and "87% the 2 weeks before" in html and "3 cards</a> Anki won&rsquo;t show you before Fri" in html
-          and "duecrew:insstudy:10:h" in html and "12 new cards behind" in html and "plancatch" not in html, html[:900])  # (3.9.10: data only)
+          and "duecrew:insstudy:10:h" in html and "new cards behind" not in html, html[:900])
     check("insights: not sticking yet, one Study a row",
           "Not sticking yet" in html and "<b>10</b> of 27" in html and "duecrew:insstudy:10:0" in html and "Re-watch" not in html)
-    check("insights: 3.9.2, Reviews ahead in Your week's place, the exam marked on its day",
-          "Reviews ahead" in html and "Your week" not in html and ">Exam<" in html and ">today<" in html, html)
-    check("insights: Optimize FSRS and Not now",
-          "Newest cards 85% right, Anki aims for 90%" in html and "insfsrs" not in html)  # (3.9.10: said, nothing to press)
+    chart = board._insights_html(10, dict(view, ahead_open=True))
+    check("insights: 3.9.2, Reviews ahead in Your week's place, the exam marked on its day (3.11.8: once its chart is opened)",
+          "Reviews ahead" in html and "Your week" not in html and ">Exam<" not in html
+          and ">Exam<" in chart and ">today<" in chart, html)
     check("insights: 3.8.0, the deck's leeches, from the plan card, with See them",
-          "<b>2</b> leeches Anki stopped showing you" in html and "duecrew:insleeches:10" in html)
-    check("insights: no plan, no behind line", "behind" not in board._insights_html(10, dict(view, pid=None)))
+          "<b>2</b> leeches &middot;" in html and "duecrew:insleeches:10" in html)
     loose = board._insights_html(10, dict(view, aim={"day": "2026-09-04", "name": "Quiz", "in": 3, "scoped": False}))
     check("insights: an event no date preps for: the box goes by the day, not the event's name",
           "Before Fri 4 &middot; 3 days" in loose and "Quiz &middot;" not in loose
@@ -2290,12 +2310,6 @@ def test_insights_379():
     check("insights: 3.8.0, no plan, my own exam date names the box", "Your exam &middot; Fri 4 &middot; 3 days" in mine, mine[:700])
     check("insights: 3.8.0, the hero's count and each topic's name open their cards in Browse",
           "duecrew:insbrowse:10:h" in html and "duecrew:insbrowse:10:0" in html, html)
-    hh = board._insights_html(10, {"hard": {"pct": 22, "n": 640}})
-    check("insights: the Hard habit said, with Not now", "You press Hard on 22% of reviews. Anki counts Hard as remembered." in hh
-          and "inshardno" not in hh and "instwo" not in hh and "640 reviews in 4 weeks" in hh, hh)
-    from due_crew import team as T
-    check("insights: the Hard habit needs 15% of 200 answers or more",
-          T.hard_habit(30, 200) == {"pct": 15, "n": 200} and T.hard_habit(29, 200) is None and T.hard_habit(100, 199) is None)
     R, sy = "#Big_v1", ["Cardio", "Renal", "Pulm", "Neuro", "GI", "Heme"]
     paths = {c: [f"{R}::^Systems::{sy[c % 6]}::{['Anatomy', 'Pathology'][c // 6 % 2]}",
                  f"{R}::#Lectures::{sy[c % 6]}::01_Sec", f"{R}::#Lectures::{sy[(c + 1) % 6]}::01_Sec",
@@ -2476,13 +2490,17 @@ def test_insights_379():
         _state["insights"], _state["you_decks"] = {}, None
         # the plan's deck: its exam, its topics
         v = TF.insights(10, "pI")
+        rd = v.get("ready") or {}
+        check("glue, 3.11.8, exam readiness: the quiz's cards as solid, slipping (the hero's) and not seen (the plan's sets still shut "
+              "count); at my pace, how many are still not seen on the day; about how long the slipping ones take",
+              (rd.get("of"), rd.get("solid"), rd.get("slip"), rd.get("unseen"), rd.get("checked")) == (50, 20, 10, 20, True)
+              and rd.get("by") == {"pace": 3.2, "by": _day(7), "late": 11} and rd.get("mins") == 2
+              and v["_ready"]["slip"] == set(v["hero"]), rd)
         check("glue: the hero is the weak cards Anki won't show before the quiz", v.get("hero") == list(range(210, 220)), v.get("hero"))
         check("glue: Renal not sticking: 8 never right, 3 forgot, of 30", [(r["name"], r["of"], r["stuck"], r["forgot"])
               for r in v.get("rows") or []] == [("Renal", 30, 8, 3)], v.get("rows"))
-        check("glue: Optimize FSRS from my newest cards", v.get("fsrs") == {"right": 80, "n": 300, "target": 90}, v.get("fsrs"))
         check("glue: 3.9.2, under 100 cards started, no Reviews ahead (a forecast needs a past)",
               v.get("ahead") is None and "week" not in v, sorted(v))
-        check("glue: not behind; the plan named for its Catch up", v.get("behind") == 0 and v.get("pid") == "pI")
         check("glue: 3.8.0, the deck's suspended leeches", v.get("leeches") == 1, v.get("leeches"))
         dc._on_js(False, as_board("duecrew:insstudy:10:h"), DeckBrowser())
         dc._on_js(False, as_board("duecrew:insstudy:10:0"), DeckBrowser())
@@ -2520,6 +2538,14 @@ def test_insights_379():
         col.decks.config_dict_for_deck_id = lambda did: {"new": {"perDay": 5}, "desiredRetention": 0.9}
         w0 = TF.insights(10, None, _day(3))
         hero = set(w0.get("hero") or [])
+        rd0 = w0.get("ready") or {}
+        n_built = len(built)
+        dc._on_js(False, as_board("duecrew:insstudy:10:r0"), DeckBrowser())
+        check("glue, 3.11.8, exam readiness with no plan: my exam's cards, the deck's new cards waiting as not seen (not the suspended); "
+              "no topics of its own, and a topic's Study from it is no command",
+              (rd0.get("of"), rd0.get("solid"), rd0.get("slip"), rd0.get("unseen")) == (102, 20, 70, 12)
+              and "topics" not in rd0 and built[n_built:] == [], (rd0, built[n_built:]))
+        del built[n_built:]
         check("glue, no plan: my exam date aims the box over the whole deck",
               {k: x for k, x in w0["aim"].items() if k != "today"} == {"day": _day(3), "name": "Your exam", "in": 3, "scoped": False,
                                                                        "kind": "exam", "since": "", "since_why": "", "since_pick": "",
@@ -2530,7 +2556,6 @@ def test_insights_379():
         check("glue, no plan: the deck's tags name the topics, the resource's part as the source",
               [(r["name"], r["src"], r["of"], r["stuck"], r["forgot"]) for r in w0.get("rows") or []]
               == [("Renal", "Videos › Kidney", 30, 8, 3)], w0.get("rows"))
-        check("glue, no plan: no behind", "behind" not in w0 and "pid" not in w0, sorted(w0))
         soon, late = TF.insights(10, "pI", _day(2))["aim"], TF.insights(10, "pI", _day(10))["aim"]
         check("glue: with a plan, my own exam date aims the box when it's sooner, over the whole deck; else the plan's quiz",
               (soon["kind"], soon["day"], soon["scoped"]) == ("exam", _day(2), False)
@@ -2548,11 +2573,11 @@ def test_insights_379():
               [(d["did"], d["name"], d["pid"]) for d in decks] == [(10, "Step 1", "pI"), (20, "French", None)], decks)
         yv = TF.you_view({})
         check("you view: the first deck, sharpened by the plan on it", yv["did"] == 10 and "plan" not in yv
-              and yv["view"].get("pid") == "pI")
+              and yv["view"]["aim"]["name"] == "Quiz", yv["view"].get("aim"))
         dc._on_js(False, as_board("duecrew:insdeck:20"), DeckBrowser())
         check("picker: a deck's click picks it (this computer's)", conf.get("ins_deck") == 20)
         yv = TF.you_view(conf)
-        check("you view: the deck picked, no plan on it", yv["did"] == 20 and not yv["view"].get("pid"))
+        check("you view: the deck picked, no plan on it", yv["did"] == 20 and yv["view"]["aim"]["name"] != "Quiz")
         dc._on_js(False, as_board("duecrew:insdeck:30"), DeckBrowser())
         check("picker: a deck it doesn't list isn't picked", conf.get("ins_deck") == 20)
         conf.update(hidden_tabs=["insights", "decks"], due_tab="today")
@@ -2564,14 +2589,6 @@ def test_insights_379():
               and 30 in [d["did"] for d in TF.you_decks()], conf)
         _state["you_decks"] = None
         check("youins: the deck picked stays listed when the list is worked out again", 30 in [d["did"] for d in TF.you_decks()])
-        check("glue: no Hard habit on this deck", not TF.insights(10, "pI").get("hard"))
-        for j in range(120):
-            fakes.add_review(conn, at(4), ease=2, cid=400 + j % 50, time_ms=5000)
-        _state["insights"] = {}
-        h = TF.insights(10, "pI").get("hard")
-        check("glue: the Hard habit, the deck's review answers in 4 weeks", bool(h) and h["pct"] >= 15 and h["n"] >= 200, h)
-        dc._on_js(False, as_board("duecrew:inshardno:10"), DeckBrowser())
-        check("glue: Not now puts the Hard habit away for a while", pc.get("ins_hard_hide") and not TF.insights(10, "pI").get("hard"))
         # 3.8.0: the topic map
         vp, vd = TF.insights(10, "pI"), TF.insights(10)
         check("map: the deck's cards in play by its own tags, plan or not, new ones too; all under one root, what's under it",
@@ -2654,13 +2671,6 @@ def test_insights_379():
         dc._on_js(False, as_board("duecrew:insmap:30:9"), DeckBrowser())
         dc._on_js(False, as_board("duecrew:insmapall:30"), DeckBrowser())
         check("map: no such tile, or nothing open: nothing", len(shown) == 2 and not (_state.get("map_at") or {}).get(30))
-        dc._on_js(False, as_board("duecrew:insfsrsno:10"), DeckBrowser())
-        check("glue: Not now puts Optimize FSRS away, on every deck", pc.get("ins_fsrs_hide") and not TF.insights(10, "pI").get("fsrs")
-              and not TF.insights(10).get("fsrs"))
-        opened = []
-        sys.modules["aqt.deckoptions"] = types.SimpleNamespace(display_options_for_deck_id=opened.append)
-        dc._on_js(False, as_board("duecrew:insfsrs:10"), DeckBrowser())
-        check("glue: Optimize FSRS opens the deck's options", opened == [10], opened)
         dc._on_js(False, as_board("duecrew:setexam:2026-11-30"), DeckBrowser())
         check("youins: the exam date set in Insights is my exam date, there too",
               conf.get("exam_date") == "2026-11-30" and TF.you_view(conf)["exam"] == "2026-11-30", conf.get("exam_date"))
@@ -3057,7 +3067,7 @@ def test_review_fixes_board_due_v380():
     sw = board._switcher({"squads": [{"id": "x", "name": "Saturday <night> study crew"}], "current": "x"})
     check("review: its whole name on hover, escaped", 'title="Saturday &lt;night&gt; study crew"' in sw, sw)
     check("review: a squad with no table, and Decks' line, start where the corner's words do",
-          "#due-crew .dc-sheet > .dc-sw { text-align: left; padding-left: 8px; }" in css
+          "#due-crew .dc-sheet > .dc-sw { text-align: left; }" in css
           and "text-align: left; padding: 0 8px; }" in css, css[css.find(".dc-pline"):css.find(".dc-pline") + 200])
     labels = [(TODAY - datetime.timedelta(days=i)).isoformat() for i in range(7)]
     me = {"user_id": "me", "name": "Sam", "you": True, "paused": False, "last_updated": "", "days": {T0: {"reviews": 5, "studied": True}}}
@@ -3209,9 +3219,9 @@ def test_head_row_b_v380():
           and decks.index("dc-pline") < decks.index('class="dg"'))
     pick = board._crew_picker("decks")
     asks = board._decks_body(data, None, None, pick, '<div class="dc-flag">an ask</div>')
-    check("head row B: with asks between, the key stays under the bars",
-          '<div class="dc-pline">' + pick + "</div>" in asks and asks.count('class="dkey"') == 1
-          and asks.index("dkey") > asks.index('class="dg"') > asks.index("an ask"))
+    check("head row B: with asks between, the key is still on the picker's line (3.11.8: one place, always)",
+          '<div class="dc-pline">' + pick + '<span class="dkey">' in asks and asks.count('class="dkey"') == 1
+          and asks.index("dkey") < asks.index("an ask") < asks.index('class="dg"'), asks[:400])
     none = board._decks_body(dict(data, entries=[dict(me, decks=[])]), None, None, pick)
     check("head row B: no shared decks, the picker and the way in, no key",
           none.startswith('<div class="dc-pline">' + pick + "</div>") and "No shared decks yet" in none
@@ -3253,9 +3263,9 @@ def test_head_row_b_v380():
     check("Open a room is the top bar's: ▶ Fifteen?'s arrow sends its own keyed command, which offers the two ways",
           "send('room15menu')" in rw and "e.stopPropagation()" in rw
           and [k for _l, k in _rooms.START_WAYS] == ["fifteen", "room"] and 'cmd == "room15menu"' in open(_rooms.__file__, encoding="utf-8").read())
-    check("footer: Friends and Share my stats, without carets",
+    check("footer: Friends, and Share's icon, without carets",
           ("duecrew:friends|" + KK + "'); return false;\">Friends</a>") in today
-          and ("duecrew:sharemenu|" + KK + "'); return false;\">Share my stats</a>") in today
+          and ("duecrew:sharemenu|" + KK + "'); return false;\"><svg") in today
           and "&#9662;" not in today.split('class="dc-foot"')[1])
     js = open(os.path.join(REPO, "site", "public", "app.js"), encoding="utf-8").read()
     css = open(os.path.join(REPO, "site", "public", "app.css"), encoding="utf-8").read()

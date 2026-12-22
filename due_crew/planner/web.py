@@ -70,7 +70,7 @@ class PlanWeb(QDialog, WebFace):
             with open(path, "w", encoding="utf-8", newline="") as f:
                 f.write(text)
         except OSError:
-            self.say("The calendar file couldn't be saved in Downloads.")
+            self.say("The calendar file couldn’t be saved in Downloads.")
             return False
         if not QDesktopServices.openUrl(QUrl.fromLocalFile(path)):
             self.say(f"Saved as {name} in Downloads: open it to add the plan to your calendar.")

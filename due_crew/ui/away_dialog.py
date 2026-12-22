@@ -70,7 +70,7 @@ class AwayDialog(QDialog):
         self.push_btn = QPushButton(_tn("Push my dates back {n} day", "Push my dates back {n} days", n))
         self.push_btn.clicked.connect(lambda: self._go("push"))
         buttons.addButton(self.push_btn, QDialogButtonBox.ButtonRole.ActionRole)
-        self.open_btn = QPushButton(_t("Open them"))
+        self.open_btn = QPushButton(_t("Unsuspend them"))
         self.open_btn.setDefault(True)
         self.open_btn.clicked.connect(lambda: self._go("open"))
         buttons.addButton(self.open_btn, QDialogButtonBox.ButtonRole.AcceptRole)

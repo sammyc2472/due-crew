@@ -140,3 +140,26 @@ describe("GET /admin/field", () => {
     expect(JSON.stringify(r)).not.toMatch(/sam|dre/);
   });
 });
+
+describe("GET /admin/use", () => {
+  it("what gets used, 28 days together, apart from what went wrong; who has what set up; counts only", async () => {
+    const y = dayShift(today(), -1), y2 = dayShift(today(), -2), old = dayShift(today(), -29);
+    await sam.call("POST", "/sync", { profile: CLOCK, errs: errs({ [y]: { "did:any": 1, "did:plans": 1, "save:bad_plan": 2 }, [y2]: { "did:any": 1, "did:plans": 1 } }, "3.11.8") });
+    await dre.call("POST", "/sync", { profile: CLOCK, errs: errs({ [y]: { "did:any": 1, "did:see.plans": 1, "use:due": 1 } }, "3.11.8") });
+    await db().prepare("INSERT INTO field_errs (day, version, code, n, people) VALUES (?, '3.11.8', 'did:any', 9, 9)").bind(old).run();
+    await db().batch([
+      db().prepare("INSERT INTO friends (owner, friend, at) VALUES ('sam', 'dre', 1), ('dre', 'sam', 1), ('nia', 'sam', 1)"),
+      db().prepare("INSERT OR REPLACE INTO settings (uid, v, at, json) VALUES ('dre', 1, '', '{\"use_told\":true}')"),
+      db().prepare("UPDATE users SET last_seen = unixepoch()"),
+    ]);
+    expect((await admin(dre, "/admin/use")).status).toBe(404);
+    const r = (await admin(sam, "/admin/use")).body;
+    expect(r).toEqual({
+      from: dayShift(today(), -28), to: y, days: 28, active: 3, told: 1, board: 3,
+      has: { crew: 2, squads: 0, plans: 0, plansquad: 0, crewdecks: 0, tips: 0 },  // nia's add is one way: no crew yet
+      parts: [{ part: "plans", people: 2 }, { part: "see.plans", people: 1 }],
+    });
+    const day = (await admin(sam, "/admin/field")).body;
+    expect([day.rows.map((x: any) => x.code), day.new]).toEqual([["save:bad_plan"], ["save:bad_plan"]]);
+  });
+});

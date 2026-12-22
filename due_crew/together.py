@@ -11,7 +11,7 @@ import re
 from aqt import mw
 from aqt.utils import tooltip
 
-from . import app, board
+from . import app, board, errs
 from .app import _state, cfg, client, save_cfg
 from .backend.shapes import LIVE_MINUTES, clean_note, clean_tricky
 from .words import later as _later, t as _t
@@ -165,7 +165,7 @@ def send_luck_line(uid):
         if line:
             _send_cheer(uid, entry["name"], LUCK_EMOJI, line, luck=True)
     # plain text: the words hold a crewmate's name
-    sheets.ask_text(_t("Good-luck card"), _t("A line for {name}'s exam morning. They see it when they open Anki that day, with everyone else's.",
+    sheets.ask_text(_t("Good-luck card"), _t("A line for {name}’s exam morning. They see it when they open Anki that day, with everyone else’s.",
                                              name=first), go, yes=_t("Send"))
 
 
@@ -384,16 +384,19 @@ def reviewer_menu(reviewer, menu):
         from . import cards as crew_cards
         action = menu.addAction(_t("Due Crew: ask my crew about this…"))
         action.triggered.connect(lambda: crew_cards.ask(card))
+        errs.on_press(action, "asks")
     # 3.9.11: my own hook on this card (hooks.py), on any card
     from . import hooks
     hk = menu.addAction(_t("Due Crew: your tip…") if hooks.get(card.note().guid) else _t("Due Crew: add a tip…"))
     from . import cards  # never by the folder's name: AnkiWeb installs it as 2035408484
     hk.triggered.connect(lambda: cards.hook_edit(card))
+    errs.on_press(hk, "tips")
     # 3.7.3: a card in a plan whose team I'm on can go to the team too
     from . import team_flow
     if team_flow.plan_for_card(card):
         team = menu.addAction(_t("Due Crew: ask the squad about this…"))
         team.triggered.connect(lambda: team_flow.ask_card(card))
+        errs.on_press(team, "plansquad")
 
 
 _NOTES = {"key": None, "rows": {}}

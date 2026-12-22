@@ -472,10 +472,6 @@ In Anki (as a follower):
 - [ ] Write a plan, open Anki (the day's first refresh), back on the
       site: a day says "N new here · M already on an earlier date", and
       a picked note your deck lacks says so.
-- [ ] Tools › Due Crew › Export cards for my AI…: pick a plan, see the
-      notes and size, Export to the Desktop. The file's first lines
-      include "#guid column:1". Browser › Due Crew: export for my AI…
-      does the selected notes.
 - [ ] Send feedback from Tools › Due Crew, from the board's Settings ›
       You › Feedback, and from the site's footer. /admin › Feedback
       shows all three with name and version; Reply mails the sender
@@ -560,7 +556,7 @@ In Anki (as a follower):
 - [ ] Today: Behind (a plan date from an earlier day not yet seen, an item of yours from yesterday), then Reviews, today's dates with each resource's numbers, your items. Review a date's cards: its box ticks itself at the next refresh.
 - [ ] An author's line (add one in the builder's day panel under To do, with a link): tick it by hand; its link opens in the browser, not in the Decks screen.
 - [ ] Type "Book the room fri": "→ Fri …" shows before Enter; Enter adds it to Friday and says "Added to Fri … · Show"; Show opens Upcoming. "×" on the preview keeps the words as text. *Robot: Enter adds one for tomorrow and one for Later (Later's tab then shows); the preview and Show are by eye.*
-- [ ] Upcoming: today first, then two weeks; empty days fold into one line; + on a day adds to that day; the exam shows on its day.
+- [ ] Upcoming (its tab shows only while something's past today): today first, then two weeks; empty days fold into one line; + on a day adds to that day; the exam shows on its day.
 - [ ] Later: an item with no day; Do today moves it; its day button moves it, Pick a day… opens a calendar, Edit… and Delete work.
 - [ ] Settings › Study: turning off Due, Suggestions, and Recover leeches (on: the next refresh brings leeches back as new, the tag off; Edit › Undo puts them back; "Recovered N leeches · See them" opens the browser).
 - [ ] With 10+ misses today, "Go over today's N misses" builds a filtered deck and opens it; × hides it for the day.
@@ -599,7 +595,7 @@ In Anki (as a follower):
 ### 3.8.0: You, and your people
 
 - [ ] Open Anki on an install that was on the Plans tab: the board opens on Crew › Today, with the box above it open on Plans. A hidden Week (from 3.7) is gone from Settings and shows in the picker.
-- [ ] The box above the board: Today · Upcoming · Later, a thin rule, then Plans · Insights, as words (the one on screen underlined). The count ("1 of 4 done") shows on Today and Upcoming only. Hide ▴ folds the whole box to one line; Show opens it. *Robot: each tab and Hide ▴ pressed.*
+- [ ] The box above the board: Today · Plans (following none, it comes after Later) · Upcoming · Later · Insights, in one row (3.11.8), as words (the one on screen underlined). The count ("1 of 4 done") shows on Today and Upcoming only. Hide ▴ folds the whole box to one line; Show opens it. *Robot: each tab and Hide ▴ pressed.*
 - [ ] Today: a plan date's topics sit on its resources' rows (Video Series · Pharmacokinetics 6 / 85), each topic opening its cards in Browse; the list ends with the add line (no Tomorrow line; Upcoming has it). Behind shows on Today, not on Upcoming. Later's tab shows only while Later holds something; add one there ("Call home later") and the toast's Show opens it.
 - [ ] The board under it: Crew · Squads pills, nothing else; the Decks view is in Crew's picker. Light, dark and a narrow window: nothing spills past the board's edge; on a narrow window Hide sits on the right.
 - [ ] Plans (round five, the maintainer's pick A): the plan's name and Your plans…, its day in a line with Catch up…, then This week ‹ Today › and seven small days, each its bar (amber when behind) and what's left ("16 left", "24 to go", "38 new", ✓, rest), a quiz's name under its day; on a narrow window the days show their numbers alone and a quiz day is underlined. Due's lists on or off, the week is there. No Month ↗, no Done.
@@ -609,7 +605,7 @@ In Anki (as a follower):
 - [ ] 3.9.9, Magic search as people type: on your own deck try: a system by its long name ("cardiology", "kidney") where the deck tags it short: it finds the short one. "<topic> due this week": a "Due in N days" filter, no day picker. "<topic> for 30 minutes": a line "About 30 minutes at your pace: N cards". "100 cards": a hundred, due first. "<topic> blahblah": the topic, and "Didn't use “blahblah”". "overdue", "what should I study today": what's due. "unsuspend <topic>": its suspended cards, Unsuspend ready. "leeches": a line saying where they're handled.
 - [ ] 3.9.10, a polaroid's Pip: each polaroid beside the board has its sender's Pip in the colour that person's row has (blue for someone blue), light and dark; the tape strip and the drawing keep the colour they came in. A crewmate changes colour: after a refresh their polaroids' Pips follow.
 - [ ] 3.9.10, quotes mean text: in Magic search type a topic of yours (a row for it, its tree). Now the same word in quotes: no topic row, "The cards that say “…”", and the count is the cards whose text has the word (Browse them: each one says it). A phrase in quotes ("left shift") finds cards with those words together. The topic and a quoted word together: "The cards of these that say “…”", fewer than the topic alone. `10 "word"`: ten of them. Quotes round nonsense: "No card says “…” in <deck>." and nothing to study. Study now and Make a new filtered deck work on what it found.
-- [ ] 3.9.9, Settings' four tabs: You · Board · Study · Privacy. You has Your dates (Exam, Away: set one, a crewmate sees it as before) and Your people; Board has On the Decks screen, Look, Your crew, Pip, Study soundtrack; Study has Today, Magic search, Reviewing, Fifteen and rooms, Shortcuts; Privacy has only what your crew sees and what Due Crew counts. Every switch still does what it did. Find a setting: "exam" goes to You, "two buttons" and "keys" to Study, "dark" to Board, "heatmap" to Privacy. Reset Board and Study is at the foot of both and puts back the same things as Reset board did.
+- [ ] 3.9.9, Settings' four tabs: You · Board · Study · Privacy. You has Your dates (Exam, Away: set one, a crewmate sees it as before); Board has On the Decks screen, Look, Your crew, Pip, Study soundtrack; Study has Today, Magic search, Reviewing, Fifteen and rooms, Shortcuts; Privacy has only what your crew sees and what Due Crew counts. Every switch still does what it did. Find a setting: "exam" goes to You, "two buttons" and "keys" to Study, "dark" to Board, "heatmap" to Privacy. Reset Board and Study is at the foot of both and puts back the same things as Reset board did.
 - [ ] 3.9.9, the cards' shadow: the Magic search field, the You box and the board each have the soft shadow Anki's deck list has, a little deeper under the pointer; the same in Settings and Pip's closet. Dark theme: nothing glows or looks boxed.
 - [ ] 3.9.9, Magic search from the field: type `cardio` (any topic of yours) in the Decks field, Enter: the window opens already tall enough for the topic, what it found and the four tiles, with no scrolling inside it. The same from ⌘F then typing.
 - [ ] 3.9.9, Magic search's field: on the Decks screen, between the deck list and "Studied N cards…", a white field with a magnifier and a small amber star. For about twelve seconds a glint goes round its edge; then it's still; point at it and it wakes. Its grey words are one example and don't change while you look; leave the Decks screen and come back: another example. Click in it: "A topic, a filter, pasted question IDs…"; type `cardio`, Enter: Magic search opens with cardio searched. Typing d, a, b or s in it types (Anki doesn't jump to Decks, Add, Browse or Stats). Esc empties it. The magnifier alone opens the window empty. The You box's head has no Magic search link. Settings › Study › Magic search off: the field goes. Dark theme: the field is dark. With Reduce motion: no glint. Magic search's window is tall enough for everything it found (no scrolling inside it unless the screen is too short), and grows or shrinks as you type.
@@ -621,7 +617,7 @@ In Anki (as a follower):
 - [ ] Behind on a plan: its day's line has Catch up…; my dates later is Your plans… › Settings › My dates (no link in a day's details).
 - [ ] The morning opens cards: Today says "This morning opened N new cards" with Put off to tomorrow, which closes them until tomorrow's morning; review a card and the line goes. With Due off in Settings, the line is on Plans instead.
 - [ ] Following no plan: Plans shows the three ways in. A squad's offer to follow a plan shows on Plans and on Squads.
-- [ ] Insights with a plan's deck picked: as 3.7.9, its leeches at the bottom ("N leeches stay suspended in this deck · See them" opens the browser on them). The plan card no longer mentions leeches.
+- [ ] Insights with a plan's deck picked: as 3.7.9, its leeches at the bottom ("N leeches · See them" opens their view). The plan card no longer mentions leeches.
 - [ ] Insights on a deck with no plan (pick it in Insights' row of decks, or "How it's sticking ›" beside your deck on Crew › Decks): Exam and a date field sit in its head; set a date within three weeks there and the box reads "Your exam · …" over the whole deck, and Settings › Privacy shows the same date; clear the field and it's gone from both. Not sticking yet names topics from the deck's tags (never "leech"), or its subdecks when the cards have no tags; Study and the name's Browse open the same cards. Your week's key says "what Anki has due".
 - [ ] The deck you picked stays picked after a restart (it's this computer's), and stays in the row after ten minutes.
 - [ ] Settings › Board › Shows: Crew (always), Decks, Squads, Plans, Insights. Hide Plans and Insights with Due off: no box at all. A link to a hidden one (Insights › on a plan, How it's sticking ›) shows it again.
@@ -634,7 +630,6 @@ In Anki (as a follower):
 - [ ] Filtered decks: Study a plan date (a "Due Crew · …" deck), finish every card in it; the next morning it's gone from the Decks screen, and Edit › Undo right after the morning still offers the morning's step (Put off to tomorrow works). A Due Crew deck with cards left stays. A filtered deck you made yourself stays.
 - [ ] Learning back: review until only learning cards are left with steps of 10 min or more: Reviews says "N back at H:MM" (your clock) and isn't ticked; the box doesn't fold for the day until they're done.
 - [ ] Sync now: with an AnkiWeb login, after the morning opens cards the line reads "This morning opened N new cards. Sync now · Put off to tomorrow"; Sync now runs Anki's sync, and once synced the link goes. Not logged in to AnkiWeb: no Sync now.
-- [ ] Hard: on a deck where you press Hard on a fifth of reviews, Insights says "You press Hard on N% of reviews. Anki counts Hard as remembered." Not now hides it on every deck (for 30 days).
 - [ ] Repeating to-dos: add "Practice block every tue" (the add box previews "→ every Tue"; × keeps the words). On a Tuesday it's on Today with "every Tue ▾"; tick it, and Upcoming shows next Tuesday's (no tick on that one). Its ▾ has Edit…, Stop repeating (a one-off today), Delete. "every mon: X", "X daily", "X weekdays", "X mondays" work too. duecrew.com's Due panel shows it on its days.
 - [ ] No jumps: with the pointer on the box, flick Today → Insights → Later: the board under it stays put while the pointer stays on Due Crew; move it off and the box eases to its size. Squads while fetching keeps its height. Hide still folds at once.
 
@@ -821,7 +816,7 @@ some history (a few weeks of reviews) and a few leeches.
 - [ ] The map › by When you started them: weeks named by the map's own topics (never a shared deck's source names); a week you just started reads "too soon"; open a week: its topics, and Browse all on one opens only that week's cards.
 - [ ] Polaroids: a doodle sent in your evening shows your day, not tomorrow's. Settings › Theme › Dark (and Match Anki with Anki's night mode): the Polaroids go dark, black ink reads light, colours readable, Pip in its night colour.
 - [ ] Mac or Windows: Cheer window › other: the picker's pick lands; with the box up, click a quick emoji (the box goes), scroll or resize the window (it goes), or press Esc. Never left floating after the window closes.
-- [ ] Tag Only leeches: a deck whose preset's Leech action is Tag Only (Anki's default since 23.10). Fail a card past its leech count (or use one tagged leech with lapses at the threshold): Insights says "N leeches still in your reviews · See them"; the view lists it under "Leeches still in your reviews", due today or back in N days, ⋯ with Learn it fresh, Edit, Leave it out (no Bring back). Learn it fresh: a new card, tag off, one Edit › Undo.
+- [ ] Tag Only leeches: a deck whose preset's Leech action is Tag Only (Anki's default since 23.10). Fail a card past its leech count (or use one tagged leech with lapses at the threshold): Insights says "N leeches · See them"; the view lists it under "Leeches still in your reviews", due today or back in N days, ⋯ with Learn it fresh, Edit, Leave it out (no Bring back). Learn it fresh: a new card, tag off, one Edit › Undo.
 - [ ] The map › by When you started them, on a deck you only started this week: it stays by topic and says "Everything you've started is from one week".
 - [ ] Cheer window › other: © or ™ from the computer's picker lands as the cheer.
 - [ ] Offline: turn Wi-Fi off, quit and reopen Anki, wait a minute on the Decks screen, then click the board's ↻: no error window from Due Crew (the board's foot says it couldn't sync; Anki's own sync may say it's offline). Wi-Fi back on, ↻: the board fills in.
@@ -843,10 +838,10 @@ The riskiest of 3.9.1, the parts only a live Anki can show, in order:
 
 ### 3.9.1: cheers, clearer (the pill, the Cheer window)
 
-- [ ] The crew rows: no 🎉 at the end of any row, and no pill anywhere at rest. Point at a crewmate's name: a green "🎉 Cheer" pill shows after it (and after an exam or "studying now" chip); move off the name and it goes. Pointing at their numbers shows nothing. Tab to a name: it shows. Never on your own row. A very long name ends sooner while the pill shows; the pill is never cut off.
+- [ ] The crew rows: a small drawn popper in a pill after each crewmate's name (and after an exam or "studying now" chip), always there (3.11.8), in your board's colour; filled when you point at it or Tab to it. Never on your own row. A very long name ends sooner; the pill is never cut off, in a narrow window too.
 - [ ] Click the pill (or "🎉 Send a cheer" on their card): the Cheer window opens over the Decks screen in the board's look (your accent, light and dark both right), their Pip and "Cheer Dre" at the top. Pick an emoji, or type/paste any other into "other" (⌃⌘Space on a Mac). Draw on the pad with the mouse, a trackpad or a pen; Black, Thin, Thick, Undo, Clear. Sign: type, and the paper shows it. *Robot: the pointer over a name, then its pill opens the Cheer window; picking, drawing and signing are by hand.*
 - [ ] Send (or Enter in the note): the window fades, "Sent 🔥 and a drawing to Dre.", and the emoji floats up from their row. Cancel, Esc and a click on the dim backdrop close it without sending; a line drawn off the pad's edge never closes it. *Robot: Send reaches the crewmate (the fake server has it); Esc closes it.*
-- [ ] duecrew.com: the same pill after the name, only while pointing at the name; on a phone, tap the name for their card and its "🎉 Send a cheer"; the 🎉 column is gone.
+- [ ] duecrew.com: the same pill after the name, always there, on a phone too.
 
 ### 3.9.1: two buttons
 
@@ -855,7 +850,6 @@ The riskiest of 3.9.1, the parts only a live Anki can show, in order:
 - [ ] Keys: 1 is Again; Space, Enter, 2, 3 and 4 all answer Good (check the card's info: Good, not Hard or Easy). Turn it off: four buttons, and 2 and 4 are Hard and Easy again, at once.
 - [ ] In a study room, on its break: no key answers (2 and 4 included), as before.
 - [ ] A second computer signed in to the same account: it's on there after the account's settings come down. Your phone keeps four buttons.
-- [ ] You › Insights on a deck where you press Hard a lot (15% of 200 answers): the Hard habit line ends "Try two buttons · Not now". Try two buttons: the line says "Two buttons are on … Undo", and Settings shows it on. Undo: off, and the Hard line is back. Reopen Anki with it on: no Hard habit line.
 
 ### 3.9.1: doodle cheers (deploy the Worker first: migration 0029)
 
@@ -936,7 +930,7 @@ The riskiest of 3.9.1, the parts only a live Anki can show, in order:
 
 ### 3.9.10: the foot, the dot, the scrapbook (Wrapped's place)
 
-- [ ] The board's foot: Friends (the Friends window), Scrapbook, Share my stats (the share menu). No I'm studying pill, no Crew menu. Crew › Decks ends with "Share a deck…". The top bar's ▶ Fifteen? has a ▾: Start a Fifteen, Open a room.
+- [ ] The board's foot: Friends (the Friends window), Closet (Pip's; gone with Pip off), Scrapbook; at the right Share (the share menu), Refresh, Settings as icons (3.11.8). The note on what's counted is on top of the board till Got it or Privacy. No I'm studying pill, no Crew menu. Crew › Decks ends with "Share a deck…". The top bar's ▶ Fifteen? has a ▾: Start a Fifteen, Open a room.
 - [ ] Study a few cards, sync: your row has the studying dot without pressing anything, for about an hour after your last review; the board says so once (Got it, or Privacy). Privacy › While you study off: no dot after the next sync.
 - [ ] Scrapbook: the board's place shows the year's page (days, reviews, the small numbers, Share my year opens the year picture) and each month under it. ‹ Board goes back. Another year from the pills.
 - [ ] × on a drawing beside the board: "In your scrapbook · Undo"; left alone, it is in this month's page; Undo, it isn't. Pin up on it there: back beside the board, gone from the page. Delete asks, in red; Empty the scrapbook… asks, and what's pinned stays.
@@ -1102,3 +1096,20 @@ Two Ankis, two accounts in each other's crew, sharing a deck. The Worker deploye
 - [ ] 3.11.5, the heat map: Look › Heat map on: a card under Anki's Studied line with your real year, nothing scrolling sideways at any window width. Hover a square: its date and count on the left, the legend on the right. Click a past day: Browse on the cards answered then (try one over a year back too, with ‹); a grey day ahead: the cards due then. ‹ › go a year at a time and stop at your first day. Daily average, Days learned, Longest and Current streak read right against Anki's Stats. Crew ▾: a strip for you and each crewmate who shares a heat map, a hundred days; someone who turned theirs off isn't listed. Restart Anki: fast, and the same. Look › Heat map off: gone. Look › Deck progress off: no Detail pill.
 - [ ] 3.11.5, the heat map again: month blocks with gaps, M T W T F S S down the side, months named under it; around today shows four months each way. Point at a day: a label at the square (date, reviews, time); click it and nothing stays ringed. ‹ ›: the panel changes, the page doesn't flash or scroll. Look › Shaded by Time. Open a deck: its own map under its counts (a day opens that deck's cards), and with a background on that screen has no card round it and still reads. The deck list and the heat map lift on a hover; Detail is right of Due. The crew line: who studied today, and days in a row with one friend.
 - [ ] 3.11.5, after the big deck: open a mostly suspended deck's numbers: the bar is mostly hatched, "N% seen" is of the whole deck, each line has a percent that adds to 100. Anki's Studied line is the deck card's last line (fold a deck: still there; study and come back: its numbers moved). Heat map: Tab into it (one stop), arrows walk days and weeks across month gaps, Enter opens the day, Page Up / Down change the view and keep you in the map. Crew: a name opens their card; a day on a strip says who and when.
+
+## 3.11.8: fewer parts
+- [ ] You › Insights: under the exam box no row of counts; no "new cards behind", "Newest cards" or "You press Hard" line; one leech line with one count. Point at the % right: the hover says how the cards you started these two weeks do.
+- [ ] Insights › Reviews ahead: one sentence, then See six weeks. Press it: the chart opens under it and the page doesn't jump; Hide the chart folds it. On the Decks screen, the "Reviews in … climb" line's See ahead lands on Insights with the chart open.
+- [ ] The exam box's Study N opens exactly N cards.
+- [ ] The top bar never says "35 min in · Take five" while you study without a room. A fifteen's own end still asks.
+- [ ] Tools › Due Crew › Plans: Your plans…, New plan…, Follow a plan…. Browse's right-click: no export for my AI.
+- [ ] Settings › You: no Your people; Study: no Magic search shortcut. Find a setting: "friends", "squads" and "shared decks" each open their window.
+- [ ] duecrew.com, a plan's Text tab: both AI boxes tell you to use Anki's own Export Notes (Notes in Plain Text, with tags and unique identifier); do it, and the file's first lines have "#guid column".
+
+## 3.11.8: one look and one word
+- [ ] Crew › Squads: a crewmate in the squad has the cheer pill after their name; you and squadmates who aren't crew don't. Settings › Privacy › just show up: the days view has it too. Press one: the Cheer window opens.
+- [ ] Any window over the board (cheer, status, profile, delete account) and any of Due Crew's Qt windows, on a Mac and on Windows: Cancel on the left of the main button, both at the right, one shape.
+- [ ] The Decks tab with the window narrow: the numbers wrap under a deck's bar, nothing leaves the card.
+- [ ] Settings › Find a setting: "exam", "magic", "calm" each find their row and flash it.
+- [ ] Your plans… › Settings › This computer › Your AI app › Set up…: You › AI opens, no second window.
+- [ ] Mac's clock set to 12 hours: the board's foot, a room's end and duecrew.com still say 15:10.

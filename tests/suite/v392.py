@@ -19,7 +19,7 @@ from .board import _day, _patched_due_crew
 def test_leeches_tag_only_v392():
     """3.9.2: since Anki 23.10 a preset's leech action is Tag
     Only: Anki tags a leech and keeps showing it, none suspended. Insights'
-    line counts them ("N leeches still in your reviews · See them") and the
+    line counts them (3.11.8: with the rest, one count) and the
     view lists them after the rest: a tagged card at its deck's leech count
     or past it, in a deck that tags (a tag a shared deck shipped isn't one;
     one I unsuspended by hand in a deck that suspends isn't either)."""
@@ -73,11 +73,11 @@ def test_leeches_tag_only_v392():
               and "due today" in html and "back tomorrow" in html
               and "insleech:10:out" not in html and "insleech:10:fresh" not in html and "Bring it back" not in html, html)
         line = board._insights_html(10, {"leeches": 0, "near": 0, "kept": 4})
-        check("board: Insights' line: N leeches still in your reviews · See them",
-              "<b>4</b> leeches still in your reviews &middot; <a" in line and "duecrew:insleeches:10" in line, line)
+        check("board: Insights' line: N leeches · See them",
+              "<b>4</b> leeches &middot; <a" in line and "duecrew:insleeches:10" in line, line)
         line = board._insights_html(10, {"leeches": 1, "near": 2, "kept": 1})
         check("board: with the others, said once",
-              "<b>1</b> leech Anki stopped showing you &middot; <b>1</b> still in your reviews &middot; <b>2</b> one miss away" in line, line)
+              "<b>4</b> leeches or close to it" in line, line)
         dc._on_js(False, as_board("duecrew:insleech:10:fresh:301"), DeckBrowser())
         col.mod = 2
         v = LF.current(col, 10, deck)
@@ -128,7 +128,7 @@ def test_qol_pass_v392():
     leeches' foot says only what's on the screen; a near leech alone says of
     what; an old leech's year; the plan card says where the stop is."""
     from due_crew import ahead as A, board
-    check("time: the crew rows' 1h 13m; under an hour, minutes", board._hm(73) == "1h 13m" and board._hm(35) == "35 min")
+    check("time: the crew rows' 1h 13m; under an hour, minutes", board._hm(73) == "1h 13m" and board._hm(35) == "35m")
     # a "week before" stop whose exam moved 45 days out: no longer a choice, its own name, no "95, not 95"
     pz = {"kind": "week", "exam": True, "from": 38}
     a = _ahead_sample(exam_in=45, off=(38, 45), pause=pz)
@@ -156,7 +156,7 @@ def test_qol_pass_v392():
     line = board._insights_html(10, {"leeches": 0, "near": 1, "kept": 0})
     check("Insights' line: a near leech alone says of what", "<b>1</b> card one miss from a leech" in line, line)
     line = board._insights_html(10, {"leeches": 2, "near": 3})
-    check("…and beside the others, as before", "<b>3</b> one miss away" in line, line)
+    check("…and beside the others, in their count", "<b>5</b> leeches or close to it" in line, line)
     # the scope
     sc = board._ins_scope({"since": "2026-10-05", "since_why": "pick", "since_n": 1, "today": "2026-10-19"})
     check("scope: 1 card; Change and As it was apart; As it was says where it goes; no day after today",
@@ -212,7 +212,7 @@ def test_cheer_window_runs_v392():
             r = run(steps)
             check(f"cheer window: {steps.split(':')[-1]} closes it, nothing sent, no errors",
                   not r.get("errors") and not r.get("open") and not r.get("sent"), r)
-        for steps in ("button:other,quick:💪", "button:other,scroll"):
+        for steps in ("button:Other,quick:💪", "button:Other,scroll"):
             r = run(steps)
             check(f"cheer window: other asks for the computer's picker; {steps.split(',')[1].split(':')[0]} puts it away",
                   not r.get("errors") and r.get("open") and [x.split(":")[1] for x in r.get("sent") or []] == ["emojipicker", "emojipickeroff"], r)
@@ -333,8 +333,8 @@ def test_scope_map_and_words_392():
           T.right_split(T.right_days([(c, 1, 3 if c % 10 else 1) for c in range(120)], set(range(60)))) is None
           and T.right_split(T.right_days(ans, set(range(30)))) is None and T.right_split(T.right_days(ans)) is None)
     hd = board._insights_html(10, {"right": rd, "target": 90})
-    check("right: the header says both, under the right %",
-          "67% on the cards you started these 2 weeks (60 reviews) &middot; 90% on the rest" in hd, hd)
+    check("right: the header says both, as you point at the right % (3.11.8)",
+          "67% on the cards you started these 2 weeks (60 reviews), 90% on the rest\"" in hd, hd)
     # ---- 3.9.2, from a real deck: a week's name in the map's own topics, never the deck a card came from ----
     tg = {c: ["Big::#Source_Decks::Deck_A::Bugs", "Big::#Systems::03_Microbiology::02_Clinical_Bacteriology"] for c in range(30)}
     tg.update({c: ["Big::#Source_Decks::Deck_B", "Big::#Systems::01_Biochem"] for c in range(30, 90)})
@@ -975,7 +975,7 @@ def test_super_decks_gone_v395():
 
 GAMES_SIM_JS = r"""
 const out = [];
-for (const id of Object.keys(GAMES)) {  // the menu's three and the three off it (their code kept)
+for (const id of Object.keys(GAMES)) {
   const g = GAMES[id];
   for (let N = 1; N <= g.max; N++) {
     const seats = Array.from({ length: N }, (_, i) => ({ peer: "p" + i, n: "P" + i }));
@@ -992,7 +992,6 @@ for (const id of Object.keys(GAMES)) {  // the menu's three and the three off it
         const x = g.pub(S, c()), sec = g.secrets ? g.secrets(S, c()) : [];
         const said = JSON.stringify(x);
         if (id === "trivia" && S.qs[S.k] && said.includes(JSON.stringify(S.qs[S.k].q))) leaked.push("question");
-        if (id === "rounds" && S.hands.some((hd) => hd.some((w) => said.includes(JSON.stringify(w)) && !(x.flip || []).includes(w) && w !== x.ans))) leaked.push("hand");
         if (id === "links" && S.ph !== "end" && x.key) leaked.push("key");
         if (id === "imposter" && (said.includes(JSON.stringify(S.b)) && S.ph !== "last" && S.ph !== "end")) leaked.push("twin");
         A = seats.map((_, i) => {
@@ -1006,7 +1005,6 @@ for (const id of Object.keys(GAMES)) {  // the menu's three and the three off it
         S = S2; step++; A = seats.map(() => null);
         phases.push(S.ph);
       }
-      if (id === "rounds") phases.push(Rounds.next(S, c()).ph);
     } catch (e) { err = String(e && e.stack || e).slice(0, 300); }
     out.push({ id, N, min: g.min, need: need(g), phases, err, leaked });
   }
@@ -1043,7 +1041,7 @@ GAME_ROWS = [  # a collection's cards in gamenight's rows: (cid, ord, cloze, fie
 
 
 def test_game_night_from_your_cards_v395():
-    """3.9.5, game night from Anki: tonight's cards become the six games'
+    """3.9.5, game night from Anki: tonight's cards become the games'
     pack (gamenight.py, pure). A cloze asks its own number with one blank;
     a basic card its front; the wrong answers come from the tag nearest it;
     topic names read as people say them; Imposter's twins are the likeliest
@@ -1081,12 +1079,10 @@ def test_game_night_from_your_cards_v395():
     alone, nearby = G.build(few, seed=2), G.build(few, seed=2, near=around)
     asked = {G.item(r)["q"] for r in few if G.item(r)}
     k = len(alone["qs"])
-    check("game night: Trivia asks tonight's cards first, then (a small scope) the cards around them up to QS_MIN; black cards are tonight's alone",
-          {q["q"] for q in nearby["qs"][:k]} <= asked and len(nearby["qs"]) > k and len(nearby["qs"]) <= max(k, G.QS_MIN)
-          and {b["a"] for b in nearby["blacks"]} == {b["a"] for b in alone["blacks"]}, (k, len(nearby["qs"])))
-    check("game night: ...but they deal the hands and fill the board: tonight's answers first, then theirs",
-          len(alone["whites"]) == 6 and len(nearby["whites"]) > 20 and nearby["whites"][:6] == alone["whites"]
-          and len(nearby["words"]) > len(alone["words"]) and len({w.lower() for w in nearby["whites"]}) == len(nearby["whites"]), (len(nearby["whites"]), len(nearby["words"])))
+    check("game night: Trivia asks tonight's cards first, then (a small scope) the cards around them up to QS_MIN",
+          {q["q"] for q in nearby["qs"][:k]} <= asked and len(nearby["qs"]) > k and len(nearby["qs"]) <= max(k, G.QS_MIN), (k, len(nearby["qs"])))
+    check("game night: ...but they fill the board: tonight's words first, then theirs",
+          len(nearby["words"]) > len(alone["words"]), (len(alone["words"]), len(nearby["words"])))
     wrong = {o for q in nearby["qs"] for i, o in enumerate(q["opts"]) if i != q["ans"]}
     check("game night: ...and give the wrong answers (some from outside tonight's cards)",
           wrong - {G.item(r)["a"] for r in few if G.item(r)}, wrong)
@@ -1167,7 +1163,7 @@ def test_pip_party_host_off_the_main_thread_v395():
         done(job())
         job, done = jobs.pop()
         done(job())
-        check("pip party host: a refusal is said, no TV", len(tvs) == 1 and said[-1].startswith("That's a lot"), said[-1:])
+        check("pip party host: a refusal is said, no TV", len(tvs) == 1 and said[-1].startswith("That’s a lot"), said[-1:])
     finally:
         GF._pack_rows, GF._bg, GF._tv, GF.client, appmod.generation = saved
 
@@ -1283,7 +1279,7 @@ def test_game_night_questions_make_sense_v395():
           G._apart(["ACE", "ACE inhibitors", "Digoxin", "digoxin toxicity", "Statins"]) == ["ACE", "Digoxin", "Statins"])
     pack = G.build(GAME_ROWS, seed=3)
     topics = {it["topic"] for it in (G.item(r) for r in GAME_ROWS) if it}
-    check("game night: what every phone sees outside Rounds is topic names; a card's answer joins Links' board only when the topics run short",
+    check("game night: what every phone sees is topic names; a card's answer joins Links' board only when the topics run short",
           set(pack["prompts"]) <= topics and (len(topics) >= G.WORDS_MIN or len(pack["words"]) <= G.WORDS_MIN),
           (pack["prompts"][:5], len(pack["words"])))
     for x in pack["qs"]:
@@ -1292,18 +1288,18 @@ def test_game_night_questions_make_sense_v395():
             break
     else:
         check("game night: no Trivia question offers a wrong answer that holds the right one or sits in the question", True)
-    check("game night: white cards and words are never a number or a thin word", not any(G.empty(w) or G._shape(w)[0] == "n" for w in pack["whites"] + pack["words"]),
-          [w for w in pack["whites"] + pack["words"] if G.empty(w) or G._shape(w)[0] == "n"])
+    check("game night: words are never a number or a thin word", not any(G.empty(w) or G._shape(w)[0] == "n" for w in pack["words"]),
+          [w for w in pack["words"] if G.empty(w) or G._shape(w)[0] == "n"])
 
 
 def test_game_night_one_player_v395():
     """3.9.5, game night (site/public/table.js, on tonight's pack): each game
     starts at its own min since the release (FEW = Infinity; 1 while the maintainer
     tested it). Each game, one player through its most, still starts, and
-    the stand-in players' answers move it on: alone, Rounds has no
-    Attending, Imposter has nobody to vote for, and Links' clue giver picks
-    on the TV too. What every phone gets carries no card's words in Trivia, no other
-    hand in Rounds, no key in Links, no twin in Imposter: those are each
+    the stand-in players' answers move it on: alone,
+    Imposter has nobody to vote for, and Links' clue giver picks
+    on the TV too. What every phone gets carries no card's words in Trivia,
+    no key in Links, no twin in Imposter: those are each
     seat's own (secrets), whispered."""
     import shutil
     import subprocess
@@ -1323,45 +1319,23 @@ def test_game_night_one_player_v395():
     got = json.loads(r.stdout)
     runs = got["out"]
     by = {(x["id"], x["N"]): x for x in runs}
-    check("game night: all six games, one player to their most, start and take their first answers without an error",
-          len({x["id"] for x in runs}) == 6 and all(not x["err"] for x in runs), [x for x in runs if x["err"]][:2])
-    check("game night: what every phone gets holds nobody's secret (Trivia's words, a hand, the key, the twin)",
+    check("game night: all three games, one player to their most, start and take their first answers without an error",
+          {x["id"] for x in runs} == {"trivia", "imposter", "links"} and all(not x["err"] for x in runs), [x for x in runs if x["err"]][:2])
+    check("game night: what every phone gets holds nobody's secret (Trivia's words, the key, the twin)",
           all(not x["leaked"] for x in runs), [(x["id"], x["N"], x["leaked"]) for x in runs if x["leaked"]][:4])
     check("game night: released, every game needs its own min (Imposter three, Links four, Trivia one)",
           all(x["need"] == x["min"] for x in runs) and by[("imposter", 1)]["need"] == 3 and by[("links", 1)]["need"] == 4
           and by[("trivia", 1)]["need"] == 1, sorted({(x["id"], x["need"]) for x in runs}))
     check("game night: alone, every game moves on from its first step (none waits on a second player)",
-          all(len(by[(g, 1)]["phases"]) >= 2 for g in ("imposter", "rounds", "trivia", "draw", "between", "links")),
-          {g: by[(g, 1)]["phases"] for g in ("imposter", "rounds", "trivia", "draw", "between", "links")})
-    check("game night: alone, Rounds plays straight to the card's answer and on to the next round; with two, the Attending picks",
-          by[("rounds", 1)]["phases"] == ["play", "chart", "play"] and by[("rounds", 2)]["phases"][:3] == ["play", "pick", "chart"])
-    check("game night: alone, Imposter's vote ends it; Draw it is a chain of one; Links' clue giver guesses",
-          by[("imposter", 1)]["phases"] == ["clue", "vote", "end"] and by[("draw", 1)]["phases"] == ["step", "reveal"]
+          all(len(by[(g, 1)]["phases"]) >= 2 for g in ("imposter", "trivia", "links")),
+          {g: by[(g, 1)]["phases"] for g in ("imposter", "trivia", "links")})
+    check("game night: alone, Imposter's vote ends it; Links' clue giver guesses",
+          by[("imposter", 1)]["phases"] == ["clue", "vote", "end"]
           and by[("links", 1)]["phases"][:2] == ["clue", "guess"] and len(by[("links", 1)]["phases"]) >= 3, by[("links", 1)])
     small = G.build(GAME_ROWS[:6], seed=2, near=GAME_ROWS[6:])
-    deal = subprocess.run(["node", "-e", "const matchMedia = () => ({ matches: true });\n" + src[a:b].replace("let D = null;", "let D = " + json.dumps(small) + ";", 1) + r"""
-const out = [];
-for (const N of [1, 3, 5]) {
-  const c = { N, seats: Array.from({ length: N }, (_, i) => ({ n: "P" + i })), A: {}, here: () => true, name: (i) => "P" + i };
-  let S = Rounds.start(c), dup = 0, short = 0;
-  for (let r = 0; r < 15; r++) {
-    const all = S.hands.flat().map(norm);
-    if (new Set(all).size !== all.length) dup++;
-    if (S.hands.some((hd, i) => i !== S.att && !hd.length)) short++;
-    c.A = {}; S.hands.forEach((hd, i) => { if (i !== S.att && hd.length) c.A[i] = { c: hd[0] }; });
-    S = Rounds.force(S, c) || S; if (S.ph === "pick") { c.A[S.att] = { f: 0 }; S = Rounds.force(S, c); } S = Rounds.next(S, c);
-  }
-  out.push([N, dup, short, Rounds.per(N)]);
-}
-console.log(JSON.stringify(out));
-"""], capture_output=True, text=True, timeout=60)
-    dealt = json.loads(deal.stdout or "[]")
-    check("game night: Rounds never deals a card twice, in a hand or across them, and nobody's hand is empty (a small scope, 1 to 5 players)",
-          dealt and all(d == 0 and e == 0 for _n, d, e, _p in dealt), dealt or deal.stderr[:300])
-    check("game night: a hand is seven when there are cards enough", [p for _n, _d, _e, p in dealt] == [7, 7, 4], dealt)
     order = json.loads(re.search(r"const ORDER = (\[[^\]]*\]);", src).group(1))
-    check("pip party: on the menu are Trivia, Imposter and Links (table.js's ORDER is gamenight.GAMES); the other three are off it, kept",
-          order == [g for g, _l in G.GAMES] == ["trivia", "imposter", "links"] and all(f"const {n} = {{" in src for n in ("Rounds", "DrawIt", "Between")))
+    check("pip party: on the menu are Trivia, Imposter and Links (table.js's ORDER is gamenight.GAMES); 3.11.8, the three that were off it are gone",
+          order == [g for g, _l in G.GAMES] == ["trivia", "imposter", "links"] and not any(f"const {n} = {{" in src for n in ("Rounds", "DrawIt", "Between")))
     tq = [{"q": f"Q{k} {t}", "a": f"A{k}", "tag": t, "opts": [f"A{k}", "x", "y", "z"], "ans": 0, "full": f"The card says A{k}", "extra": "Why"}
           for t in ("Renal pharm", "Vasculitis") for k in range(6)] + [{"q": "Q lone", "a": "A", "tag": "Lone", "opts": ["A", "b", "c", "d"], "ans": 0, "full": "", "extra": ""}]
     topic = subprocess.run(["node", "-e", "const matchMedia = () => ({ matches: true });\n" + src[a:b].replace("let D = null;", "let D = " + json.dumps(dict(small, qs=tq, subs=[])) + ";", 1) + r"""
@@ -1527,10 +1501,10 @@ console.log(JSON.stringify({ order, imp: S.imp, a: S.a, b: S.b, sec, pub, waits,
     def block(start, end):
         part = src[src.index(start):]
         return part[:part.index(end)]
-    phones = [block("const Imposter = {", "\nfunction fixRound"), block("const Trivia = {", "\nconst DrawIt = {"), block("const Links = {", "\n// Each game starts at its own min")]
+    phones = [block("const Imposter = {", "\nconst Trivia = {"), block("const Trivia = {", "\nconst TEAM = {"), block("const Links = {", "\n// Each game starts at its own min")]
     check("pip party out loud: no text box on a phone in Trivia, Imposter or Links",
           all('type: "text"' not in x and "p.draft(" not in x and "h(\"select\"" not in x for x in phones))
-    imp = block("const Imposter = {", "\nfunction fixRound")
+    imp = block("const Imposter = {", "\nconst Trivia = {")
     check("Imposter: Once round and Twice round and Vote on the TV, the order's own way on (no Skip ahead beside it); a picked one shows as picked; no Said it",
           '[[1, "Once round"], [2, "Twice round"]]' in imp and '"aria-pressed": String(S.laps === n)' in imp and '"data-next": ""' in imp
           and 'body.querySelector("[data-next]")' in src and "Said it" not in imp
@@ -1545,75 +1519,13 @@ console.log(JSON.stringify({ order, imp: S.imp, a: S.a, b: S.b, sec, pub, waits,
 
 
 def test_pip_party_v395():
-    """3.9.5's last round. The pack's written cards: Rounds'
-    black cards with a topic (about one in four, no answer of their own:
-    the Attending's pick is the round, so alone there are none), Draw it's
-    written prompts (about a quarter of the chains), Somewhere between's
-    study-life ends beside its own; none without topics. You › Pip Party,
-    after Insights for those it's open to: what to play from, the six the
-    pick fills, Host or Try it with bots, the TV's code once it's open;
-    worked out only on screen and kept a while; every click through _on_js."""
-    import shutil
-    import subprocess
+    """3.9.5's last round. You › Pip Party, after Insights for those it's open to:
+    what to play from, the games the pick fills, Host or Try it with bots, the
+    TV's code once it's open; worked out only on screen and kept a while;
+    every click through _on_js."""
     import due_crew as dc
-    from due_crew import gamenight as G, gamenight_flow as GF
+    from due_crew import gamenight_flow as GF
     from aqt.deckbrowser import DeckBrowser
-    pack = G.build(GAME_ROWS, "test", seed=3)
-    topics = {G.topic_name(r[4][0].split("::")[-1]) for r in GAME_ROWS} | set(G.names({r[4][0]: 1 for r in GAME_ROWS}).values())
-    w = [b for b in pack["blacks"] if b.get("w")]
-    mine = [b for b in pack["blacks"] if not b.get("w")]
-    check("pip party: Rounds' written cards are marked, have no answer, say they're Pip Party's, and are a quarter of the deck",
-          w and all(b["a"] == "" and b["tag"] == "Pip Party" and "____" in b["q"] for b in w)
-          and len(w) == (len(mine) + 1) // 3 and abs(len(w) / len(pack["blacks"]) - 0.25) < 0.05, (len(w), len(pack["blacks"])))
-    check("pip party: ...each {topic} one of tonight's topic names, the template filled, each template once",
-          all("{" not in b["q"] for b in w) and len({b["q"] for b in w}) == len(w)
-          and any(any(t in b["q"] for t in topics) for b in w), [b["q"] for b in w])
-    check("pip party: Draw it's written prompts are tonight's topics in a spot, Somewhere between gets four study-life ends",
-          len(pack["draws"]) == 8 and all("{" not in d and any(t in d for t in topics) for d in pack["draws"])
-          and len(pack["scales"]) == G.SCALES_IN and all(tuple(x) in G.SCALES for x in pack["scales"]), (pack["draws"][:3], pack["scales"]))
-    bare = G.build([(r[0], r[1], r[2], r[3], []) for r in GAME_ROWS], seed=3)
-    check("pip party: no topics, no written cards, prompts or ends",
-          not any(b.get("w") for b in bare["blacks"]) and bare["draws"] == [] and bare["scales"] == [])
-    for t in G.WRITTEN + G.DRAWS + tuple(" ".join(x) for x in G.SCALES):
-        if re.search(r"(?i)\b(compete|rival|beat|win)\b", t) or len(t) > 60:
-            check("pip party: written copy is terse and friendly", False, t)
-    if shutil.which("node"):
-        src = open(os.path.join(REPO, "site", "public", "table.js"), encoding="utf-8").read()
-        a, b = src.index("let D = null;"), src.index("// ---------- hubs")
-        js = "const matchMedia = () => ({ matches: true });\n" + src[a:b].replace("let D = null;", "let D = " + json.dumps(pack) + ";", 1) + r"""
-const mk = (N) => { const seats = Array.from({ length: N }, (_, i) => ({ n: "P" + i })); return { N, seats, A: [], here: () => true, name: (i) => "P" + i }; };
-const alone = mk(1), three = mk(3);
-const lone = Rounds.start(alone);
-const wi = D.blacks.findIndex((b) => b.w);
-let S = Rounds.start(three);
-S = fixRound(Object.assign({}, S, { order: [wi].concat(S.order.filter((i) => i !== wi)), bi: 0 }));
-three.A = S.hands.map((hd, i) => (i === S.att ? null : { c: hd[0] }));
-S = Rounds.collect(S, three.A, three);
-const picked = S.ph;
-three.A = []; three.A[S.att] = { f: 0 };
-S = Rounds.collect(S, three.A, three);
-const x = Rounds.pub(S, three);
-const starts = [1, 2, 3, 4, 8].map((N) => DrawIt.starts(N).filter((t) => D.draws.includes(t)).length);
-const st8 = DrawIt.starts(8);
-const B = Between.start(), ends = Between.ends();
-console.log(JSON.stringify({ loneWritten: lone.order.filter((i) => D.blacks[i].w).length, loneN: lone.order.length, picked, ph: S.ph, x,
-  hasBlank: JSON.stringify(S.hands).includes('""'),
-  starts, st8n: st8.length, ends: ends.length, scalesIn: D.scales.every((sc) => ends.some((e) => e[0] === sc[0])), bEnds: B.ends.length,
-  bPub: Object.keys(Between.pub(B)).join(",") }));
-"""
-        r = subprocess.run(["node", "-e", js], capture_output=True, text=True, timeout=60)
-        got = json.loads(r.stdout) if r.returncode == 0 and r.stdout.strip() else {}
-        check("pip party: alone, Rounds never draws a written card (nobody to pick)", got and got["loneWritten"] == 0 and got["loneN"] == len(mine), got or r.stderr[:300])
-        check("pip party: a written card plays through: everyone plays, the Attending picks, the chart has the pick and no answer",
-              got.get("picked") == "pick" and got.get("ph") == "chart" and got["x"].get("w") == 1 and got["x"].get("ans") == ""
-              and got["x"].get("fav") == 0 and not got.get("hasBlank"), got)
-        check("pip party: Draw it starts about a quarter of the chains from a written prompt (1, 2, 3, 4, 8 players)",
-              got.get("starts") == [0, 1, 1, 1, 2] and got.get("st8n") == 8, got.get("starts"))
-        check("pip party: Somewhere between's ends are its twelve and the pack's four; a round's ends ride its pub",
-              got.get("ends") == 16 and got.get("scalesIn") and got.get("bEnds") == 16 and "L" in got.get("bPub", ""), got)
-    else:
-        check("pip party: node runs the games (skipped: no node)", True)
-
     # the maintainer: no game of anyone else's named, in the games, their glue or their pages
     names = re.compile(r"(?i)cards against|\bcah\b|codenames|telestrations|wavelength|horsepaste|jackbox|spyfall|kahoot|pictionary"
                        r"|trivial pursuit|apples to apples|quiplash|scattergories|taboo|werewolf|among us|dixit|charades")
@@ -1623,7 +1535,7 @@ console.log(JSON.stringify({ loneWritten: lone.order.filter((i) => D.blacks[i].w
                                               ("worker", "src", "table.ts"))] + fakes.board_files()
     named = [(os.path.basename(f), m.group(0)) for f in files for m in names.finditer(open(f, encoding="utf-8").read())]
     check("pip party: no other game is named in its games, glue, window or pages (trademarks); each says its kind in our words",
-          not named and "kind: \"Fill in the blank\"" in open(files[0], encoding="utf-8").read() and "like:" not in open(files[0], encoding="utf-8").read(), named)
+          not named and "kind: \"Quiz\"" in open(files[0], encoding="utf-8").read() and "like:" not in open(files[0], encoding="utf-8").read(), named)
 
     # You › Pip Party, round three: the glue against a small collection, every click as the board sends it
     import sqlite3
@@ -2134,13 +2046,13 @@ def test_pip_party_everyones_pip_v395():
     import subprocess
     src = open(os.path.join(REPO, "site", "public", "table.js"), encoding="utf-8").read()
     part = lambda a, b: src[src.index(a):src.index(b)]
-    imp, links = part("const Imposter = {", "\nfunction fixRound"), part("const Links = {", "\n// Each game starts at its own min")
+    imp, links = part("const Imposter = {", "\nconst Trivia = {"), part("const Links = {", "\n// Each game starts at its own min")
     tv, phone = part("function TV(root, client, opt) {", "// ---------- a phone"), part("function Phone(root, client, name) {", "// ---------- bots")
     check("pips: Imposter's order, who's in and its tally name each player with their Pip; a phone's vote too",
           "who(i, nm(i))" in imp and imp.count("who(i, nm(i))") >= 3 and "who(i, p.name(i))" in imp, imp[:200])
     check("pips: Links' teams, each player's own Pip (no team-coloured one for everyone)", "who(i, n)" in links and "seatPip(0," not in src)
     check("pips: the lobby's seats and the vote's voters are their Pips; the TV's seats are seated()'s order",
-          "seatPip(i, `${clip(p.presence.n, 16) || \"Someone\"}'s Pip`)" in tv and "const players = () => seated(" in tv
+          "seatPip(i, `${clip(p.presence.n, 16) || \"Someone\"}’s Pip`)" in tv and "const players = () => seated(" in tv
           and "voters.map(([p, i]) => seatPip(i," in tv)
     check("pips: a phone's own Pip in its seat's colour, where it sat down till a game seats it",
           "seated(P.peers).findIndex((x) => x.peer === me)" in phone and "pip(mood, 40, at >= 0 ? seatTone(at) : null)" in phone and ", sat]);" in phone)
@@ -2288,7 +2200,7 @@ def test_pip_party_no_repeats_v396():
              (("A1", "B1"), ("A1", "C1"), ("A2", "B2"), ("A3", "B3"), ("B2", "C2"), ("A4", "B4"), ("A5", "B5"))]
     qs = [{"q": f"Q{k}", "a": f"A{k}", "tag": "", "opts": [f"A{k}", "x", "y", "z"], "ans": 0} for k in range(35)]
     words = [f"W{k}" for k in range(60)]
-    pack = {"twins": twins, "qs": qs, "words": words, "prompts": ["p"], "blacks": [], "whites": [], "draws": [], "scales": [], "subs": []}
+    pack = {"twins": twins, "qs": qs, "words": words, "prompts": ["p"], "subs": []}
     js = ("const matchMedia = () => ({ matches: true });\n" + src[a:b].replace("let D = null;", "let D = " + json.dumps(pack) + ";", 1) + r"""
 const c = { N: 3, seats: [{}, {}, {}], A: [], here: () => true };
 const imp = [];

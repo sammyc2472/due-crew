@@ -278,8 +278,8 @@ class NewPlan:
             return
         start = bool(start)
         if not sure and st["made"] is None:
-            tail = ("It starts in your Anki" + (" as its own deck each day. " if st["lesson"] == "own" else ". ")
-                    if start else "It's yours to start when you like. ")
+            tail = ("It starts in your Anki" + (", in a filtered deck each day. " if st["lesson"] == "own" else ". ")
+                    if start else "It’s yours to start when you like. ")
             self.ask(f"Make {name}?", words + tail + "Nobody else sees it till you share its code.",
                      "Start it" if start else "Make it", "new_make", {"start": start})
             return
@@ -293,12 +293,12 @@ class NewPlan:
             return  # New plan closed or began again meanwhile
         st["busy"] = False
         if not got:
-            st["said"] = "That didn't make it: check your connection, then try again."
+            st["said"] = "That didn’t make it: check your connection, then try again."
             self.push()
             return
         if got[0] == "made":
             st["made"] = got[1]
-            st["said"] = f"The plan is on duecrew.com, but its sets didn't save. {got[2]} Make tries them again, on it."
+            st["said"] = f"The plan is on duecrew.com, but its sets didn’t save. {got[2]} Make tries them again, on it."
             self.push()
             return
         outcome, raw = got

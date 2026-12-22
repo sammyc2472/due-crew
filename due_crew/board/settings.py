@@ -35,31 +35,33 @@ SETTINGS_CSS = """
     #due-crew .st-box { border: 1px solid var(--dc-line); border-radius: 9px; }
     #due-crew .st-row { display: flex; align-items: center; justify-content: space-between; gap: 6px 12px;
       padding: 7px 11px; flex-wrap: wrap; }
+    /* 3.11.8: a switch, a key or a link stays at the right edge however long the words beside it are; what's wide goes under them */
+    #due-crew .st-row.one { flex-wrap: nowrap; }
+    #due-crew .st-row.one .st-r { flex: none; }
+    #due-crew .st-row:not(.one) > .st-l { flex: 1 1 180px; }
+    #due-crew .st-row > .st-r { margin-left: auto; justify-content: flex-end; }
     #due-crew .st-row + .st-row { border-top: 1px solid var(--dc-line); }
     #due-crew .st-l { display: grid; gap: 1px; min-width: 0; }
     #due-crew .st-l small, #due-crew .st-note { color: var(--dc-muted); font-size: 11.5px; }
     #due-crew .st-note { margin-top: 8px; }
     #due-crew .st-r { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-    #due-crew .st-tg { width: 30px; height: 17px; border-radius: 99px; border: 0; padding: 0; cursor: pointer;
+    #due-crew .st-tg { font: inherit; width: 30px; height: 17px; border-radius: 99px; border: 0; padding: 0; cursor: pointer;
       background: var(--dc-line); position: relative; flex: none; }
     #due-crew .st-tg::after { content: ""; position: absolute; top: 2px; left: 2px; width: 13px; height: 13px;
       border-radius: 50%; background: var(--dc-bg); }
     #due-crew .st-tg.on { background: var(--dc-accent); }
     #due-crew .st-tg.on::after { left: 15px; }
-    #due-crew .st-seg { display: inline-flex; }
-    #due-crew .st-two { display: inline-flex; flex-wrap: wrap; justify-content: flex-end; gap: 4px 14px; }
+    #due-crew .st-seg { display: inline-flex; flex-wrap: wrap; max-width: 100%; border: 1px solid var(--dc-line); border-radius: 12px; overflow: hidden; }
+    #due-crew .st-two { display: inline-grid; justify-items: end; gap: 6px; }
     #due-crew .st-two label { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--dc-muted); }
     #due-crew .st-seg button, #due-crew .st-pill { font: inherit; font-size: 11.5px; font-weight: 700; cursor: pointer;
       border: 1px solid var(--dc-line); background: transparent; color: var(--dc-muted); padding: 2px 10px; }
-    #due-crew .st-seg button { border-radius: 0; }
-    #due-crew .st-seg button:first-child { border-radius: 99px 0 0 99px; }
-    #due-crew .st-seg button:last-child { border-radius: 0 99px 99px 0; }
-    #due-crew .st-seg button + button { border-left: none; }
-    #due-crew .st-seg button.on { background: var(--dc-accent); border-color: var(--dc-accent); color: var(--dc-accent-ink); }
+    /* 3.11.8: the frame is the switch's, so its choices can wrap in a narrow window (two languages were out of reach) */
+    #due-crew .st-seg button { flex: 1 0 auto; border: 0; border-radius: 0; box-shadow: 1px 0 0 var(--dc-line), 0 1px 0 var(--dc-line); }
+    #due-crew .st-seg button.on { background: var(--dc-accent); color: var(--dc-accent-ink); }
     #due-crew .st-pills { display: flex; gap: 5px; flex-wrap: wrap; }
     #due-crew .st-pill { border-radius: 99px; }
-    #due-crew .st-pill.on { border-color: var(--dc-accent); background: var(--dc-you-bg); color: var(--dc-ink); }
-    #due-crew .st-pill.on::before { content: "\\2713  "; color: var(--dc-accent); }
+    #due-crew .st-pill.on { border-color: var(--dc-accent); background: var(--dc-accent); color: var(--dc-accent-ink); }
     #due-crew .st-pill[disabled] { cursor: default; opacity: .6; }
     #due-crew .st-sw { display: flex; gap: 7px; }
     #due-crew .st-sw button { width: 18px; height: 18px; border-radius: 50%; border: 0; padding: 0; cursor: pointer;
@@ -67,8 +69,6 @@ SETTINGS_CSS = """
     #due-crew .st-sw button.on { box-shadow: 0 0 0 2px var(--dc-bg), 0 0 0 4px var(--dc-ink); }
     #due-crew .st-kbd { font: 11px Menlo, Consolas, monospace; border: 1px solid var(--dc-line); border-radius: 5px;
       padding: 1px 6px; color: var(--dc-ink); white-space: nowrap; }
-    #due-crew .st-in { font: inherit; font-size: 12.5px; border: 1px solid var(--dc-line); border-radius: 6px;
-      padding: 2px 7px; background: var(--dc-bg); color: var(--dc-ink); color-scheme: light dark; }
     #due-crew .st-in:disabled { color: var(--dc-faded); }
     #due-crew .st-lk { color: var(--dc-accent); font-weight: 700; text-decoration: none; }
     #due-crew .st-danger { color: #d64035; }
@@ -117,8 +117,13 @@ ACCENT_NAMES = {"green": _later("Green"), "blue": _later("Blue"), "purple": _lat
 
 
 def _st_row(label, control, sub=""):
+    """A setting's words and what sets it: at the right edge on the words' line (.one), but for what's wide (a
+    switch of several choices, pills, dates), which goes under them when there's no room."""
+    if not control:
+        return ""  # 3.11.8: a switch with one choice isn't one yet (_st_seg)
     sub = f"<small>{sub}</small>" if sub else ""
-    return f'<div class="st-row"><span class="st-l"><span>{label}</span>{sub}</span><span class="st-r">{control}</span></div>'
+    one = "" if any(w in control for w in ("st-seg", "st-pills", "<input")) else " one"
+    return f'<div class="st-row{one}"><span class="st-l"><span>{label}</span>{sub}</span><span class="st-r">{control}</span></div>'
 
 
 def _st_click(cmd):
@@ -133,6 +138,9 @@ def _st_switch(key, on, label):
 
 
 def _st_seg(key, options, current, label):
+    """One of a few; nothing with a single choice (3.11.8: it drew as half a pill)."""
+    if len(options) < 2:
+        return ""
     btns = "".join(f'<button class="{"on" if v == current else ""}" aria-pressed="{"true" if v == current else "false"}" '
                    f'{_st_click(f"set:{key}:{v}")}>{t}</button>' for v, t in options)
     return f'<span class="st-seg" role="group" aria-label="{label}">{btns}</span>'
@@ -157,23 +165,8 @@ def _settings_you(view, cfg=None):
            f'<a class="st-lk" href="#" {_st_click("setemoji")}>{_t("Emoji&hellip;")}</a>'
            f'<a class="st-lk" href="#" {_st_click("setstatus")}>{_t("Status&hellip;")}</a></div>'
            f'<div class="st-note" style="margin:0 0 10px">{e(str(view.get("sync") or ""))}</div>')
-    crew = int(view.get("crew") or 0)
-    squads = [str(x) for x in view.get("squads") or []]
-    decks = [str(x) for x in view.get("decks") or []]
-
-    def names(xs, none):
-        if not xs:
-            return none
-        shown = ", ".join(e(x) for x in xs[:2])
-        return _t("{names} and {n} more", names=shown, n=len(xs) - 2) if len(xs) > 2 else shown
     if cfg is not None:  # 3.9.9: my dates are about me (they were under Privacy)
         out += f'<div class="st-h">{_t("Your dates")}</div><div class="st-box">' + _date_rows(cfg) + '</div>'
-    out += (f'<div class="st-h">{_t("Your people")}</div><div class="st-box">'
-            + _st_row(_t("Friends"), f'<a class="st-lk" href="#" {_st_click("friends")}>{_t("Open")}</a>',
-                      _t("{n} in your crew", n=crew) if crew else _t("Your code, and who's in your crew"))
-            + _st_row(_t("Squads"), f'<a class="st-lk" href="#" {_st_click("setsquads")}>{_t("Open")}</a>', names(squads, _t("None yet")))
-            + _st_row(_t("Shared decks"), f'<a class="st-lk" href="#" {_st_click("decks")}>{_t("Open")}</a>', names(decks, _t("None yet")))
-            + '</div>')
     # 3.6.5, P6: feedback, here as well as in Tools › Due Crew
     out += ('<div class="st-h">Due Crew</div><div class="st-box">'
             + _st_row(_t("Feedback"), f'<a class="st-lk" href="#" {_st_click("setfeedback")}>{_t("Send&hellip;")}</a>')
@@ -194,7 +187,11 @@ def _accent_swatches(cfg):
         for k, v in ACCENTS.items())
 
 
-def _settings_board(cfg):
+# 3.11.8: Past you's times (past.WHEN), as Settings names them
+PAST_WHEN = (("month", _later("A month ago")), ("year", _later("A year ago")), ("block", _later("Last block")), ("first", _later("First week")))
+
+
+def _settings_board(cfg, past=None):
     """What's on the Decks screen and how it looks (3.9.9: Today, Magic search, reviewing,
     the Fifteen and the keys went to Study)."""
     hidden = hidden_tabs(cfg)
@@ -202,6 +199,9 @@ def _settings_board(cfg):
         f'<button class="st-pill{"" if k in hidden else " on"}" aria-pressed="{"false" if k in hidden else "true"}" '
         f'{_st_click(f"settabs:{k}:{1 if k in hidden else 0}")}>{_t(t)}</button>' for k, t in HIDEABLE_TABS)
     swatches = _accent_swatches(cfg)
+    past = past or {}
+    when = past.get("when") or "off"
+    times = (("off", _t("Off")),) + tuple((k, _t(n)) for k, n in PAST_WHEN if k in (past.get("have") or ()) or k == when)
     g = lambda k, d: bool(cfg.get(k, d))  # noqa: E731
     return (f'<div class="st-h">{_t("On the Decks screen")}</div><div class="st-box">'
             + _st_row(_t("Due Crew on the Decks screen"), _st_switch("show_leaderboard", g("show_leaderboard", True), _t("Due Crew on the Decks screen")),
@@ -219,10 +219,13 @@ def _settings_board(cfg):
                                               cfg.get("lang", _words.AUTO), _t("Language")),
                       f'{_t(_words.NOTE)} <a class="st-lk" href="#" {_st_click("setfeedback")}>{_t("Suggest a wording")}</a>')
             + f'</div><div class="st-h">{_t("Your crew")}</div><div class="st-box">'
-            + _st_row(_t("Yesterday for friends who haven't synced"),
-                      _st_switch("show_stale", g("show_stale", True), _t("Yesterday for friends who haven't synced")))
+            + _st_row(_t("Yesterday for friends who haven’t synced"),
+                      _st_switch("show_stale", g("show_stale", True), _t("Yesterday for friends who haven’t synced")))
             + _st_row(_t("Tell me when my crew studies"),
                       _st_switch("sync_notifications", g("sync_notifications", True), _t("Tell me when my crew studies")))
+            # 3.11.8 (past.py): only the times this log reaches
+            + _st_row(_t("Past you"), _st_seg("past_you", times, when, _t("Past you")),
+                      _t("A row under yours: the same day, back then. Only you see it."))
             + '</div><div class="st-h">Pip</div><div class="st-box">'
             + _st_row("Pip", _st_switch("sev", g("sev", True), "Pip"), _t("The square from the logo, beside it and in your fifteens"))
             + _st_row(_t("Pip&rsquo;s closet"), f'<a class="st-lk" href="#" {_st_click("closet")}>{_t("Open")}</a>',
@@ -245,7 +248,7 @@ def _settings_study(cfg, fsrs=None, reach=None, stops=()):
         for did, name in stops)
     # 3.9.3: by each deck's leech count; 8 lapses after its question's Not these
     extras = (_t("Suggestions: today&rsquo;s misses, new leeches. Recover leeches: each morning, as new cards, at 8 lapses") if reach == "eight"
-              else _t("Suggestions: today&rsquo;s misses, new leeches. Recover leeches: each morning, as new cards, at each deck's leech count"))
+              else _t("Suggestions: today&rsquo;s misses, new leeches. Recover leeches: each morning, as new cards, at each deck’s leech count"))
     return (f'<div class="st-h">{_t("Today")}</div><div class="st-box">' + stopped
             + _st_row(_t("Today, Upcoming, Later"), _st_switch("due_show", g("due_show", True), _t("Today, Upcoming, Later")))
             # 3.9.12: Suggestions and Recover leeches are one row, each still its own switch
@@ -265,7 +268,7 @@ def _settings_study(cfg, fsrs=None, reach=None, stops=()):
             + _st_row(_t("Quiet review"), _st_switch("quiet", g("quiet", False), _t("Quiet review")),
                       _t("No bars while you review; the answers are plain words. The bars come back at the screen&rsquo;s edges."))
             # 3.11.4: its answers, in their colours, in one ink, or away till the pointer is at the foot of the window
-            + (_st_row(_t("Answers"), _st_seg("quiet_answers", (("colour", _t("Colour")), ("plain", _t("Plain")), ("hidden", _t("Hidden"))),
+            + (_st_row(_t("Answers"), _st_seg("quiet_answers", (("colour", _t("Color")), ("plain", _t("Plain")), ("hidden", _t("Hidden"))),
                                                cfg.get("quiet_answers") if cfg.get("quiet_answers") in ("plain", "hidden") else "colour",
                                                _t("Answers")),
                        _t("Hidden: they show when the pointer is at the bottom. The keys work as ever.")) if g("quiet", False) else "")
@@ -279,7 +282,7 @@ def _settings_study(cfg, fsrs=None, reach=None, stops=()):
             # (3.11.5: Deck counts' switch is Look's, with the Decks screen's other two)
             + f'</div><div class="st-h">{_t("Fifteen and rooms")}</div><div class="st-box">'
             + _st_row(_t("Fifteen? in the top bar"), _st_switch("fifteen", g("fifteen", True), _t("Fifteen? in the top bar")),
-                      _t("And the nudge, when you haven't started by your usual time"))
+                      _t("And the nudge, when you haven’t started by your usual time"))
             + _st_row(_t("On a break"), _st_seg("sev_break", (("breathe", _t("Breathe")), ("stretch", _t("Stretch"))),
                                                 cfg.get("sev_break", "breathe"), _t("On a break")),
                       _t("Breathe with Pip, four counts a side, or stretch"))
@@ -289,7 +292,6 @@ def _settings_study(cfg, fsrs=None, reach=None, stops=()):
             + f'</div><div class="st-h">{_t("Shortcuts")}</div><div class="st-box">'
             + _st_row(_t("Study what&rsquo;s next"), f'<kbd class="st-kbd">{STUDY_KBD}</kbd>', _t("From any Anki screen"))
             + _st_row(_t("Ask the squad about this card"), f'<kbd class="st-kbd">{ASK_KBD}</kbd>', _t("While reviewing"))
-            + _st_row(_t("Magic search"), f'<kbd class="st-kbd">{MAGIC_KBD}</kbd>', _t("From any Anki screen"))
             + '</div>'
             + f'<div class="st-foot"><span></span>'
               f'<a class="st-lk" href="#" {_st_click("setreset")}>{_t(RESET_WORDS)}</a></div>')
@@ -355,7 +357,7 @@ def _settings_privacy(cfg):
             # 3.9.10: the studying dot shows by itself; this is its switch (not for someone paused or just showing up)
             + f'</div><div class="st-h">{_t("While you study")}</div><div class="st-box">'
             + _st_row(_t("Show when I&rsquo;m studying"), _st_switch("show_studying", cfg.get("show_studying", True) is not False,
-                                                                    _t("Show when I'm studying")),
+                                                                    _t("Show when I’m studying")),
                       _t("A dot by your name for an hour after your last review. Not shown while you&rsquo;re paused or just showing up.")
                       if not (cfg.get("paused") or cfg.get("show_up")) else
                       _t("Off while you&rsquo;re paused or just showing up."))
@@ -380,11 +382,12 @@ FIND_WORDS = {
     "set:theme:": "dark light night mode", "set:accent:": "colour color green purple blue", 
     "set:sync_notifications:": "notify notification alert", "set:show_leaderboard:": "hide off board decks screen",
     "settabs:": "tabs hide squads decks plans insights pip party games", "set:due_suggest:": "hard habit misses again",
+    "set:past_you:": "past me myself history year ago month last block compare row",
     "set:calm:": "calm simple fewer tabs hide declutter", "set:due_leeches:": "leech suspended", "set:share_time:": "minutes hours privacy private",
     "set:share_reviews:": "cards numbers privacy private", "set:share_heatmap:": "year squares", "exam": "test date countdown",
     "af": "holiday vacation trip break", "setprivacy:paused": "pause break hide", "setprivacy:showup": "show up numbers squares",
     "setsignout": "log out", "setdelete": "remove erase", "setfeedback": "bug idea report", "label": "crew name group",
-    "setreset": "default", "friends": "crew code invite", "decks": "share deck",
+    "setreset": "default",
     # 3.8.1: the Fifteen and Pip
     "set:fifteen:": "timer pomodoro focus session nudge minutes", "set:sev:": "mascot character buddy animation",
     "set:sev_break:": "breathe stretch rest",
@@ -407,6 +410,10 @@ FIND_WORDS = {
 # 3.9.3: the plan windows aren't settings, but someone typing "calendar" or
 # "plan" into Find a setting is looking for them: (command, label, words)
 FIND_WINDOWS = (
+    # 3.11.8: the You tab's rows that only opened these went; a word still finds them (Tools › Due Crew has them too)
+    ("friends", _later("Friends"), "friend crew code invite add people"),
+    ("setsquads", _later("Squads"), "squad join group code people"),
+    ("decks", _later("Shared decks"), "share deck shared progress"),
     ("planyours", _later("Your plans"), "plan plans dates weeks schedule write edit author builder follow"),
     ("planstart", _later("New plan"), "new plan calendar syllabus block schedule file pdf word powerpoint slides import make deck"),
     # 3.9.7: Magic search, QBank QIDs' way since its round 2
@@ -427,7 +434,7 @@ def _settings_tab(tab, view, cfg, pip=True):
     if tab == "you":
         return _settings_you(view, cfg) if pip else _settings_you(view, dict(cfg, sev=False))
     if tab == "board":
-        return _settings_board(cfg)
+        return _settings_board(cfg, view.get("past"))
     if tab == "study":
         return _settings_study(cfg, view.get("fsrs"), view.get("leech_reach"), view.get("new_stops") or ())
     return _settings_privacy(cfg)
@@ -438,8 +445,7 @@ def settings_index(view, cfg):
     tabs: [{t: tab, f: the control's data-f (its start), l: its label,
     w: where ("Board › Look"), k: words to match}]. Read from the
     tabs as they're drawn, so a new row is findable as soon as it's there.
-    Labels and headings are the add-on's own words; the people, squads and
-    decks the You tab names stay out."""
+    Labels and headings are the add-on's own words."""
     import html as H
     names = dict(SETTINGS_TABS)
     out, seen = [], set()
@@ -458,12 +464,12 @@ def settings_index(view, cfg):
         for i, sec in enumerate(sections):
             head = H.unescape(sec.split("</div>", 1)[0]) if i else ""
             where = _t(names[tab]) + (f" › {head}" if head else "")
-            rows = list(_re.finditer(r'<div class="st-row"><span class="st-l"><span>(.*?)</span>(?:<small>(.*?)</small>)?', sec))
+            rows = list(_re.finditer(r'<div class="st-row(?: one)?"><span class="st-l"><span>(.*?)</span>(?:<small>(.*?)</small>)?', sec))
             for j, m in enumerate(rows):
                 end = rows[j + 1].start() if j + 1 < len(rows) else len(sec)
                 # a row's switch, when it has one (3.9.9: Send Sam what went wrong's comes after See what went)
                 f = _re.search(r'data-f="(set:[^"]+)"', sec[m.end():end]) or _re.search(r'data-f="([^"]+)"', sec[m.end():end])
-                sub = H.unescape(m.group(2) or "") if tab != "you" else ""  # the You tab's lines name people and squads
+                sub = H.unescape(m.group(2) or "")
                 if f:
                     add(tab, f.group(1), m.group(1), where, sub)
                 for pf, pt in _re.findall(r'<button class="st-pill[^"]*"[^>]*data-f="([^"]+)"[^>]*>(.*?)</button>', sec[m.end():end]):
@@ -484,7 +490,7 @@ def settings_index(view, cfg):
 
 def settings_html(view, cfg):
     """3.5.0: Settings in place of the board.
-    view: {tab, signed_in, name, emoji, status, sync, crew, squads, decks},
+    view: {tab, signed_in, name, emoji, status, sync},
     from the glue; every string in it is escaped here."""
     tab = view.get("tab") if view.get("tab") in dict(SETTINGS_TABS) else "you"
     pills = "".join(f'<a class="dc-pill{" on" if k == tab else ""}" href="#" {_st_click("settab:" + k)}>{_t(t)}</a>'

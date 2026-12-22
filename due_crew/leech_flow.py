@@ -282,7 +282,7 @@ def bring_back(did, cids):
         col.sched.unsuspend_cards(cids)
     except Exception:
         oops()
-        tooltip(_t("Couldn't bring them back. Browse › Toggle Suspend."))
+        tooltip(_t("Couldn’t bring them back. Browse › Toggle Suspend."))
         return
     _merge(col, pos)
     _done(did, _t("{n} back in your reviews.", n=f"{len(cids):,}") if len(cids) > 1 else _t("Back in your reviews."))
@@ -307,7 +307,7 @@ def fresh(did, cid):
         col.sched.schedule_cards_as_new([int(cid)], restore_position=True, reset_counts=True)
     except Exception:
         oops()
-        tooltip(_t("Couldn't reset it. Browse › Cards › Reset."))
+        tooltip(_t("Couldn’t reset it. Browse › Cards › Reset."))
         return
     _merge(col, pos)
     _done(did, _t("A new card again."))
@@ -367,7 +367,7 @@ def show_tip(did, cid):
         return
     from . import sheets
     words = "\n\n".join(f"{t['name']}: {t['text']}" for t in c["tip"])
-    head = _t("{name}'s tip", name=c["tip"][0]["name"]) if len(c["tip"]) == 1 else _t("Tips from your crew")
+    head = _t("{name}’s tip", name=c["tip"][0]["name"]) if len(c["tip"]) == 1 else _t("Tips from your crew")
     sheets.confirm(head, words, _t("OK"), lambda: None)
 
 

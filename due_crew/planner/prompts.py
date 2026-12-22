@@ -203,7 +203,7 @@ def tags(a):
         "Rules:",
         "- NAME is the objective's short name as my course writes it (SLG 12, Week 3, Lecture 14), 40 characters at most.",
         "- The IDs are from the #guid column of the text file I attached (my cards, exported from Anki), copied exactly; they can hold any character but a space. Use only IDs from that file; never invent, guess or round one.",
-        "- notes:ID brings every card of the note. When only some of a note's cards fit (one cloze of three), use cards:ID:N instead, N a card's number from the #cards column (1 is the first).",
+        "- notes:ID brings every card of the note. When only some of a note's cards fit (one cloze of three), use cards:ID:N instead, N a card's number (1 is the first; for a cloze, its number).",
         "- Read each card's text to judge whether it serves the objective. A card can be on more than one objective; leave out a card that only touches one in passing.",
         "- When every card under one of my deck's tags fits an objective, write the tag instead of the IDs: tag | NAME | tag:FULL::TAG::PATH, copied exactly from the list below or the #tags column.",
         "- At most 5,000 notes and 5,000 cards on a line; a bigger objective is two names (SLG 12a, SLG 12b).",

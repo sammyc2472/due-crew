@@ -1,7 +1,6 @@
 """Plans, the glue in Anki's browser: Show on my plan, Due's opens, open from Browse."""
 
 import html
-import os
 
 from aqt import mw
 from aqt.utils import tooltip
@@ -30,31 +29,34 @@ def browser_menu(browser, menu):
     (3.8.0, signed in or not: it's Anki help); single cards onto a date.
     3.8.1: the ones for writing a plan only for someone who writes one."""
     menu.addSeparator()
-    from .. import why_flow
-    why = menu.addAction(_t("Due Crew: why isn't it showing?"))
+    from .. import errs, why_flow
+
+    def add(label):
+        act = menu.addAction(label)
+        errs.on_press(act, "browse")
+        return act
+    why = add(_t("Due Crew: why isn’t it showing?"))
     why.triggered.connect(lambda: why_flow.explain(browser))
-    opn = menu.addAction(_t("Due Crew: open these…"))  # 3.8.0: never suspends; leeches stay
+    opn = add(_t("Due Crew: open these…"))  # 3.8.0: never suspends; leeches stay
     opn.triggered.connect(lambda: open_these(browser))
     from .. import magic_flow
     if magic_flow.on():  # 3.9.7: the picked cards in Magic search: study them, keep them, put them on days
-        mg = menu.addAction(_t("Due Crew: put on a day…"))
+        mg = add(_t("Due Crew: put on a day…"))
         mg.triggered.connect(lambda: magic_flow.from_browser(browser))
     if not client().signed_in:
         return
     if client().session.get("plans_authored"):  # the plans I write or co-author, from the day's refresh
-        action = menu.addAction(_t("Due Crew: add to a plan…"))
+        action = add(_t("Due Crew: add to a plan…"))
         action.triggered.connect(lambda: add_to_plan(browser))
-        tag = menu.addAction(_t("Due Crew: tag for a plan…"))  # 3.8.0: plan tags
+        tag = add(_t("Due Crew: tag for a plan…"))  # 3.8.0: plan tags
         tag.triggered.connect(lambda: tag_for_plan(browser))
         if _one_card(browser):  # 3.8.1: a note on one card, for the plan's followers
-            note = menu.addAction(_t("Due Crew: note for the plan's followers…"))
+            note = add(_t("Due Crew: note for the plan’s followers…"))
             note.triggered.connect(lambda: note_for_card(browser))
-        copy = menu.addAction(_t("Due Crew: copy as plan selector"))
+        copy = add(_t("Due Crew: copy as plan selector"))
         copy.triggered.connect(lambda: copy_selector(browser))
-        out = menu.addAction(_t("Due Crew: export for my AI…"))
-        out.triggered.connect(lambda: export_selected(browser))
     if followed():
-        where = menu.addAction(_t("Due Crew: show on my plan"))
+        where = add(_t("Due Crew: show on my plan"))
         where.triggered.connect(lambda: show_on_plan(browser))
 
 
@@ -294,7 +296,7 @@ def show_on_plan(browser):
         jump_to(p["id"], str(u["opens"]))
         tooltip(f"{html.escape(P.plan_title(p))}: {html.escape(str(u.get('name') or '?'))}, {P.day_said(u['opens'])}")
         return
-    tooltip(_t("It isn't on a plan you follow."))
+    tooltip(_t("It isn’t on a plan you follow."))
 
 
 def jump_to(pid, day):
@@ -314,42 +316,6 @@ def jump_to(pid, day):
         mw.raise_()
     except Exception:
         pass
-
-
-def open_export():
-    """3.6.5, P3: Tools › Due Crew › Export cards for my AI…"""
-    if not mw.col:
-        return
-    from ..ui.export_dialog import ExportDialog
-    cl = client()
-    ExportDialog(mw, mw.col, cl if cl.signed_in else None, followed(), _state_cfg(), on_saved=_saved).exec()
-
-
-def _saved(n, path):
-    tooltip(P.tn("Saved {n} note to {file}. Attach it to your AI chat with the prompt.",
-                 "Saved {n} notes to {file}. Attach it to your AI chat with the prompt.", n, file=html.escape(os.path.basename(path))))
-
-
-def export_selected(browser):
-    """3.6.5, P3: the notes selected in the browser (their notes, in Cards
-    mode), to a file for my AI."""
-    if not mw.col:
-        return
-    try:
-        nids = browser.selected_notes() if hasattr(browser, "selected_notes") else browser.selectedNotes()
-    except Exception:
-        oops()
-        return
-    if not nids:
-        tooltip(_t("Select some notes first."))
-        return
-    from aqt.qt import QFileDialog
-    from ..ui.export_dialog import save
-    desk = os.path.join(os.path.expanduser("~"), "Desktop")
-    start = os.path.join(desk if os.path.isdir(desk) else os.path.expanduser("~"), "cards-for-my-ai.txt")
-    path, _ = QFileDialog.getSaveFileName(browser, _t("Export for my AI"), start, _t("Text") + " (*.txt)")
-    if path:
-        save(mw.col, nids, path, True, _saved)
 
 
 def copy_selector(browser):
@@ -450,7 +416,7 @@ def tag_for_plan(browser):
         n = len(added or taken)
         tooltip(P.tn("Took {n} note off {name}.", "Took {n} notes off {name}.", n, name=html.escape(name)) if taken
                 else P.tn("Tagged {n} note as {name}.", "Tagged {n} notes as {name}.", n, name=html.escape(name)) + " "
-                + _t("{plan}'s followers get it with its next update.", plan=html.escape(plan.get("name") or _t("The plan"))),
+                + _t("{plan}’s followers get it with its next update.", plan=html.escape(plan.get("name") or _t("The plan"))),
                 period=5000)
 
     TagDialog(browser, client(), [guid_of[n] for n in nids if n in guid_of], on_done=done, outside=outside).exec()

@@ -4,7 +4,7 @@
 
 import { bump } from "./admin";
 import { isAdmin } from "./notices";
-import { hit, limitOrThrow, peek } from "./limits";
+import { hit, limitOrThrow, OFTEN_SEC, peek, tooOften } from "./limits";
 import { sendCode, sendMail } from "./mail";
 import {
   Env, HttpError, clientIp, json, newCode, newToken, normEmail, nowSec, readJson,
@@ -166,7 +166,8 @@ function cookieToken(req: Request): string | null {
   return null;
 }
 
-export async function authenticate(req: Request, env: Env): Promise<Session> {
+/** Who a request is from. `often`: a route made all day; past its limit for this sign-in, 429 before the database is asked. */
+export async function authenticate(req: Request, env: Env, often?: string): Promise<Session> {
   const m = /^Bearer ([A-Za-z0-9_-]{43})$/.exec(req.headers.get("authorization") || "");
   let token = m ? m[1] : null;
   if (!token) {
@@ -177,6 +178,7 @@ export async function authenticate(req: Request, env: Env): Promise<Session> {
   }
   if (!token) throw new HttpError(401, "auth");
   const tokenHash = await sha256Hex(token);
+  if (often && await tooOften(env, `${often}:${tokenHash}`)) throw new HttpError(429, "slow_down", { retryAfter: OFTEN_SEC });
   const row = await env.DB.prepare("SELECT uid, last_used FROM sessions WHERE token_hash = ?")
     .bind(tokenHash).first<{ uid: string; last_used: number }>();
   if (!row) throw new HttpError(401, "auth");

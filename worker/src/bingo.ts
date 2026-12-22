@@ -11,7 +11,7 @@
 import type { Session } from "./auth";
 import { isAdmin } from "./notices";
 import * as V from "./validate";
-import { Env, HttpError, json, nowSec, readJson } from "./util";
+import { Query, queryIf, Env, HttpError, json, nowSec, readJson } from "./util";
 
 export const FAMILIES = ["early", "spread", "focus", "volume", "fresh", "often", "clean", "wild"] as const;
 const DIFFS = ["e", "m", "h"] as const;
@@ -242,12 +242,19 @@ export async function cardFor(env: Env, wk: string): Promise<Card> {
   return JSON.parse((await env.DB.prepare("SELECT json FROM bingo_cards WHERE wk = ?").bind(wk).first<string>("json"))!);
 }
 
-/** For GET /board and a squad: the card, when I'm in a squad (or on a plan's team) and asked for a week I may. */
-export async function forMember(env: Env, uid: string, wk: unknown): Promise<Card | undefined> {
-  if (!askable(wk)) return undefined;
-  // 3.7.3: a plan's team plays the week's squares too
-  const any = await env.DB.prepare("SELECT 1 FROM members WHERE uid = ?1 UNION ALL SELECT 1 FROM plan_team WHERE uid = ?1 LIMIT 1").bind(uid).first();
-  return any ? cardFor(env, wk) : undefined;
+/** For GET /board: am I in a squad (3.7.3: or on a plan's team, which plays the week's squares too), and
+ *  the week's card as it's kept. `forMember` makes the card of them: a week's first asker draws it. */
+export const memberQuery = (env: Env, uid: string, wk: unknown): Query<{ any: boolean; kept: string | null } | undefined> => queryIf(askable(wk), () => ({
+  stmts: [
+    env.DB.prepare("SELECT 1 FROM members WHERE uid = ?1 UNION ALL SELECT 1 FROM plan_team WHERE uid = ?1 LIMIT 1").bind(uid),
+    env.DB.prepare("SELECT json FROM bingo_cards WHERE wk = ?").bind(wk as string),
+  ],
+  read: ([any, card]) => ({ any: any.length > 0, kept: (card[0]?.json as string | undefined) ?? null }),
+}));
+
+export async function forMember(env: Env, wk: unknown, got: { any: boolean; kept: string | null } | undefined): Promise<Card | undefined> {
+  if (!got?.any) return undefined;
+  return got.kept ? JSON.parse(got.kept) : cardFor(env, wk as string);
 }
 
 // ---- a squad's card, from its rows (bingo.py restates this) ----

@@ -21,7 +21,7 @@ class FeedbackDialog(QDialog):
         lay = QVBoxLayout(self)
         heading(self, lay)
         self.box = QPlainTextEdit()
-        self.box.setPlaceholderText(_t("What's working, what isn't, what you'd add…"))
+        self.box.setPlaceholderText(_t("What’s working, what isn’t, what you’d add…"))
         self.box.setMinimumHeight(120)
         self.box.textChanged.connect(self._changed)
         lay.addWidget(self.box)
@@ -65,7 +65,7 @@ class FeedbackDialog(QDialog):
                 self.accept()
                 return
             self.send_btn.setEnabled(True)
-            self.status.setText(_t("That's five today. Send more tomorrow.") if status == 429
-                                else _t("Couldn't send it. Check your connection and try again."))
+            self.status.setText(_t("That’s five today. Send more tomorrow.") if status == 429
+                                else _t("Couldn’t send it. Check your connection and try again."))
 
         run_bg(self, lambda: self.client.send_feedback(text, ver), done)

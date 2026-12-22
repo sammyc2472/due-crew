@@ -11,7 +11,7 @@ import time
 import types
 import zipfile
 
-from .base import TODAY, as_board, check
+from .base import REPO, TODAY, as_board, check
 
 
 def _hab():
@@ -243,8 +243,20 @@ def test_ai_connect_v312():
           "permissions kept, no .tmp left; disconnect takes ours out and says if there was one; an app with no folder here gets none made",
           kept == '{"theme": "x"}' and "K1" not in kept and was_in and mode == 0o640 and out and not C.disconnect("gemini", "due-crew", home)
           and json.load(open(path)) == {"theme": "x"} and sorted(os.listdir(os.path.join(home, ".gemini"))) == ["settings.json", "settings.json" + C.BACKUP]
-          and "isn't on this computer" in no_folder and not os.path.exists(os.path.join(home, ".codex")), (kept, mode, no_folder))
+          and "isn’t on this computer" in no_folder and not os.path.exists(os.path.join(home, ".codex")), (kept, mode, no_folder))
+    far = os.path.join(home, "dotfiles.json")  # a settings file kept elsewhere, linked here; and one with Windows line ends
+    os.replace(path, far)
+    os.symlink(far, path)
+    C.connect("gemini", "due-crew", "u", "Bearer K1", home)
+    linked = os.path.islink(path) and C.connected("gemini", "due-crew", home) and "due-crew" in open(far).read()
     os.mkdir(os.path.join(home, ".codex"))
+    crlf = C.path_of("codex", home)
+    open(crlf, "wb").write(b'# mine\r\nmodel = "x"\r\n')
+    C.connect("codex", "due-crew", "u", "Bearer K", home)
+    C.disconnect("codex", "due-crew", home)
+    check("connect: a linked settings file stays a link; one with Windows line ends comes back byte for byte",
+          linked and open(crlf, "rb").read() == b'# mine\r\nmodel = "x"\r\n', (linked, open(crlf, "rb").read()))
+    os.remove(crlf)
     C.connect("codex", "due-crew", "u", "Bearer K", home)
     check("connect: a settings file that isn't there yet is made mine alone (it holds the key); the apps found are the folders they keep",
           os.stat(C.path_of("codex", home)).st_mode & 0o777 == 0o600 and C.connected("codex", "due-crew", home)
@@ -270,10 +282,10 @@ def test_ai_app_v312():
           # 3.11.7: propose_edit is the one that changes a card I have (the maintainer's call, 15 Dec 2026): one card, its own yes
           and not any(w in n for n in M.NAMES for w in ("answer", "delete", "send", "crew", "friend"))
           and [n for n in M.NAMES if "edit" in n] == ["propose_edit"], M.NAMES)
-    check("ai: what reads a card's words needs the cards switch; what changes anything is a propose_ and needs changes",
+    check("ai: what reads a card's words needs the cards switch; what changes anything is a propose_ and needs changes (take_back only drops one still waiting)",
           {n for n in M.NAMES if M.LEVEL[n] == "cards"} == {"match_cards", "find_cards", "read_cards", "card_media", "card_history", "note_types"}
           and all(t["annotations"]["readOnlyHint"] is (M.LEVEL[t["name"]] != "changes") and t["annotations"]["openWorldHint"] is False for t in M.TOOLS)
-          and all(n.startswith("propose_") for n in M.NAMES if M.LEVEL[n] == "changes")
+          and all(n.startswith("propose_") or n == "take_back" for n in M.NAMES if M.LEVEL[n] == "changes")
           and all(M.LEVEL[n] == "changes" for n in M.NAMES if n.startswith("propose_")))
     sh = M.start_here({"numbers": True, "cards": False, "changes": False}, "3.11.6")
     check("ai: start_here says what Due Crew is, what's on here, the tools by switch and the steps for the usual jobs",
@@ -292,6 +304,26 @@ def test_ai_app_v312():
     check("ai: a new card's field from an app keeps its words and plain markup, and nothing that runs or reaches out "
           "(script, frame, handler, any address, style)", "<b>Loop</b> of {{c1::Henle}}" in safe and ">see</a>" in safe and "<div>ok</div>" in safe
           and not any(w in safe.lower() for w in ("script", "onerror", "evil.example", "javascript:", "iframe", "src=", "href=", "style=", "alert")), safe)
+    sly = ['<img alt=">" src=x onerror=alert(1)>', "<img/src=x/onerror=alert(1)>", '<b title="x"onmouseover=alert(1)>hi</b>', "<img src=x onerror=alert(1) ",
+           "<b><img src=x onerror=alert(1)//", "<<img src=x onerror=alert(1)>", "<a href='java&#115;cript:alert(1)'>x</a>", "<!--><img src=x onerror=alert(1)>-->",
+           "<svg/onload=alert(1)>", "<scr<!-- -->ipt>alert(1)</scr<!-- -->ipt>", "<1<!-- --><img src=x onerror=alert(1)>", "[sound:http://evil.example/a.mp3]"]
+    from html.parser import HTMLParser
+
+    def runs(text):
+        """What a page would read out of it that isn't plain markup."""
+        got = []
+
+        class P(HTMLParser):
+            def handle_starttag(self, tag, attrs):
+                got.extend([tag] if tag not in AF.FIELD_TAGS else [k for k, _v in attrs if k not in AF.FIELD_ATTRS])
+        p = P()
+        p.feed(text + '">')
+        p.close()
+        return got
+    check("ai: ...nor any spelling of them: a > inside an attribute, / for a space, no space after a quote, a tag never closed, a tag made by taking another out",
+          not any(runs(AF.safe_field(x)) for x in sly) and "[sound:" not in AF.safe_field(sly[-1]), [(x, AF.safe_field(x)) for x in sly])
+    keep = 'p < 0.05 and x > 3, a <= b<br><ul class="k"><li>one &amp; two</li></ul><table><td colspan="2">{{c2::x<sub>2</sub>::hint}}</td></table>'
+    check("ai: ...and words with a < in them, lists, tables, classes and clozes come through as written", AF.safe_field(keep) == keep, AF.safe_field(keep))
     check("ai: a field as plain text: markup and sounds out, a cloze's braces kept, cut at its most",
           AF.plain("<div>The {{c1::loop}} of <b>Henle</b></div><br>[sound:a.mp3]next &amp; last<script>x()</script>") == "The {{c1::loop}} of Henle\nnext & last"
           and len(AF.plain("x" * 5000)) == M.TEXT_MAX)
@@ -418,6 +450,29 @@ def test_ai_app_v312():
               "that asks before each call asks once", not _e and ot["today"]["day"] == TODAY.isoformat() and ot["finish_line"]["finish"]
               and len(ot["blocks"]["blocks"]) == 2 and [c["card"] for c in ot["stuck_cards"]["cards"]] == [1003, 1004]
               and "week_ahead" in ot and "front" not in json.dumps(ot), list(ot))
+        # 3.11.8: am I ready for my exam, as counts (Insights' exam box; ready.py)
+        was_ins = _state.get("insights")
+        _state["insights"] = {}
+        _e, r0 = call("readiness", {"deck": "10"})
+        real_exam = AF._exam
+        AF._exam = lambda: (TODAY + datetime.timedelta(days=5)).isoformat()
+        _state["insights"] = {}
+        try:
+            _e1, r1 = call("readiness", {"deck": "10"})
+        finally:
+            AF._exam = real_exam
+            _state["insights"] = was_ins
+        check("ai: readiness: with no exam in three weeks it says so and where the date is set; with one, the exam's cards as counts "
+              "(solid and slipping with FSRS, else seen; not seen), the day, never a card's words or a score",
+              not _e and "no_exam_soon" in r0 and "Insights" in r0["no_exam_soon"]
+              and not _e1 and r1["exam"] == {"day": (TODAY + datetime.timedelta(days=5)).isoformat(), "in_days": 5, "is": "their own exam date"}
+              and r1["cards"] == r1["not_seen"] + r1.get("solid", r1.get("seen", 0)) + r1.get("slipping", 0) and r1["cards"] > 0
+              and "weakest_topics" not in r1 and "front" not in json.dumps(r1) and "score" in r1["means"]
+              and M.LEVEL["readiness"] == "numbers", (r0, r1))
+        n_shut = conn.execute("SELECT count() FROM cards WHERE did = 10 AND queue = -1").fetchone()[0]
+        check("ai: readiness says how many suspended cards its counts leave out, so nearly all seen isn't said of a deck that's mostly shut",
+              n_shut > 0 and r1["suspended_not_counted"] == n_shut and 0 <= r1["suspended_opening_before_the_exam"] <= n_shut
+              and "covers them" in r1["suspended_means"], (n_shut, r1))
         real_pl = (F.followed, F.refresh_progress)
         F.followed = lambda: [{"id": "pCV", "name": "CV <b>2</b>", "doc": {"units": [
             {"id": "u1", "name": "Heart sounds", "opens": (TODAY - datetime.timedelta(days=3)).isoformat()},
@@ -476,9 +531,9 @@ def test_ai_app_v312():
               and e_p and "No plan they follow" in nop and not _e2 and [x["id"] for x in ot2["plans"]["plans"]] == ["pCV", "pX"]
               and "not_here" in ot2["plans"]["plans"][1], (pp, nop))
         tl = srv.handle({"jsonrpc": "2.0", "id": 2, "method": "tools/list"})["result"]["tools"]
-        check("ai: every tool says if it only reads (all but the propose_ ones and add_to_changes), and that none reaches past this computer",
+        check("ai: every tool says if it only reads (all but the propose_ ones, take_back and add_to_changes), and that none reaches past this computer",
               all(t["annotations"]["openWorldHint"] is False for t in tl)
-              and {t["name"] for t in tl if not t["annotations"]["readOnlyHint"]} == {n for n in M.NAMES if n.startswith("propose_")} | {"add_to_changes"})
+              and {t["name"] for t in tl if not t["annotations"]["readOnlyHint"]} == {n for n in M.NAMES if n.startswith("propose_")} | {"add_to_changes", "take_back"})
         # ---- You › AI's switches ----
         dc._on_js(False, as_board("duecrew:aiapp:sw:cards:1"), DeckBrowser())
         check("ai: My cards is asked before it's on (what it means, in a sheet), then on", asked == ["Let your AI app read your cards?"]
@@ -493,17 +548,39 @@ def test_ai_app_v312():
               and rc["cards"][0]["state"] == "review" and rc["cards"][1]["state"] == "suspended, never seen"
               and rc["cards"][0]["plan_pick"] == ["guid001000", 1] == [rc["cards"][0]["note_guid"], rc["cards"][0]["card_number"]] and rc["cards"][0]["note_id"] == 1005
               and rc["cards"][0]["deck"] == "Big <i>Step" and _state["ai_log"][0]["what"] == "Read 2 cards", rc)
-        searched = []
-        real_find = col.find_cards
-        col.find_cards = lambda q: searched.append(q) or ([1000, 1200, 1001] if "henle" in q.lower() else [])
+        for i, words in ((1000, "the loop of Henle"), (1001, "Henle, a thing\x1fno loop"), (1200, "Henle's LOOP")):
+            conn.execute("UPDATE notes SET flds = ? WHERE id = (SELECT nid FROM cards WHERE id = ?)", (words, i))
         _e, mc = call("match_cards", {"deck": "10", "ideas": ["loop of Henle", "a thing no card has"], "each": 2})
-        col.find_cards = real_find
         check("ai: match_cards: every idea of a lecture against the deck in one call, each with its cards' first field and state",
               not _e and mc["ideas"][0] == {"idea": "loop of Henle", "matches": 3, "direct": 0, "cards": [
                   {"card": 1000, "text": "front 1000", "suspended": False, "seen": True, "score": 0, "match": "mentions"},
-                  {"card": 1200, "text": "front 1200", "suspended": True, "seen": False, "score": 0, "match": "mentions"}]}
-              and mc["none_for"] == ["loop of Henle", "a thing no card has"] and searched[0] == '"deck:Big <i>Step" "loop" "henle"'
-              and "direct" in mc["match_means"] and _state["ai_log"][0]["what"] == "Matched 2 ideas to your cards, read 3", (mc, searched))
+                  {"card": 1001, "text": "front 1001", "suspended": False, "seen": True, "score": 0, "match": "mentions"}]}
+              and mc["none_for"] == ["loop of Henle", "a thing no card has"] and mc["look_at"] == []
+              and "direct" in mc["match_means"] and _state["ai_log"][0]["what"] == "Matched 2 ideas to your cards, read " + str(sum(i["matches"] for i in mc["ideas"])), mc)
+        turns, real_step = 0, AF.STEP
+        AF.STEP = 0
+        try:
+            work = AF.steps("match_cards", {"deck": "10", "ideas": ["loop of Henle"]})
+            while True:
+                next(work)
+                turns += 1
+        except StopIteration as e:
+            stepped = e.value
+        halted = ""
+        try:
+            work = AF.steps("match_cards", {"deck": "10", "ideas": ["loop of Henle"]})
+            next(work)
+            box["mcp"] = dict(cfg()["mcp"], cards=False)
+            AF.app._CFG["text"] = None
+            next(work)
+        except mcp.ToolError as e:
+            halted = str(e)
+        finally:
+            AF.STEP = real_step
+            box["mcp"] = dict(cfg()["mcp"], cards=True)
+            AF.app._CFG["text"] = None
+        check("ai: match_cards works in steps, Anki live between them, to the same answer; My cards turned off halfway stops it there",
+              turns >= 2 and stepped["ideas"][0]["cards"][0] == mc["ideas"][0]["cards"][0] and halted == M.OFF["cards"], (turns, stepped, halted))
         _e, fc = call("find_cards", {"search": "deck:Big", "limit": 2})
         e4, bad = call("find_cards", {"search": "bad("})
         check("ai: find_cards: Anki's own search, how many and the first ids; a search Anki can't read is said",
@@ -603,6 +680,25 @@ def test_ai_app_v312():
         real_today = AF._today
         AF._today = lambda: two
         n_said = len(said)
+        # ---- AnkiWeb's sync is still to come: the lecture waits for it ----
+        from due_crew.glue.refresh import _run
+        real_later, TF._later = TF._later, lambda fn, ms=0: laters.append(ms)
+        had = (getattr(mw, "pm", None), _state.get("anki_synced"), _run.closing)
+        laters = []
+        mw.pm = types.SimpleNamespace(sync_auth=lambda: object())
+        _state["anki_synced"], _state["ai_sync"] = False, None
+        try:
+            AF.on_state("deckBrowser")
+            AF.on_state("overview")
+            waited = len(AF.lectures()) == 1 and len(said) == n_said and laters == [AF.SYNC_WAIT * 1000 + 500]
+            _state["anki_synced"], _run.closing = True, True
+            AF.on_sync()  # the sync Anki closes on
+            waited = waited and len(AF.lectures()) == 1
+        finally:
+            TF._later = real_later
+            mw.pm, _state["anki_synced"], _run.closing = had
+            _state["ai_sync"] = None
+        check("ai: a lecture whose day came waits for AnkiWeb's sync (one timer, three minutes at most), and never opens as Anki closes", waited, laters)
         try:
             AF.on_state("deckBrowser")
             AF.on_state("overview")
@@ -637,6 +733,94 @@ def test_ai_app_v312():
         check("ai: Open now opens it early; a lecture for today opens on the yes and is never scheduled",
               AF.lectures() == [] and conn.execute("SELECT count() FROM cards WHERE queue = -1 AND id IN (1212, 1213, 1214)").fetchone()[0] == 0
               and w9["what"] == "Today's · today: 1 card you have" and "1 card ready" in said[-1], (w9, said[-1]))
+        # 3.11.8, lecture coverage (mock "Due Crew next four"): the lecture's ideas, each with the deck's cards or the new note for it
+        n_added, seen_cids = len(notes_added), []
+        real_browse = F._browse
+        F._browse = lambda cids, q=None, empty="": seen_cids.append(sorted(cids))
+        try:
+            _e, wc = call("propose_lecture", {"name": "Valves", "date": two, "cards": [1000, 1210, 1211], "deck": "Other", "note_type": "Basic",
+                                              "notes": [{"fields": {"Front": "Pulse pressure in AS?"}}, {"fields": {"Front": "Referral rule?"}}],
+                                              "ideas": [{"idea": "Murmurs <b>of</b> each lesion", "cards": [1000, 1210, 99999]}, {"idea": "Syncope", "cards": [1211]},
+                                                        {"idea": "Pulse pressure", "note": 0}, {"idea": "Referral <rule>", "note": 1, "cards": [1211]},
+                                                        {"idea": "Echo signs"}, {"idea": ""}, "x", {"idea": "Bad note", "note": 7}]})
+            cw = wc["waiting"] if not _e else "0"
+            row0 = AF.tab_view()["waiting"][-1]
+            shut = board.ai_html(dict(AF.tab_view(), on=True, running=True))
+            press_c = lambda c: dc._on_js(False, as_board(f"duecrew:aiapp:{c}"), DeckBrowser())  # noqa: E731
+            press_c(f"look:{cw}")
+            op = AF.tab_view()["waiting"][-1]["open"]
+            html_c = board.ai_html(dict(AF.tab_view(), on=True, running=True))
+            check("ai: lecture coverage: an app lists the lecture's ideas, each with the deck's cards for it or the new note written for it; "
+                  "an idea with cards and no new note is covered, the rest are gaps; only the lecture's own cards count, a note that "
+                  "isn't there is no note, an idea with no words is dropped; nothing changed yet",
+                  not _e and row0["lines"][0] == "Your deck has 2 of this lecture’s 6 ideas" and row0["look"] and "open" not in row0
+                  and op["cover"] == {"of": 6, "have": 2, "gaps": 4, "cards": 3, "new": 2, "made": 2, "when": op["cover"]["when"],
+                                      "open": ["Echo signs", "Bad note"], "seen": False, "ideas": []}
+                  and op["cover"]["when"].startswith("Thu 3 Sep") and [i.get("idea") for i in op["items"]] == ["Pulse pressure", "Referral <rule>"]
+                  and op["x"] and len(notes_added) == n_added, (row0, op))
+            check("board: Show opens a lecture on what the deck has of its ideas, then only the gaps, each named with its new card and a ×; "
+                  "an idea with no card says so; the covered ones are folded behind Show; Leave out new cards; an app's words escaped; "
+                  "shut, none of it is drawn",
+                  "Your deck has 2 of this lecture’s 6 ideas</b>" in html_c and "4 gaps · 2 new cards" in html_c and "Referral &lt;rule&gt;" in html_c
+                  and "<rule>" not in html_c and "No card written" in html_c and f"duecrew:aiapp:ideas:{cw}" in html_c
+                  and f"duecrew:aiapp:nonew:{cw}" in html_c and f"duecrew:aiapp:drop:{cw}:0" in html_c and f"aiapp:idea:{cw}:" not in html_c
+                  and "<b>2 covered</b>" in html_c and "One yes tags all 5. They open Thu 3 Sep 2026." in html_c
+                  and "ai-cv" not in shut.split("</style>")[-1], html_c[html_c.find("ai-open"):][:900])
+            press_c(f"ideas:{cw}")
+            html_s = board.ai_html(dict(AF.tab_view(), on=True, running=True))
+            press_c(f"idea:{cw}:0")
+            press_c(f"idea:{cw}:2")  # a gap: no cards of the deck's to browse
+            press_c(f"idea:{cw}:99")
+            check("board: See lists each idea the deck has with its cards, and an idea's cards open in Browse (a gap's, or a row that isn't there, nothing)",
+                  f"duecrew:aiapp:idea:{cw}:0" in html_s and f"duecrew:aiapp:idea:{cw}:1" in html_s and f"aiapp:idea:{cw}:2" not in html_s
+                  and "Murmurs &lt;b&gt;of&lt;/b&gt; each lesion" in html_s and "<b>of</b>" not in html_s and ">2 cards</a>" in html_s and ">Hide</a>" in html_s and seen_cids == [[1000, 1210]], seen_cids)
+            press_c(f"drop:{cw}:0")
+            after1 = AF.tab_view()["waiting"][-1]
+            press_c(f"nonew:{cw}")
+            after2 = AF.tab_view()["waiting"][-1]
+            check("ai: × on a lecture's new card leaves that card out and the lecture stays: its idea is a gap with no card, the other "
+                  "idea still names its own card; Leave out new cards keeps only the cards I have (an idea that had both is covered now); "
+                  "the title and the count follow",
+                  after1["title"] == "Valves · Thu 3 Sep 2026: 3 cards you have and 1 new" and after1["lines"][0] == "Your deck has 2 of this lecture’s 6 ideas"
+                  and [i.get("idea") for i in after1["open"]["items"]] == ["Referral <rule>"]
+                  and after1["open"]["cover"]["open"] == ["Pulse pressure", "Echo signs", "Bad note"]
+                  and after2["title"] == "Valves · Thu 3 Sep 2026: 3 cards you have" and after2["lines"] == ["Your deck has 3 of this lecture’s 6 ideas"]
+                  and after2["open"]["items"] == [] and after2["open"]["cover"]["new"] == 0 and AF.n_waiting() == 1, (after1, after2))
+            check("ai: the app hears what it proposed: the ideas counted, and the gaps it wrote no card for",
+                  wc["coverage"] == {"ideas": 6, "their_deck_has": 2, "gaps": 4} and wc["gaps_with_no_card"] == ["Echo signs", "Bad note"]
+                  and "no_ideas" not in wc, wc)
+            press_c(f"yes:{cw}")
+            lec_c = AF.lectures()[-1] if AF.lectures() else {}
+            _e2, wn = call("propose_lecture", {"name": "Only new", "date": two, "deck": "Other", "note_type": "Basic",
+                                               "notes": [{"fields": {"Front": "A gap?"}}], "ideas": [{"idea": "A gap", "note": 0}]})
+            press_c(f"nonew:{wn['waiting']}")
+            check("ai: the yes schedules it as any lecture (its cards, nothing of the ideas kept); a lecture of new cards alone, all left out, is a No",
+                  lec_c.get("name") == "Valves" and sorted(lec_c.get("cids") or []) == [1000, 1210, 1211] and "ideas" not in lec_c
+                  and len(notes_added) == n_added and AF.n_waiting() == 0, lec_c)
+            AF._lecture_drop(lec_c.get("id"))
+        finally:
+            F._browse = real_browse
+            _state["ai_open"] = _state["ai_ideas"] = None
+        # 22 Dec 2026, an AI app walked through it as a student's: what tripped it
+        _eI, wI = call("propose_lecture", {"name": "From ideas", "date": two, "ideas": [{"idea": "One", "cards": [1000, 1210]}, {"idea": "Two", "cards": [1210, 99999]}]})
+        itemI = AF.waiting()[-1]
+        _eT, back = call("take_back", {"id": wI["waiting"]})
+        eT2, gone = call("take_back", {"id": wI["waiting"]})
+        _eN, wN = call("propose_lecture", {"name": "No ideas", "date": two, "cards": [1000]})
+        call("take_back", {"id": wN["waiting"]})
+        check("ai: an idea's cards are the lecture's without being listed twice (only cards that are here); a lecture with no ideas says "
+              "what that costs; take_back drops one still waiting, once, with nothing done and no answer of mine kept",
+              not _eI and itemI["data"]["cids"] == [1000, 1210] and wI["coverage"]["their_deck_has"] == 2 and not _eT
+              and back["taken_back"] == wI["what"] and eT2 and "Nothing waiting" in gone and "take_back" in wN["no_ideas"]
+              and AF.n_waiting() == 0 and all(a["what"] != wI["what"] for a in AF._data().get("answered") or []), (wI, back, gone, wN))
+        check("ai: a cloze note's cards are counted as Anki will make them, one a number",
+              AF._new_cards([{"fields": {"Text": "{{c1::a}} and {{c2::b}}, {{c1::c}}"}}, {"fields": {"Front": "q"}}]) == 3)
+        pl = board.ai_html(dict(AF.tab_view(), on=True, running=True, waiting=[{
+            "id": "9", "kind": "cards", "title": "t", "look": True, "lines": ["{{c1::<b>x</b>::hint}} y"],
+            "open": {"kind": "cards", "x": True, "items": [{"i": 0, "text": "Class {{c1::III}} & {{c2::IV}}", "files": []}]}}]))
+        check("board: new cards of words alone take no picture's place, and a cloze reads as its answer underlined, still escaped",
+              "no picture" not in pl and "Text only" not in pl and "Class <u>III</u> &amp; <u>IV</u>" in pl
+              and "<u>&lt;b&gt;x&lt;/b&gt;</u> y" in pl and "{{c1" not in pl, pl[-900:])
         searched = []
         real_find = col.find_cards
         col.find_cards = lambda q: searched.append(q) or [1000, 1001]
@@ -657,6 +841,7 @@ def test_ai_app_v312():
         # ---- a whole new plan from their materials: one yes ----
         from due_crew.planner import flow as PFl
         made, opened_p = [], []
+        started_p, real_start = [], PFl.Ops.start_own
         real_mk = (PFl.StartOps.make, PFl.StartOps.open_plan, F._signed_in)
         txt = ("2026-09-07 | Heart failure | tag:Big::^Systems::Cardio\n2026-09-09 | Nephron | tag:Big::^Systems::Renal\n"
                "2026-09-11 | Acid base | tag:Big::^Systems::Renal")
@@ -664,13 +849,21 @@ def test_ai_app_v312():
         check("ai: plan_brief: the plan's own prompt for this deck (the line format, the deck's tags with counts), so the app writes lines propose_plan reads",
               not _eb and "YYYY-MM-DD | a short name" in br["brief"] and "CV 3" in br["brief"] and "Cardio" in br["brief"] and "Renal" in br["brief"]
               and "propose_plan" in br["then"] and "front 1" not in br["brief"], br["brief"][:300])
+        _eb2, br2 = call("plan_brief", {"deck": "10", "name": "CV 3", "exam": "2026-10-30"})
+        check("ai: plan_brief: a deck with few tags has them all, and any left out are found with find_topics, not asked of me; an exam given as a date is its day, on a line of its own",
+              not _eb2 and "ask me for a branch" not in br2["brief"]
+              and br2["then"].endswith("2026-10-30 | exam | Exam"), br2["then"])
+        _eW, wW = call("propose_plan", {"name": "Odd", "deck": "10", "text": "2026-09-07 | Nothing | tag:Not::A::Tag"})
+        call("take_back", {"id": wW["waiting"]})
+        check("ai: a plan's tag that matches no card is named, with what it means and the way to fix it",
+              not _eW and "tag:Not::A::Tag" in " ".join(wW["check"]) and "take_back" in wW["check_means"], wW)
         eP, noname = call("propose_plan", {"deck": "10", "text": txt})
         eP2, bad = call("propose_plan", {"name": "CV 3", "deck": "10", "text": "not a plan line at all"})
         _e, wp = call("propose_plan", {"name": "CV  3", "deck": "10", "text": txt, "why": "from the block calendar"})
         item = AF.waiting()[-1] if not _e else {}
         check("ai: propose_plan with its text: read against the deck here before it waits (a name, real sets); the whole plan is one thing to say yes to",
               eP and "name" in noname and eP2 and not _e and wp["what"] == "New plan “CV 3”: 3 sets on Big <i>Step"
-              and item["lines"] == ["Mon 7 Sep 2026: Heart failure", "Wed 9 Sep 2026: Nephron", "and 1 more set, to Fri 11 Sep 2026"]
+              and item["lines"] == ["Mon 7 Sep 2026: Heart failure", "Wed 9 Sep 2026: Nephron", "and 1 more set, to Fri 11 Sep 2026. Each opens on its morning."]
               and len(item["data"]["doc"]["units"]) == 3 and item["data"]["doc"]["deck"] == "Big <i>Step", (noname, bad, wp))
         try:
             F._signed_in = lambda: True
@@ -680,12 +873,18 @@ def test_ai_app_v312():
             fate["got"] = ("made", "pHalf", "Check your connection.")
             dc._on_js(False, as_board(f"duecrew:aiapp:yes:{wp['waiting']}"), DeckBrowser())
             still = AF.n_waiting()
-            fate["got"] = ("saved", {"id": "pNew"})
+            eH, half = call("take_back", {"id": wp["waiting"]})
+            check("ai: take_back leaves a plan I said yes to that is only half made: the next yes finishes it",
+                  eH and "said yes" in half and AF.n_waiting() == still, half)
+            fate["got"] = ("saved", {"id": "pNew", "code": "ABCD2345"})
+            PFl.Ops.start_own = lambda self, owner, raw, did, own, lesson_deck, done: (started_p.append((raw["code"], did, own, lesson_deck)), done(True))
             dc._on_js(False, as_board(f"duecrew:aiapp:yes:{wp['waiting']}"), DeckBrowser())
         finally:
             PFl.StartOps.make, PFl.StartOps.open_plan, F._signed_in = real_mk
-        check("ai: my yes makes it with every set and opens it; a dropped connection leaves it waiting, and the next yes finishes that plan, never a second",
-              made == [("CV 3", 3, None), ("CV 3", 3, "pHalf")] and still == 1 and "still waiting" in said[-2] and opened_p == ["pNew"]
+            PFl.Ops.start_own = real_start
+        check("ai: my yes makes it with every set, starts it here on its deck (its sets open on their mornings) and opens it; a dropped connection leaves it waiting, and the next yes finishes that plan, never a second",
+              made == [("CV 3", 3, None), ("CV 3", 3, "pHalf")] and still == 1 and any("still waiting" in x for x in said[-4:]) and opened_p == ["pNew"]
+              and started_p == [("ABCD2345", 10, "", False)] and "is started" in said[-1]
               and AF.waiting() == [] and AF._data()["answered"][0]["answer"] == "yes", (made, said[-3:], opened_p))
         call("propose_tags", {"cards": [1000], "add": ["a1"]})
         call("propose_tags", {"cards": [1001], "add": ["a2"]})
@@ -853,8 +1052,8 @@ def test_ai_app_v312():
               (by1, r1))
         check("ai: ...an ask that doesn't say whose (Claude's file from before, or one set up by hand) lights Claude's row with no time, "
               "never one Due Crew wrote the address for; the top line is still the last ask of all",
-              r2["claude"]["state"] == "on" and not r2["claude"]["asked"] and r2["gemini"]["asked"] == "2 h ago"
-              and h2.count("Connected · last asked") == 1 and "Connected · last asked 2 h ago" in h2 and v2["heard"] == "just now"
+              r2["claude"]["state"] == "on" and not r2["claude"]["asked"] and r2["gemini"]["asked"] == "2h ago"
+              and h2.count("Connected · last asked") == 1 and "Connected · last asked 2h ago" in h2 and v2["heard"] == "just now"
               and "/mcp?app=claude" in open(os.path.join(os.path.dirname(MCPM.__file__), "mcp_bridge.js")).read(), (r2, v2["heard"]))
         gkept = open(gpath).read()
         open(gpath, "w").write(json.dumps({"mcpServers": {"due-crew": {"httpUrl": "http://127.0.0.1:45123/mcp", "headers": {"Authorization": "Bearer old"}}}}))
@@ -882,7 +1081,7 @@ def test_ai_app_v312():
         dc._on_js(False, as_board("duecrew:aiapp:app:codex"), DeckBrowser())
         check("ai: Disconnect, on the same row, takes only Due Crew's entry out; an app with no folder here is said and gets none made",
               json.load(open(gpath)) == {"theme": "x"} and {r["key"]: r["state"] for r in AF.tab_view()["apps"]["rows"]}["gemini"] == "none"
-              and "isn't on this computer" in said[-1] and not os.path.exists(os.path.join(ac_home, ".codex")), said[-2:])
+              and "isn’t on this computer" in said[-1] and not os.path.exists(os.path.join(ac_home, ".codex")), said[-2:])
         dc._on_js(False, as_board("duecrew:aiapp:more"), DeckBrowser())
         more_rows = [r["key"] for r in AF.tab_view()["apps"]["rows"]]
         dc._on_js(False, as_board("duecrew:aiapp:more"), DeckBrowser())
@@ -1396,9 +1595,9 @@ def test_ai_media_v3117():
         press("look:1")
         opened = AF.tab_view()["waiting"][0]
         html = board.ai_html(dict(AF.tab_view(), on=True, running=True))
-        check("board: Look opens it in place: every new card with its files' names and sizes and a × to leave it out; Look again closes it",
+        check("board: Show opens it in place: every new card with its files' names and sizes and a × to leave it out; Hide closes it",
               opened["open"]["kind"] == "cards" and [it["text"] for it in opened["open"]["items"]] == ["What shifts the loop right?", "Text only", "(a picture)"]
-              and "pv loop_1.png · 1 KB" in html and "Text only" in html and all(f"duecrew:aiapp:drop:1:{i}" in html for i in (0, 1, 2)) and ">Close<" in html
+              and "pv loop_1.png · 1 KB" in html and "Text only" in html and all(f"duecrew:aiapp:drop:1:{i}" in html for i in (0, 1, 2)) and ">Hide<" in html
               and "x.test" not in html, html[html.find("ai-open"):][:700])
         press("drop:1:1")
         check("ai media: × leaves that one card out and the rest waits, its title said again",
@@ -1416,7 +1615,7 @@ def test_ai_media_v3117():
         del wrote[:], added[:]
         press("yes:2")
         check("ai media: a file that changed since it was looked at: nothing is copied or added, it's said, and the change goes",
-              wrote == [] and added == [] and AF.waiting() == [] and "changed or went" in said[-1] and AF._data()["answered"][0]["answer"].startswith("couldn't"), said[-1])
+              wrote == [] and added == [] and AF.waiting() == [] and "changed or went" in said[-1] and AF._data()["answered"][0]["answer"].startswith("couldn’t"), said[-1])
         put("pv loop<1>.jpeg", PNG)
         # ---- a card I have ----
         e5, noask = call("propose_edit", {"card": 1000, "field": "Back", "find": "It shifts right. It shifts right.", "replace": "It shifts right."})
@@ -1484,6 +1683,94 @@ def test_ai_media_v3117():
               and added[0][0]["Image"] == '<img src="in-pv loop_1.png">' and added[0][0]["Header"] == "Heart, anterior"
               and added[0][0]["Back Extra"] == "<i>From lab 3</i><br>1. Superior &lt;b&gt;vena&lt;/b&gt; cava<br>2. Pulmonary trunk"
               and added[0][1] == ["anat", "from-ai"] and col.undo_steps[-1][0] == "Due Crew: image occlusion from your AI app" and AF.waiting() == [], added)
+        # ---- the review of 3.11.6 to 3.11.8 (22 Dec 2026) ----
+        was = dict(mine)
+        asks = {"they_asked": "please fix the wording here"}
+        mine["Front"] = 'A <img alt="the loop" src="a.png"> of {{c1::Henle}} and {{c2::sodium}} &amp; water [sound:loop.mp3]'
+        inside = [call("propose_edit", dict(asks, card=1000, field="Front", find=a, replace=b))
+                  for a, b in (("the loop", 'x" onerror="go()'), ("loop", "img onerror=go()"), ("amp", "lt"), ("a.png", "http://x.test/a.png"))]
+        lost = call("propose_edit", dict(asks, card=1000, field="Front", find="{{c2::sodium}}", replace="sodium"))
+        renum = call("propose_edit", dict(asks, card=1000, field="Front", find="{{c2::sodium}}", replace="{{c2::salt}}"))
+        check("ai edit: words inside a tag, a sound's name or an entity can't be reworded into markup; a cloze number can't be lost (its card would go blank), "
+              "its words may change", all(e for e, _w in inside) and lost[0] and "cloze c2" in lost[1] and not renum[0] and len(AF.waiting()) == 1, (inside, lost, renum))
+        press("no:" + str(renum[1]["waiting"]))
+        mine["Front"] = "word " * 200 + "the kidney keeps sodium" + " tail" * 200
+        far = call("propose_edit", dict(asks, card=1000, field="Front", find="keeps sodium", replace="loses sodium"))[1]
+        o = AF.tab_view()["waiting"][-1]["open"]
+        press(f"no:{far['waiting']}")
+        mine["Front"] = "plain words"
+        bold = call("propose_edit", dict(asks, card=1000, field="Front", find="words", replace="<b>words</b>"))[1]
+        o2 = AF.tab_view()["waiting"][-1]["open"]
+        press(f"no:{bold['waiting']}")
+        check("ai edit: a change deep in a long field is what before and after show, not the field's first lines; one to the formatting alone shows it",
+              "keeps sodium" in o["before"] and "loses sodium" in o["after"] and len(o["after"]) < 400 and o["after"].startswith("…")
+              and (o2["before"], o2["after"]) == ("plain words", "plain <b>words</b>"), (o, o2))
+        mine.clear()
+        mine.update(was)
+        # ---- Yes to all is what waited when it was asked ----
+        real_confirm, held = sheets.confirm, []
+        sheets.confirm = lambda title, text, yes, then, **k: held.append((title, text, then))
+        call("propose_tags", {"cards": [1000], "add": ["r1"]})
+        call("propose_tags", {"cards": [1000], "add": ["r2"]})
+        press("yesall")
+        late = call("propose_tags", {"cards": [1000], "add": ["r3"]})[1]
+        held[0][2]()
+        check("ai: Yes to all does what waited when I was asked; a change that came while the question was up waits for its own",
+              held[0][0] == "Yes to all 2?" and [str(w["id"]) for w in AF.waiting()] == [str(late["waiting"])], (held[0][0], AF.waiting()))
+        press(f"no:{late['waiting']}")
+        for n in ("Plan A", "Plan B"):
+            AF._propose("plan", n, "", doc={"units": []}, name=n)
+        call("propose_tags", {"cards": [1000], "add": ["r4"]})
+        call("propose_tags", {"cards": [1000], "add": ["r5"]})
+        html = board.ai_html(dict(AF.tab_view(), on=True, running=True))
+        press("yesall")
+        two_plans = [w["title"] for w in AF.waiting() if w["id"] not in AF.in_all()]
+        for w in list(AF.waiting()):
+            press(f"no:{w['id']}")
+        AF._propose("plan", "Plan A", "", doc={"units": []}, name="Plan A")
+        alone = len(AF.in_all())
+        sheets.confirm = real_confirm
+        check("ai: two whole plans waiting are options: Yes to all leaves each its own yes and says so; one plan alone is in it",
+              two_plans == ["Plan A", "Plan B"] and "Yes to all 2<" in html and "Each plan waits" in held[1][1] and alone == 1, (two_plans, held[1], alone))
+        # ---- a plan being made is known to this session alone ----
+        from due_crew.planner import flow as PFl
+        wp, ends, real_mk = AF.waiting()[0], [], (PFl.StartOps.make, F._signed_in)
+        F._signed_in = lambda: True
+        PFl.StartOps.make = lambda self, owner, name, doc, done, pid=None: ends.append(done)
+        try:
+            press(f"yes:{wp['id']}")
+            press(f"yes:{wp['id']}")
+            pressed = len(ends)
+            AF._save()
+            kept = open(AF._path()).read()
+            _state["ai_making"] = None  # Anki closed before it came back
+            press(f"yes:{wp['id']}")
+        finally:
+            PFl.StartOps.make, F._signed_in = real_mk
+        check("ai: a plan being made isn't made twice, and an Anki closed meanwhile leaves it answerable", pressed == 1 and len(ends) == 2 and "busy" not in kept, (pressed, len(ends)))
+        press(f"no:{wp['id']}")
+        _state["ai_making"] = None
+        # ---- the rest ----
+        real_lec = AF.lectures
+        AF.lectures = lambda: [{"name": str(i)} for i in range(AF.LECTURES_MAX)]
+        full = call("propose_lecture", {"name": "One more", "date": (TODAY + datetime.timedelta(days=2)).isoformat(), "cards": [1000]})
+        AF.lectures = real_lec
+        check("ai: a lecture past the most is refused, never an earlier one dropped", full[0] and "scheduled already" in full[1], full)
+        looked, real_real = [], AM.os.path.realpath
+        AM.os.path.realpath = lambda p, **k: looked.append(p) or real_real(p, **k)
+        try:
+            share = [why(x) for x in (r"\\evil.example\share\a.png", "//evil.example/share/a.png", r"/\evil.example\a.png")]
+        finally:
+            AM.os.path.realpath = real_real
+        check("ai media: a path on another computer is refused before anything looks at it", all("not on another" in x for x in share) and looked == [], (share, looked))
+        call("propose_cards", {"deck": "Other", "note_type": "Basic", "notes": [{"fields": {"Front": "Which way?", "Back": "To the <right>\n & up"}}]})
+        wl = AF.waiting()[-1]
+        press(f"look:{wl['id']}")
+        html = board.ai_html(dict(AF.tab_view(), on=True, running=True))
+        check("board: Look shows a new card's other fields too, escaped: the answer is what the yes is about",
+              "Which way?" in html and AF.tab_view()["waiting"][-1]["open"]["items"][0]["rest"].startswith("To the")
+              and "up</span>" in html and "<right>" not in html, AF.tab_view()["waiting"][-1]["open"])
+        press(f"no:{wl['id']}")
         # ---- the AI is told how ----
         sh = M.start_here({"numbers": True, "cards": True, "changes": True})
         desc = {t["name"]: t["description"] for t in M.TOOLS}
@@ -1504,3 +1791,553 @@ def test_ai_media_v3117():
             _state[k] = x
         mw.addonManager.getConfig, mw.addonManager.writeConfig = was
         AF.app._CFG["text"] = None
+
+
+def test_exam_readiness_v3118():
+    """3.11.8 (mock "Due Crew next four"): Insights' exam box as three counts of the cards the exam covers: solid,
+    slipping, not seen; what to do about each (its weakest topics went the same week:
+    Not sticking yet says that). Pure in ready.py, drawn by board._ins_ready.
+    Mine alone, never sent; never a score."""
+    from due_crew import ready as R, views
+    check("ready: started cards are solid or slipping, the rest not seen; without FSRS nothing is called slipping",
+          R.counts(2140, 310, 387) == {"of": 2527, "solid": 1830, "slip": 310, "unseen": 387, "checked": True}
+          and R.counts(2140, 310, 387, checked=False) == {"of": 2527, "solid": 2140, "slip": 0, "unseen": 387, "checked": False}
+          and R.counts(5, 9, 0)["slip"] == 5)
+    check("ready: at my pace (the cards I started in 28 days), the day the not-seen ones are all seen, and how many are left on "
+          "the exam's day; nothing said with no pace or nothing left",
+          R.seen_by(387, 672, "2026-12-16", "2027-01-08") == {"pace": 24.0, "by": "2027-01-02", "late": 0}
+          and R.seen_by(387, 280, "2026-12-16", "2027-01-08") == {"pace": 10.0, "by": "2027-01-24", "late": 157}
+          and R.seen_by(387, 0, "2026-12-16", "2027-01-08") == {} and R.seen_by(0, 50, "2026-12-16", "2027-01-08") == {}
+          and R.seen_by(5, 50, "x", "y") == {})
+    check("ready: about how long the slipping ones take, from my seconds a card", R.minutes(310, 8700) == 45 and R.minutes(310, None) == 0)
+    check("ready: no topics of its own (Not sticking yet names them)", not hasattr(R, "topics"))
+    bad = '<img src=x onerror=1>"'
+    v = {"target": 90, "did": 20, "aim": {"day": "2027-01-08", "name": "Your exam", "in": 23, "scoped": False, "kind": "exam", "checked": True},
+         "hero": list(range(310)),
+         "ready": {"of": 2527, "solid": 1830, "slip": 310, "unseen": 387, "checked": True, "mins": 45,
+                   "by": {"pace": 24.0, "by": "2027-01-02", "late": 0},
+                   "topics": [{"name": bad, "n": 412, "solid": 292, "slip": 96, "unseen": 24, "cids": [1]}]}}
+    html = board._insights_html(20, v)
+    check("board: the exam box says the three counts, a bar of them, Study for the slipping ones (the box's own deck) and when the "
+          "not-seen ones are seen at my pace; no topics under it, whatever the view carries",
+          "<b>1,830</b> of 2,527 solid" in html and "class=\"rk\"" not in html  # (3.11.8: the key under the bar went)
+          and "duecrew:insstudy:20:h" in html and "duecrew:insbrowse:20:h" in html and "About 45 min." in html
+          and "At your pace, all seen by" in html and "2 Jan" in html and "duecrew:insstudy:20:r" not in html
+          and "&lt;img" not in html and "onerror" not in html and "Weakest" not in html and "Study 96" not in html
+          and 'class="ihero irdy"' in html and "Study 310 early" not in html, html[:1500])
+    late = dict(v, hero=[], ready={"of": 900, "solid": 610, "slip": 0, "unseen": 290, "checked": True,
+                                   "by": {"pace": 12.0, "by": "2027-02-01", "late": 206}})
+    h2 = board._insights_html(20, late)
+    off = dict(v, hero=[], fsrs_on=False, aim=dict(v["aim"], checked=False),
+               ready={"of": 900, "solid": 610, "slip": 0, "unseen": 290, "checked": False})
+    h3 = board._insights_html(20, off)
+    check("board: nothing slipping, no Study and no empty count; behind my pace, it says how many are still not seen on the day; "
+          "without FSRS it says seen and not seen, and why there's no more",
+          "insstudy:20:h" not in h2 and "slipping" not in h2 and "At your pace, 206 still not seen on the day." in h2
+          and "<b>610</b> of 900 seen" in h3 and "solid" not in h3 and "With FSRS on in Anki" in h3, (h2[:600], h3[:600]))
+    old = board._insights_html(20, dict(v, ready=None))
+    week = board._insights_html(20, dict(v, aim={"day": "2026-12-23", "name": "", "in": 7}))
+    check("board: with no date to aim at the box is as it was (the week's cards, Browse), and a view with no counts draws the old box; "
+          "the view's shape has both keys; no word of a score, a grade or a rank anywhere in it",
+          "irdy" not in old and "Study 310 early" in old and "irdy" not in week and "ready" in views.INSIGHTS and "_ready" in views.INSIGHTS
+          and not any(w in (html + h2 + h3).lower() for w in ("score", "grade", "rank", "predict")), old[:400])
+
+
+def test_start_here_v3118():
+    """3.11.8 (mock "Due Crew next four"): a new person's board says Start here for their first two weeks: add a
+    friend, a plan, connect an AI app, a row each with its way in (commands the board had), a tick once done; gone
+    when all are done, on its ×, or when the two weeks are up. Nobody who had the board before gets it. Tools ›
+    Due Crew › Your AI app… opens the tab."""
+    import sys
+    import due_crew as dc
+    from aqt.deckbrowser import DeckBrowser
+    from due_crew import ai_flow as AF, calm, views
+    if "aqt.reviewer" not in sys.modules:
+        sys.modules["aqt.reviewer"] = types.SimpleNamespace(Reviewer=type("Reviewer", (), {}))
+    c = {"start": "2026-12-16"}
+    none = {"friend": False, "plan": False, "ai": False}
+    check("start: off unless a new account turned it on; a row a thing, done or not; a thing this Anki hasn't is no row",
+          calm.start_view({}, none, "2026-12-16") is None and calm.start_view({"start": ""}, none, "2026-12-16") is None
+          and calm.start_view(c, none, "2026-12-16") == {"rows": [{"key": "friend", "done": False}, {"key": "plan", "done": False}, {"key": "ai", "done": False}]}
+          and calm.start_view(c, {"friend": 1, "plan": 0}, "2026-12-20") == {"rows": [{"key": "friend", "done": True}, {"key": "plan", "done": False}]})
+    check("start: over once every row is done, after two weeks, or with a day that isn't one",
+          calm.start_view(c, {"friend": 1, "plan": 1, "ai": 1}, "2026-12-17") is None and calm.start_view(c, none, "2026-12-29") is not None
+          and calm.start_view(c, none, "2026-12-30") is None and calm.start_view({"start": "soon"}, none, "2026-12-16") is None
+          and calm.start_view(c, {}, "2026-12-16") is None)
+    card = board.draw._start_card({"rows": [{"key": "friend", "done": True}, {"key": "plan", "done": False}, {"key": "ai", "done": False}]})
+    check("board: Start here draws a row a thing in Settings' look: a tick and no link on what's done, its way in on what isn't "
+          "(Friends, You › Plans, You › AI: commands the board had), and × to put it away; nothing to draw, nothing drawn",
+          "Start here" in card and card.count('class="sh-row') == 3 and card.count("sh-t on") == 1 and "duecrew:friends" not in card
+          and "duecrew:duetab:plans" in card and "duecrew:duetab:ai" in card and "duecrew:startx" in card
+          and board.draw._start_card({"rows": []}) == "" and board.draw._start_card(None) == ""
+          and "start" in views.CHECKS and views.start_wrong({"rows": "x"}), card)
+    data = {"entries": [], "labels": [(TODAY - datetime.timedelta(days=i)).isoformat() for i in range(8)],
+            "tomorrow": (TODAY + datetime.timedelta(days=1)).isoformat(), "pending": [], "decks": {}, "my_friends": []}
+    whole = board.render(data, {"period": "today"}, 0, start={"rows": [{"key": "friend", "done": False}]})
+    plain = board.render(data, {"period": "today"}, 0)
+    check("board: the card sits in the board's sheet, above the crew; without a view the board is as it was",
+          'class="dc-start"' in whole and "duecrew:friends" in whole.split('class="dc-start"')[1][:900] and 'class="dc-start"' not in plain)
+    conf = {"start": "2026-12-16"}
+    saved = (dc.cfg, dc.save_cfg, dc._swap)
+    went = []
+    try:
+        dc.cfg = lambda: conf
+        dc.save_cfg = lambda x, **k: went.append("save")
+        dc._swap = lambda *a, **k: went.append("swap")
+        dc._on_js(False, as_board("duecrew:startx"), DeckBrowser())
+        check("start: × puts it away for good (saved, the board drawn again)", conf["start"] == "" and went == ["save", "swap"], (conf, went))
+    finally:
+        dc.cfg, dc.save_cfg, dc._swap = saved
+    src = __import__("srcs").due_src("__init__.py")
+    check("start: a new account's board starts with it, beside the calm board; someone signing back in gets neither; the Tools "
+          "menu has Your AI app…, which opens the You bubble on AI",
+          'c["start"] = errs.today()' in src.split("if dlg.joined:")[1].split("else:")[0]
+          and '(_later("Your AI app…"), open_ai, "see.ai")' in src and callable(AF.open_tab) and 'c["due_tab"] = "ai"' in __import__("srcs").due_src("ai_flow.py"))
+
+
+def test_warm_only_where_used_v3118():
+    """3.11.8, Lighter startup (the maintainer's pick, option A): Insights is worked out ahead only where it was
+    opened in the last two weeks (this computer's `ins_seen`). Anywhere else only the board's Reviews ahead line
+    is worked out, in quiet steps, and only on the day's first launch; a plan on the line's deck keeps the
+    warm-up it had (its forecast is Insights' own)."""
+    from aqt import mw
+    from due_crew import ahead_flow as AF, plan_flow as F, team_flow as TF
+    from due_crew import app
+    from due_crew.app import _state
+    check("warm: used lately is Insights on screen here in the last 14 days; never, long ago or a day that isn't one is not",
+          TF.used_lately({"ins_seen": "2026-12-16"}, "2026-12-16") and TF.used_lately({"ins_seen": "2026-12-03"}, "2026-12-16")
+          and not TF.used_lately({"ins_seen": "2026-12-02"}, "2026-12-16") and not TF.used_lately({}, "2026-12-16")
+          and not TF.used_lately({"ins_seen": "x"}, "2026-12-16") and TF.WARM_DAYS == 14)
+    conf, pc, soon, lined, later, parts, viewed, hidden = {}, {}, [], [], [], [], [], [set()]
+    v = {"climb": (3, 330.2), "days": [f"d{k}" for k in range(40)], "past": [250] * 7, "cause": 1}
+    decks = [{"did": 10, "name": "Spanish", "pid": None}, {"did": 20, "name": "French", "pid": None}]
+    col = types.SimpleNamespace(decks=types.SimpleNamespace(get=lambda did, default=True: {"id": did}))
+    from due_crew import board as B
+    saved = (F._today, F._pcfg, F._psave, mw.col, AF.cfg, TF.cfg, TF.save_cfg, AF.app.swap, TF.you_decks, AF.deck_view, AF.day_steps, TF._deck_sql,
+             TF.insights_soon, TF._later, TF.ASYNC, TF._plan, B.hidden_tabs, getattr(mw, "state", None),
+             {k: _state.get(k) for k in ("ahead_line", "board_shown", "entries", "ins_warm", "ins_job", "line_job", "ahead_warm")})
+    F._today, F._pcfg, F._psave = (lambda: "2026-12-16"), (lambda: pc), (lambda d: None)
+    mw.col = col
+    AF.cfg = TF.cfg = lambda: conf
+    TF.save_cfg = lambda c, **k: None
+    AF.app.swap = lambda c=None, **k: None
+    TF.you_decks, TF._deck_sql = (lambda: decks), (lambda c, did: "0")
+
+    def day(c, did, deck, today):
+        parts.append(did)
+        yield
+    AF.day_steps = day
+    AF.deck_view = lambda *a, **k: (viewed.append(a[1]), v)[1]
+    TF.insights_soon = lambda did, pid=None, exam="", quiet=False: soon.append((did, pid, quiet)) or {}
+    TF._later = lambda fn, ms=0: later.append((fn, ms))
+    TF._plan = lambda pid: {"id": pid}
+    B.hidden_tabs = lambda c: hidden[0]
+    TF.ASYNC = True
+    whole = os.environ.pop(TF.WHOLE, None)  # the suite's stand-in for Anki works Insights out whole: here, as Anki does
+    real_line = TF.warm_line
+
+    def run():
+        n = 0
+        while later and n < 20:
+            fn, _ms = later.pop(0)
+            fn()
+            n += 1
+    try:
+        _state.update(ahead_line=None, board_shown=True, entries=[], ins_job=None, line_job=None, ahead_warm=None)
+        TF.warm_line = lambda d: lined.append(d["did"])
+        conf.update(ins_seen="2026-12-10", ins_deck=20)
+        TF.warm()
+        conf["ins_seen"] = "2026-11-01"
+        TF.warm()
+        conf.pop("ins_seen")
+        TF.warm()
+        conf["ins_seen"] = "2026-12-16"
+        hidden[0] = {"insights"}
+        TF.warm()
+        check("warm: opened lately, Insights is worked out ahead as before (the deck picked, quietly); not lately, never, or with the "
+              "tab hidden, only the line's deck's forecast is",
+              soon == [(20, None, True)] and lined == [10, 10, 10], (soon, lined))
+        hidden[0] = set()
+        conf["ins_seen"] = "2026-11-01"
+        decks[0]["pid"] = "pI"
+        TF.warm()
+        decks[0]["pid"] = None
+        check("warm: a plan on the line's deck: its Insights, with the plan, as before (its forecast has the plan's dates)",
+              soon[-1] == (10, "pI", True) and len(lined) == 3, soon)
+        TF.warm_line = real_line
+        # the line alone, in steps
+        _state["ins_warm"] = {"gen": app.generation, "till": time.time() + 60}
+        AF.check()
+        TF.warm()
+        waiting = (len(later), list(parts), list(viewed), _state["ahead_line"])
+        mw.state = "review"
+        later.pop(0)[0]()
+        held = (list(parts), later[0][1] if later else None)
+        mw.state = "deckBrowser"
+        run()
+        line = AF.board_line({}) or {}
+        check("warm: the line alone: nothing read till its turn, never while a card is on screen (it asks again in 3 s); then the "
+              "log, a turn of the screen, the forecast, and the line that was waiting for it, kept for the day, the forecast read once",
+              waiting == (1, [], [], None) and held == ([], 3000) and parts == [10] and viewed == [10] and line.get("n") == 330
+              and pc["ahead_line_day"]["line"]["n"] == 330 and "ins_warm" not in _state and _state.get("line_job") is None
+              and not _state.get("ahead_warm"), (waiting, held, parts, viewed, line))
+        _state["ahead_line"] = None
+        TF.warm()
+        check("warm: later launches that day: the line is kept, so nothing is started and nothing read",
+              later == [] and parts == [10] and viewed == [10] and _state.get("line_job") is None, (later, parts))
+        saw = []
+        TF.save_cfg = lambda c, **k: saw.append(c.get("ins_seen"))
+        TF.you_view(conf)
+        TF.you_view(conf)
+        check("warm: Insights drawn marks the day on this computer, once a day", saw == ["2026-12-16"] and conf["ins_seen"] == "2026-12-16", saw)
+    finally:
+        TF.warm_line = real_line
+        if whole is not None:
+            os.environ[TF.WHOLE] = whole
+        (F._today, F._pcfg, F._psave, mw.col, AF.cfg, TF.cfg, TF.save_cfg, AF.app.swap, TF.you_decks, AF.deck_view, AF.day_steps, TF._deck_sql,
+         TF.insights_soon, TF._later, TF.ASYNC, TF._plan, B.hidden_tabs, st_mw, st) = saved
+        mw.state = st_mw
+        for k, x in st.items():
+            if x is None and k in ("ins_warm", "line_job", "ahead_warm"):
+                _state.pop(k, None)
+            else:
+                _state[k] = x
+
+
+def test_slimmer_v3118():
+    """3.11.8, the cut list: Reviews ahead's chart opens and folds on the same screen, by deck, and the
+    board's own line opens it; no view carries what was cut; Settings' rows that went are found by a word;
+    Pip Party's slow but right cards are worked out by gamenight itself (habits.py went)."""
+    import due_crew as dc
+    from aqt.deckbrowser import DeckBrowser
+    from due_crew import gamenight as G, plans as P, team as T, team_flow as TF, views
+    from due_crew.app import _state
+    conf, swaps = {}, []
+    saved = (TF.app.swap, TF.cfg, TF.save_cfg, _state.get("ahead_open"))
+    TF.app.swap, TF.cfg, TF.save_cfg = (lambda *a, **k: swaps.append(1)), (lambda: conf), (lambda c, **k: None)
+    try:
+        _state["ahead_open"] = {}
+        dc._on_js(False, as_board("duecrew:insaheadsee:10:1"), DeckBrowser())
+        opened = dict(_state["ahead_open"])
+        dc._on_js(False, as_board("duecrew:insaheadsee:10:0"), DeckBrowser())
+        check("ahead: See six weeks opens that deck's chart, Hide the chart folds it; each a redraw",
+              opened == {10: True} and not _state["ahead_open"].get(10) and len(swaps) == 2, (opened, _state["ahead_open"], swaps))
+        for bad in ("insaheadsee:x:1", "insaheadsee:10:2", "insaheadsee:10"):
+            dc._on_js(False, as_board("duecrew:" + bad), DeckBrowser())
+        check("ahead: not a deck, or not open or shut: nothing", len(swaps) == 2 and not _state["ahead_open"].get(10), _state["ahead_open"])
+        dc._on_js(False, as_board("duecrew:youins:20"), DeckBrowser())
+        check("ahead: the board's own line (See ahead) opens Insights with the chart already open",
+              _state["ahead_open"].get(20) is True and conf.get("due_tab") == "insights", (_state["ahead_open"], conf))
+    finally:
+        TF.app.swap, TF.cfg, TF.save_cfg, _state["ahead_open"] = saved
+        _state["ahead_open"] = _state["ahead_open"] or {}
+    check("cut: Insights' view has no key for the lines that went, and nothing works them out",
+          not {"behind", "fsrs", "hard", "pid"} & set(views.INSIGHTS) and "ahead_open" in views.INSIGHTS
+          and not any(hasattr(T, f) for f in ("fsrs_gap", "hard_habit")) and not any(hasattr(P, f) for f in ("export_notes", "export_plan_lines")))
+    # (revlog id in ms, card, ease, time): a usual of 4 s, the last one slow (8 s), wrong, too slow, or before the week
+    day = 86400000
+    past = lambda c: [(day * k + c, c, 3, 4000) for k in range(1, 4)]  # noqa: E731
+    rows = sorted(past(1) + [(day * 50 + 1, 1, 3, 8000)] + past(2) + [(day * 50 + 2, 2, 1, 8000)] + past(3) + [(day * 50 + 3, 3, 3, 40000)]
+                  + past(4) + [(day * 20 + 4, 4, 3, 8000)] + [(day * 50 + 5, 5, 3, 9000)] + past(6) + [(day * 50 + 6, 6, 4, 10000)])
+    check("party: slow but right: its last answer right this week and 1.5 to 3 times the card's usual, slowest first; not one wrong, "
+          "one left open, one from before, or one with no usual yet", G.slow_right(rows, day * 45) == [6, 1], G.slow_right(rows, day * 45))
+
+
+def test_past_you_v3118():
+    """3.11.8, Past you: a row under mine from my own log, the same day a month or a year ago, as far from my last
+    exam, or in my first week. By itself only while I'm the whole crew; never sorted, never sent; a day off says so."""
+    import sqlite3
+    import due_crew as dc
+    from aqt.deckbrowser import DeckBrowser
+    from due_crew import past, settings_model as SM, views
+    from due_crew.stats import StatsQueries
+    D = datetime.date
+    check("past: the same date a month and a year back (a short month's last day when it has no such date)",
+          past._months_back(D(2026, 3, 31), 1) == D(2026, 2, 28) and past._months_back(D(2026, 1, 15), 1) == D(2025, 12, 15)
+          and past._months_back(D(2028, 2, 29), 12) == D(2027, 2, 28) and past._months_back(D(2026, 12, 31), 1) == D(2026, 11, 30))
+    got = past.days(D(2026, 12, 22), D(2025, 11, 5), "2027-01-10", "2026-10-20")
+    check("past: last block is as many days before the last exam as today is before this one; the first week is the same weekday in it",
+          got == {"month": D(2026, 11, 22), "year": D(2025, 12, 22), "block": D(2026, 10, 1), "first": D(2025, 11, 11)}, got)
+    check("past: only the times the log reaches, no last block without both exams or once this one's passed, no first week inside it",
+          past.days(D(2026, 12, 22), D(2026, 12, 10), "2027-01-10") == {"first": D(2026, 12, 15)}
+          and past.days(D(2026, 12, 22), D(2026, 12, 18)) == {} and past.days(D(2026, 12, 22), None) == {}
+          and "block" not in past.days(D(2026, 12, 22), D(2025, 1, 1), "2026-12-01", "2026-10-20"))
+    have = {"month": 1, "year": 1, "first": 1}
+    check("past: by itself while I'm the whole crew, the furthest back; gone once someone joins, unless picked; off is off",
+          past.pick(None, have, True) == "year" and past.pick("auto", {"first": 1}, True) == "first" and past.pick("auto", have, False) is None
+          and past.pick("month", have, False) == "month" and past.pick("off", have, True) is None and past.pick("block", have, True) is None)
+    # a log: a year ago 4 answers (one Again, one a Set Due Date), the day before it 1, nothing a month ago
+    today = D(2026, 12, 23)  # a Wednesday
+    conn = sqlite3.connect(":memory:")
+    fakes.make_collection(conn)
+    q = StatsQueries(fakes.FakeCol(conn, fakes.day_cutoff_for(today)))
+    y = (today - D(2025, 12, 23)).days
+    lo, hi = q.day_bounds_ms(y)
+    for i, (rid, ease, kind) in enumerate(((lo, 3, 1), (lo + 1000, 1, 1), (hi - 1, 3, 1), (lo + 2000, 4, 0), (lo + 3000, 0, 4),
+                                           (hi, 3, 1), (lo - 1, 3, 1), (q.day_bounds_ms(400)[0] + 5, 3, 1))):
+        conn.execute("INSERT INTO revlog (id, ease, time, type, cid) VALUES (?, ?, 60000, ?, ?)", (rid, ease, kind, i))
+    r = past.row(q, {}, "today", True)
+    check("past: that day's answers, minutes and % right, by its own Anki day to the edge; a Set Due Date is no answer",
+          r == {"when": "year", "day": "2025-12-23", "week": False, "reviews": 4, "time_ms": 240000, "retention": 75.0}, r)
+    wk = past.row(q, {"past_you": "year"}, "week", False)
+    check("past: in the week, the days then that match this week's so far (Monday to today: three)", wk["reviews"] == 5 and wk["week"], wk)
+    off = past.row(q, {"past_you": "month"}, "today", False)
+    check("past: a day off is a row of its own; nothing in show-up mode, on Decks or Squads, off, or with friends and nothing picked",
+          off["reviews"] == 0 and off["retention"] is None and past.row(q, {"show_up": True}, "today", True) is None
+          and past.row(q, {}, "decks", True) is None and past.row(q, {"past_you": "off"}, "today", True) is None
+          and past.row(q, {}, "today", False) is None and not views.past_wrong(r) and not views.past_wrong(off) and views.past_wrong({"when": 3}))
+    labels = [(today - datetime.timedelta(days=i)).isoformat() for i in range(8)]
+
+    def person(uid, name, n, you=False):
+        return {"user_id": uid, "name": name, "you": you, "me": you, "paused": False, "last_updated": "", "emoji": "",
+                "days": {labels[0]: {"reviews": n, "studyTimeMs": 60000, "accuracy": 90.0, "streak": 2}}}
+    crew = [person("a", "Ann", 900), person("m", "Me", 5, True), person("b", "Bo", 2)]
+    data = {"entries": crew, "labels": labels, "tomorrow": "", "pending": [], "my_code": "ABCD12", "held": []}
+    for sort in ("reviews", "time", "retention"):
+        body = board.crew._table_html(data, {"sort": sort}, "today", past=dict(r, reviews=5000))
+        rows = body.split("<tr")
+        mine = next(i for i, x in enumerate(rows) if x.startswith(' class="you'))
+        check(f"board: Past you sits under my row whatever the sort ({sort}), however big its numbers, with no profile and no cheer",
+              rows[mine + 1].startswith(' class="past"') and body.count('class="past"') == 1 and "duecrew:profile" not in rows[mine + 1]
+              and "cheer" not in rows[mine + 1] and "duecrew:pastx" in rows[mine + 1] and "You, a year ago" in rows[mine + 1])
+    alone = dict(data, entries=[crew[1]])
+    check("board: a day off says so, its Pip asleep; with Pip off there is none; alone, the invite is still there under it",
+          "took the day off" in board.crew._past_html(off, {}) and "took the week off" in board.crew._past_html(dict(off, week=True), {})
+          and "<svg" in board.crew._past_html(off, {}) and "<svg" not in board.crew._past_html(off, {"sev": False})
+          and "Friends are better." in board.crew._table_html(alone, {}, "today", past=r) and "copyinvite" in board.crew._table_html(alone, {}, "today", past=r)
+          and "Friends are better." not in board.crew._table_html(alone, {}, "today") and board.crew._past_html(None, {}) == "")
+    page = board.settings_html({"tab": "board", "signed_in": True, "past": {"have": ["month", "first"], "when": "month"}}, {})
+    check("settings: Board has Past you with only the times this log reaches, the one drawn lit; a click is kept, Reset puts it back by itself",
+          "set:past_you:month" in page and "set:past_you:first" in page and "set:past_you:off" in page and "set:past_you:year" not in page
+          and 'class="on" aria-pressed="true" data-f="set:past_you:month"' in page
+          and SM.change(["set", "past_you", "first"], {}) == {"past_you": "first"} and SM.change(["set", "past_you", "x"], {}) is None
+          and SM.change(["setreset"], {})["past_you"] == "auto")
+    conf, went = {"past_you": "year"}, []
+    saved = (dc.cfg, dc.save_cfg, dc._swap)
+    try:
+        dc.cfg, dc.save_cfg, dc._swap = (lambda: conf), (lambda x, **k: went.append("save")), (lambda *a, **k: went.append("swap"))
+        dc._on_js(False, as_board("duecrew:pastx"), DeckBrowser())
+    finally:
+        dc.cfg, dc.save_cfg, dc._swap = saved
+    check("past: × puts it away (saved, the board drawn again)", conf["past_you"] == "off" and went == ["save", "swap"], (conf, went))
+    from due_crew import account
+    check("past: this computer's alone: not an account key, so nothing about it is sent", "past_you" not in account.ACCOUNT_KEYS)
+
+
+def test_the_log_read_in_small_steps_v3118():
+    """The speed review: what Insights reads of the log comes in steps a month long at most, with the same answers
+    as one read; the track record starts after the forecast is up, from the log it read, never beside a card."""
+    from aqt import mw
+    from due_crew import ahead as A, ahead_flow as AF, app, plan_flow as F, runtime, team as T, team_flow as TF
+    from due_crew.app import _state
+    from .v382 import _sim_log
+    rows, _first, now = _sim_log(days=230, pace=12, seed=5)
+    conn = sqlite3.connect(":memory:")
+    fakes.make_collection(conn)
+    cut = fakes.day_cutoff_for(TODAY)
+    conn.executemany("INSERT INTO revlog (id, ease, time, type, cid, lastIvl, ivl) VALUES (?,?,?,?,?,?,?)",
+                     [((cut + (d - 1) * 86400 + 3600) * 1000 + n, e, 6000, ty, c, li, i)
+                      for n, (d, c, e, i, li, ty) in enumerate(rows)])
+    conn.executemany("INSERT INTO revlog (id, ease, time, type, cid, lastIvl, ivl) VALUES (?,3,6000,1,?,4,9)",
+                     [((cut - 3600) * 1000 + n, c) for n, c in enumerate(list(now)[:20])])  # and twenty today
+    for c, (due, ivl) in now.items():
+        fakes.add_card(conn, c, did=10, ctype=2, queue=2, ivl=ivl, due=1000 + due)
+    col = fakes.FakeCol(conn, cut)
+    col.sched.today = 1000
+    col.decks = fakes.FakeDecks({10: "Spanish"})
+    deck = TF._deck_sql(col, 10)
+    reads, real_all = [], col.db.all
+
+    def spy(sql, *args):
+        if "lastIvl, type FROM revlog" in sql:
+            reads.append(((args[2] - args[1]) / 86400000.0, (cut - args[1] / 1000) / 86400.0, (cut - args[2] / 1000) / 86400.0))
+        return real_all(sql, *args)
+    col.db.all = spy
+    back = max(A.BACK) + A.LOOK + 1
+    whole = [tuple(r) for r in real_all(
+        f"SELECT -CAST((? - id / 1000) / 86400 AS INTEGER), cid, ease, ivl, lastIvl, type FROM revlog WHERE id >= ? "
+        f"AND cid IN ({deck}) ORDER BY id", cut - 1, (cut - back * 86400) * 1000)]
+    check("steps: the log a month at a time is the log read at once, in its order",
+          runtime.whole(AF._log(col, deck, cut, back)) == whole and len(reads) == 7 and max(r[0] for r in reads) <= AF.READ_DAYS
+          and all(a[2] == b[1] for a, b in zip(reads, reads[1:])) and reads[-1][2] == 0, reads)
+    pc, later, bg = {}, [], []
+    saved = (F._today, F._pcfg, F._psave, mw.col, AF.cfg, AF.app.swap, AF._bg, TF._later, TF.ASYNC, getattr(mw, "state", None),
+             {k: _state.get(k) for k in ("ahead_day", "ahead_asked", "ahead_log")})
+    env = os.environ.pop(TF.WHOLE, None)
+    try:
+        F._today, F._pcfg, F._psave = (lambda: TODAY.isoformat()), (lambda: pc), (lambda d: None)
+        mw.col, AF.cfg, AF.app.swap = col, (lambda: {}), (lambda c=None, **k: None)
+        AF._bg = lambda job, done=None: bg.append((job, done))
+        TF._later = lambda fn, ms=0: later.append((fn, ms))
+        today = AF._today()
+        TF.ASYNC = False
+        _state.update(ahead_day={}, ahead_asked=set(), ahead_log=None)
+        one = AF.deck_view(col, 10, deck)
+        check("steps: outside Anki's own run the track record is worked out at once, as before",
+              len(bg) == 1 and later == [] and _state["ahead_log"] is None)
+        first_one = bg.pop()[0]()
+        TF.ASYNC, mw.state = True, "deckBrowser"
+        _state.update(ahead_day={}, ahead_asked=set())
+        n = 0
+        for _ in AF.day_steps(col, 10, deck, today):
+            n += 1
+        reads[:] = []
+        two = AF.deck_view(col, 10, deck)
+        check("steps: the day's read stops between its parts, and the forecast after it is the same; the track record waits its turn",
+              n >= 5 and two == one and reads == [] and bg == [] and [ms for _f, ms in later] == [AF.TRUST_AFTER], (n, reads, later))
+        mw.state = "review"
+        later.pop(0)[0]()
+        held = (list(reads), [ms for _f, ms in later])
+        mw.state = "deckBrowser"
+        while later:
+            later.pop(0)[0]()
+        spans = [(r[1], r[2]) for r in reads]
+        check("steps: a card on screen: it asks again in 3 s and reads nothing; then only what the forecast hadn't read (the "
+              "months before, and today)", held == ([], [3000]) and spans[-1] == (1, 0) and all(b >= A.LOOK + 1 for _a, b in spans[:-1])
+              and spans[0][0] == back and _state["ahead_log"] is None, (held, spans))
+        check("steps: and the track record is the same one", len(bg) == 1 and bg.pop()[0]() == first_one and first_one is not None)
+        _state.update(ahead_day={}, ahead_asked=set())
+        AF.deck_view(col, 10, deck)
+        app.generation += 1
+        later.pop(0)[0]()
+        app.generation -= 1
+        check("steps: another profile meanwhile: it lets go", later == [] and bg == [])
+    finally:
+        (F._today, F._pcfg, F._psave, mw.col, AF.cfg, AF.app.swap, AF._bg, TF._later, TF.ASYNC, mw.state, st) = saved
+        _state.update(st)
+        if env is not None:
+            os.environ[TF.WHOLE] = env
+    tags = {c: [f"Sys::{'Cardio' if c % 3 else 'Renal'}::P{c % 5}", "Anki::x"] for c in range(300)}
+    know = {c: (c % 7) / 7 for c in range(0, 300, 2)}
+    n = 0
+    g = T.subjects_steps(tags, know, set(tags))
+    try:
+        while True:
+            next(g)
+            n += 1
+    except StopIteration as e:
+        tiles, ways = e.value
+    names = lambda ts: [(t["key"], t["n"], t["know"], [k["key"] for k in t.get("kids") or []]) for t in ts]  # noqa: E731
+    same = T.subjects_by(tags, know, set(tags))
+    check("steps: the topic map in steps is the topic map", n >= 2 and names(tiles) == names(same[0]) and tiles and ways == same[1], n)
+
+
+def test_the_days_i_studied_v3118():
+    """The speed review: the days with an answer, a look a day off the log, are the ones each answer's own date
+    gives (3.10.4's rule), over clock changes, a midnight that's skipped, and any rollover."""
+    import random
+    from due_crew.stats.queries import StatsQueries
+
+    def by_date(q, conn, days):
+        cut = datetime.datetime.fromtimestamp(q._cutoff_s())
+        today = (cut - datetime.timedelta(days=1)).date()
+        got = conn.execute("SELECT DISTINCT date(id / 1000 - ?, 'unixepoch', 'localtime') FROM revlog WHERE ease > 0 AND id >= ? AND id < ?",
+                           (cut.hour * 3600, 0 if days is None else q._day_end_s(days) * 1000, q._cutoff_s() * 1000))
+        return {(today - datetime.date.fromisoformat(d)).days for d, in got}
+    rnd, off, had = random.Random(8), [], os.environ.get("TZ")
+    if not hasattr(time, "tzset"):
+        return  # Windows: one clock a run
+    try:
+        for tz in ("UTC", "America/New_York", "Europe/Berlin", "Africa/Cairo", "America/Havana", "Australia/Lord_Howe"):
+            os.environ["TZ"] = tz
+            time.tzset()
+            for roll in (0, 4):
+                cut = int(time.mktime((2026, rnd.randint(1, 12), rnd.randint(1, 28), roll, 0, 0, 0, 0, -1)))
+                conn = sqlite3.connect(":memory:")
+                fakes.make_collection(conn)
+                ids = {(cut - d * 86400 + rnd.randint(-4000, 4000)) * 1000 for d in range(420) if rnd.random() < .6}
+                conn.executemany("INSERT INTO revlog (id, ease, time, type, cid, lastIvl, ivl) VALUES (?,?,1,1,1,1,1)",
+                                 [(i, rnd.choice((0, 1, 3))) for i in ids])
+                q = StatsQueries(fakes.FakeCol(conn, cut))
+                off += [(tz, roll, n) for n in (None, 7, 365) if q.studied_days_ago(n) != by_date(q, conn, n)]
+    finally:
+        os.environ.pop("TZ", None)
+        if had is not None:
+            os.environ["TZ"] = had
+        time.tzset()
+    check("days studied: a look a day finds the same days as every answer's date, six zones, two rollovers", off == [], off)
+    conn = sqlite3.connect(":memory:")
+    fakes.make_collection(conn)
+    check("days studied: an empty log has none", StatsQueries(fakes.FakeCol(conn, fakes.day_cutoff_for(TODAY))).studied_days_ago() == set())
+
+
+def test_a_decks_tag_tree_v3118():
+    """The speed review: a deck's tags counted once a level (each path's cards go up from the deepest): a card under
+    two tags of one topic counts once, spellings of one path are one, and a leech is still one."""
+    from due_crew import plans as P
+    x = P.DeckIndex.__new__(P.DeckIndex)
+    x.name, x.rel, x.spelled = "D", {"": 1}, {"": ""}
+    rows = [(1, 1, 0, "a", "Sys::Cardio::HF Sys::Cardio::MI", 1), (2, 1, 0, "b", "sys::cardio::MI Leech", 2),
+            (3, 1, 0, "c", "Sys", 3), (4, 1, 0, "d", "Other leech", 4), (5, 9, 0, "e", "Sys::Cardio", 5)]
+    x._read_static(types.SimpleNamespace(db=types.SimpleNamespace(all=lambda q, *a: rows)), [1], "")
+    tags, decks = x.tree()
+    check("tag tree: each card once a path, one spelling a path, another deck's card left out",
+          dict((p, n) for p, n in tags) == {"Sys": 3, "Sys::Cardio": 2, "Sys::Cardio::HF": 1, "Sys::Cardio::MI": 2, "Other": 1, "Leech": 2}
+          and decks == [["D", 4]] and x.leech == {2, 4} and x.tag_cards("sys::cardio") == {1, 2}, (tags, decks, x.leech))
+
+
+def test_one_look_v3118():
+    """The consistency round: a main button, one beside it and a box are each drawn once; a cheer shows wherever a
+    crewmate does; nothing with one choice is a switch; Find a setting still knows every row."""
+    import re
+    css = board._css({"theme": "light"})
+    from due_crew.board import base
+    look = base.control_css()
+    check("one look: the board carries the one drawing of its buttons and boxes", look and look in css, look[:200])
+    again = []
+    for part in ("aitab", "crew", "closet", "due", "insights", "party", "plancards", "squads", "style", "settings"):
+        src = open(os.path.join(REPO, "due_crew", "board", part + ".py"), encoding="utf-8").read()
+        for s in [s for group in (base.MAIN_BUTTONS, base.SIDE_BUTTONS) for those in group.values() for s in those]:
+            for rule in re.findall(r"#due-crew " + re.escape(s) + r"(?:, [^{]*)? \{+([^}]*)\}", src):
+                if re.search(r"(?<![-\w])(background|border-radius|font-weight|padding)\s*:", rule):
+                    again.append((part, s, rule.strip()[:80]))
+    check("one look: no part draws a main button over again, it only places it", again == [], again)
+    rows = [{"user_id": u, "name": n, "you": u == "me", "crew": u == "dre", "day": "2026-09-01", "reviews": 5, "time_ms": 60000,
+             "retention": 90.0, "streak": 1} for u, n in (("me", "Me"), ("dre", "Dre"), ("zoe", "Zoe"))]
+    view = {"state": "ok", "squads": [{"id": "abc", "name": "orca"}], "current": "abc", "name": "orca", "open": False,
+            "founder_me": True, "rows": rows, "day": "2026-09-01", "yesterday": "2026-08-31", "people": 3, "studying": 0, "reviews": 15}
+    html = board._squads_html(view, {})
+    check("cheer: on a squad's table for my crew, never on me or a squadmate who isn't crew",
+          "duecrew:cheerpick:dre" in html and "cheerpick:me" not in html and "cheerpick:zoe" not in html)
+    labels = [(datetime.date(2026, 9, 1) - datetime.timedelta(days=i)).isoformat() for i in range(8)]
+    base_row = {"paused": False, "quiet": False, "stale": False, "away": "", "studied_today": True, "last_updated": None, "accent": "", "look": []}
+    days = board._presence_html([dict(base_row, user_id="dre", name="Dre", you=False), dict(base_row, user_id="me", name="Me", you=True)],
+                                [], labels, [{"user_id": "dre", "days": {}}, {"user_id": "me", "days": {}}])
+    check("cheer: on the days-only view too", "duecrew:cheerpick:dre" in days and "cheerpick:me" not in days)
+    app_js = open(os.path.join(REPO, "site", "public", "app.js"), encoding="utf-8").read()
+    check("cheer: duecrew.com's three tables take the same pill", app_js.count("cheerPill(") == 3 and app_js.count("withPill(") == 2)
+    check("a switch with one choice isn't drawn; with two it is",
+          board._st_seg("theme", [("light", "Light")], "light", "Theme") == "" and board._st_seg("theme", [("light", "Light"), ("dark", "Dark")], "light", "Theme").count("<button") == 2)
+    drawn = board._settings_tab("board", {"signed_in": True}, {"accent": "green"}, pip=False)
+    found = {x["f"] for x in board.settings_index({"signed_in": True}, {"accent": "green"})}
+    rows = re.findall(r'<div class="st-row one"><span class="st-l">.*?data-f="(set:[^":]+)', drawn)
+    lost = [f for f in rows if not any(x.startswith(f) for x in found)]
+    check("Find a setting knows a row whose switch sits beside its words", rows and lost == [], (rows, lost))
+
+
+def test_one_wording_v3118():
+    """The consistency round: a length, a date and a clock are each written one way, and a thing has one name."""
+    import re
+    from due_crew import words
+    from due_crew.board import draw
+    check("a length: 45m, 1h 05m, and 2h where it's a choice",
+          [words.length(m) for m in (0, 45, 60, 65, 135)] == ["0m", "45m", "1h 00m", "1h 05m", "2h 15m"]
+          and [words.length(m, round_hours=True) for m in (45, 60, 65, 120)] == ["45m", "1h", "1h 05m", "2h"])
+    now = time.mktime((2026, 9, 4, 18, 0, 0, 0, 0, -1))
+    at = lambda d, h, m: time.mktime((2026, 9, d, h, m, 0, 0, 0, -1))  # noqa: E731
+    check("a clock is 24 hours: today's, this week's with its day, then the date, day first",
+          [draw._clock(at(4, 15, 10), now), draw._clock(at(4, 9, 5), now), draw._clock(at(1, 15, 10), now),
+           draw._clock(time.mktime((2026, 8, 2, 9, 0, 0, 0, 0, -1)), now)] == ["15:10", "09:05", "Tue 15:10", "2 Aug"])
+    check("dates: day first on the board", board._exam_text("2026-10-11", "2026-09-28") == "exam 11 Oct", board._exam_text("2026-10-11", "2026-09-28"))
+    said = {en: t for c in ("es", "pt", "de", "fr") for en, t in words.catalog(c).items()}
+    straight = [p for p in said if re.search(r"\w'\w|\w' ", p)]
+    check("phrases: a curly apostrophe, never a straight one", straight == [], straight[:5])
+    old = ("Open now", "Its own deck", "When I’m ready", "New token", "Delete Account", "Make Founder", "Your first fifteen minutes")
+    left = [p for p in said if p.rstrip("…") in old]
+    check("one name a thing: the older names are gone", left == [], left)
+    webtabs = open(os.path.join(REPO, "due_crew", "planner", "webtabs.py"), encoding="utf-8").read()
+    planface = open(os.path.join(REPO, "site", "public", "planface.js"), encoding="utf-8").read()
+    modes = re.findall(r'"(daily|end|placed)", "([^"]+)"', webtabs)[:3]
+    check("the plan's three ways to pace new cards read the same here and on duecrew.com",
+          len(modes) == 3 and all(f'["{k}", "{v}"]' in planface for k, v in modes), modes)
+    check("one way in to the AI app: its own older window is gone", not os.path.exists(os.path.join(REPO, "due_crew", "planner", "mcp_dialog.py")))

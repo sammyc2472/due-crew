@@ -143,7 +143,7 @@ def join(key):
         if r and room_model.cmd_key(r) == key and not room_model.is_over(r, _now()):
             from .bingo_flow import bump
             bump("rm")  # 3.6
-            _set_room(dict(r), _t("You're in {room}.", room=html.escape(room_model.title(_state['entries'], r))))  # a crewmate's name
+            _set_room(dict(r), _t("You’re in {room}.", room=html.escape(room_model.title(_state['entries'], r))))  # a crewmate's name
             return
     tooltip(_t("That room has ended."))
 
@@ -325,12 +325,11 @@ def refresh_widgets():
             c = cfg()
             t.append(room_model.widget_js("start", room_model.start_data(
                 _accent_pair(), c.get("room_chip_side"), sev_on(), nap=not _studied_today(),
-                compact=bool(c.get("room_compact")), look=my_look(), sit=_sit())))
+                compact=bool(c.get("room_compact")), look=my_look())))
         b.append(room_model.BAR_BALANCE)
         _draw(top, t), _draw(main, m), _draw(bottom, b)
         _asked_dot()
         return
-    _habits(lambda hf: hf.hold_sitting())  # 3.9.5: the Fifteen at 35 counts from the end of this one
     data = _data(room)
     where = _where()
     t += [room_model.widget_js("start", None), room_model.widget_js("chip", data if where == "chip" else None)]
@@ -704,11 +703,6 @@ def on_message(cmd, parts):
         fifteen_answer(cmd[6:])
     elif cmd == "room15x":
         dismiss_fifteen_done()
-    elif cmd == "room15sit":
-        take_five()  # 3.9.5, the Fifteen at 35's Take five
-    elif cmd == "room15sitx":
-        _habits(lambda hf: hf.dismiss_sit())  # its ×: not again this sitting
-        refresh_widgets()
     elif cmd == "roomtick":
         # a phase changed (the chip saw it): the Decks screen's lobby follows
         if mw.state == "deckBrowser":
@@ -828,44 +822,6 @@ def start_fifteen():
     if mw.state != "review":
         from . import due_flow
         due_flow.study_today()
-
-
-def _habits(do):
-    """3.9.5: tell habits_flow (the Fifteen at 35); never in the way of a room."""
-    try:
-        from . import habits_flow
-        return do(habits_flow)
-    except Exception:
-        oops()
-        return None
-
-
-def _sit():
-    """3.9.5, the Fifteen at 35: the minutes the top bar's chip says, while
-    reviewing, once my own log shows the slide (habits_flow.sit_chip); 0, ▶ Fifteen?."""
-    from .habits import SIT_AT
-    return SIT_AT if _habits(lambda hf: hf.sit_chip()) else 0
-
-
-def take_five():
-    """3.9.5, the Fifteen at 35's Take five: a fifteen already in its break,
-    its first fifteen counted as just ended; the break's countdown, then a
-    fifteen and its question, as ever (the break in place of the card)."""
-    cl = client()
-    if not cl.signed_in:
-        tooltip(_t("Sign in to Due Crew first."))
-        return
-    if my_room():
-        show_card()
-        return
-    room = room_model.fifteen_in_break(cl.user_id, _now())
-    cl.session["fifteen_began"] = room["start"]
-    cl.session.pop("fifteen_done", None)
-    _habits(lambda hf: hf.hold_sitting())
-    _fifteen_live(room)
-    _set_room(room, None)
-    if mw.state == "review":
-        _show_break(room)
 
 
 def _show_ask(room):

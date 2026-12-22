@@ -18,7 +18,7 @@ import time
 
 from aqt import mw
 
-from .. import app, plan_flow
+from .. import app, errs, plan_flow
 from . import build as B
 from . import flow, mcp, remote
 from ..errs import oops
@@ -26,6 +26,7 @@ from ..words import later as _later, t as _t
 
 KEY = "mcp"
 MAIN_WAIT = 30      # seconds a tool waits for Anki's main thread
+TURN = 0.01         # seconds Anki's loop has to itself between a tool's steps
 TREE_SECS = 300     # a deck's tags read again after this (a big deck's are seconds of work)
 
 _server = [None]    # the one running, or None
@@ -64,7 +65,7 @@ def follow():
     if not m["on"] or not m["token"]:
         return None
     if not app.client().signed_in:
-        _said[0] = _later("It starts once you're signed in to Due Crew.")
+        _said[0] = _later("It starts once you’re signed in to Due Crew.")
         return None
     return _start(m)
 
@@ -91,7 +92,7 @@ def _start(m):
         except Exception:
             oops()
         return srv
-    _said[0] = _later("It couldn't start: no port on this computer was free.")
+    _said[0] = _later("It couldn’t start: no port on this computer was free.")
     return None
 
 
@@ -105,7 +106,7 @@ def stop():
 
 
 def set_on(on):
-    """The window's switch: on (a token made the first time) or off. Main thread."""
+    """You › AI's switch: on (a token made the first time) or off. Main thread."""
     m = settings()
     m["on"] = bool(on)
     if m["on"] and not m["token"]:
@@ -120,7 +121,7 @@ def set_on(on):
 
 
 def new_token():
-    """New token: the old one stops working at once (the AI app's setup is copied again)."""
+    """New key: the old one stops working at once (the AI app's setup is copied again)."""
     m = settings()
     m["token"] = secrets.token_urlsafe(24)
     _keep(m)
@@ -130,7 +131,7 @@ def new_token():
 
 
 def state():
-    """What the window shows: {on, running, port, url, token, said}."""
+    """What You › AI shows: {on, running, port, url, token, said}."""
     m = settings()
     srv = running()
     return {"on": m["on"], "running": srv is not None, "port": srv.port if srv else m["port"],
@@ -143,16 +144,10 @@ def shim_path():
     return os.path.join(os.path.dirname(os.path.abspath(__file__)), "mcp_shim.py")
 
 
-class DialogOps:
-    """What the Your AI app window asks (a render hands it its own)."""
-
-    state = staticmethod(state)
-    set_on = staticmethod(set_on)
-    new_token = staticmethod(new_token)
-
-    def setup(self, http=False):
-        s = state()
-        return mcp.setup(s["port"], s["token"], shim_path(), http=http)
+def setup():
+    """The mcpServers entry for an app that starts a program for its tools (through the shim)."""
+    s = state()
+    return mcp.setup(s["port"], s["token"], shim_path())
 
 
 # ---- the host: what the server asks of Anki ----
@@ -175,6 +170,9 @@ class Host:
             raise mcp.Unavailable("Anki changed profile or account. Try again.")
 
     live = _live  # mcp.Server asks before each tool
+
+    def used(self):
+        errs.used("aiasked")
 
     def _main(self, fn, timeout=MAIN_WAIT):
         """fn() on Anki's main thread, this thread waiting for it; Unavailable
@@ -211,15 +209,25 @@ class Host:
         return ai_flow.tools()
 
     def more(self, name, args):
-        """One of them, done on Anki's main thread (ai_flow.tool)."""
+        """One of them, done on Anki's main thread (ai_flow.steps)."""
         from .. import ai_flow
 
         who = mcp.asker()  # this thread answers the request: Anki's main one, where the tool runs, doesn't know
 
-        def run():
+        work = ai_flow.steps(name, args, who)
+
+        def turn():
             self._live()
-            return ai_flow.tool(name, args, who)
-        return self._main(run)
+            try:
+                next(work)
+            except StopIteration as e:
+                return True, e.value
+            return False, None
+        while True:  # a long one works in steps, and Anki draws and answers between them
+            over, got = self._main(turn)
+            if over:
+                return got
+            time.sleep(TURN)
 
     def _client(self):
         self._live()
@@ -306,9 +314,3 @@ class Host:
                 except Exception:
                     oops()
         mw.taskman.run_on_main(run)
-
-
-def show(parent=None):
-    """The Your AI app window (mcp_dialog.show)."""
-    from . import mcp_dialog
-    return mcp_dialog.show(parent)

@@ -15,7 +15,7 @@ from . import view as V
 from .core import pick_label
 
 VIEWS = (("resource", "By resource"), ("system", "By system"), ("other", "Other"), ("deck", "Subdecks"),
-         ("plan", "The plan's own tags"))
+         ("plan", "The plan’s own tags"))
 FOUND_MAX = 200
 
 
@@ -423,7 +423,7 @@ def date_panel(w, u):
         if pace:
             bits.append(pace)
     if w.idx is None:
-        bits.append(f"its deck ({doc.get('deck') or '?'}) isn't in this Anki")
+        bits.append(f"its deck ({doc.get('deck') or '?'}) isn’t in this Anki")
     out["said"] = ", ".join(bits)
     lines = [x for x in u.get("todo") or [] if isinstance(x, dict)]
     out["todo"] = [f"{B.TODO_LABEL.get(x.get('k'), 'Do')}: {x.get('t') or ''}" for x in lines]
@@ -442,8 +442,8 @@ def date_panel(w, u):
                          "cmd": "op", "args": {"op": {"op": "set_even", "date": u["id"], "on": not u.get("even")}}})
         else:
             more.append({"label": "Spread its cards evenly (give it a finish-by day first)", "off": True})
-        more += [{"sep": True}, {"label": "Copy the set's search", "cmd": "copy_search"},
-                 {"label": "Open its cards in my Anki now", "cmd": "open_now", "off": not cids or w.busy},
+        more += [{"sep": True}, {"label": "Copy the set’s search", "cmd": "copy_search"},
+                 {"label": "Unsuspend its cards in my Anki now", "cmd": "open_now", "off": not cids or w.busy},
                  {"sep": True}, {"label": "Delete this set…", "cmd": "delete", "bad": True}]
         out["more"] = more
     return out
@@ -460,7 +460,7 @@ def event_panel(w, e):
         c = M.counts(w.idx, cids) if w.idx is not None and cids else None
         said = f"Tests {_pl(len(prep), 'set')}" + (f" · {c['cards']:,} cards, {c['cards'] - c['new']:,} seen" if c else "")
     else:
-        said = "No set leads up to it yet: pick it as a set's Leads up to."
+        said = "No set leads up to it yet: pick it as a set’s Leads up to."
     out = {"kind": "event", "eid": e.get("id"), "name": str(e.get("name") or ""), "day": e.get("day"),
            "title": f"{P.fmt_day(e.get('day'))} · {e.get('name') or '?'}", "author": w.author(),
            "items": items, "said": said, "n": len(prep), "exam": e.get("kind") == "exam"}  # 3.9.9
@@ -492,7 +492,7 @@ def event_picks(doc, e):
 def review_panel(w, r):
     us = _review_units(w, r)
     return {"kind": "review", "day": r.get("day"), "title": review_label(w, r), "author": w.author(),
-            "said": f"That morning, followers get a Due Crew deck of what they've seen from these "
+            "said": f"That morning, followers get a Due Crew deck of what they’ve seen from these "
                     f"{_pl(len(us), 'set')}, most missed first."}
 
 
@@ -621,7 +621,7 @@ def deck_panel(w, st):
     """The deck beside the plan, as deck_panel.DeckPanel draws it."""
     t, doc = w.deck_tree(), w.doc or {}
     if t is None:
-        return {"none": "This plan's deck isn't in this Anki, so there's nothing to tick here."}
+        return {"none": "This plan’s deck isn’t in this Anki, so there’s nothing to tick here."}
     st.kinds = {}
     have = set(B.kinds_below(t, "root:tag", st.kinds))
     views = [{"key": k, "label": lb} for k, lb in VIEWS[:2] if k in have]
@@ -737,7 +737,7 @@ def _fill(w, st):
         d1 = B.end_daily(dict(doc, end=fit_end), t, pace, st.cover, start) or daily
         late = (E._day(fin) - E._day(end)).days
         out["bad"] = True
-        out["words"] = f"At {daily:,} a day they'd end {P.fmt_day(fin)}, {_pl(late, 'day')} after {who}."
+        out["words"] = f"At {daily:,} a day they’d end {P.fmt_day(fin)}, {_pl(late, 'day')} after {who}."
         out["go"] = {"label": f"Fit them before {who}: {d1:,} a day", "how": ["end", False, [fit_end, (ev or {}).get("id")]]}
         out["alt"] = {"label": f"Lay them out at {daily:,} anyway", "how": ["daily", False, None]}
     elif end and fin:

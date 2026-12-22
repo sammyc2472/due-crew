@@ -232,8 +232,9 @@ def role(label, name):
 # style or the system's, all get the same window: a style sheet over the
 # Mac's native style dressed the box but left its arrow and popup native.
 # Sizes in px, as the board's: 13 the text, 12 the small print, 16 a title;
-# 8px corners; boxes and buttons 30px high. The window's frame stays the
-# computer's.
+# boxes 8px corners, buttons pills as the board's (3.11.8), both 30px high;
+# Cancel, then the main button, at the right on every system (button-layout: 1,
+# the Mac's order). The window's frame stays the computer's.
 QSS = """
 * {{ font-size: 13px; }}
 QDialog, QMessageBox, QInputDialog {{ background: {bg}; color: {ink}; }}
@@ -244,7 +245,7 @@ QLabel[dc="head"] {{ font-weight: 700; color: {mark}; }}
 QLabel[dc="note"] {{ font-size: 12px; color: {ink-2}; }}
 QMessageBox QLabel#qt_msgbox_label {{ font-size: 16px; font-weight: 700; color: {mark}; }}
 
-QPushButton {{ background: {bg}; color: {ink}; border: 1px solid {edge}; border-radius: 8px; padding: 6px 16px; margin: 0; min-height: 16px; }}
+QPushButton {{ background: {bg}; color: {ink}; border: 1px solid {edge}; border-radius: 14px; padding: 6px 16px; margin: 0; min-height: 16px; }}
 QPushButton:default {{ border: 1px solid {edge}; }}
 QPushButton:hover {{ background: {well}; }}
 QPushButton:pressed {{ background: {press}; }}
@@ -341,7 +342,8 @@ QCalendarWidget QSpinBox {{ padding: 2px 22px 2px 6px; }}
 QGroupBox {{ border: 1px solid {line}; border-radius: 10px; margin-top: 14px; padding: 10px 8px 8px 8px; background: transparent; font-weight: 700; }}
 QGroupBox::title {{ subcontrol-origin: margin; subcontrol-position: top left; left: 10px; padding: 0 4px; margin: 0; color: {muted}; }}
 QFrame[frameShape="4"] {{ border: none; background: {line}; min-height: 1px; max-height: 1px; }}
-QDialogButtonBox {{ background: transparent; }}
+QDialogButtonBox {{ background: transparent; button-layout: 1; }}
+QMessageBox {{ button-layout: 1; }}
 QMenu {{ background: {bg}; color: {ink}; border: 1px solid {edge}; padding: 4px; }}
 QMenu::item {{ background: transparent; padding: 5px 16px; margin: 0; border-radius: 6px; }}
 QMenu::item:selected {{ background: {you-bg}; color: {ink}; }}
@@ -410,7 +412,7 @@ QPushButton[dc="seg"]:focus {{ padding: 5px 13px; }}
 QPushButton[dc="seg"][seg="mid"], QPushButton[dc="seg"][seg="last"] {{ border-left-color: transparent; }}
 QPushButton[dc="seg"][seg="first"] {{ border-top-left-radius: 8px; border-bottom-left-radius: 8px; }}
 QPushButton[dc="seg"][seg="last"] {{ border-top-right-radius: 8px; border-bottom-right-radius: 8px; }}
-QPushButton[dc="seg"][seg="only"] {{ border-radius: 8px; }}
+QPushButton[dc="seg"][seg="only"] {{ border-radius: 14px; }}
 QPushButton[dc="seg"]:checked {{ background: {you-bg}; border: 1px solid {accent}; color: {accent}; }}
 QPushButton[dc="seg"][next="on"] {{ border-right-color: transparent; }}
 QPushButton[dc="seg"][menu="true"] {{ padding: 6px 28px 6px 14px; }}

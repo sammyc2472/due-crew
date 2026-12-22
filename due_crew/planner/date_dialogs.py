@@ -46,7 +46,7 @@ def paste_kind(text):
     if t[:6].lower() in ("notes:", "cards:"):
         r = B.picks_take(t)
         if r["bad"] or not (r["notes"] or r["cards"]):
-            return ("bad", f"\"{(r['bad'] or [t])[0][:30]}\" isn't a note's ID from Anki (cards: takes ID:N, N the card's "
+            return ("bad", f"\"{(r['bad'] or [t])[0][:30]}\" isn’t a note’s ID from Anki (cards: takes ID:N, N the card’s "
                            "number from 1).")
         return ("picks", {"notes": r["notes"], "cards": r["cards"]})
     if all(ch.isdigit() or ch in " ,;" for ch in t):
@@ -68,8 +68,8 @@ class AddCardsDialog(QDialog):
         self.setMinimumWidth(520)
         root = QVBoxLayout(self)
         heading(self, root, title)
-        root.addWidget(_plain("An Anki search (each follower's Anki runs it in the plan's deck), note IDs or card IDs "
-                              "(a spreadsheet's column), or notes: and cards: as Browse's Due Crew menu copies them.",
+        root.addWidget(_plain("An Anki search (each follower’s Anki runs it in the plan’s deck), note IDs or card IDs "
+                              "(a spreadsheet’s column), or notes: and cards: as Browse’s Due Crew menu copies them.",
                               muted=True))
         self.box = QPlainTextEdit()
         self.box.setPlaceholderText('tag:#Videos::Cardio::Heart_Failure -tag:*Extra*   or   1688392011234, 1688392011235')
@@ -125,7 +125,7 @@ class AddCardsDialog(QDialog):
         elif k[0] == "ids":
             n = len(k[1])
             ok = n <= B.IDS_MAX
-            words = (f"{n:,} ID{'s' if n != 1 else ''}. Your Anki turns them into notes everyone's copy has after you save."
+            words = (f"{n:,} ID{'s' if n != 1 else ''}. Your Anki turns them into notes everyone’s copy has after you save."
                      if ok else f"A set takes up to {B.IDS_MAX:,}. Split the list over two sets.")
         elif k[0] == "picks":
             n, m = len(k[1]["notes"]), len(k[1]["cards"])
@@ -138,7 +138,7 @@ class AddCardsDialog(QDialog):
             if len(q) > B.SEARCH_LEN:
                 words = f"A search is at most {B.SEARCH_LEN} characters."
             elif not P.shareable_search(q):
-                words = "That finds different cards in each person's Anki. Use tags or decks."
+                words = "That finds different cards in each person’s Anki. Use tags or decks."
             else:
                 ok = True
                 n = self.count(q)
@@ -163,8 +163,8 @@ class LinesDialog(QDialog):
         self.setMinimumWidth(620)
         root = QVBoxLayout(self)
         heading(self, root, title)
-        root.addWidget(_plain("Lines followers tick in Due on those days, from the plan's first set to its last."
-                              if every else "What the set asks that cards can't measure: a lecture to watch, a chapter "
+        root.addWidget(_plain("Lines followers tick in Due on those days, from the plan’s first set to its last."
+                              if every else "What the set asks that cards can’t measure: a lecture to watch, a chapter "
                               "to read. Each follower ticks it in Due.", muted=True))
         self.grid = QGridLayout()
         root.addLayout(self.grid)
@@ -264,7 +264,7 @@ class ReviewDialog(QDialog):
         self.setMinimumWidth(460)
         root = QVBoxLayout(self)
         heading(self, root, title)
-        root.addWidget(_plain("That morning, followers get a Due Crew deck of what they've seen from these sets, "
+        root.addWidget(_plain("That morning, followers get a Due Crew deck of what they’ve seen from these sets, "
                               "most missed first.", muted=True))
         grid = QGridLayout()
         self.frm, self.to = QComboBox(), QComboBox()

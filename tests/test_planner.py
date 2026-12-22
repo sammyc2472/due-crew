@@ -128,7 +128,7 @@ def test_gate():
     check("gate: Tools › Due Crew › Plans holds everything about plans, its windows among it, for everyone "
           "(3.9.7: QBank QIDs… went into Magic search, beside it in Tools › Due Crew)",
           m.title == "Plans" and m.items == ["Your plans…", "New plan…",
-                                             "Follow a plan…", "—", "Export cards for my AI…"], m.items)
+                                             "Follow a plan…"], m.items)
     init = srcs.glue_src()
     check("gate: Tools › Due Crew puts the Plans submenu in, and the old plan entries at its root are gone",
           "planner.plans_menu(menu)" in init and "Make a plan from a deck…" not in init and "(labs)" not in init)
@@ -473,10 +473,10 @@ def test_saves():
     check("saves: one from an older version is stale, and comes back with the plan as it is",
           got[0] == "stale" and got[1]["version"] == 3 and store.plans[pid]["doc"]["units"][0]["name"] == "Heart failure", got[0])
     got = R.save(dre, pid, 3, late, "x")
-    check("saves: someone not an author is refused, in words", got == ("refused", "You're not one of this plan's authors any more."), got)
+    check("saves: someone not an author is refused, in words", got == ("refused", "You’re not one of this plan’s authors any more."), got)
     bad = dict(late, units=[dict(late["units"][0], opens="soon")] + late["units"][1:])
     got = R.save(sam, pid, 3, bad, "x")
-    check("saves: one the plan can't take, in words", got == ("refused", "The plan didn't take that change."), got)
+    check("saves: one the plan can't take, in words", got == ("refused", "The plan didn’t take that change."), got)
     same = R.save(sam, pid, 1, store.plans[pid]["doc"], "again")
     check("saves: the same doc again changes nothing (the server writes nothing)", same[0] == "saved" and store.plans[pid]["version"] == 3)
 
@@ -571,357 +571,6 @@ def test_flow():
             MF.cfg = mf_cfg
 
 
-# ---- a plan from a block's calendar (reading.py, claude.py's stand-in) ----
-
-CAL = """BLOCK 2 · Cardiovascular
-WEEK 1
-Mon 10/26  LEC  Heart failure
-    SLG 1  Define systolic and diastolic heart failure
-    Watch: heart failure 1-2
-Tue 10/27  LEC  HFrEF
-Wed 10/28  Thanksgiving break
-Thu 10/29  LEC  Antiarrhythmic drugs
-Fri 10/30  QUIZ  Cardio quiz 1
-WEEK 2
-Mon 11/2  LEC  Diuretics
-Tue 11/3  LEC  Acid-base
-Fri 11/6  EXAM  Exam 1
-"""
-CAL_TODAY = datetime.date(2026, 10, 19)
-HF_V, HF_S, HF_B = (f"{ROOT}::#Videos::Cardio::Heart_Failure", f"{ROOT}::^Systems::Cardio::Heart_Failure",
-                    f"{ROOT}::#Book::Cardio::Heart_Failure")
-SYSTOLIC, ANTI = f"{ROOT}::#Videos::Cardio::Systolic_Dysfunction", f"{ROOT}::#Videos::Pharm::Antiarrhythmics"
-DIURETICS, ACID = f"{ROOT}::#Book::Renal::Diuretics", f"{ROOT}::#Videos::Renal::Acid_Base"
-
-
-def cal_collection():
-    """A block's deck: heart failure in a video and a system (the same notes)
-    and the book; systolic dysfunction, antiarrhythmics, diuretics, acid-base,
-    a question number."""
-    conn = sqlite3.connect(":memory:")
-    fakes.make_collection(conn)
-    for cid, tags in ((1, f"{HF_V} {HF_S}"), (2, f"{HF_V} {HF_S}"), (3, HF_B), (4, SYSTOLIC), (5, ANTI), (6, DIURETICS),
-                      (7, f"{ROOT}::#Bank::10234"), (8, ACID)):
-        fakes.add_card(conn, cid, 1, tags=tags)
-    col = fakes.FakeCol(conn, fakes.day_cutoff_for(CAL_TODAY))
-    col.decks = fakes.FakeDecks({1: "Big Step 1"})
-    return col
-
-
-def test_reading():
-    from due_crew.planner import reading as RD
-    ss = RD.number_weeks(RD.read_calendar(CAL, CAL_TODAY))
-    check("reading: each dated line a session, by date, in its week; a break left out",
-          [(x["date"], x["kind"], x["title"], x["week"]) for x in ss]
-          == [("2026-10-26", "lecture", "Heart failure", 1), ("2026-10-27", "lecture", "HFrEF", 1),
-              ("2026-10-29", "lecture", "Antiarrhythmic drugs", 1), ("2026-10-30", "quiz", "Cardio quiz 1", 1),
-              ("2026-11-02", "lecture", "Diuretics", 2), ("2026-11-03", "lecture", "Acid-base", 2),
-              ("2026-11-06", "exam", "Exam 1", 2)], ss)
-    check("reading: the lines under a session, its objectives and what it lists",
-          ss[0]["objectives"] == [{"label": "SLG 1", "text": "Define systolic and diastolic heart failure"}]
-          and ss[0]["listed"] == [{"how": "watch", "text": "heart failure 1-2"}] and not ss[1]["objectives"])
-    check("reading: the plan's name is the calendar's first line that names something, never one with a date",
-          RD.name_from(CAL) == "BLOCK 2 · Cardiovascular" and RD.name_from("Mon 10/26 Heart failure") == ""
-          and RD.name_from("We meet on Oct 26 for heart failure.\nCardio block") == "Cardio block"
-          and RD.name_from("Mon 10/26  Heart failure\n    SLG 1  Define systolic and diastolic heart failure") == "")
-    table = "Heart failure | Mon 10/26 | Room B2 | Dr. Lee\nAcid-base\t11/3\tB2\n"
-    check("reading: a table's rows, the cell that names something (not the room, not who)",
-          [(x["date"], x["title"]) for x in RD.read_calendar(table, CAL_TODAY)]
-          == [("2026-10-26", "Heart failure"), ("2026-11-03", "Acid-base")])
-    got = [RD.parse_date(t, CAL_TODAY)[0] for t in ("Mon 10/26", "Oct 26", "26 October 2026", "2026-10-26",
-                                                    "Monday, October 26th", "10/26/26")]
-    check("reading: the ways a calendar writes a date, the year that's coming when none is written",
-          got == [datetime.date(2026, 10, 26)] * 6 and RD.parse_date("3/1", datetime.date(2026, 11, 20))[0]
-          == datetime.date(2027, 3, 1) and RD.parse_date("26/10", CAL_TODAY, day_first=True)[0]
-          == datetime.date(2026, 10, 26), got)
-    weeks = RD.number_weeks(RD.read_calendar("Mon 10/26 Heart failure\nMon 11/2 Diuretics", CAL_TODAY))
-    check("reading: a calendar with no weeks written gets them from the first session's Monday",
-          [x["week"] for x in weeks] == [1, 2])
-    check("reading: prose with no line starting with a date is plain rules' none (the stand-in's job)",
-          RD.read_calendar("We meet on Oct 26 for heart failure.\nThe cardio quiz is on Oct 30.", CAL_TODAY) == [])
-    sc = lambda t: RD.scope(t, ss, CAL_TODAY)
-    check("reading: an exam's line by plain rules: weeks, numbered lectures, dates, up to a date",
-          sc("Exam 1 covers weeks 1-2") == ([0, 1, 2, 4, 5], []) and sc("lectures 1-3") == ([0, 1, 2], [])
-          and sc("Oct 26 - Oct 29") == ([0, 1, 2], []) and sc("everything through 10/29") == ([0, 1, 2], [])
-          and sc("weeks 1-2 lectures") == ([0, 1, 2, 4, 5], []), [sc("weeks 1-2 lectures"), sc("everything through 10/29")])
-    check("reading: what plain rules can't place is left, word for word (some of a week)",
-          sc("Exam 1 covers week 1 and week 2's renal lectures") == ([0, 1, 2], ["week 2's renal lectures"]),
-          sc("Exam 1 covers week 1 and week 2's renal lectures"))
-
-
-def _docx_bytes(paragraphs, rows, listed=()):
-    """A Word file as Word writes one, the parts the reader reads: paragraphs
-    (a list item numbered), then a table."""
-    import io
-    import zipfile
-    from xml.sax.saxutils import escape
-    w = 'xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"'
-    para = lambda t, li=False: ("<w:p>" + ("<w:pPr><w:numPr><w:ilvl w:val=\"0\"/></w:numPr></w:pPr>" if li else "")
-                                + f"<w:r><w:t>{escape(t)}</w:t></w:r></w:p>")
-    body = "".join(para(t, t in listed) for t in paragraphs)
-    body += "<w:tbl>" + "".join("<w:tr>" + "".join(f"<w:tc>{para(c)}</w:tc>" for c in row) + "</w:tr>" for row in rows) + "</w:tbl>"
-    buf = io.BytesIO()
-    with zipfile.ZipFile(buf, "w") as z:
-        z.writestr("[Content_Types].xml", "<Types/>")
-        z.writestr("word/document.xml", f'<?xml version="1.0"?><w:document {w}><w:body>{body}</w:body></w:document>')
-    return buf.getvalue()
-
-
-def test_calendar_files():
-    from due_crew.planner import reading as RD
-    ics = ("BEGIN:VCALENDAR\r\nX-WR-CALNAME:MS2 Block 2\r\nBEGIN:VEVENT\r\nDTSTART;TZID=America/New_York:20261027T090000\r\n"
-           "SUMMARY:LEC: HFrEF\r\nEND:VEVENT\r\nBEGIN:VEVENT\r\nDTSTART;VALUE=DATE:20261026\r\nSUMMARY:Heart failure\\, "
-           "part 1\r\nDESCRIPTION:SLG 1 Define systolic and diastolic heart failure\\nWatch: heart fa\r\n ilure 1-2\r\n"
-           "END:VEVENT\r\nBEGIN:VEVENT\r\nDTSTART:20261030T130000Z\r\nSUMMARY:Cardio quiz 1\r\nEND:VEVENT\r\n"
-           "BEGIN:VEVENT\r\nDTSTART;VALUE=DATE:20261028\r\nSUMMARY:Fall break\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n")
-    text, why = RD.from_file("block2.ics", ics.encode())
-    ss = RD.read_calendar(text, CAL_TODAY)
-    check("files: a calendar export's events, by date, its name first, a description's lines under its event",
-          not why and RD.name_from(text) == "MS2 Block 2"
-          and [(x["date"], x["kind"], x["title"]) for x in ss] == [("2026-10-26", "lecture", "Heart failure, part 1"),
-                                                                    ("2026-10-27", "lecture", "HFrEF"),
-                                                                    ("2026-10-30", "quiz", "Cardio quiz 1")]
-          and ss[0]["objectives"][0]["label"] == "SLG 1" and ss[0]["listed"] == [{"how": "watch", "text": "heart failure 1-2"}],
-          (text, ss))
-    doc = _docx_bytes(["MS2 Block 2 · Cardiovascular", "Mon 10/26 LEC Heart failure",
-                       "Define systolic and diastolic heart failure"],
-                      [["Date", "Session", "Room"], ["Tue 10/27", "HFrEF", "Room B2"], ["Fri 10/30", "Cardio quiz 1", "B2"]],
-                      listed=("Define systolic and diastolic heart failure",))
-    text, why = RD.from_file("Block 2.docx", doc)
-    ss = RD.read_calendar(text, CAL_TODAY)
-    check("files: a Word file's paragraphs and its table's rows (a list item an objective, not a room)",
-          not why and [(x["date"], x["title"]) for x in ss] == [("2026-10-26", "Heart failure"), ("2026-10-27", "HFrEF"),
-                                                                 ("2026-10-30", "Cardio quiz 1")]
-          and ss[0]["objectives"] == [{"label": "", "text": "Define systolic and diastolic heart failure"}], (text, ss))
-    text, why = RD.from_file("block.csv", b'Date,Session,Where\n"Monday, October 26, 2026",Heart failure,Room B2\n'
-                                          b'10/27/2026,HFrEF,B2\n')
-    check("files: a sheet saved as CSV, its rows a table",
-          not why and [(x["date"], x["title"]) for x in RD.read_calendar(text, CAL_TODAY)]
-          == [("2026-10-26", "Heart failure"), ("2026-10-27", "HFrEF")], text)
-    text, why = RD.from_file("notes.txt", "Mon 10/26  Heart failure\r\nTue 10/27  HFrEF".encode("cp1252"))
-    check("files: text as it is, any line ending", not why and text == "Mon 10/26  Heart failure\nTue 10/27  HFrEF")
-    said = {n: RD.from_file(n, b"x")[1] for n in ("block.xlsx", "block.pages", "photo.png")}
-    check("files: what it can't read says what to do instead",
-          "CSV" in said["block.xlsx"] and ".docx" in said["block.pages"] and ".ics" in said["photo.png"], said)
-    check("files: a broken Word file, an empty one, one too big, each said",
-          "couldn't be read" in RD.from_file("x.docx", b"not a zip")[1] and "no text" in RD.from_file("x.txt", b"  \n")[1]
-          and "too big" in RD.from_file("x.txt", b"a" * (RD.FILE_MAX + 1))[1])
-    check("files: the file's name names a plan whose calendar names none",
-          RD.file_name("/Users/sam/Downloads/MS2_Block_2 calendar.pdf") == "MS2 Block 2 calendar"
-          and RD.file_name("C:\\x\\Block 3.ics") == "Block 3")
-    check("files: a PDF's table, its cells run together, keeps the room out of the title",
-          [x["title"] for x in RD.read_calendar("Mon 11/2 Diuretics Room B2\nFri 11/6 Exam 1 Hall A", CAL_TODAY)]
-          == ["Diuretics", "Exam 1"])
-    check("reading: a kind column comes off a title, a title that starts with its kind keeps it",
-          [RD.clean_title(t) for t in ("LEC  Heart failure", "Lecture: Heart failure", "Exam 1", "Lab safety", "QUIZ Cardio quiz 1")]
-          == ["Heart failure", "Heart failure", "Exam 1", "Lab safety", "Cardio quiz 1"])
-
-
-def _pptx_bytes(slides, order=None):
-    """A deck as PowerPoint writes one, the parts the reader reads: slides
-    [(title, [(level, text)], [[cell]])], listed in `order` (indexes; a
-    deck's order isn't its files' names)."""
-    import io
-    import zipfile
-    from xml.sax.saxutils import escape
-    P_ = 'xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main" ' \
-         'xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" ' \
-         'xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"'
-    buf = io.BytesIO()
-    with zipfile.ZipFile(buf, "w") as z:
-        rels, ids = [], []
-        for n, (title, body, table) in enumerate(slides, 1):
-            sp = (f'<p:sp><p:nvSpPr><p:nvPr><p:ph type="title"/></p:nvPr></p:nvSpPr><p:txBody><a:p><a:r><a:t>{escape(title)}'
-                  '</a:t></a:r></a:p></p:txBody></p:sp>') if title else ""
-            if body:
-                sp += "<p:sp><p:nvSpPr><p:nvPr/></p:nvSpPr><p:txBody>" + "".join(
-                    f'<a:p><a:pPr lvl="{lvl}"/><a:r><a:t>{escape(t)}</a:t></a:r></a:p>' for lvl, t in body) + "</p:txBody></p:sp>"
-            if table:
-                sp += "<p:graphicFrame><a:graphic><a:graphicData><a:tbl>" + "".join(
-                    "<a:tr>" + "".join(f"<a:tc><a:txBody><a:p><a:r><a:t>{escape(c)}</a:t></a:r></a:p></a:txBody></a:tc>" for c in row)
-                    + "</a:tr>" for row in table) + "</a:tbl></a:graphicData></a:graphic></p:graphicFrame>"
-            z.writestr(f"ppt/slides/slide{n}.xml", f'<?xml version="1.0"?><p:sld {P_}><p:cSld><p:spTree>{sp}</p:spTree></p:cSld></p:sld>')
-            z.writestr(f"ppt/media/image{n}.png", b"\x89PNG" + b"0" * 50)  # a picture: never read
-            rels.append(f'<Relationship Id="rId{n + 1}" Type="slide" Target="slides/slide{n}.xml"/>')
-        for k in (order or range(len(slides))):
-            ids.append(f'<p:sldId id="{256 + k}" r:id="rId{k + 2}"/>')
-        z.writestr("ppt/presentation.xml", f'<?xml version="1.0"?><p:presentation {P_}><p:sldIdLst>{"".join(ids)}'
-                                           '</p:sldIdLst></p:presentation>')
-        z.writestr("ppt/_rels/presentation.xml.rels", '<?xml version="1.0"?><Relationships '
-                   'xmlns="http://schemas.openxmlformats.org/package/2006/relationships">' + "".join(rels) + "</Relationships>")
-    return buf.getvalue()
-
-
-def test_slides():
-    import io
-    from due_crew.planner import reading as RD
-    deck = _pptx_bytes([("Diuretics", [], []),
-                        ("Learning objectives", [(0, "Describe the loop diuretics' site of action"),
-                                                 (0, "Compare thiazides with loop diuretics")], []),
-                        ("Loop diuretics", [(0, "Furosemide"), (1, "Ototoxicity")], []),
-                        ("Acid-base effects", [], []),
-                        ("Questions?", [], []),
-                        ("", [(0, "Block schedule")], [["Mon 11/2", "Diuretics", "Room B2"], ["Tue 11/3", "Acid-base", "B2"]])],
-                       order=[0, 1, 3, 2, 4, 5])
-    slides = RD.pptx_slides(io.BytesIO(deck))
-    check("slides: a deck's slides in its own order, titles, levels, a table's rows; pictures never read",
-          [t for t, _l in slides] == ["Diuretics", "Learning objectives", "Acid-base effects", "Loop diuretics", "Questions?",
-                                      "Block schedule"]
-          and slides[3][1] == ["    Furosemide", "        Ototoxicity"] and slides[5][1] == ["Mon 11/2\tDiuretics\tRoom B2",
-                                                                                         "Tue 11/3\tAcid-base\tB2"], slides)
-    text, why = RD.from_file("Renal 4.pptx", io.BytesIO(deck))
-    check("slides: a deck dropped on the box reads as text, a schedule on a slide as a table",
-          not why and [(x["date"], x["title"]) for x in RD.read_calendar(text, CAL_TODAY)]
-          == [("2026-11-02", "Diuretics"), ("2026-11-03", "Acid-base")], (text, why))
-    got = RD.from_slides(slides)
-    check("slides: what a lecture's slides add: its objectives slide's lines, the topics its slides name",
-          got["title"] == "Diuretics" and [o["text"] for o in got["objectives"]]
-          == ["Describe the loop diuretics' site of action", "Compare thiazides with loop diuretics"]
-          and got["slides"] == ["Acid-base effects", "Loop diuretics", "Block schedule"], got)
-    labelled = RD.from_slides([("Cardio", []), ("Heart failure", ["SLG 3  Define systolic and diastolic dysfunction"])])
-    check("slides: a line labelled like an objective is one, wherever it is",
-          labelled["objectives"] == [{"label": "SLG 3", "text": "Define systolic and diastolic dysfunction"}])
-    pages = RD.pdf_pages(["Diuretics\nDr. Lee", "Objectives\nDescribe the loop diuretics' site of action", "Loop diuretics\nFurosemide", ""])
-    check("slides: a deck saved as a PDF, each page's first line its title",
-          RD.from_slides(pages)["slides"] == ["Loop diuretics"] and len(RD.from_slides(pages)["objectives"]) == 1)
-    check("slides: an old .ppt or a Keynote file says what to do",
-          ".pptx" in RD.from_file("a.ppt", b"x")[1] and ".pptx" in RD.from_file("a.key", b"x")[1]
-          and "couldn't be read" in RD.from_file("a.pptx", b"not a zip")[1])
-    big = b"Mon 10/26 Heart failure\n" + b" " * (RD.FILE_MAX + 10)
-    check("slides: a PDF, Word file or deck may be big (their pictures weigh), a text file not",
-          "too big" in RD.from_file("a.txt", big)[1] and RD.from_file("a.docx", big)[1] != "That file is too big to be a calendar.")
-    col = cal_collection()
-    idx = P.DeckIndex(col, 1)
-    s = RD.session(CAL_TODAY, "Renal pharm")
-    before = [c["tag"] for c in RD.candidates(idx, s)]
-    s["slides"] = got["slides"]
-    s["objectives"] = got["objectives"]
-    after = RD.candidates(idx, s)
-    check("slides: a session its title can't place finds its tags by its slides' titles and objectives",
-          DIURETICS not in before and {DIURETICS, ACID} <= {c["tag"] for c in after}, (before, [c["tag"] for c in after]))
-    from due_crew.planner import claude as C
-    req = C.request("pick", session=s, cands=RD.could_fit(idx, s))
-    check("Claude would get: a session's slides' titles too, never a slide's words beyond its objectives",
-          req["input"]["session"]["slides"] == got["slides"] and "Furosemide" not in str(req))
-
-
-def test_matching():
-    from due_crew.planner import reading as RD
-    col = cal_collection()
-    idx = P.DeckIndex(col, 1)
-    ss = RD.number_weeks(RD.read_calendar(CAL, CAL_TODAY))
-    cands = RD.candidates(idx, ss[0])
-    tags = [c["tag"] for c in cands]
-    check("matching: a session's title names its tags, the same cards once (a system with its video's notes)",
-          tags[:2] == [HF_B, HF_V] and HF_S not in tags and all(c["title"] for c in cands[:2]), tags)
-    check("matching: plain rules tick what the title names, one a resource",
-          RD.pick(cands) == [0, 1] and cands[0]["cards"] == 1 and cands[1]["cards"] == 2)
-    check("matching: question numbers are never a session's", not [t for t in tags if "#Bank" in t])
-    check("matching: words it can't read match nothing (HFrEF, antiarrhythmic drugs)",
-          RD.pick(RD.candidates(idx, ss[1])) == [] and RD.pick(RD.candidates(idx, ss[2])) == [])
-    check("matching: one word is one", RD.pick(RD.candidates(idx, ss[4])) == [0]
-          and RD.candidates(idx, ss[4])[0]["tag"] == DIURETICS)
-
-
-def test_stand_in():
-    from due_crew.planner import claude as C
-    from due_crew.planner import reading as RD
-    col = cal_collection()
-    idx = P.DeckIndex(col, 1)
-    ss = RD.number_weeks(RD.read_calendar(CAL, CAL_TODAY))
-    si = C.StandIn()
-    check("stand-in: it says it's a stand-in and that nothing is sent", si.fake and "stand-in" in si.status()
-          and "Nothing is sent" in si.status())
-    cands, got, why = si.pick(idx, ss[1])
-    check("stand-in: reads an abbreviation as a reader would (HFrEF, systolic)",
-          [cands[i]["tag"] for i in got] == [SYSTOLIC] and why == "read HFrEF as systolic or reduced", (got, why))
-    cands, got, why = si.pick(idx, ss[2])
-    check("stand-in: takes a title's words one at a time before reading them",
-          [cands[i]["tag"] for i in got] == [ANTI] and why == "matched its words one at a time", [c["tag"] for c in cands])
-    cands, got, why = si.pick(idx, RD.session(CAL_TODAY, "Ethics"))
-    check("stand-in: says so when nothing fits", got == [] and why == "found nothing that fits")
-    prose = "We meet on Oct 26 for heart failure.\nThe cardio quiz is on Oct 30.\nNo class Oct 28 (holiday)."
-    check("stand-in: finds a date anywhere in a line (prose), breaks still left out",
-          [(x["date"], x["kind"], x["title"]) for x in si.calendar(prose, CAL_TODAY)]
-          == [("2026-10-26", "lecture", "Heart failure"), ("2026-10-30", "quiz", "Cardio quiz")],
-          si.calendar(prose, CAL_TODAY))
-    ticked = {4: [DIURETICS], 5: [ACID]}
-    check("stand-in: some of a week, by the titles and the tags ticked for them (diuretics are renal)",
-          si.scope(["week 2's renal lectures"], ss, ticked) == ([4, 5], [])
-          and si.scope(["week 2's renal lectures"], ss) == ([], ["week 2's renal lectures"])
-          and si.scope(["week 1's drugs lectures"], ss) == ([2], []), si.scope(["week 1's drugs lectures"], ss))
-
-
-def test_from_sessions():
-    from due_crew.planner import reading as RD
-    ss = RD.number_weeks(RD.read_calendar(CAL, CAL_TODAY))
-    rng = random.Random(4)
-    doc, units, events = E.from_sessions({"deck": "Big Step 1", "units": []}, ss,
-                                         {0: [HF_B, HF_V], 1: [SYSTOLIC], 2: [], 4: [DIURETICS], 5: [ACID]}, rng=rng)
-    by = {u["id"]: u for u in doc["units"]}
-    ev = {e["id"]: e for e in doc["events"]}
-    check("calendar plan: a quiz and an exam are events, a session with tags a date named as it is, on its day",
-          sorted(units) == [0, 1, 4, 5] and sorted(events) == [3, 6]
-          and [(e["day"], e["name"]) for e in doc["events"]] == [("2026-10-30", "Cardio quiz 1"), ("2026-11-06", "Exam 1")]
-          and [(u["opens"], u["name"], u["tags"]) for u in doc["units"]][:2]
-          == [("2026-10-26", "Heart failure", [HF_B, HF_V]), ("2026-10-27", "HFrEF", [SYSTOLIC])], doc)
-    check("calendar plan: nothing ticked, not on the plan", 2 not in units)
-    check("calendar plan: each date preps for the next quiz or exam",
-          [ev[by[units[i]]["for"]]["name"] for i in (0, 1, 4, 5)] == ["Cardio quiz 1"] * 2 + ["Exam 1"] * 2)
-    doc2, units2, events2 = E.from_sessions({"deck": "Big Step 1", "units": []}, ss,
-                                            {0: [HF_V], 4: [DIURETICS]}, {6: [0, 4]}, rng=random.Random(4))
-    by2 = {u["id"]: u for u in doc2["units"]}
-    check("calendar plan: what an exam's line covers preps for it, though a quiz comes first",
-          by2[units2[0]]["for"] == events2[6] and by2[units2[4]]["for"] == events2[6])
-    store = world({"sam": "Sammy"})
-    pid, _code = store.add_plan("sam", "MS2 Block 2", "Big Step 1", [])
-    sam = new_client(store, "sam")
-    outcome, raw = R.save(sam, pid, store.plans[pid]["version"], doc, "made in Anki from a calendar")
-    check("calendar plan: the server takes it, events and all", outcome == "saved"
-          and len(raw["doc"]["events"]) == 2 and all(u.get("for") for u in raw["doc"]["units"]), raw)
-    try:
-        E.from_sessions({"deck": "x", "units": [], "events": [{"id": f"e{n:07d}", "day": "2026-11-01", "name": "x"}
-                                                              for n in range(E.EVENTS_MAX)]}, ss, {})
-        refused = False
-    except E.Refused as e:
-        refused = "200" in str(e)
-    check("calendar plan: the ceiling on quizzes and exams is the server's, said first", refused)
-
-
-def test_what_claude_would_get():
-    import json as J
-    from due_crew.planner import claude as C
-    from due_crew.planner import reading as RD
-    col = cal_collection()
-    idx = P.DeckIndex(col, 1)
-    ss = RD.number_weeks(RD.read_calendar(CAL, CAL_TODAY))
-    near = RD.nearby(idx, [HF_B, HF_V, DIURETICS, ACID])
-    check("Claude would get: beside what the block has ticked, the deck's other tags there",
-          near == [SYSTOLIC], near)
-    fits = {i: [c["tag"] for c in RD.could_fit(idx, ss[i], near)] for i in (0, 1, 2)}
-    check("Claude would get: a session nothing matched still has tags to choose among (its words' stems, what's beside)",
-          fits[1] == [SYSTOLIC] and fits[2][0] == ANTI and fits[0][:2] == [HF_B, HF_V], fits)
-    cands = RD.could_fit(idx, ss[0], near)
-    asked = [C.request("calendar", text=CAL, today=CAL_TODAY), C.request("pick", session=ss[0], cands=cands),
-             C.request("scope", phrases=["week 2's renal lectures"], sessions=ss, tags={4: [DIURETICS]})]
-    text = J.dumps(asked)
-    check("Claude would get: each job its words and what to answer in (by number, never a name it makes up)",
-          [a["job"] for a in asked] == ["Read a block's calendar", "Match a session to the deck's tags", "What an exam covers"]
-          and all(set(a) == {"job", "instructions", "input", "answer"} and a["answer"]["type"] == "object" for a in asked)
-          and asked[1]["answer"]["properties"]["picks"]["items"]["properties"]["n"]["type"] == "integer")
-    check("Claude would get: the calendar's words and tag names with their counts; no card, note or id",
-          "_cids" not in text and "guid" not in text
-          and [set(t) for t in asked[1]["input"]["tags"]] == [{"n", "tag", "cards"}] * len(cands)
-          and asked[2]["input"]["sessions"][3]["tags"] == [DIURETICS]
-          and not [x for x in asked[2]["input"]["sessions"] if x["title"] in ("Cardio quiz 1", "Exam 1")], text[:300])
-    try:
-        C.request("anything")
-        unknown = False
-    except ValueError:
-        unknown = True
-    check("Claude would get: only the three jobs", unknown)
-
-
 def test_start_flow():
     from due_crew.planner import flow
     store = world({"sam": "Sammy", "dre": "Dre"})
@@ -933,7 +582,7 @@ def test_start_flow():
              flow.remote.save, flow.open_plans)
     try:
         flow.mw.col = col
-        check("calendar glue: the top-level decks, biggest first (its subdecks' and filtered cards counted)",
+        check("start glue: the top-level decks, biggest first (its subdecks' and filtered cards counted)",
               flow.top_decks(col) == [(1, "Big Step 1", 15), (3, "Mine", 0)], flow.top_decks(col))
         flow.enabled = lambda: True
         flow._bg = lambda job, done: done(job())
@@ -942,13 +591,12 @@ def test_start_flow():
         flow.client = lambda: sam
         ops = flow.StartOps()
         owner = types.SimpleNamespace(_alive=True)
-        doc, _u, _e = E.from_sessions({"deck": "Big Step 1", "units": []},
-                                      [{"date": "2026-11-09", "kind": "lecture", "title": "Heart failure"},
-                                       {"date": "2026-11-13", "kind": "quiz", "title": "Cardio quiz"}], {0: [VID]})
+        doc, _e = E.add_event({"deck": "Big Step 1", "units": []}, "2026-11-13", "Cardio quiz")
+        doc, _u = E.add_date(doc, "2026-11-09", [VID], name="Heart failure")
         got = []
         ops.make(owner, "MS2 Block 2", doc, got.append)
         mine = [q for q in store.plans.values() if q["owner"] == "sam"]
-        check("calendar glue: Make is the builder's New plan, then its save (mine, its dates and quiz on it)",
+        check("start glue: Make is the builder's New plan, then its save (mine, its dates and quiz on it)",
               len(mine) == 1 and got[0][0] == "saved" and got[0][1]["id"] in store.plans
               and [u["name"] for u in mine[0]["doc"]["units"]] == ["Heart failure"]
               and [e["name"] for e in mine[0]["doc"]["events"]] == ["Cardio quiz"], (got, mine))
@@ -959,23 +607,23 @@ def test_start_flow():
         got = []
         ops.make(owner, "MS2 Block 3", doc, got.append)
         made = got[0]
-        check("calendar glue: made but its dates lost on the way says so, with the plan it made",
+        check("start glue: made but its dates lost on the way says so, with the plan it made",
               made[0] == "made" and made[1] in store.plans and "connection" in made[2], got)
         flow.remote.save = saved[6]
         got = []
         ops.make(owner, "MS2 Block 3", doc, got.append, pid=made[1])
-        check("calendar glue: Make again puts the dates on that plan, never a second one",
+        check("start glue: Make again puts the dates on that plan, never a second one",
               got[0][0] == "saved" and got[0][1]["id"] == made[1]
               and sum(1 for q in store.plans.values() if q["name"] == "MS2 Block 3") == 1
               and store.plans[made[1]]["doc"]["units"], got)
         opened = []
         flow.open_plans = lambda select=None: opened.append(select)
         ops.open_plan(made[1])
-        check("calendar glue: then the plan window, on it", opened == [made[1]])
+        check("start glue: then the plan window, on it", opened == [made[1]])
         owner._alive = False
         got = []
         ops.make(owner, "MS2 Block 4", doc, got.append)
-        check("calendar glue: a window closed meanwhile is told nothing", got == [])
+        check("start glue: a window closed meanwhile is told nothing", got == [])
     finally:
         (flow.enabled, flow.client, flow._bg, flow.tooltip, flow.mw.col, flow.plan_flow._signed_in,
          flow.remote.save, flow.open_plans) = saved
@@ -990,7 +638,7 @@ def test_rules_of_the_road():
           "attach_alive(self)" in web and "colors(self.cfg)" in web and "set_bridge_command(self._on_cmd" in web
           and "QLabel" not in web and "setStyleSheet" not in web)
     check("road: the windows, each wearing the board's look and saying what it is",
-          sorted(windows) == ["date_dialogs.py", "mcp_dialog.py", "text_tab.py"]
+          sorted(windows) == ["date_dialogs.py", "text_tab.py"]
           and all(len(re.findall(r"\(QDialog[,)]", t)) == t.count("attach_alive(self)") == len(re.findall(r"\bheading\(self", t))
                   for t in windows.values()), sorted(windows))
     tabs = {f: t for f, t in src.items() if "(QWidget)" in t}  # round five: Your plans' tabs and panels
@@ -1007,13 +655,13 @@ def test_rules_of_the_road():
     check("road: every label is plain text (names are the authors' and the deck's), its own or widgets.plain's; tooltips escaped",
           all("setTextFormat(Qt.TextFormat.PlainText)" in t or (not labels[f] and "plain(" in t) for f, t in windows_tabs.items())
           and not [f for f, t in windows_tabs.items() if re.search(r'setToolTip\(0, (?!f"<span>\{esc\()', t)])
-    pure = ("model.py", "qids.py", "edits.py", "actions.py", "remote.py", "reading.py", "claude.py", "build.py", "text.py",
+    pure = ("model.py", "qids.py", "edits.py", "actions.py", "remote.py", "build.py", "text.py",
             "ops.py", "draft.py", "view.py", "prompts.py", "ai.py", "mcp.py", "mcp_shim.py", "insights.py",
             "core.py", "webface.py", "webmodel.py", "webpage.py")
     check("road: the pure parts and the requests import no aqt",
           not [f for f in pure if re.search(r"^\s*(from aqt|import aqt)", src[f], re.M)])
     calls = set()
-    for f in ("flow.py", "text_tab.py", "date_dialogs.py", "mcp_host.py", "mcp_dialog.py",
+    for f in ("flow.py", "text_tab.py", "date_dialogs.py", "mcp_host.py",
               "web.py", "webface.py", "webtabs.py", "webnew.py", "webmodel.py"):
         for node in ast.walk(ast.parse(src[f])):
             if isinstance(node, ast.Attribute) and isinstance(node.value, ast.Name) and node.value.id == "remote":
@@ -1038,9 +686,6 @@ def test_rules_of_the_road():
                                   ("POST", "id", "/editors"), ("DELETE", "id", "/editors/"), ("POST", "id", "/owner"),
                                   ("GET", "id", "/notes"), ("POST", "id", "/notes"), ("DELETE", "id", "/notes/")))
           and 'api("GET", "/friends")' in builder, routes)
-    check("road: Claude isn't connected: the stand-in sends nothing, and nothing reads a card's text for it",
-          not re.search(r"^\s*(?:from|import)\s+(?:requests|urllib|http|socket|anthropic)\b", src["claude.py"] + src["reading.py"], re.M)
-          and not re.search(r"\bflds\b|\.note\(|\bnote\[", src["claude.py"] + src["reading.py"]))
     ui_files = {f: t for f, t in windows_tabs.items() if f not in ("widgets.py",)}
     hallmarks = [(f, m) for f, t in ui_files.items()
                  for m in re.findall(r'(?:link|tool|plain|QPushButton|menu_button|addAction)\(\s*f?"(\+ [^"]*|[^"]*[◆▾↗][^"]*)"', t)]
@@ -1432,7 +1077,7 @@ def test_plan_edits_v393():
         clash = None
     except E.Refused as e:
         clash = str(e)
-    check("plan: no two of the plan's tags named alike", clash == "There's a tag called SLG 13 already.", clash)
+    check("plan: no two of the plan's tags named alike", clash == "There’s a tag called SLG 13 already.", clash)
     say = E.drop_say(doc, "t1")
     check("plan: what deleting a tag does, said first",
           say == "SLG 12 is on 3 sets: Mon 9 Nov, Tue 10 Nov, Wed 11 Nov. Mon 9 Nov has nothing else, so it goes, to-dos too."
@@ -1533,7 +1178,7 @@ def test_plan_text_v393():
     check("text: what it can't read, a line each, in the builder's words",
           [e.split(":")[0] for e in bad["errors"]] == ["Line 1", "Line 2", "Line 3", "Line 4", "Line 6", "Line 7", "Line 8",
                                                       "Line 9", '"for Nothing"']
-          and "each person's Anki" in bad["errors"][1] and "before it opens" in bad["errors"][2], bad["errors"])
+          and "each person’s Anki" in bad["errors"][1] and "before it opens" in bad["errors"][2], bad["errors"])
     miss = T.from_text(doc, t, "2026-11-12 | q | tag:Nope::Here | tag:DueCrew::MS2::New", start="2026-11-09")
     check("text: a tag the deck doesn't have is said (the plan's own aren't till they're made)",
           miss["missing"] == ["tag:Nope::Here"], miss["missing"])
@@ -1572,8 +1217,8 @@ def test_history_and_posts_v393():
     check("updates: five posts a day a plan", over == ("refused", "Five posts a day per plan. Try tomorrow."), over)
     check("updates: taken back", R.unpost(sam, pid, posts[0]["id"]) and len(R.posts(sam, pid)) == 4)
     check("updates: the time a line says, as the builder's",
-          M.ago(1000, now=1010) == "just now" and M.ago(1000, now=1000 + 300) == "5 min ago"
-          and M.ago(1000, now=1000 + 3 * 3600) == "3 h ago")
+          M.ago(1000, now=1010) == "just now" and M.ago(1000, now=1000 + 300) == "5m ago"
+          and M.ago(1000, now=1000 + 3 * 3600) == "3h ago")
 
 
 def test_settings_edits_v393():
@@ -1635,7 +1280,7 @@ def test_settings_remote_v393():
     store.members[("s1", "sam")] = {"name": "Sammy", "joined": 1}
     got = R.save_meta(sam, pid, got[1]["version"], {"audience": "squad", "squad": "s1"}, "for one squad")
     check("settings: for one of my squads", got[0] == "saved" and (store.plans[pid]["audience"], store.plans[pid]["squad"]) == ("squad", "s1"), got)
-    check("settings: not a squad of mine", R.save_meta(sam, pid, got[1]["version"], {"squad": "nope"}, "x") == ("refused", "That squad isn't one of yours."))
+    check("settings: not a squad of mine", R.save_meta(sam, pid, got[1]["version"], {"squad": "nope"}, "x") == ("refused", "That squad isn’t one of yours."))
     check("settings: a plan for one squad stays out of the library",
           R.set_listed(sam, pid, True) == ("refused", "Only a plan anyone with the code can follow goes in the library."))
     got = R.save_meta(sam, pid, got[1]["version"], {"audience": "code", "squad": None}, "anyone")
@@ -1711,9 +1356,9 @@ def test_text_review_fixes_v393():
     got = T.from_text(doc, None, "2026-02-31 | Heart | tag:A\n2026-11-02 | Lungs | tag:B | due 2026-11-31\n"
                                  "2026-02-30 | event | Quiz", whole=False, start="2026-11-02", new_id=lambda: f"n{next(ids)}")
     check("text: a day that isn't one is a line's error",
-          [e for e in got["errors"] if "isn't a day on the calendar" in e] == [
-              "Line 1: 2026-02-31 isn't a day on the calendar.", "Line 2: 2026-11-31 isn't a day on the calendar.",
-              "Line 3: 2026-02-30 isn't a day on the calendar."] and not got["units"] and not got["events"], got["errors"])
+          [e for e in got["errors"] if "isn’t a day on the calendar" in e] == [
+              "Line 1: 2026-02-31 isn’t a day on the calendar.", "Line 2: 2026-11-31 isn’t a day on the calendar.",
+              "Line 3: 2026-02-30 isn’t a day on the calendar."] and not got["units"] and not got["events"], got["errors"])
     emoji = "\U0001F600" * 35
     got = T.from_text(doc, None, f"2026-11-02 | event | {emoji}\n2026-11-03 | {emoji} | tag:A", whole=False,
                       start="2026-11-02", new_id=lambda: f"n{next(ids)}")
@@ -1905,11 +1550,9 @@ def _keys(v, out=None):
     return out
 
 
-def test_ai_jobs():
-    from due_crew.planner import ai, claude
+def test_ai_vocabulary():
+    from due_crew.planner import ai
     from due_crew.planner import ops as O
-    from due_crew.planner import prompts as PR
-    doc, tree, _ctx = _ai_plan()
     vocab = ai.vocabulary()
     check("ai: every op the registry has is in the vocabulary, and nothing else, each with what it does, its fields and an example",
           sorted(v["op"] for v in vocab) == sorted(O.REG) == sorted(ai.VOCAB)
@@ -1935,134 +1578,37 @@ def test_ai_jobs():
     check("ai: every op's example goes on a plan it reads as (an AI copies them)", not wrong, wrong)
     check("ai: what Your plans works out from the deck (Split by its tags) isn't offered to an AI",
           "split_tags" not in [v["op"] for v in ai.vocabulary(for_ai=True)] and len(ai.vocabulary(for_ai=True)) == len(vocab) - 1)
-    reqs = {}
-    for job in ai.JOBS:
-        reqs[job] = ai.request_for(job, doc, tree, "MS2 Block 2", "2026-10-20", said="push everything after the quiz a day",
-                                   ref={"pick": "u2", "scope": "Cardio quiz"}.get(job), text="Oct 26 heart failure")
-    check("ai: a request is its job, its shape's version and its input; each job's own inputs, only keys it knows",
-          all(set(r) == {"job", "v", "input"} and r["v"] == ai.V and set(r["input"]) <= set(ai.JOBS[j].inputs)
-              and _keys(r["input"]) <= ai.KEYS and not {k.lower() for k in _keys(r["input"])} & ai.NEVER
-              for j, r in reqs.items()), {j: sorted(_keys(r["input"]) - ai.KEYS) for j, r in reqs.items()})
-    blob = json.dumps(reqs)
-    check("ai: a date's picked notes go as a count, never their IDs; no person, no email",
-          "Gq7#mN2pLx" not in blob and "2 picked notes" in blob and "@" not in blob)
-    refused = []
-    for key in ("fields", "question", "answer", "Front", "notes", "cids", "email"):
-        try:
-            ai.request("pick", date={"id": "u1", "name": "Shock", key: "the card's text"}, tags=[])
-        except ai.NotSent as e:
-            refused.append(str(e))
-    try:
-        ai.request("words", said="x", cards=[[1, 2]])
-    except ai.NotSent as e:
-        refused.append(str(e))
-    try:
-        ai.request("check", plan={"name": "x", "dates": [{"id": "u1", "html": "<b>x</b>"}]})
-    except ai.NotSent as e:
-        refused.append(str(e))
-    check("ai: a request refuses anything shaped like card text, an id or a person, anywhere in it, and an input its job isn't sent",
-          len(refused) == 9 and all(r for r in refused) and "card text" in refused[0], refused)
-    said = ai.request("calendar", today="2026-10-20", text="Questions to dr.lee@school.edu\nOct 26 shock")["input"]["text"]
-    check("ai: an email in the author's words goes as [email]", "school.edu" not in said and "[email]" in said, said)
-    check("ai: plain rules first: Suggest puts the tag a date's name names, the exam's weeks and the calendar's lines are read",
-          ai.plain_pick(doc, tree, "u2") == [{"op": "add_cards", "date": "u2", "tags": ["Cardio::Valves::Valve_disease"]}]
-          and ai.plain_scope(doc, "Cardio quiz", "weeks 1", "2026-10-20")[0] == [
-              {"op": "set_for", "date": "u1", "event": "e1"}, {"op": "set_for", "date": "u2", "event": "e1"}]
-          and [s["title"] for s in ai.plain_calendar("Mon 10/26 Heart failure\nTue 10/27 Valves", "2026-10-20")] == ["Heart failure", "Valves"])
-    check("ai: pick is sent the date and the deck's paths it could take, with their counts (names and counts only)",
-          reqs["pick"]["input"]["date"]["id"] == "u2" and {"path": "tag:Cardio::Valves::Valve_disease", "n": 8} in reqs["pick"]["input"]["tags"]
-          and all(set(t) == {"path", "n"} for t in reqs["pick"]["input"]["tags"]), reqs["pick"]["input"])
-    check("ai: runners: the stand-in only with labs on, Claude not connected yet, your own AI always, Off otherwise",
-          isinstance(ai.runner_for(False, "standin"), ai.Off) and isinstance(ai.runner_for(True, "standin"), ai.StandIn)
-          and ai.Claude().available() == (False, "Claude isn't connected yet.") and ai.OwnAI().available()[0]
-          and isinstance(ai.runner_for(True, None), ai.Off) and ai.StandIn().available() == (True, claude.StandIn().status()))
-    told = []
-    ai.Claude().run(reqs["words"], lambda a, w: told.append((a, w)))
-    ai.StandIn().run(reqs["words"], lambda a, w: told.append((a, w)))
-    check("ai: Claude answers nothing yet; the stand-in says which jobs it does", told[0] == (None, "Claude isn't connected yet.")
-          and told[1][0] is None and "your own AI" in told[1][1], told)
-    own = ai.OwnAI()
-    words = own.prompt("words", doc, tree, "MS2 Block 2", "2026-10-20", "push everything after the quiz a day")
-    check("ai: your own AI's prompt for my words lists every op an AI writes, the plan by date id, my words, and asks for JSON",
-          all(f"- {v['op']}:" in words for v in ai.vocabulary(for_ai=True)) and "- split_tags:" not in words
-          and "u3 | 2026-10-26 | Heart failure | tag:Cardio::HF | 12 cards | for Cardio quiz" in words
-          and "push everything after the quiz a day" in words and '{"ops": [' in words and "Gq7#mN2pLx" not in words, words[:400])
-    planned = own.prompt("plan", doc, tree, "MS2 Block 2", "2026-10-20", "My syllabus: week 1 is shock.")
-    check("ai: Plan the dates' prompt is prompts.py's, my words in its edit space",
-          planned == PR.for_plan(doc, tree, "MS2 Block 2", "2026-10-21").replace(
-              "(edit this part):\n\n", "(edit this part):\nMy syllabus: week 1 is shock.\n", 1) and "My syllabus" in planned)
     src = {f: open(os.path.join(REPO, "due_crew", "planner", f)).read() for f in ("ai.py", "mcp.py", "mcp_shim.py")}
-    check("ai: the AI tips and the AI app's server import no aqt, and the tips send nothing",
+    check("ai: the ops an AI writes and the AI app's server import no aqt, and the ops' side sends nothing",
           not [f for f, t in src.items() if re.search(r"^\s*(from aqt|import aqt)", t, re.M)]
           and not re.search(r"^\s*(?:from|import)\s+(?:requests|urllib|http|socket|anthropic)\b", src["ai.py"], re.M))
 
 
-def test_ai_answers():
+def test_ai_ops_tried():
     from due_crew.planner import ai
     from due_crew.planner import ops as O
     doc, tree, ctx = _ai_plan()
     before = json.dumps(doc, sort_keys=True)
-    answer = {"ops": [{"op": "move", "date": "u1", "to": "2026-10-23", "bogus": 1, "seed": 7},
-                      {"op": "fly", "date": "u1"},
-                      {"op": "move", "date": "Nope", "to": "2026-10-23"},
-                      {"op": "move_from", "date": "2026-10-26 Heart failure", "days": 1},
-                      {"op": "set_for", "date": "u3", "event": "Cardio quiz"}],
-              "say": "Shock a day later"}
-    ops, refused = ai.answer_ops("words", answer, doc, ctx)
+    kept, refused, after = ai.try_ops([
+        {"op": "move", "date": "u1", "to": "2026-10-23", "bogus": 1, "seed": 7},
+        {"op": "fly", "date": "u1"},
+        {"op": "move", "date": "Nope", "to": "2026-10-23"},
+        {"op": "move_from", "date": "2026-10-26 Heart failure", "days": 1},
+        {"op": "set_for", "date": "u3", "event": "Cardio quiz"}], doc, ctx)
+    ops = [o for o, _entries in kept]
     check("ai: an answer's good ops kept in order, checked (refs made ids), unknown fields stripped",
           [(o["op"], o["date"]) for o in ops] == [("move", "u1"), ("move_from", "u3")]
           and "bogus" not in ops[0] and ops[0]["seed"] != 7, ops)
     check("ai: an op nobody knows, one naming a date that isn't there and one that changes nothing are each said, never applied",
-          [w for _o, w in refused] == ["There's no change called fly.", "No set on the plan is Nope.",
+          [w for _o, w in refused] == ["There’s no change called fly.", "No set on the plan is Nope.",
                                       "Nothing to change: the plan has that already."]
-          and json.dumps(doc, sort_keys=True) == before, refused)
+          and json.dumps(doc, sort_keys=True) == before and after != doc, refused)
     many = [{"op": "rename", "date": "u1", "name": f"Shock {i}"} for i in range(O.OPS_MAX + 5)]
-    ops, refused = ai.answer_ops("words", {"ops": many}, doc, ctx)
+    kept, refused, _after = ai.try_ops(many, doc, ctx)
     check("ai: OPS_MAX changes at most; the rest said, not tried",
-          len(ops) == O.OPS_MAX and len(refused) == 5 and all("wasn't tried" in w for _o, w in refused), (len(ops), refused[:1]))
-    pasted = ("Here's the change:\n```json\n{\"ops\": [{\"op\": \"move\", \"date\": \"u1\", \"to\": \"2026-10-23\"}], "
-              "\"say\": \"Shock a day later\"}\n```\nAnything else?")
-    read = ai.OwnAI.read(pasted)
-    check("ai: a pasted answer's JSON is read out of its code fence and the words around it; a bare list is its ops; none is None",
-          read == {"ops": [{"op": "move", "date": "u1", "to": "2026-10-23"}], "say": "Shock a day later"}
-          and ai.OwnAI.read('[{"op": "move", "date": "u1", "to": "2026-10-23"}]') == {"ops": [{"op": "move", "date": "u1", "to": "2026-10-23"}]}
-          and ai.OwnAI.read("Sorry, I can't help with that.") is None and ai.say_of(read) == "Shock a day later")
-    ops, refused = ai.answer_ops("words", pasted, doc, ctx)
-    check("ai: a pasted answer goes through the same checks", [o["op"] for o in ops] == ["move"] and not refused)
-    req = ai.request_for("pick", doc, tree, ref="u2")
-    ops, refused = ai.answer_ops("pick", {"tags": ["tag:Cardio::Valves::Valve_disease", "tag:Renal::Made_up"]}, doc, ctx, req)
-    check("ai: a pick keeps to the paths it was given: an invented one is said, the rest go on the date it was asked about",
-          [(o["op"], o["date"], o["tags"]) for o in ops] == [("add_cards", "u2", ["Cardio::Valves::Valve_disease"])]
-          and refused and "Renal::Made_up" in refused[0][1], (ops, refused))
-    ops, refused = ai.answer_ops("pick", {"ops": [{"op": "add_cards", "date": "u1", "tags": ["Cardio::Valves"]}]}, doc, ctx, req)
-    check("ai: a pick for another set is refused", not ops and refused[0][1] == "That's not the set it was asked about.")
-    sreq = ai.request_for("scope", doc, tree, ref="Cardio quiz", said="the shock lecture")
-    got = []
-    ai.StandIn().run(sreq, lambda a, w: got.append(a))
-    ops, refused = ai.answer_ops("scope", got[0], doc, ctx, sreq)
-    check("ai: the stand-in's scope (its rules, said as its) becomes set_for on the quiz it was asked about",
-          [(o["op"], o["date"], o["event"]) for o in ops] == [("set_for", "u1", "e1")] and "stand-in" in got[0]["say"], (got, ops))
-    ops, refused = ai.answer_ops("scope", {"dates": ["u1", "zz"]}, doc, ctx, sreq)
-    check("ai: a scope's date it wasn't given is refused", len(ops) == 1 and "zz" in refused[0][1], refused)
-    ops, refused = ai.answer_ops("plan", "```\n2026-10-30 | Renal | tag:Renal\n# Renal's whole tag fits.\n```", doc, ctx)
-    check("ai: Plan the dates' answer is plan lines: one text op, added (the whole plan only when asked)",
-          [(o["op"], o["mode"]) for o in ops] == [("text", "add")] and not refused, (ops, refused))
-    whole = ai.request_for("plan", doc, tree, whole=True)
-    ops, refused = ai.answer_ops("plan", {"text": "2026-10-30 | Renal | tag:Renal"}, doc, ctx, whole)
-    check("ai: ...and in the whole plan's place when the request said so", [o["mode"] for o in ops] == ["replace"], (ops, refused))
-    ops, refused = ai.answer_ops("calendar", {"sessions": [
-        {"date": "2026-10-29", "kind": "lecture", "title": "Arrhythmias"}, {"date": "2026-11-02", "kind": "exam", "title": "Cardio exam"},
-        {"date": "not a day", "title": "x"}, {"date": "2026-10-30", "title": "Fall break"}]}, doc, ctx)
-    check("ai: a calendar's sessions on a plan: a date for a lecture, an event for an exam; a bad day and a break left out",
-          [(o["op"], o["day"], o["name"]) for o in ops] == [("add_date", "2026-10-29", "Arrhythmias"),
-                                                           ("add_event", "2026-11-02", "Cardio exam")], ops)
-    check("ai: check makes no changes; its lines are the # lines, or the notes",
-          ai.answer_ops("check", {"notes": ["x"]}, doc, ctx) == ([], [])
-          and ai.check_notes("# Problem: Shock opens after the quiz\n# Tradeoff: two videos on one day\nfine") ==
-          ["Problem: Shock opens after the quiz", "Tradeoff: two videos on one day"]
-          and ai.check_notes({"notes": ["  one  ", ""]}) == ["one"])
-    check("ai: an answer with nothing in it is said", ai.answer_ops("words", {"say": "done"}, doc, ctx)[1][0][1]
-          == "That answer has no changes in it.")
+          len(kept) == O.OPS_MAX and len(refused) == 5 and all("wasn’t tried" in w for _o, w in refused), (len(kept), refused[:1]))
+    check("ai: what's on a date is said by names and counts: picked notes a count, never their IDs",
+          "2 picked notes" in str([ai.sources(u, doc) for u in doc["units"]]) and "Gq7#mN2pLx" not in str([ai.sources(u, doc) for u in doc["units"]]))
 
 
 class _FakeMcpHost:
@@ -2282,11 +1828,9 @@ def test_mcp_server():
             status, got = _mcp_post(port, None, raw=b"{not json")
             check("mcp: a body that isn't JSON is a parse error", status == 400 and got["error"]["code"] == -32700, got)
             check("mcp: more than 1 MB is turned away before it's read", _mcp_big(port, mcp.BODY_MAX + 1) == 413)
-            check("mcp: setup to copy: the shim with the port, the token in its environment (never its command line); or the address and header",
+            check("mcp: setup to copy: the shim with the port, the token in its environment (never its command line)",
                   json.loads(mcp.setup(4242, "tok", "/x/mcp_shim.py", python="python3")) == {"mcpServers": {"due-crew": {
-                      "command": "python3", "args": ["-I", "/x/mcp_shim.py", "--port", "4242"], "env": {"DUE_CREW_MCP_TOKEN": "tok"}}}}
-                  and json.loads(mcp.setup(4242, "tok", "", http=True))["mcpServers"]["due-crew"] == {
-                      "type": "http", "url": "http://127.0.0.1:4242/mcp", "headers": {"Authorization": "Bearer tok"}})
+                      "command": "python3", "args": ["-I", "/x/mcp_shim.py", "--port", "4242"], "env": {"DUE_CREW_MCP_TOKEN": "tok"}}}})
             # 15 Dec: the address Due Crew gave an app names it, and the host hears which app asked
             who = []
             host.more_tools = lambda: [{"name": "whoami", "description": "x", "inputSchema": {"type": "object", "properties": {}}}]
@@ -2384,8 +1928,8 @@ def test_insights_tab():
           per == {"u1": {1, 2, 3, 4, 12}, "u2": {1, 2, 3, 4, 12, 15}, "u3": {5, 6}} and cards == {1, 2, 3, 4, 5, 6, 12, 15}
           and I.on_two(per) == 5, per)
     check("insights: how much of the deck, in words (a filtered deck's card counts in its home deck)",
-          I.deck_words("Big Step 1", len(cards), len(idx.home)) == "8 of Big Step 1's 15 cards (53%)"
-          and I.deck_words("", 0, 4) == "0 of the deck's 4 cards (none)", len(idx.home))
+          I.deck_words("Big Step 1", len(cards), len(idx.home)) == "8 of Big Step 1’s 15 cards (53%)"
+          and I.deck_words("", 0, 4) == "0 of the deck’s 4 cards (none)", len(idx.home))
     check("insights: what's not in it, named", I.none_words([{"name": c, "total": 1} for c in "ABCDEF"])
           == "Not in it: A, B, C, D and 2 more" and I.none_words([]) == "")
     tiles, ways = I.deck_split(idx)
@@ -2668,7 +2212,7 @@ OUR_WORDS = {
     "tags": "A plan holds up to 100 tags. This makes 104.",
     "cards": "A plan holds up to 50,000 picked cards and IDs. This makes 51,320.",
     "size": "A plan can be up to 1.5 MB. This makes 1.7 MB. Pasted IDs take the most room.",
-    "total": "Your plans can be up to 24 MB together. They're at 23.6 MB. Delete one, or make this one smaller.",
+    "total": "Your plans can be up to 24 MB together. They’re at 23.6 MB. Delete one, or make this one smaller.",
     "slow_down": "500 saves a day. Your changes wait here and send tomorrow.",
 }
 MB = 1048576
@@ -2748,14 +2292,14 @@ def test_save_ceilings_twins_v399():
     check("ceilings: each refusal in our words, the numbers the answer's", said[:7] == [OUR_WORDS[k] for k in
           ("sets", "events", "reviews", "tags", "cards", "size", "total")] and R.SLOW_WAITS == OUR_WORDS["slow_down"], said[:7])
     check("ceilings: MB never reads as its ceiling when it isn't (a byte past is 1.6, a byte under 23.9)",
-          "This makes 1.6 MB." in said[7] and "They're at 23.9 MB." in said[8] and "up to 24 MB" in said[8], said[7:9])
+          "This makes 1.6 MB." in said[7] and "They’re at 23.9 MB." in said[8] and "up to 24 MB" in said[8], said[7:9])
     check("ceilings: an answer without a limit (an older Worker), with ids, or with numbers that aren't, keeps the old line",
           said[9:] == [None] * len(said[9:]) and R.said({"error": "bad_plan"}) == R.SAVE_WORDS["bad_plan"]
           and R.said({"error": "bad_plan", "limit": "ids", "have": 50001, "max": 50000}) == R.SAVE_WORDS["bad_plan"]
           and R.said({"error": "too_big"}) == R.SAVE_WORDS["too_big"] and R.said({"error": "plans_full"}) == R.SAVE_WORDS["plans_full"], said[9:])
     check("ceilings: the day's saves say the changes wait only where they do (a send's); at once, as before",
           R.said({"error": "slow_down"}, waits=True) == OUR_WORDS["slow_down"]
-          and R.said({"error": "slow_down"}) == "That's a lot of saves today. Try again tomorrow."
+          and R.said({"error": "slow_down"}) == "That’s a lot of saves today. Try again tomorrow."
           and "remote.save(cl, pid, version, doc, summary, post, waits=True)" in open(os.path.join(REPO, "due_crew", "planner", "flow.py")).read(), "")
 
     docs = [_ceiling_doc(185, events=190, reviews=55, tags=92, cards=47_900),
@@ -2872,7 +2416,7 @@ def test_the_fake_says_which_ceiling_v399():
     at_once = R.save(cl, pid, store.plans[pid]["version"], {"deck": "Step 1", "units": [unit(0)]}, "x")
     sending = R.save(cl, pid, store.plans[pid]["version"], {"deck": "Step 1", "units": [unit(0)]}, "x", post="Hi", waits=True)
     check("the fake: past the day's saves, slow_down (a 429); a send's changes wait, said; one at once, as before",
-          at_once == ("refused", "That's a lot of saves today. Try again tomorrow.") and sending == ("refused", OUR_WORDS["slow_down"]),
+          at_once == ("refused", "That’s a lot of saves today. Try again tomorrow.") and sending == ("refused", OUR_WORDS["slow_down"]),
           (at_once, sending))
 
 

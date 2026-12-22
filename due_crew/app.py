@@ -13,6 +13,7 @@ from aqt import mw
 from .backend.api import ApiClient
 from .backend.shapes import TransportError
 from .errs import oops
+from .runtime import State
 
 
 def _read_version():
@@ -86,45 +87,7 @@ def _bg(job, done=None):
     threading.Thread(target=worker, daemon=True).start()
 
 
-_state = {
-    "entries": None, "days": {}, "decks": {}, "labels": [], "tomorrow": "",
-    "pending": [], "ts": 0.0, "prev_label": "", "prev_counts": {},
-    "prev_streaks": {}, "streak_said": {}, "board_shown": False,
-    "my_friends": [],
-    "squad": {"id": "", "data": None, "day": "", "ts": 0.0, "state": "loading"},
-    "knocks": [],          # [(sender_uid, name, squad_id)] awaiting my add
-    "sync_error": False,   # the last upload/fetch failed; the footer says so
-    "decks_day": "",       # the day shared-deck docs last rode a board fetch
-    "decks_ts": 0.0,       # when the Decks tab last fetched them itself
-    "my_code": "",         # my friend code, for Copy invite on a solo board
-    "milestones": [],      # [(uid, name, days)]: a crewmate's 100/365-day streak, today
-    "anki_synced": False,  # an AnkiWeb sync finished since the profile opened
-    "settings_tab": None,  # 3.5.0: Settings open in the board, on this tab
-    "room_dismissed": set(),  # study-room invites waved off this session
-    "room_skip": None,     # (room key, round): the break I skipped
-    "room_card": None,     # 3.8.1: the room's card is out, from the chip ("chip", "bottom", "gutter"), which hides
-    "room_break": False,   # the break is on screen (review shortcuts are off)
-    "room_refreshed": None,  # (room key, round): that break's one refresh
-    "settings_ready": False,   # 2.13: my account settings were pulled (or can't be)
-    "settings_pulling": False,
-    "settings_failed_ts": 0.0,  # when a pull last failed for want of a network
-    "plan_progress": {},   # 3.1: {plan id: {unit id: [opened, seen, total]}}, counted here
-    "plan_load": {},       # 3.7.81: {plan id: {unit id: [seen, open, locked]}}, my days, counted here
-    "plan_session": {},    # 3.2: {plan id: today's session}, for plans on my schedule
-    "plan_updates": {},    # 3.7.3: {plan id: {n, names, units}}: an update's cards, waiting for Open
-    "plans_midday": False, # 3.7.3: an update came while reviewing; it waits for the Decks screen
-    "plans_morning": None, # 3.8.0: {awaiting, fresh}: the morning came off the Decks screen; it waits for it
-    "notice": None,        # 3.2.1: the admin's notice, {id, text, link}
-    "bingo_open": False,   # 3.6: the squad's bingo card is open in the board's place
-    "bingo_mine": None,    # 3.6: {wk, play, progress}: my week as worked out at the sync (progress never sent)
-    "squads_left": set(),  # 3.6: squads I left this session, which heal_squads never brings back
-    "team_view": {},       # 3.7.3: {plan id: {at, data, state}}: the team as its tab last fetched it
-    "team_draft": {},      # 3.7.3: {plan id: text}: Ask, filled in from Insights
-    "team_bingo_open": None,  # 3.7.3: the plan whose team bingo card is open in the board's place
-    "insights": {},        # 3.8.0: {deck id: {at, view, key}}: Insights, worked out here, never sent
-    "you_decks": None,     # 3.8.0: {at, list}: Insights' decks, as its picker shows them
-    "two_tried": False,    # 3.9.1: two buttons, just turned on from the Hard habit line (its Undo shows)
-}
+_state = State()  # what every module shares while Anki is open: each name is declared in runtime.py
 
 
 _pending_cheers = []
@@ -320,28 +283,7 @@ def _reset_runtime(keep_sync=False):
     synced = _state["anki_synced"] if keep_sync else False
     from .stats.decks import clear_cache
     clear_cache()  # fingerprints belong to the last profile's collection
-    _state.update(entries=None, days={}, decks={}, labels=[], tomorrow="",
-                  pending=[], ts=0.0, prev_label="", prev_counts={},
-                  prev_streaks={}, streak_said={}, board_shown=False,
-                  my_friends=[],
-                  squad={"id": "", "data": None, "day": "", "ts": 0.0,
-                         "state": "loading"},
-                  knocks=[], sync_error=False, decks_day="", decks_ts=0.0, my_code="",
-                  milestones=[], anki_synced=synced,
-                  room_dismissed=set(), room_skip=None, room_break=False,
-                  room_refreshed=None, settings_ready=False, settings_pulling=False,
-                  settings_failed_ts=0.0, plan_progress={}, plan_load={}, plan_session={}, notice=None,
-                  plan_updates={}, plans_midday=False, plans_morning=None,
-                  bingo_open=False, bingo_mine=None, squads_left=set(),
-                  settings_tab=None, team_view={}, team_draft={},
-                  team_bingo_open=None, insights={}, you_decks=None,
-                  closet_open=None, closet_new=None,  # 3.8.2: Pip's closet, and what just came for it
-                  wrapped_open=None,  # 3.9.0: your Wrapped, in the board's place
-                  two_tried=False,  # 3.9.1
-                  # 3.9.2's audit: keyed by deck id, and the Default deck is 1 in every collection
-                  leech_view={}, leech_open={}, leech_line={}, map_at={}, ahead_day={}, ahead_line=None, ahead_asked=set(),
-                  # 3.11.6: the finish forecast's reads of this collection (for my AI app), and the AI tab's log
-                  finish_cards={}, finish_day={}, finish_ex={}, ai_log=[], ai_store=None, ai_guide="", ai_met=False, ai_more=False)
+    _state.reset(anki_synced=synced)
     _pending_cheers.clear()
     try:  # 3.9.3: the plan windows were the last account's (its plans, its requests in flight)
         from .planner import flow as planner_flow

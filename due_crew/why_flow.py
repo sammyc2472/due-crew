@@ -122,7 +122,7 @@ def explain(browser):
         got = read(cids)
     except Exception:
         oops()
-        tooltip("Couldn't read those cards.")
+        tooltip("Couldn’t read those cards.")
         return
     from .ui.why_dialog import WhyDialog
     dlg = WhyDialog(browser, got, lambda g: fix(g, dlg, cids), len(cids) > W.MOST)

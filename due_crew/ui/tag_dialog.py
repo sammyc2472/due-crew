@@ -73,11 +73,11 @@ class TagDialog(QDialog):
 
     def _loaded(self, plans):
         if plans is None:
-            self.status.setText(_t("Couldn't reach Due Crew. Check your connection."))
+            self.status.setText(_t("Couldn’t reach Due Crew. Check your connection."))
             return
         self.plans = plans
         if not plans:
-            self.status.setText(_t("Only a plan's author or co-authors tag for it. "
+            self.status.setText(_t("Only a plan’s author or co-authors tag for it. "
                                    "Make one: Tools › Due Crew › Make a plan from a deck…"))
             return
         self.status.setText("")
@@ -130,16 +130,16 @@ class TagDialog(QDialog):
                     self._out[p["id"]] = 0
             out = self._out.get(p["id"], 0)
             deck = str((p.get("doc") or {}).get("deck") or "")
-            said = (_t("Everyone following {plan} gets it with the plan's next update, "
-                       "as {tag}. Only the notes' IDs go to the plan; their text stays here.", plan=p["name"], tag=self._path(name)) if p.get("name")
-                    else _t("Everyone following it gets it with the plan's next update, "
-                            "as {tag}. Only the notes' IDs go to the plan; their text stays here.", tag=self._path(name)))
+            said = (_t("Everyone following {plan} gets it with the plan’s next update, "
+                       "as {tag}. Only the notes’ IDs go to the plan; their text stays here.", plan=p["name"], tag=self._path(name)) if p.get("name")
+                    else _t("Everyone following it gets it with the plan’s next update, "
+                            "as {tag}. Only the notes’ IDs go to the plan; their text stays here.", tag=self._path(name)))
             if out and deck:
-                said += " " + _t(_later("{n} of them aren't in {deck}, so followers won't get that one.") if out == 1
-                                 else _later("{n} of them aren't in {deck}, so followers won't get those."), n=f"{out:,}", deck=deck)
+                said += " " + _t(_later("{n} of them aren’t in {deck}, so followers won’t get that one.") if out == 1
+                                 else _later("{n} of them aren’t in {deck}, so followers won’t get those."), n=f"{out:,}", deck=deck)
             elif out:
-                said += " " + _t(_later("{n} of them aren't in its deck, so followers won't get that one.") if out == 1
-                                 else _later("{n} of them aren't in its deck, so followers won't get those."), n=f"{out:,}")
+                said += " " + _t(_later("{n} of them aren’t in its deck, so followers won’t get that one.") if out == 1
+                                 else _later("{n} of them aren’t in its deck, so followers won’t get those."), n=f"{out:,}")
             self.where.setText(said)
         else:
             self.where.setText("")
@@ -161,10 +161,10 @@ class TagDialog(QDialog):
             if got is None:
                 self.add_btn.setEnabled(True)
                 self.take_btn.setEnabled(True)
-                self.status.setText({403: _t("Only the plan's author or co-authors tag for it."),
+                self.status.setText({403: _t("Only the plan’s author or co-authors tag for it."),
                                      404: _t("That tag is gone already."),
-                                     400: _t("That's more than the plan holds: 5,000 notes a tag, 50,000 picks a plan.")}.get(
-                    status, _t("Couldn't tag them. Check your connection.")))
+                                     400: _t("That’s more than the plan holds: 5,000 notes a tag, 50,000 picks a plan.")}.get(
+                    status, _t("Couldn’t tag them. Check your connection.")))
                 return
             doc = got.get("doc") or {}
             path = P.tag_path(doc, {"name": name})

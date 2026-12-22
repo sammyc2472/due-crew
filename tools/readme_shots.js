@@ -1,5 +1,5 @@
 // The README's other pictures (3.9.12), at twice their size, Pips still (Reduce motion):
-// docs/images/magic.png (tools/readme_shots.py's page), and insights.png, closet.png, party.png and
+// docs/images/magic.png (tools/readme_shots.py's page), and insights.png, ai.png (3.11.8), closet.png, party.png and
 // dance.png, each cut from its section of tools/preview.html (python3 tools/preview.py first).
 const { chromium } = require('playwright');
 const path = require('path');
@@ -45,6 +45,7 @@ const only = process.argv[2] ? path.resolve(process.argv[2]) : img;   // another
   for (const [start, sel, png, accent] of [
     ['3.8.0: You › Insights, the map opened on Cardio', '.du', 'insights.png', 'teal'],
     ['3.9.5: You › Pip Party, three picked', '.du', 'party.png', 'rose'],
+    ['3.11.8: You › AI for the README', '.du', 'ai.png', 'amber'],
     ["3.8.2: Pip's closet, in the board", null, 'closet.png', null],
   ]) {
     const box = (await section(start)).asElement();

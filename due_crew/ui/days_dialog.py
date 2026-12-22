@@ -53,7 +53,7 @@ class PauseDialog(QDialog):
         row.addStretch()
         root.addLayout(row)
         root.addWidget(_note((_t("From your Away dates.") + " " if from_away else "")
-                             + _t("Nothing opens while it's paused. On the day after, it asks what to do with what you missed.")))
+                             + _t("Nothing opens while it’s paused. On the day after, it asks what to do with what you missed.")))
         buttons = QDialogButtonBox()
         buttons.addButton(_t("Cancel"), QDialogButtonBox.ButtonRole.RejectRole).clicked.connect(self.reject)
         ok = buttons.addButton(_t("Pause"), QDialogButtonBox.ButtonRole.AcceptRole)
@@ -85,7 +85,7 @@ class BackDialog(QDialog):
         heading(self, root, _tn("Welcome back. {n} set opened while you were away.", "Welcome back. {n} sets opened while you were away.", n_units))
         self.push = QRadioButton(_tn("Push my dates back {n} day", "Push my dates back {n} days", days))
         self.push.setChecked(True)
-        self.open = QRadioButton(_tn("Open the {n} set now", "Open the {n} sets now", n_units))
+        self.open = QRadioButton(_tn("Unsuspend the {n} set now", "Unsuspend the {n} sets now", n_units))
         group = QButtonGroup(self)
         group.addButton(self.push)
         group.addButton(self.open)
@@ -122,10 +122,10 @@ class ShiftDialog(QDialog):
         self.spin = QSpinBox()
         self.spin.setRange(0, 365)
         self.spin.setValue(int(current or 0))
-        laid(row, _t("My dates run {n} days after the plan's"), n=self.spin)  # one phrase around the box
+        laid(row, _t("My dates run {n} days after the plan’s"), n=self.spin)  # one phrase around the box
         row.addStretch()
         root.addLayout(row)
-        root.addWidget(_note(_t("Only your copy moves; events stay on their days. 0 puts you back on the plan's dates. "
+        root.addWidget(_note(_t("Only your copy moves; events stay on their days. 0 puts you back on the plan’s dates. "
                                 "Sets already open stay open.")))
         buttons = QDialogButtonBox(QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel)
         buttons.accepted.connect(self._ok)

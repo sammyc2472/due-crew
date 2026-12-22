@@ -62,7 +62,7 @@ def push_back(pid):
 
     def done(got):
         if got is False:
-            tooltip(_t("Couldn't reach Due Crew. Check your connection."))
+            tooltip(_t("Couldn’t reach Due Crew. Check your connection."))
             return
         c = _pcfg()
         state = _state_cfg(c)
@@ -72,7 +72,7 @@ def push_back(pid):
             _psave(c)
         refresh_progress()
         app.swap(cfg())
-        tooltip(_tn("Your dates moved {n} day later. The plan's stay put.", "Your dates moved {n} days later. The plan's stay put.", ask["push"]))
+        tooltip(_tn("Your dates moved {n} day later. The plan’s stay put.", "Your dates moved {n} days later. The plan’s stay put.", ask["push"]))
     _bg(lambda: cl.set_schedule(pid, new), done)
 
 
@@ -115,7 +115,7 @@ def open_schedule(pid, then=None):
 
     def done(got):
         if got is False:
-            tooltip(_t("Couldn't reach Due Crew. Check your connection."))
+            tooltip(_t("Couldn’t reach Due Crew. Check your connection."))
         elif then is None:
             fresh = next((x for x in followed() if x["id"] == pid), None)
             if fresh and not fresh.get("paused"):
@@ -202,7 +202,7 @@ def set_paused(pid, paused):
 
     def done(res):
         if res is None:
-            tooltip(_t("Couldn't reach Due Crew. Check your connection."))
+            tooltip(_t("Couldn’t reach Due Crew. Check your connection."))
             return
         if not paused:
             _resume(pid)
@@ -245,8 +245,8 @@ def stop_following(pid):
     title = _t("Stop following {name}?", name=p.get("name") or _t("this plan"))
     if (_state_cfg().get(pid) or {}).get("tags"):
         # 3.8.0: its tags stay only if I say so (they stop updating)
-        untag = (_t("Take {name}'s tags off your notes too", name=p["name"]) if p.get("name")
-                 else _t("Take its's tags off your notes too"))  # the English as it always was; the others say it right
+        untag = (_t("Take {name}’s tags off your notes too", name=p["name"]) if p.get("name")
+                 else _t("Take its tags off your notes too"))
         sheets.confirm_check(title, text, _t("Stop"), untag, lambda untag: _stop(pid, untag))
     else:
         sheets.confirm(title, text, _t("Stop"), lambda: _stop(pid, False))
@@ -260,7 +260,7 @@ def _stop(pid, untag):
 
     def done(ok):
         if not ok:
-            tooltip(_t("Couldn't reach Due Crew. Check your connection."))
+            tooltip(_t("Couldn’t reach Due Crew. Check your connection."))
             return
         pc = _pcfg()
         state = _state_cfg(pc)

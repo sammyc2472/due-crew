@@ -145,6 +145,9 @@ class Ops:
         self.opened.append((set(cids), name))
         return True
 
+    def ai_tab(self):
+        self.pages.append("ai tab")
+
     def study_cards(self, idx, cids, name):
         self.studied.append((set(cids), name))
         return True
@@ -374,7 +377,7 @@ def test_after_the_last_check_v396():
     v = __import__("due_crew.planner.view", fromlist=["x"])
     ask = {"over": True, "top": 70, "cap": 40, "new": 50, "reviews": 30}
     check("web: a week over the pace: the author's 'your 40', a follower's 'the plan's 40'",
-          v.week_words(ask)[0].startswith("70 new a day (over your 40)") and v.week_words(ask, mine=False)[0].startswith("70 new a day (over the plan's 40)"))
+          v.week_words(ask)[0].startswith("70 new a day (over your 40)") and v.week_words(ask, mine=False)[0].startswith("70 new a day (over the plan’s 40)"))
     STORE.plans[pid]["doc"].pop("end", None)
     w.load()
     w.click("new_event", name="Path exam", day=day(9))
@@ -534,7 +537,7 @@ def test_new_plan():
     w.click("new_make", **sh["args"])
     nv = w.view()["new"]
     check("web: made but its lessons not saved: it says so, and Make tries them again on the same plan",
-          nv and "didn't save" in nv["said"] and len(STORE.plans) == before + 1, nv and nv["said"])
+          nv and "didn’t save" in nv["said"] and len(STORE.plans) == before + 1, nv and nv["said"])
     w.click("new_make", start=False)
     v = w.view()
     pid = w.pid
@@ -904,7 +907,7 @@ def test_the_review_round_v396():
     w.ops.run()
     js = open(os.path.join(REPO, "due_crew", "planner", "page", "plan.js"), encoding="utf-8").read()
     check("review: ...and once it loads, the plan's there; the page's empty state has Try again", w.plan is not None
-          and 'btn("Try again", function () { send("pick_plan", { pid: S.head.pid }); }' in js and "The plan didn't load." in js)
+          and 'btn("Try again", function () { send("pick_plan", { pid: S.head.pid }); }' in js and "The plan didn’t load." in js)
 
     # 4: take back and Discard wait while the changes send
     pid, code = plan([{"id": "u1", "name": "Cell injury", "opens": day(3), "tags": [f"{R}::01_Cell_injury"]},
@@ -1176,14 +1179,13 @@ def test_every_control_pressed():
         def exec(self):
             return False
     stand = {"date_dialogs": ("SplitDialog", "AddCardsDialog", "LinesDialog", "ReviewDialog", "MoveFromDialog"),
-             "text_tab": ("TextDialog",), "mcp_dialog": ()}
+             "text_tab": ("TextDialog",)}
     was_mods = {n: sys.modules.get("due_crew.planner." + n) for n in stand}
     was_attrs = {n: getattr(PL, n, None) for n in stand}
     for name, classes in stand.items():
         m = types.ModuleType("due_crew.planner." + name)
         for c in classes:
             setattr(m, c, type(c, (Dlg,), {}))
-        m.show = lambda parent=None, ops=None: opened.append("mcp")
         sys.modules["due_crew.planner." + name] = m
         setattr(PL, name, m)
     print_exc = traceback.print_exc
@@ -1510,7 +1512,7 @@ def test_a_refused_send_keeps_its_changes_v399():
     w.press(w.last("sheet"), why="More")
     check("refused: a ceiling says which, the numbers the server's (the account's plans together, what they hold now)",
           w._status == PR.LIMIT_WORDS["total"].format(max="24", have=PR.mb(held, 24 * 1048576)) and w._status.startswith(
-              "Your plans can be up to 24 MB together. They're at 23.9 MB.") and w.draft and len(w.draft) == 2, (w._status, held))
+              "Your plans can be up to 24 MB together. They’re at 23.9 MB.") and w.draft and len(w.draft) == 2, (w._status, held))
     del STORE.plans["pfillbusy0000000"]
     # nobody following: a change saves at once, and a refusal says what it said
     STORE.add_user("solo", "Solo")
@@ -1519,7 +1521,7 @@ def test_a_refused_send_keeps_its_changes_v399():
     STORE.plan_saves[("solo", today)] = STORE.PLAN_SAVES_A_DAY
     w3.click("rename", uid="u1", name="Cells")
     check("refused: saved at once (nobody following), the day's saves say what they said: nothing waits there",
-          w3._status == "That's a lot of saves today. Try again tomorrow." and not w3.draft, w3._status)
+          w3._status == "That’s a lot of saves today. Try again tomorrow." and not w3.draft, w3._status)
     STORE.plan_saves.pop(("solo", today))
 
 

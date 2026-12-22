@@ -6,6 +6,7 @@ A part of the board (due_crew/board/, 3.9.8): see its __init__. Its words are En
 Labs (docs/languages.md: not wrapped yet)."""
 
 import html as _html
+import re
 
 from .base import _pycmd, button_reset
 
@@ -15,7 +16,6 @@ AI_CSS = """
     #due-crew .dc-ai { display: grid; gap: 12px; text-align: left; font-size: 12.5px; color: var(--dc-ink); }
     #due-crew .dc-ai a { color: var(--dc-accent); font-weight: 700; text-decoration: none; }
     /* the board's own controls: one pill for the thing to do, words for the rest (Party's Start, Settings' switch) */
-    #due-crew .dc-ai a.bt { background: var(--dc-accent); color: var(--dc-accent-ink); border-radius: 99px; padding: 4px 16px; white-space: nowrap; }
     #due-crew .dc-ai a.b2 { color: var(--dc-muted); }
     #due-crew .ai-off { display: grid; gap: 8px; justify-items: start; padding: 4px 0; }
     #due-crew .ai-off b { font-size: 14px; }
@@ -50,12 +50,23 @@ AI_CSS = """
     #due-crew .dc-ai a.ai-snd::before { content: ""; flex: none; border-left: 7px solid var(--dc-accent); border-top: 4.5px solid transparent; border-bottom: 4.5px solid transparent; }
     #due-crew .ai-open { border-top: 1px solid var(--dc-line); }
     #due-crew .ai-nc { display: grid; grid-template-columns: 132px minmax(0, 1fr) auto; gap: 12px; padding: 10px 11px; align-items: start; }
+    #due-crew .ai-nc.plain { grid-template-columns: minmax(0, 1fr) auto; padding-top: 8px; padding-bottom: 8px; }
+    #due-crew .ai-nc u, #due-crew .ai-l .ln u { text-decoration-color: var(--dc-accent); text-decoration-thickness: 2px; text-underline-offset: 2px; }
     #due-crew .ai-nc + .ai-nc { border-top: 1px solid var(--dc-line); }
     #due-crew .ai-pic { width: 132px; height: 96px; border-radius: 7px; border: 1px solid var(--dc-line); background: var(--dc-well); object-fit: contain; display: block; }
     #due-crew .ai-pic.none { display: flex; align-items: center; justify-content: center; color: var(--dc-faded); font-size: 11.5px; border-style: dashed; background: none; }
     #due-crew .ai-tx { display: grid; gap: 4px; min-width: 0; overflow-wrap: anywhere; }
     #due-crew .ai-tx small { color: var(--dc-muted); font-size: 11.5px; }
     #due-crew .dc-ai a.ai-x { color: var(--dc-muted); font-size: 15px; line-height: 1; padding: 2px 4px; }
+    /* 3.11.8, lecture coverage: what the deck has of the lecture's ideas, the gaps, the rest folded */
+    #due-crew .ai-cv { display: grid; gap: 7px; padding: 11px 11px 4px; }
+    #due-crew .ai-cv b { font-size: 14px; }
+    #due-crew .ai-cvb { display: block; height: 9px; border-radius: 5px; overflow: hidden; background: var(--dc-hours); }
+    #due-crew .ai-cvb i { display: block; height: 100%; background: var(--dc-accent); }
+    #due-crew .ai-cvh { font-size: 11px; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; color: var(--dc-muted); padding: 8px 11px 6px; }
+    #due-crew .ai-open .ai-cvh + .ai-nc, #due-crew .ai-open .ai-cvh + .ai-row, #due-crew .ai-open .ai-nc + .ai-row,
+    #due-crew .ai-open .ai-cv + .ai-row { border-top: 1px solid var(--dc-line); }
+    #due-crew .ai-cvi { padding-left: 24px; }
     #due-crew .ai-ba { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 6px; }
     #due-crew .ai-ba > span { display: grid; gap: 3px; align-content: start; border: 1px solid var(--dc-line); border-radius: 7px; padding: 7px 9px; min-width: 0;
         overflow-wrap: anywhere; white-space: pre-line; }
@@ -74,7 +85,7 @@ AI_CSS = """
 """.replace("__TG__", button_reset("#due-crew .ai-tg", "width: 30px; height: 17px; border-radius: 99px; border: 0; padding: 0; "
                                                         "background: var(--dc-line); position: relative; flex: none; cursor: pointer;"))
 
-_SWITCHES = (("numbers", "My numbers", "Today, the weeks ahead, when you'd finish, what you keep missing. Never a card's words."),
+_SWITCHES = (("numbers", "My numbers", "Today, the weeks ahead, when you’d finish, what you keep missing. Never a card’s words."),
              ("cards", "My cards", "It reads the cards you ask it about, from this Anki."),
              ("changes", "Changes, each with my yes", "Unsuspend, tag, study decks, tips, new cards (with pictures and sound), lectures, an exam date, a plan, "
               "and a change to a card you have. Each waits here first."))
@@ -111,15 +122,59 @@ def _ai_strip(files, wid, cmd, more=0, px=""):
     return f'<span class="ai-strip">{out}</span>' if out else ""
 
 
+def _ai_cloze(text):
+    """A new card's words, escaped, each cloze's answer underlined in place of its braces."""
+    return re.sub(r"\{\{c\d+::(.*?)(?:::[^{}]*)?\}\}", r"<u>\1</u>", _html.escape(str(text or "")))
+
+
 def _ai_named(files):
     e = _html.escape
     return " · ".join(f'{e(str(f.get("name") or ""))} · {e(str(f.get("size") or ""))}' for f in files or [])
 
 
+def _ai_cover(op, wid, cmd):
+    """3.11.8, lecture coverage (mock "Due Crew next four"): what my deck has of the lecture's ideas, then only the
+    gaps, each with the new card written for it; (below the cards) the ideas the deck has, folded, an idea a row
+    with its cards in Browse. The ideas are my AI app's words: escaped."""
+    e = _html.escape
+    c = op["cover"]
+    of, have, gaps = (max(0, int(c.get(k) or 0)) for k in ("of", "have", "gaps"))
+    new = int(c.get("new") or 0)
+    head = (f'<div class="ai-cv"><b>Your deck has {have:,} of this lecture’s {of:,} ideas</b>'
+            f'<span class="ai-cvb" role="img" aria-label="{have} of {of}"><i style="width:{100.0 * have / max(1, of):.1f}%"></i></span></div>')
+    sub = ("" if not gaps else f'{gaps:,} gap{"" if gaps == 1 else "s"} · a new card for each' if new >= gaps
+           else f'{gaps:,} gap{"" if gaps == 1 else "s"} · {new:,} new card{"" if new == 1 else "s"}')
+    bare = "".join(f'<div class="ai-row"><span class="ai-l"><span>{e(str(x))}</span><small>No card written</small></span></div>'
+                   for x in c.get("open") or [])
+    return head + (f'<div class="ai-cvh">{sub}</div>' if sub else ""), bare
+
+
+def _ai_cover_foot(op, wid, cmd):
+    e = _html.escape
+    c = op["cover"]
+    have, cards, new = int(c.get("have") or 0), int(c.get("cards") or 0), int(c.get("new") or 0)
+    out = ""
+    if have:
+        out += (f'<div class="ai-row"><span class="ai-l"><b>{have:,} covered</b><small>{cards:,} card{"" if cards == 1 else "s"} you have, by idea</small></span>'
+                f'<span class="ai-r"><a href="#" onclick="{cmd("ideas", wid)}">{"Hide" if c.get("seen") else "Show"}</a></span></div>')
+        out += "".join(f'<div class="ai-row ai-cvi"><span class="ai-l"><span>{e(str(x.get("idea") or ""))}</span></span><span class="ai-r">'
+                       f'<a href="#" title="Browse them" onclick="{cmd("idea", wid, int(x.get("k", -1)))}">{int(x.get("n") or 0):,} card{"" if int(x.get("n") or 0) == 1 else "s"}</a></span></div>'
+                       for x in c.get("ideas") or [])
+    said = f'One yes tags all {cards + int(c.get("made") or new):,}. ' + (f'They open {e(str(c["when"]))}.' if c.get("when") else "They open now.")
+    out += (f'<div class="ai-row"><span class="ai-l"><small>{said}</small></span><span class="ai-r">'
+            + (f'<a href="#" onclick="{cmd("nonew", wid)}">Leave out new cards</a>' if new else "") + '</span></div>')
+    return out
+
+
 def _ai_cards(op, wid, cmd):
-    """Look, opened: every new card as it will be, its picture, its sounds, its files, and × to leave it out."""
+    """Look, opened: every new card as it will be, its picture, its sounds, its files, and × to leave it out.
+    3.11.8: a lecture whose app listed its ideas opens on what the deck has of them, the gaps, then the rest folded."""
     e = _html.escape
     out = ""
+    cover = isinstance(op.get("cover"), dict)
+    if cover:
+        out, bare = _ai_cover(op, wid, cmd)
+    plain = not any(it.get("files") for it in op.get("items") or [])  # words alone: no picture's place, nothing said of it
     for it in op.get("items") or []:
         files = it.get("files") or []
         pic = next((f for f in files if str(f.get("pic") or "").startswith("data:image/")), None)
@@ -128,8 +183,13 @@ def _ai_cards(op, wid, cmd):
         rest = [f for f in files if f is not pic]
         x = (f'<a class="ai-x" href="#" title="Leave this card out" aria-label="Leave this card out" onclick="{cmd("drop", wid, int(it.get("i", -1)))}">×</a>'
              if op.get("x") else "<span></span>")
-        out += (f'<div class="ai-nc">{box}<span class="ai-tx"><span>{e(str(it.get("text") or ""))}</span>{_ai_strip(rest, wid, cmd)}'
-                f'<small>{_ai_named(files) or "Text only"}</small></span>{x}</div>')
+        idea = f'<b>{e(str(it["idea"]))}</b>' if it.get("idea") else ""
+        said = "" if plain else f'<small>{_ai_named(files) or "Text only"}</small>'
+        more = f'<span style="white-space: pre-line; opacity: .75">{_ai_cloze(it["rest"])}</span>' if it.get("rest") else ""  # its other fields
+        out += (f'<div class="ai-nc{" plain" if plain else ""}">{"" if plain else box}<span class="ai-tx">{idea}<span>{_ai_cloze(it.get("text"))}</span>'
+                f'{more}{_ai_strip(rest, wid, cmd)}{said}</span>{x}</div>')
+    if cover:
+        out += bare + _ai_cover_foot(op, wid, cmd)
     return out
 
 
@@ -161,7 +221,7 @@ def _ai_occlusion(op, wid, cmd):
                  f'aria-label="Leave this box out" onclick="{cmd("dropbox", wid, int(b.get("i", -1)))}">×</a></span>')
     img = f'<img alt="" src="{e(pic["pic"])}">' if pic else ""
     return (f'<div class="ai-io"><div class="ai-iop">{img}{marks}</div><div class="ai-iol">{rows}<small class="ai-note">{_ai_named(files)}</small>'
-            '<small class="ai-note">A box in the wrong place? Say yes, then move it in Anki\'s own editor.</small></div></div>')
+            '<small class="ai-note">A box in the wrong place? Say yes, then move it in Anki’s own editor.</small></div></div>')
 
 
 def ai_tab_label(n=0):
@@ -196,11 +256,11 @@ def ai_html(v):
         rows = ""
         for w in waiting:
             wid = e(str(w.get("id") or ""))
-            lines = "".join(f'<small class="ln">{e(str(x))}</small>' for x in (w.get("lines") or [])[:3])
+            lines = "".join(f'<small class="ln">{_ai_cloze(x)}</small>' for x in (w.get("lines") or [])[:3])
             op = w.get("open") if isinstance(w.get("open"), dict) else None
             if w.get("own"):
                 lines = ""  # a card I have: its before and after say it
-            look = (f'<a href="#" onclick="{cmd("look", wid)}">{"Close" if op and not w.get("own") else "Look"}</a>'
+            look = (f'<a href="#" onclick="{cmd("look", wid)}">{"Hide" if op and not w.get("own") else "Show"}</a>'
                     if w.get("look") else "")
             under = ""
             if op and op.get("kind") == "edit":
@@ -212,7 +272,7 @@ def ai_html(v):
             rows += row(f'<b>{e(str(w.get("title") or ""))}</b>', e(str(w.get("why") or "")),
                         f'{look}<a class="b2" href="#" onclick="{cmd("no", wid)}">No</a>'
                         f'<a class="bt" href="#" onclick="{cmd("yes", wid)}">Yes</a>', lines) + under
-        many = sum(1 for w in waiting if not w.get("own"))  # a change to a card I have takes its own yes
+        many = sum(1 for w in waiting if w.get("all", not w.get("own")))  # a card I have, and plans offered as options, take their own (ai_flow.in_all)
         wait = sec("Waiting for your yes", f'<div class="ai-box">{rows}</div>'
                    + (f'<div class="ai-note" style="text-align: right"><a href="#" onclick="{cmd("yesall")}">Yes to all {many}</a></div>'
                       if many > 1 else ""))
@@ -226,7 +286,7 @@ def ai_html(v):
             rows += row(e(str(x.get("name") or "")),
                         e(str(x.get("when") or "")) + f' · {n:,} card{"" if n == 1 else "s"}' + (f", {new:,} new" if new else ""),
                         f'<a href="#" onclick="{cmd("lec", "look", lid)}">Browse</a>'
-                        f'<a href="#" onclick="{cmd("lec", "open", lid)}">Open now</a>'
+                        f'<a href="#" onclick="{cmd("lec", "open", lid)}">Unsuspend</a>'
                         f'<a class="b2" href="#" onclick="{cmd("lec", "x", lid)}">Cancel</a>')
         sched = sec("Scheduled", f'<div class="ai-box">{rows}</div>')
     top = row(f'<span class="ai-dot{"" if run else " no"}"></span>{"On, this computer only" if run else "Not running"}',
@@ -244,7 +304,7 @@ def ai_html(v):
         if key not in _APP_SUB:
             continue
         if key == "chatgpt":
-            sub, right, dot = _APP_SUB[key], f'<a href="#" onclick="{cmd("app", key)}">{"Hide" if g.get("app") == key else "Show me"}</a>', " no"
+            sub, right, dot = _APP_SUB[key], f'<a href="#" onclick="{cmd("app", key)}">{"Hide" if g.get("app") == key else "Show"}</a>', " no"
         elif state == "on":
             asked = e(str(r.get("asked") or ""))  # 3.11.6: this app's own last ask (one time for all was on every row)
             sub, dot = "Connected" + (f" · last asked {asked}" if asked else ""), ""

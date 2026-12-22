@@ -47,6 +47,8 @@ def open_auth():
         if dlg.joined:
             c = cfg()
             c["calm"], c["calm_open"], c["calm_news"] = True, [], []  # 3.9.9: a new person's board starts calm (calm.py)
+            from .. import errs
+            c["start"] = errs.today()  # 3.11.8: and with Start here, its three things to do (calm.start_view)
             save_cfg(c)
             _welcome()
         else:
@@ -81,24 +83,24 @@ def _add_code(code):
         # 3.5.0: a plan's code opens Follow, a squad's opens Squads
         longer = long_code_from(typed)
         if not longer:
-            tooltip(_t("That doesn't look like a code. Pasting the whole invite works too."))
+            tooltip(_t("That doesn’t look like a code. Pasting the whole invite works too."))
             return
         _bg(lambda: client().peek_plan(longer),
             lambda r: plan_flow.open_follow(longer) if r and r[0] else open_squads(longer))
         return
     if code == _state["my_code"]:
-        tooltip(_t("That's your own code."))
+        tooltip(_t("That’s your own code."))
         return
     cl = client()
 
     def done(result):
         friend, err = result if result else (None, None)
         if not friend:
-            tooltip(html.escape(err or _t("Couldn't add. Check your connection.")))
+            tooltip(html.escape(err or _t("Couldn’t add. Check your connection.")))
             return
         name = html.escape(str(friend.get("name") or "?"))
         tooltip(_t("You and {name} are crew.", name=name) if friend.get("mutual")
-                else _t("Added {name}. They'll see it on their board.", name=name))
+                else _t("Added {name}. They’ll see it on their board.", name=name))
         refresh_board(full=True)
 
     _bg(lambda: cl.add_friend(code), done)
@@ -110,12 +112,12 @@ def _redeem(invite):
     def done(result):
         friend, err = result if result else (None, None)
         if not friend:
-            tooltip(html.escape(err or _t("Couldn't add. Check your connection.")))
+            tooltip(html.escape(err or _t("Couldn’t add. Check your connection.")))
             return
         name = html.escape(str(friend.get("name") or "?"))
         tooltip(_t("You and {name} are crew.", name=name) if friend.get("mutual")
-                else _t("Added {name}. They'll see it on their board.", name=name) if friend.get("knocked")
-                else _t("{name} isn't in your crew now.", name=name))
+                else _t("Added {name}. They’ll see it on their board.", name=name) if friend.get("knocked")
+                else _t("{name} isn’t in your crew now.", name=name))
         refresh_board(full=True)
 
     _bg(lambda: cl.redeem_invite(invite), done)
@@ -124,6 +126,7 @@ def _redeem(invite):
 def _share_menu(c):
     """The footer's Share ▾ (3.7.1, H3): as text, then as a picture."""
     from aqt.qt import QCursor, QMenu
+    from .. import errs
     run = {"squadshare": lambda: _share_squad(),
            "sharetoday": lambda: _share("sharetoday"), "sharecrewweek": lambda: _share("sharecrewweek"),
            # 3.8.0: the picture is made here (it opened duecrew.com before)
@@ -142,7 +145,9 @@ def _share_menu(c):
             head = menu.addAction(key)
             head.setEnabled(False)
         else:
-            menu.addAction(label).triggered.connect(lambda _=False, k=key: run[k]())
+            act = menu.addAction(label)
+            act.triggered.connect(lambda _=False, k=key: run[k]())
+            errs.on_press(act, "share")
     menu.exec(QCursor.pos())
 
 
@@ -227,7 +232,7 @@ def open_scrapbook(year=None):
     if not mw.col:
         return
     if not _scrap_load(year):
-        tooltip(_t("Couldn't open your scrapbook just now."))
+        tooltip(_t("Couldn’t open your scrapbook just now."))
         return
     _state["settings_tab"] = None
     _state["closet_open"] = None

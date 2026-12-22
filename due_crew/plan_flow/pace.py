@@ -85,7 +85,7 @@ def open_next(pid, study=False, uid=None):
     if res["n"]:
         _after_change()
     else:
-        tooltip(_t("Nothing in {name} to open: it's open already.", name=html.escape(str(u.get("name") or _t("it")))))
+        tooltip(_t("Nothing in {name} to open: it’s open already.", name=html.escape(str(u.get("name") or _t("it")))))
     refresh_progress()
     if study and lesson_deck_on(pid):
         did = _lesson_did(pid, u["id"])  # B: Open and study goes to the lesson's own deck
@@ -213,18 +213,18 @@ def set_own(pid, own):
 
     def done(res):
         if res is None:
-            tooltip(_t("Couldn't reach Due Crew. Check your connection."))
+            tooltip(_t("Couldn’t reach Due Crew. Check your connection."))
             return
         if was and not own:
             _resume(pid)
         elif own and not was:
             offer_hold([pid], words=lambda name, n, _own: (
                 _t("Hold back the rest"),
-                P.tn("{name}: {n} card of sets you haven't opened are open already. Hold them back until you open their set?",
-                     "{name}: {n} cards of sets you haven't opened are open already. Hold them back until you open their set?", n, name=name)
+                P.tn("{name}: {n} card of sets you haven’t opened are open already. Hold them back until you open their set?",
+                     "{name}: {n} cards of sets you haven’t opened are open already. Hold them back until you open their set?", n, name=name)
                 + "\n\n" + _t("One undo step; stopping the plan opens them again."),
                 _t("Hold back")))
-            tooltip(_t("Nothing opens by itself now. Open the next set from You › Plans."), period=5000)
+            tooltip(_t("Nothing opens by itself now. Unsuspend the next set from You › Plans."), period=5000)
         app.swap(cfg())
 
     _bg(lambda: cl.set_own(pid, own or None), done)
@@ -306,7 +306,7 @@ def set_skip(pid, uid, on):
 
     def done(got):
         if got is None:
-            tooltip(_t("Couldn't reach Due Crew. Check your connection."))
+            tooltip(_t("Couldn’t reach Due Crew. Check your connection."))
             return
         if not on and not got.get("paused"):
             _open_now([x for x in followed() if x["id"] == pid])
@@ -350,7 +350,7 @@ def move_date(pid, uid, days):
 
     def done(got):
         if got is None:
-            tooltip(_t("Couldn't reach Due Crew. Check your connection."))
+            tooltip(_t("Couldn’t reach Due Crew. Check your connection."))
             return
         if not got.get("paused"):
             _open_now([x for x in followed() if x["id"] == pid], toast=False)
@@ -410,10 +410,10 @@ def _reset_days(pid):
 
     def done(got):
         if got is None:
-            tooltip(_t("Couldn't reach Due Crew. Check your connection."))
+            tooltip(_t("Couldn’t reach Due Crew. Check your connection."))
             return
         _open_now([x for x in followed() if x["id"] == pid], toast=False)
-        tooltip(_t("Back to the plan's days."))
+        tooltip(_t("Back to the plan’s days."))
         app.swap(cfg())
 
     _bg(lambda: cl.set_days(pid, shift=0, skipped=[], moved={}, paused=False, until=None, since=None), done)
@@ -437,7 +437,7 @@ def pause_until(pid):
 
     def done(res):
         if res is None:
-            tooltip(_t("Couldn't reach Due Crew. Check your connection."))
+            tooltip(_t("Couldn’t reach Due Crew. Check your connection."))
             return
         app.swap(cfg())
 
@@ -466,7 +466,7 @@ def back(pid):
 
     def done(res):
         if res is None:
-            tooltip(_t("Couldn't reach Due Crew. Check your connection."))
+            tooltip(_t("Couldn’t reach Due Crew. Check your connection."))
             return
         _open_now([x for x in followed() if x["id"] == pid])
         app.swap(cfg())
@@ -487,7 +487,7 @@ def set_shift(pid):
 
     def done(res):
         if res is None:
-            tooltip(_t("Couldn't reach Due Crew. Check your connection."))
+            tooltip(_t("Couldn’t reach Due Crew. Check your connection."))
             return
         if not res.get("paused"):
             _open_now([x for x in followed() if x["id"] == pid])  # fewer days may make a date due now
@@ -557,7 +557,7 @@ def catch_menu(pid):
     today = _today()
     n = P.waiting_new(p["doc"], prog, today)
     if not n:
-        tooltip(_t("Nothing's waiting from earlier sets now."))
+        tooltip(_t("Nothing’s waiting from earlier sets now."))
         app.swap(cfg())
         return
     from aqt.qt import QCursor, QMenu
@@ -626,7 +626,7 @@ def set_early(pid, days):
 
     def done(ok):
         if not ok:
-            tooltip(_t("Couldn't reach Due Crew. Check your connection."))
+            tooltip(_t("Couldn’t reach Due Crew. Check your connection."))
             return
         p = next((x for x in followed() if x["id"] == pid), None)
         if p and not p.get("paused"):

@@ -53,6 +53,10 @@ def will_init_buttons(shown, reviewer, card):
 def will_answer(answer, reviewer, card):
     from .app import cfg
     try:
-        return ease(answer, on(cfg()))
+        two = on(cfg())
+        if two:
+            from . import errs
+            errs.used("twobuttons")
+        return ease(answer, two)
     except Exception:
         return answer

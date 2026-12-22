@@ -164,7 +164,7 @@ class PlanCore:
         if not got:
             self.plan = self.raw = self.doc = self.idx = self.draft = None
             self._tree = None
-            self.say("The plan didn't load: check your connection, then pick it again.")
+            self.say("The plan didn’t load: check your connection, then pick it again.")
             self.plan_shown()
             return
         raw, plan = got
@@ -388,7 +388,7 @@ class PlanCore:
             then(False)
             return
         if not got:
-            self.say("That didn't save: check your connection, then try again.")
+            self.say("That didn’t save: check your connection, then try again.")
             then(False)
             return
         outcome, what = got
@@ -409,7 +409,7 @@ class PlanCore:
             self.undo_shown()
             self.say("Saved." + self.share_hint(pid))
         else:
-            self.say("Someone saved this plan again since: it's up to date now. Make the change again.")
+            self.say("Someone saved this plan again since: it’s up to date now. Make the change again.")
 
     # ---- the changes waiting ----
 
@@ -454,7 +454,7 @@ class PlanCore:
             if pid != self.current_pid():
                 return
             if not got:
-                self.say("That didn't send: check your connection, then try again. Your changes are kept.")
+                self.say("That didn’t send: check your connection, then try again. Your changes are kept.")
                 return
             outcome, what = got
             if outcome == "refused":
@@ -463,7 +463,7 @@ class PlanCore:
             if outcome == "stale":
                 # a co-author saved since: the same changes on theirs, to look over again
                 self._loaded(pid, (what, clean_plan(what) or self.plan), saved=True)
-                self.say("Someone saved this plan since your changes began: they're on theirs now. "
+                self.say("Someone saved this plan since your changes began: they’re on theirs now. "
                          "Look them over, then send.")
                 return
             later = self._after_send(pid, sent)
@@ -553,7 +553,7 @@ class PlanCore:
             if pid != self.current_pid():
                 return
             if not got:
-                self.say("That didn't undo: check your connection, then try again.")
+                self.say("That didn’t undo: check your connection, then try again.")
                 return
             outcome, what = got
             if outcome == "refused":
@@ -562,7 +562,7 @@ class PlanCore:
             self.sent = None
             self._loaded(pid, (what, clean_plan(what) or self.plan), keep=keep, saved=True)
             self.say("Undone." if outcome == "saved"
-                     else "Someone saved this plan since, so there's nothing of yours to undo now.")
+                     else "Someone saved this plan since, so there’s nothing of yours to undo now.")
         self.ops.undo(self, pid, version, done)
 
     def took(self, raw):

@@ -295,7 +295,7 @@ class Ops:
                 if pid is None:
                     outcome, raw = remote.create(cl, name or MY_PLAN, deck or idx.name)
                     if outcome != "saved":
-                        return "failed", None, None, str(raw or "Couldn't start My plan.")
+                        return "failed", None, None, str(raw or "Couldn’t start My plan.")
                     made, plan, code = raw["id"], None, str(raw.get("code") or "")
                 else:
                     raw, plan = remote.load(cl, pid)
@@ -315,10 +315,10 @@ class Ops:
             except E.Refused as e:
                 return "failed", made or pid, None, str(e)
             except TransportError:  # offline, or the plan gone: said in the window, never Anki's error box
-                return "failed", made or pid, None, "Couldn't reach Due Crew. Check your connection."
+                return "failed", made or pid, None, "Couldn’t reach Due Crew. Check your connection."
             except Exception:  # noqa: BLE001
                 oops()
-                return "failed", made or pid, None, "That didn't save. Try again."
+                return "failed", made or pid, None, "That didn’t save. Try again."
 
         def back(got):
             if gen != app.generation or not mw.col:
@@ -1424,7 +1424,7 @@ class Search:
             r = T.from_text(doc, self._btree[self.did], self.text, whole=False, start=self.ops.today().isoformat())
         except Exception:
             oops()
-            return {"dates": [], "events": [], "errors": ["Those lines couldn't be read."]}
+            return {"dates": [], "events": [], "errors": ["Those lines couldn’t be read."]}
         dates = []
         total = set()
         for u in r["units"]:
@@ -1453,7 +1453,7 @@ class Search:
         except Exception:  # noqa: BLE001 (said in the window, never Anki's error box)
             oops()
             self.busy = False
-            self.said = {"text": "That didn't work. Try again."}
+            self.said = {"text": "That didn’t work. Try again."}
         self.push()
 
     def c_ready(self):
@@ -1555,7 +1555,7 @@ class Search:
             q = f"({q}) (is:new OR is:due)"
         did = self.ops.keep(name, q, cids, self.r.get("limit"), plan_flow.NEW_ORDER)
         if not did:
-            self.said = {"text": f"Couldn't make “{name}”: a deck has that name."}
+            self.said = {"text": f"Couldn’t make “{name}”: a deck has that name."}
             return
         self.ops.note_recent(self.text)
         label = f"Due Crew: {name}"
@@ -1569,7 +1569,7 @@ class Search:
         n = self.ops.add_to(int(did), cids)
         name = self.ops.deck_name(did) or "the deck"
         if n is None:
-            self.said = {"text": f"Couldn't add them to {name}."}
+            self.said = {"text": f"Couldn’t add them to {name}."}
             return
         self.ops.note_recent(self.text)
         self.said = {"text": f"Added to {name}: it holds {n:,} card{'s' if n != 1 else ''} now.", "undo": "anki"}
@@ -1680,7 +1680,7 @@ class Search:
             if how != "saved":
                 open_n = sum(len(n) + len(r) for d, n, r in shares if d > 0)
                 return (f" {open_n:,} of them {'is' if open_n == 1 else 'are'} open already and stay"
-                        f"{'s' if open_n == 1 else ''} where Anki has {'it' if open_n == 1 else 'them'} till it's sent."
+                        f"{'s' if open_n == 1 else ''} where Anki has {'it' if open_n == 1 else 'them'} till it’s sent."
                         if how == "waiting" and open_n else ""), ""
             held, moved, label = self.ops.spread(shares)
             self._kinds = None
@@ -1760,7 +1760,7 @@ class Search:
                 was = int(p.get("shift") or 0)
                 fields = {"shift": min(365, was + int(a["days"]))}
                 back = {"shift": was}
-                words = f"{name}'s dates are {a['days']} day{'s' if a['days'] != 1 else ''} later."
+                words = f"{name}’s dates are {a['days']} day{'s' if a['days'] != 1 else ''} later."
             else:
                 today = self.ops.today()
                 fields = {"paused": True, "since": today.isoformat(),
@@ -1772,7 +1772,7 @@ class Search:
             def done(got):
                 self.busy = False
                 if got is None:
-                    self.said = {"text": "Couldn't reach Due Crew. Check your connection."}
+                    self.said = {"text": "Couldn’t reach Due Crew. Check your connection."}
                 else:
                     self.said = {"text": words, "undo": "days"}
                     self.undo = {"kind": "days", "pid": pid, "fields": back, "row": i}
@@ -1805,9 +1805,9 @@ class Search:
             self.busy = False
             extra, also = after(how) if after else ("", "")
             if how == "failed":
-                self.said = {"text": more or "Couldn't save it."}
+                self.said = {"text": more or "Couldn’t save it."}
             elif how == "waiting":
-                self.said = {"text": f"Waiting in {plan_name}'s Review and send.{extra}",
+                self.said = {"text": f"Waiting in {plan_name}’s Review and send.{extra}",
                              "undo": "draft", "open": got_pid}
                 self.undo = {"kind": "draft", "pid": got_pid, "n": int(more or len(ops)), "row": row, "anki": also}
             else:
@@ -1847,7 +1847,7 @@ class Search:
 
             def done(ok):
                 self.busy = False
-                self.said = {"text": "Undone." if ok else "Couldn't undo it: open the plan to change it."}
+                self.said = {"text": "Undone." if ok else "Couldn’t undo it: open the plan to change it."}
                 self.push()
             self.ops.undo_save(u["pid"], u["version"], done)
         elif k == "days":
@@ -1855,7 +1855,7 @@ class Search:
 
             def back(got):
                 self.busy = False
-                self.said = {"text": "Undone." if got is not None else "Couldn't reach Due Crew. Check your connection."}
+                self.said = {"text": "Undone." if got is not None else "Couldn’t reach Due Crew. Check your connection."}
                 app.swap(cfg())
                 self.push()
             self.ops.set_days(u["pid"], back, **u["fields"])

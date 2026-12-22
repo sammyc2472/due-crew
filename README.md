@@ -18,17 +18,29 @@ In Anki: Tools → Add-ons → Get Add-ons, code **2035408484**. Restart,
 sign in with your email, send a friend your invite. Two minutes, no
 password.
 
-## Magic search
-
-<img alt="Magic search: heart failure, 27 cards, Study now" src="https://raw.githubusercontent.com/sammyc2472/due-crew/main/docs/images/magic.png?v=2" width="600">
-
 ## Study plans
 
 <img alt="You › Plans: a plan's week, today's assignments open" src="https://raw.githubusercontent.com/sammyc2472/due-crew/main/docs/images/plans.png?v=10" width="600">
 
+## Your AI app
+
+<img alt="You › AI: a lecture from your AI app waiting for your yes, and the apps connected" src="https://raw.githubusercontent.com/sammyc2472/due-crew/main/docs/images/ai.png?v=1" width="600">
+
+Connect Claude, ChatGPT or Gemini to your Anki. Ask if you're on track
+for your exam. Hand it Thursday's slides and get the cards ready for
+Thursday. Every change waits for your yes in Anki.
+
+## Magic search
+
+<img alt="Magic search: heart failure, 27 cards, Study now" src="https://raw.githubusercontent.com/sammyc2472/due-crew/main/docs/images/magic.png?v=2" width="600">
+
 ## Insights
 
-<img alt="You › Insights: what you know by topic, and your reviews for the weeks ahead" src="https://raw.githubusercontent.com/sammyc2472/due-crew/main/docs/images/insights.png?v=2" width="600">
+<img alt="You › Insights: what you know by topic, and your reviews for the weeks ahead" src="https://raw.githubusercontent.com/sammyc2472/due-crew/main/docs/images/insights.png?v=3" width="600">
+
+## Pip Party
+
+<img alt="You › Party: three games, and a map of your deck to pick the night's topics from" src="https://raw.githubusercontent.com/sammyc2472/due-crew/main/docs/images/party.png?v=2" width="600">
 
 ## Cheers
 
@@ -49,10 +61,6 @@ password.
 ## Pip
 
 <img alt="Pip's closet: hats, glasses and costumes earned by showing up" src="https://raw.githubusercontent.com/sammyc2472/due-crew/main/docs/images/closet.png?v=1" width="600">
-
-## Pip Party
-
-<img alt="You › Party: three games, and a map of your deck to pick the night's topics from" src="https://raw.githubusercontent.com/sammyc2472/due-crew/main/docs/images/party.png?v=2" width="600">
 
 ## And more
 
@@ -76,9 +84,11 @@ password.
   Anyone else sees your name and emoji, nothing more.
 - You choose what to share in Settings → Privacy, and you can pause
   any time.
-- Card text never leaves your computer. A friend sees a card's text
+- Due Crew never sends card text anywhere. A friend sees a card's text
   only if they have the same card. A plan stores card IDs, and each
   follower's Anki looks them up in its own deck.
+- An AI app you connect reads your cards only if you turn that on.
+  They go from your computer to that app, never to Due Crew.
 - Insights, your topic map, your year and your bingo progress stay on
   your computer.
 - Your email is only used to sign you in.

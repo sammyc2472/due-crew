@@ -37,14 +37,13 @@ DUE_CSS = """
     #due-crew .du-one .du-fold { color: var(--dc-accent); font-weight: 700; }
     #due-crew .du-tm { overflow: hidden; text-overflow: ellipsis; min-width: 0; flex: 0 1 auto; }
     /* 3.8.0: the box's tabs are words (the board's pills are the buttons): the
-       one on screen in ink, underlined; Plans and Insights after a rule */
-    #due-crew .du-tabs { display: inline-flex; gap: 14px; white-space: nowrap; }
+       one on screen in ink, underlined, in one row (3.11.8: no rule in it) */
+    #due-crew .du-tabs { display: inline-flex; flex-wrap: wrap; gap: 2px 14px; min-width: 0; white-space: nowrap; }
     #due-crew .du-tabs a { font-size: 12px; font-weight: 700; color: var(--dc-muted); padding: 1px 0 3px; }
     #due-crew .du-tabs a:hover { color: var(--dc-ink); }
     #due-crew .du-tabs a i { font-style: normal; font-size: 10px; font-weight: 700; color: var(--dc-accent-ink); background: var(--dc-accent);
       border-radius: 99px; padding: 0 5px; margin-left: 3px; }
     #due-crew .du-tabs a.on { color: var(--dc-ink); box-shadow: inset 0 -2px var(--dc-accent); }
-    #due-crew .du-tabs.du-more { padding-left: 14px; border-left: 1px solid var(--dc-line); }
     #due-crew .du-tabs .du-beta { margin-left: 5px; padding: 0 4px; border: 1px solid var(--dc-line); border-radius: 4px;
       font-size: 9px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--dc-muted);
       vertical-align: 1px; }
@@ -84,8 +83,8 @@ DUE_CSS = """
     #due-crew .wbar.two i.lt { opacity: .35; }
     #due-crew .du-sec { font-size: 10.5px; font-weight: 700; letter-spacing: .05em; text-transform: uppercase;
       color: var(--dc-muted); padding-top: 4px; }
-    #due-crew .du-sec.warn { color: #c77700; }
-    #due-crew .du-bh { display: grid; gap: 0; padding-bottom: 8px; }
+    #due-crew .du-sec.warn { color: var(--dc-hours); }
+    #due-crew .du-bh { display: grid; gap: 0; }
     #due-crew .du-line { display: flex; justify-content: space-between; gap: 6px 12px; flex-wrap: wrap; font-size: 12px;
       padding: 5px 0 1px; border-top: 1px solid var(--dc-line); color: var(--dc-muted); }
     #due-crew .du-line b { color: var(--dc-ink); font-weight: 600; }
@@ -110,10 +109,7 @@ DUE_CSS = """
     #due-crew .du-tpgo a:active, #due-crew .du-tpgo a.on { background: color-mix(in srgb, var(--dc-accent) 16%, transparent);
       text-decoration: underline; text-underline-offset: 2px; }
     #due-crew .du-add { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; padding-top: 3px; }
-    #due-crew .du-add input[type=text] { flex: 1 1 160px; min-width: 0; font: inherit; font-size: 12.5px; color: var(--dc-ink);
-      background: var(--dc-bg); border: 1px solid var(--dc-line); border-radius: 7px; padding: 4px 8px; }
-    #due-crew .du-add select, #due-crew .du-add input[type=date] { font: inherit; font-size: 12px; color: var(--dc-ink);
-      background: var(--dc-bg); border: 1px solid var(--dc-line); border-radius: 7px; padding: 3px 4px; color-scheme: light dark; }
+    #due-crew .du-add input[type=text] { flex: 1 1 160px; min-width: 0; }
     #due-crew .du-add select { padding-right: 20px; background-repeat: no-repeat; background-size: 4px 4px;
       background-image: linear-gradient(45deg, transparent 50%, var(--dc-muted) 50%), linear-gradient(135deg, var(--dc-muted) 50%, transparent 50%);
       background-position: calc(100% - 11px) 55%, calc(100% - 7px) 55%; }
@@ -129,7 +125,7 @@ DUE_CSS = """
     #due-crew .du-ln .n { color: var(--dc-muted); font-size: 11px; white-space: nowrap; }
     #due-crew .du-ln.done > span:nth-child(2) { color: var(--dc-muted); text-decoration: line-through; }
     #due-crew .du-q { color: var(--dc-faded); font-size: 11.5px; padding: 3px 0 3px 25px; }
-    #due-crew .du-evl { color: #c77700; font-weight: 700; font-size: 12px; padding-left: 25px; }
+    #due-crew .du-evl { color: var(--dc-hours); font-weight: 700; font-size: 12px; padding-left: 25px; }
     #due-crew .du-one { display: flex; align-items: baseline; gap: 6px 12px; padding: 10px 18px; white-space: nowrap; }
     #due-crew .du-one > * { flex: none; }
     #due-crew .du-one .wbar { flex: 0 1 90px; width: auto; min-width: 24px; margin: 0; align-self: center; }
@@ -219,10 +215,8 @@ DUE_CSS = """
     #due-crew .pp-kb .x, #due-crew .pp-pk .x { font-style: normal; color: var(--dc-muted); padding: 0 3px; cursor: pointer; text-decoration: none; }
     #due-crew .pp-mh { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-top: 2px; }
     #due-crew .pp-mh .ik { margin: 0; }
-    #due-crew .pp-by { text-transform: none; letter-spacing: 0; }
-    #due-crew #pp-find { margin-left: auto; flex: 0 1 200px; min-width: 0; box-sizing: border-box; font: inherit; font-size: 12px; padding: 4px 10px;
-      border-radius: 99px; border: 1px solid var(--dc-line); background: var(--dc-well); color: var(--dc-ink); }
-    #due-crew #pp-find:focus { outline: 2px solid var(--dc-accent); outline-offset: -1px; }
+    #due-crew .pp-by { text-transform: none; letter-spacing: 0; margin-left: 5px; }
+    #due-crew #pp-find { margin-left: auto; flex: 0 1 200px; min-width: 0; }
     #due-crew .pp-dt { display: flex; gap: 12px; flex-wrap: wrap; font-size: 12px; font-weight: 700; }
     #due-crew .pp-dt a { color: var(--dc-muted); text-decoration: none; }
     #due-crew .pp-dt a.on { color: var(--dc-ink); box-shadow: inset 0 -2px 0 var(--dc-accent); }
@@ -246,8 +240,7 @@ DUE_CSS = """
     #due-crew .pp-of { display: flex; gap: 6px; align-items: baseline; flex-wrap: wrap; font-size: 12px; color: var(--dc-muted); }
     #due-crew .pp-as { margin-left: auto; color: var(--dc-accent); font-weight: 700; text-decoration: none; }
     #due-crew .pp-srch[hidden] { display: none; }
-    #due-crew .pp-srch input { width: 100%; box-sizing: border-box; font-family: Menlo, Consolas, monospace; font-size: 11.5px; padding: 5px 8px;
-      border-radius: 6px; border: 1px solid var(--dc-line); background: var(--dc-well); color: var(--dc-ink); }
+    #due-crew .pp-srch input { width: 100%; font-family: Menlo, Consolas, monospace; font-size: 11.5px; }
     #due-crew .pp-foot { display: flex; gap: 10px 14px; align-items: center; flex-wrap: wrap; padding-top: 9px; border-top: 1px solid var(--dc-line); }
     #due-crew .pp-say { flex: 1; min-width: 190px; display: grid; gap: 4px; }
     #due-crew .pp-say > b { font-size: 13px; font-variant-numeric: tabular-nums; }
@@ -257,8 +250,6 @@ DUE_CSS = """
     #due-crew .pp-pk.out { background: transparent; color: var(--dc-hours); border-color: var(--dc-hours); }
     #due-crew .pp-ln { display: flex; gap: 12px; font-size: 11.5px; }
     #due-crew .pp-ln a { color: var(--dc-accent); font-weight: 700; text-decoration: none; }
-    #due-crew .pp-host { background: var(--dc-accent); color: var(--dc-accent-ink); font-weight: 700; font-size: 13px; padding: 7px 20px;
-      border-radius: 99px; text-decoration: none; white-space: nowrap; }
     #due-crew .pp-host.off { opacity: .4; cursor: default; }
     #due-crew .pp-said { font-size: 11.5px; color: var(--dc-muted); }
     #due-crew .pp-said.bad { color: var(--dc-hours); }
@@ -502,7 +493,7 @@ def _due_every(r, short=False):
 def _date_more(r, topics=False):
     """Round five: a plan's date on Today or Upcoming
     opens, a click on its name, what the Plans tab's week had for it: its
-    cards in Browse and the ones left, Open now (ahead of its day, or shut
+    cards in Browse and the ones left, Unsuspend (ahead of its day, or shut
     again), Move…, Skip it, Put it back, and why it left cards shut;
     topics: its topics too (Upcoming's line has none). (the name's link,
     the details under the row), or the bare name and "" with nothing in
@@ -517,7 +508,7 @@ def _date_more(r, topics=False):
     if not later and 0 < seen < total:
         acts.append(f'<a href="#" onclick="{_pycmd(f"planleft:{pid}:{uid}")}">{_t("{n} left", n=f"{total - seen:,}")}</a>')
     if later or r.get("shut"):
-        acts.append(f'<a href="#" onclick="{_pycmd(f"plannow:{pid}:{uid}")}">{_t("Open now")}</a>')
+        acts.append(f'<a href="#" onclick="{_pycmd(f"plannow:{pid}:{uid}")}">{_t("Unsuspend")}</a>')
     if not own and not r.get("done"):  # from today on, a date not done moves later on my copy
         acts.append(f'<a href="#" onclick="{_pycmd(f"planmove:{pid}:{uid}")}">{_t("Move&hellip;")}</a>')
     if later and not own:
@@ -578,7 +569,7 @@ def _due_plan(r):
     if r.get("upd"):
         # 3.7.3: an author's update adds to this date; it opens when I say
         said = _t("+{n} added", n=f'{int(r["upd"]):,}') if int(r["upd"]) > 0 else _t("updated")
-        extra.append(f'{said} &middot; <a href="#" onclick="{_pycmd("planupdopen:" + r["pid"])}">{_t("Open")}</a>')
+        extra.append(f'{said} &middot; <a href="#" onclick="{_pycmd("planupdopen:" + r["pid"])}">{_t("Unsuspend")}</a>')
     meta = " &middot; ".join([f'{e(r["plan"])}'] + extra)
     rest = [(g, xs) for k, (g, xs) in enumerate(groups) if k not in used]
     if rest:  # 3.8.0: each topic opens its cards in Browse; 3.9.5: studies them
@@ -847,13 +838,14 @@ def magic_field(cfg):
             f'<kbd>{MAGIC_KBD}</kbd></div><script>{js}</script>')
 
 
-def _due_html(v, more=(), more_tab=None, more_body="", folded=None, magic=False):
+def _due_html(v, more=(), more_tab=None, more_body="", folded=None, magic=False, second=""):
     """The You bubble (3.8.0; Due above the board until then): Due's lists,
     Today, Upcoming and Later, when Due is on (v: due.view, from
     due_flow.view), then `more`, [(key, label)] (Plans, Insights), with
     `more_tab` picked and `more_body` drawn. Every string in v is escaped
     here; `more_body` comes drawn. folded: when there are no lists to say
-    it (Due off)."""
+    it (Due off). second (3.11.8): the one of `more` that comes right after
+    Today (Plans, while I follow one)."""
     if not v and not more:
         return ""
     e = _html.escape
@@ -882,7 +874,7 @@ def _due_html(v, more=(), more_tab=None, more_body="", folded=None, magic=False)
     if v["folded"]:
         bar = _wbar(done_n, total_n) if total_n else ""
         go = ""  # 3.9.3: no Study today; Ctrl+Shift+S still walks the day
-        behind = ('<span class="du-n" style="color:#c77700">' + _t("{n} behind", n=int(v["behind_n"])) + '</span>'
+        behind = ('<span class="du-n" style="color:var(--dc-hours)">' + _t("{n} behind", n=int(v["behind_n"])) + '</span>'
                   if v["behind_n"] else "")
         if v.get("done"):
             # the day's done: what's next, in place of the bar
@@ -896,18 +888,17 @@ def _due_html(v, more=(), more_tab=None, more_body="", folded=None, magic=False)
                 f'<span class="sp"></span>{go}{qids}<a href="#" class="du-fold" title="{_t("Show the whole list")}" '
                 f'onclick="{_pycmd("duefold")}">{_t("Show")} &#9662;</a></div>')
     tab = more_tab if more_tab in dict(more) else v["tab"]
-    # 3.8.0: Later shows only when it holds something; adding one shows it
-    lists = (("today", _t("Today")), ("upcoming", _t("Upcoming"))) + (
-        (("later", _t("Later") + (" " + str(v["later_n"]) if v["later_n"] else "")),) if v["later"] else ())
+    # 3.8.0: Later shows only when it holds something; adding one shows it. 3.11.8: so does Upcoming
+    lists = ((("today", _t("Today")),) + ((("upcoming", _t("Upcoming")),) if v["soon"] else ())
+             + ((("later", _t("Later") + (" " + str(v["later_n"]) if v["later_n"] else "")),) if v["later"] else ()))
     if tab not in dict(lists) and tab not in dict(more):
         tab = "today"
+    # 3.11.8: one row, no rule in it: the tabs people open come first
+    drawn = [(k, _tab_word(k, lb)) for k, lb in more]
+    row = [lists[0]] + [x for x in drawn if x[0] == second] + list(lists[1:]) + [x for x in drawn if x[0] != second]
     tabs = "".join(
         f'<a href="#" role="tab" aria-selected="{"true" if k == tab else "false"}" class="{"on" if k == tab else ""}" onclick="{_pycmd("duetab:" + k)}">{lb}</a>'
-        for k, lb in lists)
-    if more:
-        # 3.8.0: Plans and Insights, after a gap: what's mine beyond the day
-        tabs += '</span><span class="du-tabs du-more" role="tablist" aria-label="' + _t("Plans and Insights") + '">' + "".join(
-            f'<a href="#" role="tab" aria-selected="{"true" if k == tab else "false"}" class="{"on" if k == tab else ""}" onclick="{_pycmd("duetab:" + k)}">{_tab_word(k, lb)}</a>' for k, lb in more)
+        for k, lb in row)
     if v.get("done") and tab == "today":
         count = "&#10003; " + _t("Done for today")  # 3.8.0: as the folded line says it (and motion.js lights the box once)
     head = (f'<div class="du-h"><span class="du-tabs" role="tablist" aria-label="{e(v["name"])}">{tabs}</span>'
@@ -919,7 +910,8 @@ def _due_html(v, more=(), more_tab=None, more_body="", folded=None, magic=False)
     toast = ""
     if v.get("toast"):
         toast = (f'<div class="du-line"><span>{e(v["toast"]["text"])}</span>'
-                 f'<a href="#" onclick="{_pycmd("dueshow:" + v["toast"]["tab"])}">{_t("Show")}</a></div>')
+                 + (f'<a href="#" onclick="{_pycmd("dueshow:" + v["toast"]["tab"])}">{_t("Show")}</a>' if v["toast"]["tab"] in dict(lists) else "")
+                 + '</div>')
     body = ""
     if tab == "today":
         if v.get("nudge"):

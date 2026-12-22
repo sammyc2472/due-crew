@@ -131,7 +131,7 @@ def test_lay_out_op():
         O.apply(d, o, O.Ctx(None, TODAY))
         check("ops: lay_out with no deck here", False)
     except E.Refused as e:
-        check("ops: lay_out with no deck here is refused, said", "isn't in this Anki" in str(e))
+        check("ops: lay_out with no deck here is refused, said", "isn’t in this Anki" in str(e))
 
 
 def test_draft():
@@ -156,7 +156,7 @@ def test_draft():
     dr.rebase(theirs, 4)
     d3, changes, dropped = dr.replay(c)
     check("draft: on a co-author's save, what still fits stays and what doesn't is dropped, said",
-          len(changes) == 1 and len(dropped) == 1 and "isn't on the plan any more" in dropped[0][1]
+          len(changes) == 1 and len(dropped) == 1 and "isn’t on the plan any more" in dropped[0][1]
           and next(u for u in d3["units"] if u["id"] == "u2")["name"] == "Heart failure drugs" and len(dr) == 1, dropped)
     doc_, summary, why = dr.payload(c)
     check("draft: one send: the doc, its history line, its line to followers",

@@ -374,7 +374,7 @@ def _board_html(c):
                         milestones=None if show_up else _state["milestones"],
                         milestone_sev=None if show_up else rooms.milestone_sevs(_state["milestones"][:2]),
                         room=rooms.board_view(), plans=plans,
-                        due=due, you=_you(c, due, plans), sticking=_sticking(c),
+                        due=due, you=_you(c, due, plans), sticking=_sticking(c), start=_start_view(c, plans), past=_past_view(c),
                         sev=rooms.board_sev(c, due), closet=_state.get("closet_new"),
                         halloween=closet_flow.halloween_view(_state["labels"][0] if _state["labels"] else "",
                                                              _state["entries"], c),
@@ -434,6 +434,56 @@ def _calm_check(c, plans):
         oops()
 
 
+def _start_view(c, plans):
+    """3.11.8, Start here (calm.start_view): a new person's three things to do, from what's at hand; once they're
+    done (or its two weeks are up) it's put away for good. Never raises."""
+    from .. import calm
+    if not c.get("start"):
+        return None
+    try:
+        facts = {"friend": any(not e.get("me") for e in (_state.get("entries") or [])) or bool((_board_data() or {}).get("pending")),
+                 "plan": bool((plans or {}).get("cards")) if isinstance(plans, dict) else bool(plans)}
+        from .. import ai_flow
+        if ai_flow.shown():
+            from ..planner import mcp_host
+            facts["ai"] = bool(mcp_host.state().get("on"))
+        v = calm.start_view(c, facts, errs.today())
+        if v is None:
+            c["start"] = ""
+            save_cfg(c)
+        return v
+    except Exception:
+        oops()
+        return None
+
+
+def _past_view(c):
+    """3.11.8, Past you (past.py): the row under mine, from my own log. Never raises."""
+    if mw.col is None:
+        return None
+    try:
+        from .. import past
+        from ..stats import StatsQueries
+        return past.row(StatsQueries(mw.col), c, c.get("period", "today"), len(_board_data()["entries"]) == 1)
+    except Exception:
+        oops()
+        return None
+
+
+def _past_off(c, parts):
+    """Past you's ×: away, till Settings › Board brings it back."""
+    c["past_you"] = "off"
+    save_cfg(c)
+    _swap(c)
+
+
+def _start_off(c, parts):
+    """Start here's ×."""
+    c["start"] = ""
+    save_cfg(c)
+    _swap(c)
+
+
 def _calm_cmd(c, parts):
     """The calm board's line and Show all."""
     from .. import calm
@@ -459,6 +509,7 @@ def _you(c, due, plans):
     """3.8.0, the You bubble over the board: its tab, folded or not, and the
     Plans or Insights it draws. Only the one on screen is worked out."""
     from .. import team_flow
+    errs.used("any")  # 3.9.9: the board was up today, a share's whole (3.11.8: a tab left open is no longer its part's; a press is)
     _calm_check(c, plans)
     hidden = board.hidden_tabs(c)
     you = {"tab": due_flow.you_tab(c), "folded": due_flow.folded(c, due), "plans": plans, "insights": None,
@@ -471,8 +522,6 @@ def _you(c, due, plans):
     keys = ((["today", "upcoming", "later"] if due else []) + [k for k, _l in board.YOU_MORE if k not in hidden]
             + ([board.PARTY_TAB[0]] if you["party_on"] else []) + (["ai"] if you["ai_on"] else []))
     shown = you["tab"] if you["tab"] in keys else (keys[0] if keys else None)
-    if shown:
-        errs.used(shown if shown in ("plans", "insights", "party") else "due")  # 3.9.9: the tab on screen, once a day
     try:
         if shown == "plans":
             team_flow.plan_lines(plans.get("cards"))  # the next exam's cards at risk, a line a plan
@@ -575,8 +624,6 @@ def _on_did_render(deck_browser):
     if not _run.closing:
         from aqt.qt import QTimer
         QTimer.singleShot(1500, ahead_flow.check)  # 3.9.2: once a day, the board's line when reviews climb
-        from .. import habits_flow
-        QTimer.singleShot(2500, habits_flow.check)  # 3.9.5: once a day, How you study (and the Fifteen at 35)
     sheets.redraw()  # 3.9.1: a question that was open goes back up on the page drawn anew
     rooms.refresh_widgets()
     if not _run.closing and not _state.get("wrapped_open") and not _state.get("board_loading"):

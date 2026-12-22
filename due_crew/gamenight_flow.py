@@ -29,10 +29,11 @@ import urllib.parse
 from aqt import mw
 from aqt.utils import tooltip
 
-from . import app
+from . import app, store
 from . import gamenight as G
 from .app import _bg, _profile_files, cfg, client, save_cfg
 from .errs import oops
+from . import errs
 
 # None: the tab is everyone's signed in (3.9.5's release); a tuple of uids
 # (the admin's, the Worker's ADMIN_UIDS secret) makes it theirs alone, as while the maintainer tested it
@@ -76,6 +77,23 @@ def find(search):
         return []
 
 
+def slow_right():
+    """Slow but right, the picks' last choice (G.slow_right): read when it's picked, from the
+    cards answered this week alone; not one suspended, buried or in a filtered deck."""
+    try:
+        col = _col()
+        cutoff = int(col.sched.day_cutoff)
+        since = (cutoff - G.SLOW_DAYS * 86400) * 1000
+        got = col.db.all(
+            "SELECT id, cid, ease, time FROM revlog WHERE id >= ? AND type = 1 AND ease > 0 AND +cid IN "
+            "(SELECT r.cid FROM revlog r JOIN cards c ON c.id = r.cid WHERE r.id >= ? AND r.type = 1 AND r.ease > 1 "
+            "AND c.queue >= 0 AND c.odid = 0) ORDER BY id", (cutoff - G.SLOW_WEEKS * 7 * 86400) * 1000, since)
+        return G.slow_right(got, since)
+    except Exception:
+        oops()
+        return []
+
+
 def rows(cids, cap=G.READ_MAX, rng=None):
     """item()'s rows for these cards, at most `cap` of them (a sample)."""
     cids = list(cids)
@@ -97,7 +115,7 @@ def rows(cids, cap=G.READ_MAX, rng=None):
 
 
 def near(got, cids, cap=G.NEAR_MAX, rng=None, slots=False):
-    """Cards around tonight's, for answer choices and white cards (never
+    """Cards around tonight's, for answer choices (never
     asked): two thirds from under their topics' parent tags, the rest from
     their decks, and from anywhere when those run short, for the odd
     pairing. slots (Host's pack): also cards whose blank sits before the
@@ -154,12 +172,7 @@ def _file():
 def kept():
     """[{name, picks, of}]: the picks kept to play again. Round one's saved
     scopes (decks and tags in or out, which cards) read as picks."""
-    try:
-        with open(_file(), encoding="utf-8") as f:
-            data = json.load(f)
-    except (OSError, ValueError):
-        return []
-    data = data if isinstance(data, dict) else {}
+    data = store.read_mine(_file())[0] or {}
     out = []
     for k in data.get("kept") or []:
         if isinstance(k, dict) and isinstance(k.get("name"), str) and isinstance(k.get("picks"), list):
@@ -185,12 +198,7 @@ def _from_scope(name, sc):
 
 
 def _write(kept_list):
-    try:
-        with open(_file(), "w", encoding="utf-8") as f:
-            json.dump({"kept": kept_list[:KEPT_MAX]}, f)
-        return True
-    except OSError:
-        return False
+    return store.write_json(_file(), {"kept": kept_list[:KEPT_MAX]})
 
 
 def _clean_pick(p):
@@ -656,8 +664,7 @@ def _scope():
     cards = set(subs) - out
     of = next(o for o in OF if o[0] == TAB["of"])
     if of[0] == "slow":
-        from . import habits_flow
-        cards &= set(habits_flow.slow_now())
+        cards &= set(slow_right())
     elif of[2]:
         cards &= set(find(of[2]))
     return sorted(cards), {c: subs[c] for c in cards}, _sum_words(ins)
@@ -1004,6 +1011,8 @@ def host():
     def done(err):
         TAB["busy"] = False
         TAB["said"] = err or ""
+        if not err:
+            errs.used("partyhost")
         if err or not TAB.get("open"):
             _redraw()  # an open TV drew the tab already (its burst with it)
     _redraw()
@@ -1044,7 +1053,7 @@ class Ops:
                 done(None)
                 return
             if not pack:
-                done("Couldn't read tonight's cards.")
+                done("Couldn’t read tonight’s cards.")
                 return
             _have, thin = G.fit(pack)
             if len(thin) == len(G.GAMES):
@@ -1060,11 +1069,11 @@ class Ops:
                 _tv({"mode": "tv", "code": data["code"], "key": data["key"], "pack": pack, "first": first})
                 done(None)
             elif status == 404:
-                done("Pip Party isn't open for this account yet.")
+                done("Pip Party isn’t open for this account yet.")
             elif status == 429:
-                done("That's a lot of tables for one hour. Try again in a while.")
+                done("That’s a lot of tables for one hour. Try again in a while.")
             else:
-                done("Couldn't open a table. Check your connection.")
+                done("Couldn’t open a table. Check your connection.")
 
 
 def _tv(payload):

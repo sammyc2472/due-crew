@@ -12,8 +12,7 @@ card on, from the deck beside the date or a search.
 
 ## Ways in
 
-- **Tools › Due Crew › Plans**: Your plans…, New plan…, Follow a plan…;
-  Export cards for my AI… (3.9.7: QBank QIDs… went into Magic search, Tools › Due Crew › Magic search…).
+- **Tools › Due Crew › Plans**: Your plans…, New plan…, Follow a plan… (3.9.7: QBank QIDs… went into Magic search, Tools › Due Crew › Magic search…).
 - **You › Plans**: the card's one button, *Your plans…* (on that
   plan; round five, where the card's Open and Plan ▾ and the head row's
   Open plans and New plan ▾ went: a follow's every setting is its
@@ -31,9 +30,9 @@ card on, from the deck beside the date or a search.
   where *QBank QIDs* was till 3.9.7 (its paste is Magic search's).
 - **Settings' Find a setting** finds the windows by their words (Magic search by a bank's too).
 - **Labs** is what stays behind this computer's switch, `"labs": true` in
-  the add-on's config (no window sets it): Claude's stand-in, session by
-  session (New plan's labs link opens the calendar window), and What
-  Claude would get. Set it in Anki's Debug
+  the add-on's config (no window sets it): since 3.11.8 no part of the
+  planner (Claude's stand-in and the calendar window went), only the
+  launch timer. Set it in Anki's Debug
   Console (Ctrl+Shift+; on Windows and Linux, ⌘⇧; on a Mac), then
   restart Anki:
 
@@ -237,11 +236,8 @@ Tags read and sort as the site's do (`build.tag_word`, `build.natural`).
   them out at 20 anyway, Next week only; or, fitting, Lay them out at 20
   a day. Save the ticks only keeps what's ticked without laying it out.
   Notes on cards (written in Browse) are taken off from here.
-- **Paste plan lines or a new course calendar**, then **Show the
-  changes**: plan lines go to the text's Add (read and shown first); a
-  calendar (`reading.py`, on this computer) becomes dates on its days,
-  named and with no cards, and its quizzes and exams as quizzes; asked
-  first, one change. **The plan as text** (the Text window below). **AI
+- **Paste plan lines**, then **Show the
+  changes**: plan lines go to the text's Add (read and shown first). **The plan as text** (the Text window below). **AI
   prompt** (a button with its menu): Plan the dates, Tag by objective
   (`prompts.py`, builder.js's Prompts, the deck's tag names and counts,
   never a card).
@@ -489,84 +485,7 @@ the exam its events; each date tested on the next one; the pace fitting
 what's ticked to the end. Your plans opens on it. Without a calendar it's
 an empty plan with its exam and end: the deck beside it, to tick what the
 exam covers and lay it out. **Following a friend's plan instead?** Their
-code, Follow. In labs, a link opens the calendar window below, session by
-session with Claude's stand-in.
-
-## A plan from a block's calendar (labs)
-
-The calendar window, session by session (`start_window.py`), behind the
-labs switch since round five (New plan reads a calendar for everyone).
-Paste the block's calendar, or drop its file on the box (dashed, and in
-the accent while a file is over it; or **Choose a file…**), pick the
-deck, **Read it** (a dropped file reads at once):
-
-- **Its file** (`reading.from_file`, read on this computer, never sent): a
-  calendar export (.ics: each event's day and title, its description's
-  lines under it, the calendar's name first), a PDF (Qt's own reader, up
-  to 400 pages; one whose text comes out in pieces says so), a Word file
-  (.docx: its paragraphs, a list item as an objective, its tables' rows
-  cell by cell), slides (.pptx: each slide's title, its lines by level,
-  its tables' rows, in the deck's own order; never its pictures or
-  notes), a CSV or a text file. A sheet says to save it as CSV, an old
-  .ppt or Keynote file as .pptx or PDF, anything else to copy its text
-  in. A PDF, Word file or deck up to 300 MB (their pictures weigh; only
-  their words are read), a text file up to 5 MB.
-- **A lecture's slides** (Add its slides…, or a .pptx or PDF dropped on a
-  session's row): its objectives slide's lines, and any line labelled
-  like one ("SLG 3 …"), join the session's objectives; the other slides'
-  titles name what it covers (`reading.from_slides`; a deck title,
-  Questions, References and the like left out). Its tags are found again
-  with them, and What Claude would get carries the slides' titles, never
-  their words.
-
-- **The calendar** (`reading.read_calendar`, plain rules): a line that
-  starts with a date ("Mon 10/26", "Oct 26", "26 October 2026",
-  "2026-10-26") or a table's row with a date in a cell is a session; the
-  lines under it its objectives ("SLG 1 …") and what it lists ("Watch:
-  …"); "Week 2" numbers the ones after it (else weeks count from the first
-  session's Monday); breaks and holidays are left out. A quiz or an exam
-  becomes one of the plan's events, every other session a date on its
-  day, named as the calendar names it (a room or hall at a title's end
-  left off; a kind column, "LEC" or "Lecture:", too, but "Exam 1" stays
-  whole). The plan's name is the calendar's head, the first line before
-  its sessions that holds no date, else the file's name.
-- **Its tags** (`reading.candidates`/`pick`): the deck's own tags its
-  words name (tag names only: card text is never read), the title counting
-  most; ticked where plain rules are sure (the title names it, or three of
-  its words do), one a resource. A tag holding the same cards as one in
-  already, or too broad to be one session's (600 cards), gives way.
-  **Add tags…** opens the picker on a session.
-- **What's on it…** on a quiz or exam: its line, as the syllabus says it.
-  Weeks ("weeks 1-3"), numbered lectures ("lectures 1-12"), dates ("Oct 26
-  to Nov 13", "through Nov 13") by plain rules; the dates it covers prep
-  for it (a date's `for`), else each preps for the next event after it.
-- **Make the plan**: asks once, then the builder's New plan (POST
-  /plans) and its save (PUT, the dates and events), mine, nobody
-  following; then the plan window, on it. A plan made whose dates didn't
-  save says so, and Make tries its dates again on that plan, never a
-  second one.
-
-**Claude's jobs, a stand-in for now, labs only** (`claude.py`): plain rules go first
-in every job, and Claude is asked only for what they leave. Until it's
-connected, a stand-in answers in its place by looser rules of its own, so
-each step can be click-tested, and each row it filled says "Claude's
-stand-in" (with why, pointed at). Untick its box for plain rules alone.
-
-| Job | What plain rules leave | What the stand-in does |
-|---|---|---|
-| calendar | no line starts with a date (prose, a file's text) | a date anywhere in a line ("we meet on Oct 26 for…") |
-| pick | a session nothing matched | the title's words one at a time ("antiarrhythmic"), then a few abbreviations read as a reader would ("HFrEF" as systolic) |
-| scope | some of a week ("week 4's two pharm lectures") | that week's sessions whose titles, or the tags ticked for them, have the words (diuretics are renal) |
-
-**What Claude would get** shows, as JSON, each request the stand-in's
-jobs would have sent: the calendar's words; a session's title, objectives
-and what it lists, with the deck's tags it could have (its candidates, the
-tags whose last part starts as its words do, and the ones beside what the
-block has ticked, `reading.could_fit`), by name and card count; for an
-exam's line, the sessions by title and the tags ticked for them. Never a
-card's text, an id, or anything about anyone. Claude answers by number in
-lists made here, never with a name it could invent, in the shape each
-request carries. Nothing is sent: `claude.py` has no requests.
+code, Follow.
 
 ## AI hooks
 
@@ -574,35 +493,17 @@ Round five: an AI helps an author, never in their place. Every job's
 answer is ops (`ops.py`), checked before anything changes, and waits
 under the plan like any change (`draft.py`). `ai.py`, pure.
 
-- **Jobs** (`ai.JOBS`), plain rules first in each: **calendar** (a block's
-  calendar into sessions; `reading.read_calendar`, the AI only for a
-  paste it finds no dates in), **pick** (a date's cards from the deck's
-  paths it could take; the builder's Suggest first), **scope** (the dates
-  an exam covers; reading's weeks, numbered lectures and dates first),
-  **words** (a change in my own words, "push everything after the quiz a
-  day", as ops), **tag** (Tag by objective's lines), **check** (lines
-  worth a look; no changes) and **plan** (Plan the dates' lines: one
-  `text` op, added; the whole plan in its place only when asked).
-- **A request** (`ai.request`: `{job, v, input}`) carries the plan's
-  names, days and counts, its own date and event ids, the deck's tag and
-  subdeck paths with their card counts, and my words (an email in them
-  goes as [email]). Never a card's text, a note's or card's id (a date's
-  picked notes go as a count) or anyone's name: a key it doesn't know is
-  refused, and one shaped like card text (fields, question, answer,
-  notes, cids…) says why. A pick's path or a scope's date it wasn't
-  given comes back refused.
-- **An answer** (`ai.answer_ops`): only ops the registry knows, with
+- **An answer** (`ai.try_ops`): only ops the registry knows, with
   only their own fields, each checked and tried in order on a copy, as
   the ones before it leave the plan; 200 at most (`ops.OPS_MAX`). What
   won't go on is said, never applied. `ai.vocabulary` is every op, its
   fields and an example (the suite checks it against `ops.REG`); Split
   by its tags is Your plans' own, never offered to an AI.
-- **Runners** (`ai.runner_for`): Off; Claude's stand-in (labs; its rules,
-  said as its); **your own AI**: the prompt to copy (Plan the dates' and
-  Tag by objective's are `prompts.py`'s; my words' lists the ops and the
-  plan by date id) and its answer pasted back (`OwnAI.read`: the JSON out
-  of a code fence and the words around it); **Claude**, through the
-  Worker later ("Claude isn't connected yet."). Nothing new on the server.
+- **Who answers**: Your AI app (below), or your own AI with the prompts to
+  copy (Plan the dates' and Tag by objective's, `prompts.py`'s), its lines
+  pasted into the plan's text. 3.11.8: the jobs written for a Claude of our
+  own (`ai.JOBS`, `ai.request`, the runners, `claude.py`, `reading.py`) went:
+  nothing had opened them since 3.9.9.
 
 ### Your AI app (a local MCP server)
 
@@ -638,10 +539,10 @@ and sends in Anki (Your plans › the plan › Review and send).
   The port it got is kept, so the setup stays right. A draft is kept
   only over the one it read (a change in Your plans meanwhile: read
   again).
-- **Your AI app** (`mcp_dialog.py`): the switch; on, the address and
-  the token (Copy, New token), **Copy setup** (the shim: `python3 -I
-  mcp_shim.py --port N`, the token in its environment, never its command
-  line) and **Copy HTTP setup** (the address with the bearer header).
+- **Your AI app**: its switch, its apps and New key are You › AI's
+  (`ai_flow.py`; 3.11.8: the older window here went, and the plan window's
+  Settings opens that tab). The setup it copies is the shim's: `python3 -I
+  mcp_shim.py --port N`, the key in its environment, never its command line.
 - **The shim** (`planner/mcp_shim.py`, and `tools/due_crew_mcp.py`, byte
   for byte; the suite checks): stdio to the server for an app that starts
   a program. When Anki isn't running it says so on stderr, never the
@@ -663,10 +564,8 @@ and sends in Anki (Your plans › the plan › Review and send).
 | `planner/text.py` | pure: the builder's Text (toText, fromText, Add and Replace, what it would change) |
 | `planner/actions.py` | QBank QIDs' Unsuspend and Study now, the collection steps it adds |
 | `planner/remote.py` | its requests (who I am, my plans, one plan, a save, its history and posts, its settings, a copy, day notes) |
-| `planner/reading.py` | pure: a calendar read, a session's tags, an exam's line, by plain rules |
-| `planner/claude.py` | pure: Claude's stand-in, and what Claude would get (`request`) |
-| `planner/ai.py` | pure: the AI hooks (jobs, what a request carries, answers checked into ops, runners, the ops' vocabulary) |
-| `planner/mcp.py`, `mcp_host.py`, `mcp_dialog.py`, `mcp_shim.py` | Your AI app: the local MCP server (standard library), its glue in Anki, its window, the stdio shim (`tools/due_crew_mcp.py`'s twin) |
+| `planner/ai.py` | pure: what an AI may ask for (the ops' vocabulary, its answer checked and tried) |
+| `planner/mcp.py`, `mcp_host.py`, `mcp_shim.py` | Your AI app: the local MCP server (standard library), its glue in Anki, the stdio shim (`tools/due_crew_mcp.py`'s twin) |
 | `planner/ops.py` | pure, round five: every change an op (its checks, the builder's edit it runs, its words, who it touches, the line to followers) |
 | `planner/draft.py` | pure, round five: changes waiting to be sent (ops replayed on the plan as the server has it; one send) |
 | `planner/view.py` | pure, round five: what the Plan tab shows (the shape line, each week's asks, needs a look, today) |
@@ -687,12 +586,12 @@ renders in `tools/dialogs.py` (an author's tabs, Plan · Insights · Settings, a
 saved and undone, a stale save put on theirs, a new date with nothing
 suggested,
 Settings' dates and pace and Put it back, the deck in the date's place and Done, Lay out from the deck, the
-text added and the whole plan, a calendar pasted, changes waiting with
+text added and the whole plan, changes waiting with
 people following (the foot's links), Review and send, Undo after a send, a co-author's
 save under waiting changes, no Followers tab and Settings' Posts…, Settings, History, a
 day's notes, Month and a date dragged to another day, Ctrl+Z, the Plan tab's keys, Expand all and Collapse all, Latest first, ↓ and Find, a follower's Plan and Settings, a plan that lost its
-dates and a load that failed, no plans yet, New plan from a calendar,
-no Pip anywhere in them, the calendar window in labs; QBank QIDs is tests/test_magic.py's since 3.9.7),
+dates and a load that failed, no plans yet, New plan,
+no Pip anywhere in them, QBank QIDs is tests/test_magic.py's since 3.9.7),
 and `check_planner` in `tools/real_anki.py` (12,000 question tags, Bring
 back and Anki's undo of it, the picker's timings).
 
@@ -700,6 +599,4 @@ back and Anki's undo of it, the picker's timings).
 
 From round three: a follower's own resources (videos, book, a bank) and
 Watched it at my own pace; Waiting and Tell followers; the Browse sidebar
-and column; a merge on a stale save. Claude connected in the stand-in's
-place (the same requests, a key the maintainer holds, each answer checked against
-its shape and the lists it numbers); matching objectives to cards.
+and column; a merge on a stale save. Matching objectives to cards.

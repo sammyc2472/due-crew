@@ -82,12 +82,9 @@ class _Lines:
         return [{"k": "read", "t": "Chapter 3", "r": "024"}]
 
 
-_shown = []
 _dd = types.ModuleType("due_crew.planner.date_dialogs")
 _dd.LinesDialog = _Lines
-_mcp = types.ModuleType("due_crew.planner.mcp_dialog")
-_mcp.show = lambda parent=None, ops=None: _shown.append(parent)
-for _name, _mod in (("date_dialogs", _dd), ("mcp_dialog", _mcp)):
+for _name, _mod in (("date_dialogs", _dd),):
     sys.modules["due_crew.planner." + _name] = _mod
     setattr(PL, _name, _mod)
 
@@ -129,7 +126,7 @@ class Ops:
 
     def __init__(self, cl, deck=True):
         self.cl, self.deck = cl, deck
-        self.drafts, self.calls, self.loads, self.reopened, self.pages = {}, [], 0, [], []
+        self.drafts, self.calls, self.loads, self.reopened, self.pages, self.ai_tabs = {}, [], 0, [], [], 0
         self.by = {}
         self.follow = None
         self.lesson = None    # None: this Anki hasn't the choice
@@ -189,6 +186,9 @@ class Ops:
 
     def open_page(self, path):
         self.pages.append(path)
+
+    def ai_tab(self):
+        self.ai_tabs += 1
 
     def reopen(self, pid):
         self.reopened.append(pid)
@@ -332,7 +332,7 @@ def test_insights_an_authors():
           and wk["words"].endswith("a day.") and "new cards over 3 weeks" in wk["words"], wk["words"])
     dk = ins["deck"]
     check("tabs: how much of the deck: the plan's cards of the deck's, an author's bar one part",
-          dk["words"].startswith("42 of Big Step 1's 48 cards") and len(dk["bar"]) == 1 and "key" not in dk, dk["words"])
+          dk["words"].startswith("42 of Big Step 1’s 48 cards") and len(dk["bar"]) == 1 and "key" not in dk, dk["words"])
     names = [r["name"] for r in dk["parts"]["rows"]]
     check("tabs: each part a row (the map's way), what it leaves out said",
           {"Cell injury", "Inflammation", "Neoplasia"} <= set(names) and dk["parts"]["rows"][0]["words"].endswith("all"), dk["parts"])
@@ -365,7 +365,7 @@ def test_insights_an_authors():
 def test_insights_nothing_to_count():
     pid, _code = plan([{"id": "z1", "name": "Later", "opens": day(3), "tags": []}], name="Empty")
     w = Face(client("sam"), select=pid, tab="insights", ops=Ops(client("sam"), deck=False))
-    check("tabs: its deck not in this Anki: said, nothing counted", "deck isn't in this Anki" in w.last()["insights"]["none"])
+    check("tabs: its deck not in this Anki: said, nothing counted", "deck isn’t in this Anki" in w.last()["insights"]["none"])
     pid, _code = plan([], name="No lessons")
     w = Face(client("sam"), select=pid, tab="insights")
     check("tabs: no sets yet: said", w.last()["insights"]["none"] == "Nothing to count yet: the plan has no sets.", w.last()["insights"])
@@ -377,7 +377,7 @@ def test_insights_a_followers():
     sam.follow_plan(code)
     w = Face(sam, select=pid, tab="insights")
     dk = w.last()["insights"]["deck"]
-    check("tabs: a follower's Insights: what I've seen, then what's to go", len(dk["bar"]) == 2 and dk["key"] == "You've seen 6 of them; 36 to go.",
+    check("tabs: a follower’s Insights: what I’ve seen, then what’s to go", len(dk["bar"]) == 2 and dk["key"] == "You’ve seen 6 of them; 36 to go.",
           dk.get("key"))
 
 
@@ -476,7 +476,7 @@ def test_settings_sharing():
     check("tabs: Copy it for next year: a copy, named for next year, the window on it", len(STORE.plans) == n + 1 and new
           and w.ops.reopened[-1] == new[-1], (len(STORE.plans), w.ops.reopened))
     w.tab_click("ai_app")
-    check("tabs: Your AI app: its window over this one", _shown and _shown[-1] is w)
+    check("tabs: Your AI app opens the board's AI tab, its one home", w.ops.ai_tabs == 1)
     w.tab_click("delete_plan")
     sh = w.last("sheet")
     check("tabs: Delete this plan… asks first, as danger", sh and sh["danger"] and sh["args"]["name"] == "delete_plan" and pid in STORE.plans, sh)
@@ -578,7 +578,7 @@ def test_changes_wait_with_followers():
     check("tabs: closing with a change waiting asks, and the close waits", w.unsent() == 1 and w.unsent_ask() is True)
     sh = w.last("sheet")
     check("tabs: its sheet: N not sent, who won't get it, Review and send or Close anyway",
-          sh["title"] == "1 change not sent" and sh["words"].startswith("1 following it won't get it till you send.")
+          sh["title"] == "1 change not sent" and sh["words"].startswith("1 following it won’t get it till you send.")
           and sh["yes"] == "Review and send" and sh["cmd"] == "review_send" and sh["no"] == "Close anyway"
           and sh["noCmd"] == "close" and sh["noArgs"] == {"sure": True}, sh)
     w.sheet_yes(sh)
@@ -714,7 +714,7 @@ def test_settings_an_author_who_follows_it():
     n = len(ops.calls)
     w.tab_click("team")
     sh = w.last("sheet")
-    check("tabs: Join its squad asks in the window first, saying what it shares", sh and sh["title"] == "Join this plan's squad?"
+    check("tabs: Join its squad asks in the window first, saying what it shares", sh and sh["title"] == "Join this plan’s squad?"
           and sh["words"] == WT.TEAM_SAYS and len(ops.calls) == n, sh)
     w.sheet_yes(sh)
     check("tabs: and its yes is team_flow's join", ops.calls[n:] == [("team_join", pid)], ops.calls[n:])
@@ -905,19 +905,19 @@ def test_the_page_draws_and_every_click_has_its_handler():
         check(f"tabs: page {key}: drawn and every control fired without an error ({o['controls']} controls)",
               not o["errors"] and o["controls"] > 0, o["errors"][:2])
     words = {
-        "author-insights": ["Workload", "How much of the deck", "What's in it", "Quizzes and exams", "Its biggest sets", "Heme quiz"],
-        "author-settings": ["The plan", "Sharing", "Your follow", "You don't follow it yet.", "Start it here…", "This computer",
+        "author-insights": ["Workload", "How much of the deck", "What’s in it", "Quizzes and exams", "Its biggest sets", "Heme quiz"],
+        "author-settings": ["The plan", "Sharing", "Your follow", "You don’t follow it yet.", "Start it here…", "This computer",
                             "This plan", "Saving moves", "Put it back", "Copy link", "Posts…",
                             "Ask one of my crew…", "List it in the library", "Copy it for next year", "Delete this plan…", "Maya"],
-        "author-follows-settings": ["Sharing", "Your follow", "My dates", "Today's set", "In Big Step 1", "Its own deck",
+        "author-follows-settings": ["Sharing", "Your follow", "My dates", "Today’s set", "In Big Step 1", "Filtered deck",
                                     "Join its squad", "Stop following…", "This plan", "Delete this plan…"],
         "coauthor-settings": ["Leave this plan", "Its owner sets that."],
         "posts": ["Posts to the 1 following", "A line to them", "Remove it"],
         "history": ["Undo the latest"],
         "pick": ["Ask a co-author", "Maya"],
-        "follower-insights": ["You've seen", "To go"],
-        "follower-settings": ["My dates", "2 days later", "Skip a set", "When I'm ready", "Today's set", "In Big Step 1",
-                              "Its own deck", "Join its squad", "7 cards…", "Stop following…", "Make my own copy"],
+        "follower-insights": ["You’ve seen", "To go"],
+        "follower-settings": ["My dates", "2 days later", "Skip a set", "My pace", "Today’s set", "In Big Step 1",
+                              "Filtered deck", "Join its squad", "7 cards…", "Stop following…", "Make my own copy"],
     }
     for key, want in words.items():
         text = out.get(key, {}).get("text", "")

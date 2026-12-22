@@ -133,11 +133,6 @@ CHEER_WINDOW_JS = r"""
         '#dc-cheer .ct{font-size:11px;color:' + muted + ';font-variant-numeric:tabular-nums;}' +
         '#dc-cheer .words{position:absolute;inset:0;display:grid;place-items:center;padding:10px 16px;text-align:center;font-weight:700;font-size:26px;line-height:1.15;overflow-wrap:anywhere;}' +
         '#dc-cheer .words.ph{color:#b7b1a2;}' +
-        '#dc-cheer .tx{width:100%;height:32px;border-radius:8px;border:1px solid ' + line + ';background:' + bg + ';color:' + ink + ';font-size:13px;padding:0 10px;}' +
-        '#dc-cheer .tx:focus{outline:2px solid ' + accent + ';outline-offset:0;}' +
-        '#dc-cheer .ft{display:flex;align-items:center;gap:8px;}' +
-        '#dc-cheer .go{background:' + accent + ';color:' + accentInk + ';border:1px solid transparent;border-radius:8px;padding:6px 16px;font-weight:700;font-size:13px;}' +
-        '#dc-cheer .no{background:none;border:1px solid ' + line + ';border-radius:8px;padding:6px 14px;font-size:13px;}' +
         '#dc-cheer button:focus-visible{outline:2px solid ' + accent + ' !important;outline-offset:2px;}' +
         '#dc-cheer .hint{font-size:11px;color:' + muted + ';}');
     back.appendChild(css);
@@ -174,8 +169,8 @@ CHEER_WINDOW_JS = r"""
     });
     // other: a drawer of emoji (emoji_drawer.py) in the window's own look, since a page can't open the
     // computer's picker; its search box takes a typed or pasted one too
-    var other = el('button', 'ot', 'other');
-    other.textContent = say('other');
+    var other = el('button', 'ot', 'Other');
+    other.textContent = say('Other');
     other.type = 'button';
     other.title = say('Any emoji');
     other.setAttribute('aria-label', say('Any other emoji'));
@@ -294,7 +289,7 @@ CHEER_WINDOW_JS = r"""
     }
     function choose(x, stay) {
         var q = V.emojis.indexOf(x) >= 0;
-        other.textContent = q ? say('other') : x;
+        other.textContent = q ? say('Other') : x;
         other.className = q ? 'ot' : 'ot on';
         other.setAttribute('aria-label', q ? say('Any other emoji') : say('Send {emoji} (choose another)').replace('{emoji}', x));
         pick(x);
@@ -333,7 +328,7 @@ CHEER_WINDOW_JS = r"""
     draw.appendChild(paper);
     // pen: bit 0 thick; pen >> 1 the colour: 0 the sender's, 1 black, 2 on one of ours (V.inks, DOODLE_INKS's order)
     var inks = V.inks.map(function (x, i) { return [i + 2, x[0], x[1]]; });
-    if (V.mine >= 0 && inks[V.mine]) { var m = inks.splice(V.mine, 1)[0]; inks.unshift([m[0], m[1], 'My colour']); }
+    if (V.mine >= 0 && inks[V.mine]) { var m = inks.splice(V.mine, 1)[0]; inks.unshift([m[0], m[1], 'My accent']); }
     inks.push([1, INK, 'Black']);
     var strokes = [], live = null, pen = (inks[0][0] << 1) | 1;
     function inkOf(p) { var c = p >> 1; return c === 1 ? INK : c >= 2 && V.inks[c - 2] ? V.inks[c - 2][0] : V.pen; }
@@ -411,14 +406,14 @@ CHEER_WINDOW_JS = r"""
     tools();
     card.appendChild(draw);
 
-    var sign = el('div', 'pane'), signIn = el('input', 'tx'), sp = el('div', 'paper'), words = el('div', 'words ph', say("you've got this"));
+    var sign = el('div', 'pane'), signIn = el('input', 'tx'), sp = el('div', 'paper'), words = el('div', 'words ph', say("you’ve got this"));
     signIn.maxLength = SIGN;
-    signIn.placeholder = "you've got this";
+    signIn.placeholder = "you’ve got this";
     signIn.setAttribute('aria-label', say('What your Pip holds up'));
     signIn.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); send(); } });  // as the note's
     signIn.addEventListener('input', function () {
         var s = signIn.value.replace(/\s+/g, ' ').trim();
-        words.textContent = s || say("you've got this");
+        words.textContent = s || say("you’ve got this");
         words.className = s ? 'words' : 'words ph';
         caption();
     });
@@ -452,11 +447,10 @@ CHEER_WINDOW_JS = r"""
     note.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); send(); } });
     card.appendChild(note);
 
-    var ft = el('div', 'ft'), go = el('button', 'go', '🎉 ' + say('Send')), no = el('button', 'no', say('Cancel'));
+    var ft = el('div', 'foot'), go = el('button', 'go', '🎉 ' + say('Send')), no = el('button', 'no', say('Cancel'));
     go.type = no.type = 'button';
-    ft.appendChild(go);
-    ft.appendChild(el('span', 'sp'));
     ft.appendChild(no);
+    ft.appendChild(go);
     card.appendChild(ft);
     paint();
 
@@ -496,11 +490,11 @@ CHEER_WINDOW_JS = r"""
 
 # The Cheer window's words (CHEER_WINDOW_JS says each with say(), English the key), and the pad's colours by name
 _CHEER_WORDS = (
-    _later("Cheer {name}"), _later("Lands after their next sync."), _later("Emoji"), _later("Send {emoji}"), _later("other"),
+    _later("Cheer {name}"), _later("Lands after their next sync."), _later("Emoji"), _later("Send {emoji}"), _later("Other"),
     _later("Any emoji"), _later("Any other emoji"), _later("pick one"), _later("Your emoji"),
     _later("Nothing by that name. Paste one in here instead."), _later("Find one: heart, coffee, owl…"), _later("Find an emoji"),
-    _later("Send {emoji} (choose another)"), _later("Add"), _later("Draw"), _later("Sign"), _later("Draw here"), _later("My colour"),
-    _later("Black"), _later("Thin"), _later("Thick"), _later("Undo"), _later("Clear"), _later("you've got this"),
+    _later("Send {emoji} (choose another)"), _later("Add"), _later("Draw"), _later("Sign"), _later("Draw here"), _later("My accent"),
+    _later("Black"), _later("Thin"), _later("Thick"), _later("Undo"), _later("Clear"), _later("you’ve got this"),
     _later("What your Pip holds up"), _later("A few words for your Pip to hold up when it lands. {n} letters at most."),
     _later("A caption under it (optional)"), _later("Add a note (optional)"), _later("Note"), _later("Send"), _later("Cancel"),
     _later("Green"), _later("Blue"), _later("Purple"), _later("Teal"), _later("Amber"), _later("Rose"))

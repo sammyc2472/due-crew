@@ -78,10 +78,8 @@ add-on.
   hooks: `prompts.py` (the prompts for your own AI), `ai.py` (jobs whose
   requests carry names and counts, answers checked into ops), `mcp.py`
   (Your AI app: a local MCP server, off by default, 127.0.0.1 and a
-  bearer token, that puts changes under a plan and never sends). Labs
-  (this computer's `"labs": true`, no window sets it) keeps only Claude's
-  stand-in (`claude.py`, sends nothing), the calendar window session by
-  session, and What Claude would get. Routes the builder uses already;
+  bearer token, that puts changes under a plan and never sends; 3.11.8:
+  Claude's stand-in and the calendar reader behind it went). Routes the builder uses already;
   nothing new on the server. Its tests: `tests/test_planner.py`,
   `tests/test_plan_ops.py`.
 - `poc/course_mac/` — Course on a Mac, a separate add-on proof of concept
@@ -137,9 +135,8 @@ version (`docs/history.md` is its index). Read a feature's entry there before ch
 - Card text never leaves the computer: flags, asks, knows, plan picks,
   plan tags and plan squad questions carry a note guid and card number, and
   each reader's Anki reads its own copy. The one exception is Pip Party
-: Rounds' black card, hands and plays, and Links'
-  board when a scope's topics run short (both with answers from the cards
-  around the scope, `gamenight_flow.near`), pass through a table to phones
+: Links' board when a scope's topics run short (with answers from the cards
+  around the scope, `gamenight_flow.near`) passes through a table to phones
   in the room, never kept; Trivia's words stay on the TV (phones get shapes).
   3.11.6: Your AI app's cards switch (You › AI, off till the person turns
   it on) lets the AI app they connected read cards (and, asked a card at a time, their pictures and sound) from this computer over
@@ -190,11 +187,12 @@ version (`docs/history.md` is its index). Read a feature's entry there before ch
   3.9.2: Reviews ahead, its track record and the pause it asks for, and
   the leeches view (plans.json: `new_off`, `ahead_trust`, `ahead_line_x`,
   `leech_out`); my exam's scope rides my settings (`exam_last`, `exam_since`).
-  3.9.5: How you study; Pip Party's kept picks (`game_night.json`).
+  3.9.5: Pip Party's kept picks (`game_night.json`).
   3.11.5: the heat map's days (`heat_days.json`: my answers by day, so the log isn't read whole at a launch) and the cards due ahead.
   3.11.6: `plan_searches.json` (what a plan's searches found here, card ids by deck, so a launch doesn't find them again).
   3.11.6 (Labs): `user_files/launch.json`, a launch's timings by function (`launch_log.py`), copied only by me.
   3.11.6: what my AI app proposed, the lectures it scheduled and when it last asked (`ai.json`).
+  3.11.8: exam readiness (Insights' exam box: solid, slipping, not seen; `ready.py`), and a waiting lecture's ideas as my AI app read them (`ai.json`, gone at the yes or the no).
   3.9.9: `errs.json` (beside `wrap.json`) is the exception: what went wrong
   in this install by code (`errs.py`: `save:`, `py:`, `cmd:`, `req:`; never a
   message, card text, a name or an id), sent to the maintainer as counts behind
@@ -284,9 +282,13 @@ clean `main` does the migrations, the API, then the site, then
 - What a person reads is said through `words.py` (3.10.0; `docs/languages.md`): `t("phrase")`, English the
   key, a phrase whole (never built from halves), each language's in `due_crew/lang/`. A new phrase gets all
   four languages in the same commit (`python3 tools/words.py`). Surfaces not wrapped yet read English.
+- A value kept while Anki is open (`app._state["..."]`) is declared in `runtime.py` first (3.11.8), under how long it
+  lasts, so a profile switch lets go of it. The plans' commands are `plan_flow.PLAN_CMDS`, a table as `BOARD_CMDS` is.
 - A file Due Crew keeps is written by `store.py` (3.9.12: whole to a .tmp,
   swapped in; `load`/`save` for one kept in memory), never by a module's own
-  open-and-replace. The colours are `board.palette`: every add-on page reads
+  open-and-replace. One a person can't get back (scrapbook, tips, totals, plans, drafts) is read by
+  `store.read_mine` (or `load`): held by another program, it's never written over; damaged, it's moved to `.bad`.
+  The colours are `board.palette`: every add-on page reads
   it, and the site's shared tokens are checked against it.
 - Requests, not reads, are the budget now: a refresh is one request and a
   sync is one. Don't add polling, per-friend requests, or unbounded
@@ -351,6 +353,8 @@ clean `main` does the migrations, the API, then the site, then
   `ui.tone(...)`, never palette(...). `tools/dialogs.py` fails on a
   clipped button, a squeezed box, two controls on top of each other or a
   window shorter than its words: a new window or state gets a render there.
+- Every `duecrew:` command is named in `uses.py`'s table (3.11.8), under the part it uses or under why it's none's
+  (`test_every_press_has_its_part`); a menu's entry counts with `errs.on_press`.
 - Every `duecrew:` command a page emits needs a handler (a Decks-screen
   one is a line of `BOARD_CMDS` in `__init__.py`, 3.9.8, or a family's module;
   `test_every_board_command_has_a_handler`), and a new one gets a test

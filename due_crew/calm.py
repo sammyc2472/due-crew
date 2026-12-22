@@ -17,10 +17,37 @@ INSIGHTS_DAYS = 14
 # part: (the line's bold words, the rest, its button); hint() says them in the language in use
 WORDS = {
     "decks": (_later("Decks is ready:"), _later("the decks you and your crew share."), _later("Open")),
-    "squads": (_later("You're in a squad."), _later("Its week is on Squads."), _later("Open")),
+    "squads": (_later("You’re in a squad."), _later("Its week is on Squads."), _later("Open")),
     "plans": (_later("You have a plan."), _later("Its days are on Plans."), _later("Open")),
     "insights": (_later("Insights is ready:"), _later("two weeks of reviews to read."), _later("Open")),
 }
+
+
+# 3.11.8, Start here (mock "Due Crew next four"): a new person's first two weeks, three things to do, a row each with
+# its way in. This computer's `start` (the day they joined; "" once it's put away). Gone when all three are done,
+# on its ×, or after START_DAYS. Each row's command is one the board had already.
+START = (("friend", _later("Add a friend"), _later("Friends"), "friends"),
+         ("plan", _later("Follow a plan, or start one"), _later("Plans"), "duetab:plans"),
+         ("ai", _later("Connect your AI app"), _later("Connect"), "duetab:ai"))
+START_DAYS = 14
+
+
+def start_view(cfg, facts, today):
+    """What the Start here card draws: {"rows": [{key, done}]}, or None when it's off, over or all done.
+    facts: {friend, plan, ai}, each true once done; a key facts hasn't is a row left out (no AI tab, no row)."""
+    since = str(cfg.get("start") or "")
+    if not since:
+        return None
+    try:
+        import datetime
+        if (datetime.date.fromisoformat(str(today)) - datetime.date.fromisoformat(since)).days >= START_DAYS:
+            return None
+    except ValueError:
+        return None
+    rows = [{"key": k, "done": bool(facts.get(k))} for k, _l, _b, _c in START if k in facts]
+    if not rows or all(r["done"] for r in rows):
+        return None
+    return {"rows": rows}
 
 
 def on(cfg):

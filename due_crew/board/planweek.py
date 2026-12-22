@@ -136,7 +136,7 @@ def _day_unit(pid, u, d, own=False):
             if state == "later":
                 acts.append(f'<a href="#" onclick="{_pycmd(f"planpacestudy:{pid}:{uid}")}">{_t("Filtered deck")}</a>')
         else:
-            acts.append(f'<a href="#" onclick="{_pycmd(f"plannow:{pid}:{uid}")}">{_t("Open now")}</a>')
+            acts.append(f'<a href="#" onclick="{_pycmd(f"plannow:{pid}:{uid}")}">{_t("Unsuspend")}</a>')
     if not d["past"] and state in ("later", "open"):  # 3.7.6: from today on, a date not done moves later on my copy
         acts.append(f'<a href="#" onclick="{_pycmd(f"planmove:{pid}:{uid}")}">{_t("Move&hellip;")}</a>')
     if state == "later":
@@ -341,7 +341,7 @@ def _plan_notes(card, pid):
                 if lim is not None and int(s.get("target") or 0) + n > int(lim) else "")
         added = _P.tn("{who} added {n} card to {what}.", "{who} added {n} cards to {what}.", n, who=who, what=what)
         out.append(f'<div class="pn"><span>{added}{over}</span>'
-                   f'<span class="acts"><a href="#" onclick="{_pycmd("planupdopen:" + pid)}">{_t("Open {n}", n=f"{n:,}")}</a>'
+                   f'<span class="acts"><a href="#" onclick="{_pycmd("planupdopen:" + pid)}">{_t("Unsuspend {n}", n=f"{n:,}")}</a>'
                    f'<a href="#" title="{_t("They open tomorrow morning")}" onclick="{_pycmd("planupdlater:" + pid)}">{_t("Not today")}</a></span></div>')
     if card.get("team_ask"):
         # 3.7.6: shared progress before the team and sharing were one choice: asked once
@@ -413,7 +413,7 @@ def _plan_notes(card, pid):
         when = (_tn("{sets} waits for tomorrow morning", "{sets} wait for tomorrow morning", len(names), sets=what) if card.get("put_off_ask")
                 else _tn("{sets} opens tomorrow morning", "{sets} open tomorrow morning", len(names), sets=what))
         out.append(f'<div class="pn"><span>{when}</span>'
-                   f'<span class="acts"><a href="#" onclick="{_pycmd("planputback:" + pid)}">{_t("Open now")}</a></span></div>')
+                   f'<span class="acts"><a href="#" onclick="{_pycmd("planputback:" + pid)}">{_t("Unsuspend")}</a></span></div>')
     pf, qz = card.get("prep"), card.get("quiz")
     # 3.8.1: Study for a quiz says this, in what the plan says about now (_plan_now)
     if pf and not (qz and qz.get("day") == pf.get("day") and qz.get("name") == pf.get("name")):

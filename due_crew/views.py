@@ -88,17 +88,17 @@ PLAN_CARD = {
 INSIGHTS = {
     "_map_know": dict,     # what each tile's cards are known as (team_flow._map): the map's level, never drawn
     "_map_missed": (set, frozenset, list, tuple),
+    "_ready": dict,        # 3.11.8, exam readiness: the three sets its topics are counted from, never drawn
+    "ready": dict,         # and what's drawn: {of, solid, slip, unseen, checked, by, mins, topics}
     "map_prev": dict,      # the map a week ago, for the map's picture (team_flow's map card), kept on the view once it's made
     "map_since": str,      # and its day
     "ahead": dict,
+    "ahead_open": bool,    # 3.11.8: its chart is open here (See six weeks)
     "aim": dict,
     "bank": bool,
-    "behind": (int, float),
     "deck_name": str,
     "did": (int, float),
-    "fsrs": dict,
     "fsrs_on": bool,
-    "hard": dict,
     "hero": (list, tuple),
     "kept": (int, float),
     "leech": dict,
@@ -110,7 +110,6 @@ INSIGHTS = {
     "map_ways": (list, tuple),
     "near": (int, float),
     "open": (str, list, tuple, dict, bool, int, float),
-    "pid": str,
     "right": dict,
     "rows": (list, tuple),
     "target": (int, float),
@@ -213,8 +212,24 @@ def dance_wrong(view):
     return out
 
 
+# 3.11.8, Start here: a new person's three things to do (calm.start_view; board._start_card)
+START = {"rows": (list, tuple)}
+
+
+def start_wrong(view):
+    return wrong(view, START)
+
+
+# 3.11.8, Past you: my row from back then (past.row, board.crew._past_html); reviews 0: a day, or a week, off
+PAST = {"when": str, "day": str, "week": bool, "reviews": int, "time_ms": int, "retention": float}
+
+
+def past_wrong(view):
+    return wrong(view, PAST)
+
+
 CHECKS = {"chip": chip_wrong, "plan": plan_wrong, "insights": insights_wrong, "dance": dance_wrong,
-          "finish": finish_wrong}
+          "finish": finish_wrong, "start": start_wrong, "past": past_wrong}
 
 SLIPS = []
 

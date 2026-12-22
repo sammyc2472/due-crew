@@ -408,7 +408,7 @@ const Prompts = (() => {
       "Rules:",
       "- NAME is the objective's short name as my course writes it (SLG 12, Week 3, Lecture 14), 40 characters at most.",
       "- The IDs are from the #guid column of the text file I attached (my cards, exported from Anki), copied exactly; they can hold any character but a space. Use only IDs from that file; never invent, guess or round one.",
-      "- notes:ID brings every card of the note. When only some of a note's cards fit (one cloze of three), use cards:ID:N instead, N a card's number from the #cards column (1 is the first).",
+      "- notes:ID brings every card of the note. When only some of a note's cards fit (one cloze of three), use cards:ID:N instead, N a card's number (1 is the first; for a cloze, its number).",
       "- Read each card's text to judge whether it serves the objective. A card can be on more than one objective; leave out a card that only touches one in passing.",
       "- When every card under one of my deck's tags fits an objective, write the tag instead of the IDs: tag | NAME | tag:FULL::TAG::PATH, copied exactly from the list below or the #tags column.",
       "- At most 5,000 notes and 5,000 cards on a line; a bigger objective is two names (SLG 12a, SLG 12b).",
@@ -456,7 +456,7 @@ const Ceilings = (() => {
     tags: "A plan holds up to {max} tags. This makes {have}.",
     cards: "A plan holds up to {max} picked cards and IDs. This makes {have}.",
     size: "A plan can be up to {max} MB. This makes {have} MB. Pasted IDs take the most room.",
-    total: "Your plans can be up to {max} MB together. They're at {have} MB. Delete one, or make this one smaller.",
+    total: "Your plans can be up to {max} MB together. They’re at {have} MB. Delete one, or make this one smaller.",
   };
   const NEAR = { sets: "Sets", events: "Events", reviews: "Review days", tags: "Tags", cards: "Picked cards and IDs", size: "Size" };
   // the day's saves: the page keeps what didn't save (the face's changes waiting, the builder's unsaved doc)
@@ -545,10 +545,10 @@ const PlanSquad = (() => {
     }
     const team = s.team;
     const st = h("span", { class: "status", role: "status" });
-    const again = (p, bad = "That didn't work. Try again.") => p.then(() => { s.team = null; redraw(); }).catch((err) => {
-      st.className = "status bad"; st.textContent = err.status === 429 ? "That's a lot of questions today. Try tomorrow."
+    const again = (p, bad = "That didn’t work. Try again.") => p.then(() => { s.team = null; redraw(); }).catch((err) => {
+      st.className = "status bad"; st.textContent = err.status === 429 ? "That’s a lot of questions today. Try tomorrow."
         : err.body?.error === "team_full" ? "This squad is full." : bad; });
-    if (team.failed) return h("p", { class: "muted small" }, "Couldn't load the squad. ", h("button", { class: "linkish", onclick: () => { s.team = null; redraw(); } }, "Try again"));
+    if (team.failed) return h("p", { class: "muted small" }, "Couldn’t load the squad. ", h("button", { class: "linkish", onclick: () => { s.team = null; redraw(); } }, "Try again"));
     if (!team.on) {
       return h("div", { class: "panel", style: "max-width:560px;margin:0 auto;text-align:left" },
         h("h4", {}, h("span", {}, team.count ? `${team.count.toLocaleString()} in its squad` : "No one in its squad yet")),
@@ -1026,7 +1026,7 @@ async function builder(id, face = null, got = null) {
       const from = ptagFrom(t);
       let nameEl = h("b", {}, t.name);
       if (tagEdit === t.id) {
-        nameEl = h("input", { class: "ptname", value: t.name, maxlength: 40, "aria-label": "The tag's name" });
+        nameEl = h("input", { class: "ptname", value: t.name, maxlength: 40, "aria-label": "The tag’s name" });
         let gone = false;
         const done = (ok) => {
           if (gone) return;
@@ -1034,7 +1034,7 @@ async function builder(id, face = null, got = null) {
           const v = nameEl.value.trim().slice(0, 40);
           if (ok && v && v !== t.name) {
             const clash = ptagByName(v);
-            if (clash && clash !== t) note = `There's a tag called ${clash.name} already.`;
+            if (clash && clash !== t) note = `There’s a tag called ${clash.name} already.`;
             else { t.name = v; retag(path, ptagPath(t)); mark(); }
           }
           draw();
@@ -1058,10 +1058,10 @@ async function builder(id, face = null, got = null) {
             h("button", { class: "linkish", onclick: () => { tagDrop = null; draw(); } }, "Cancel"))) : null);
     });
     return h("div", { class: "ptags" },
-      h("div", { class: "thead" }, h("b", {}, "This plan's tags")),
+      h("div", { class: "thead" }, h("b", {}, "This plan’s tags")),
       list.length ? h("small", { class: "muted psub" }, `Everyone following gets them in Anki, under DueCrew › ${tagRootNow()}`) : null,
       // a long list scrolls in its own box, so the deck's tags below it stay in reach
-      list.length ? h("div", { class: "ptlist" }, rows) : h("p", { class: "muted small" }, "Tag cards for your class (SLG 12, or Unit 3): in Anki's browser, right-click › Due Crew: tag for a plan…, or with your AI in Text › Tag by objective."));
+      list.length ? h("div", { class: "ptlist" }, rows) : h("p", { class: "muted small" }, "Tag cards for your class (SLG 12, or Unit 3): in Anki’s browser, right-click › Due Crew: tag for a plan…, or with your AI in Text › Tag by objective."));
   }
   // overlap: a plan tag and another tag, as an Anki search on the picked day
   let ovl = { a: "", op: "and", b: "" };
@@ -1070,7 +1070,7 @@ async function builder(id, face = null, got = null) {
     const listId = "ovl-tags";
     const others = [...ptags().map(ptagPath), ...[...count.keys()].filter((k) => kindOf(k) === "tag").slice(0, 3000).map(pathOf)];
     const dl = h("datalist", { id: listId }, others.map((p) => h("option", { value: p })));
-    const a = h("select", { "aria-label": "The plan's tag", onchange: () => { ovl.a = a.value; } },
+    const a = h("select", { "aria-label": "The plan’s tag", onchange: () => { ovl.a = a.value; } },
       ptags().map((t) => h("option", { value: t.id, selected: ovl.a === t.id }, t.name)));
     const b = h("input", { list: listId, value: ovl.b, placeholder: "another tag", "aria-label": "Another tag", oninput: () => { ovl.b = b.value; } });
     const ops = h("span", { class: "seg", role: "group", "aria-label": "How they meet" }, [["and", "and"], ["not", "but not"], ["or", "or"]].map(([k, t]) =>
@@ -1191,7 +1191,7 @@ async function builder(id, face = null, got = null) {
    *  days), or, past what a date holds, nothing does and it says why. */
   function mergeInto(into, u) {
     const union = (k) => [...new Set([...(into[k] || []), ...(u[k] || [])])];
-    const no = (why) => ({ ok: false, why: `${pretty(into.opens)} can't take it: ${why}` });
+    const no = (why) => ({ ok: false, why: `${pretty(into.opens)} can’t take it: ${why}` });
     if (union("search").length > SEARCH_MAX) return no(`a set holds up to ${SEARCH_MAX} searches and cuts.`);
     for (const f of ["tags", "decks"]) if (union(f).length > SOURCES_MAX) return no(srcFull(f).toLowerCase());
     for (const k of ["nids", "cids", "notes"]) if (union(k).length > 5000) return no("a set takes up to 5,000 IDs of each kind.");
@@ -1211,7 +1211,7 @@ async function builder(id, face = null, got = null) {
     if (u.for && !into.for) into.for = u.for;
     for (const r of doc.reviews || []) { if (r.from === u.id) r.from = into.id; if (r.to === u.id) r.to = into.id; }
     doc.units = doc.units.filter((x) => x !== u);
-    return { ok: true, why: lost ? `A set keeps ${Todo.MAX} lines to tick: ${lost} didn't fit.` : "" };
+    return { ok: true, why: lost ? `A set keeps ${Todo.MAX} lines to tick: ${lost} didn’t fit.` : "" };
   }
 
   // ---- what to cover, and laying it out ----
@@ -1332,7 +1332,7 @@ async function builder(id, face = null, got = null) {
     const tip = end && !full ? " Move the finish date." : full && pace.mode === "daily" ? " Raise the cards a day for fewer, bigger sets." : "";
     note = [r.placedN ? putWords(r.placedN, pretty(firstStudy(from)), pretty(r.lastD))
       : weekAhead ? "No study days left in that week." : "Nothing fit.",
-    leftN && (full || !weekAhead) ? `${full ? `${full} ` : ""}${leftN.toLocaleString()} didn't fit${end && !full ? ` by ${pretty(end)}` : ""}: ${leftNames(r.left)}.${tip}` : ""]
+    leftN && (full || !weekAhead) ? `${full ? `${full} ` : ""}${leftN.toLocaleString()} didn’t fit${end && !full ? ` by ${pretty(end)}` : ""}: ${leftNames(r.left)}.${tip}` : ""]
       .filter(Boolean).join(" ");
     if (!weekAhead && r.lastD) anchor = firstStudy(from);
     if (r.lastD) requestAnimationFrame(() => document.querySelector(".cal2")?.scrollIntoView({ block: "nearest", behavior: "smooth" }));
@@ -1543,7 +1543,7 @@ async function builder(id, face = null, got = null) {
     // B2: one line; the kind of pace is a menu, and only its own field shows
     const kind = h("select", { "aria-label": "Pace", onchange: (e) => {
       pace.mode = e.target.value; if (pace.mode === "end" && !doc.end) doc.end = addDays(start, 55); mark(); draw(); } },
-      [["end", "Finish by"], ["daily", "Cards a day"], ["placed", "I'll place each day"]].map(([v, t]) => h("option", { value: v, selected: pace.mode === v }, t)));
+      [["end", "Finish by"], ["daily", "Cards a day"], ["placed", "I’ll place each day"]].map(([v, t]) => h("option", { value: v, selected: pace.mode === v }, t)));
     const endIn = h("input", { type: "date", value: doc.end || "", "aria-label": "Finish by",
       onchange: (e) => { if (e.target.value) doc.end = e.target.value; else delete doc.end; if (!doc.end && doc.phases) { doc.phases.taper = 0; } mark(); draw(); } });
     const dailyIn = h("input", { type: "number", min: 1, max: 5000, value: pace.daily || 20, "aria-label": "New cards a day", style: "width:5.5em",
@@ -1617,7 +1617,7 @@ async function builder(id, face = null, got = null) {
     const list = remarks().filter((r) => r.card);
     if (!author || !list.length) return null;
     return h("details", { class: "every2 cnotes", open: cnOpen, ontoggle: (e) => { cnOpen = e.target.open; } },
-      h("summary", {}, h("b", {}, "Notes on cards"), h("span", { class: "muted small" }, ` ${list.length} · followers see each on its card in Anki; write them in Anki's Browse`)),
+      h("summary", {}, h("b", {}, "Notes on cards"), h("span", { class: "muted small" }, ` ${list.length} · followers see each on its card in Anki; write them in Anki’s Browse`)),
       list.map((r) => h("div", { class: "cnote" }, h("span", { class: "mono small" }, `${r.card[0]} · card ${r.card[1] + 1}`), h("span", { class: "small" }, r.text),
         h("button", { class: "x", "aria-label": `Take off the note on ${r.card[0]}, card ${r.card[1] + 1}`, onclick: () => { putRemarks(remarks().filter((x) => x !== r)); mark(); draw(); } }, "×"))));
   }
@@ -1629,10 +1629,10 @@ async function builder(id, face = null, got = null) {
     const list = ptags();
     if (author || !list.length) return null;
     return h("div", { class: "every2 ptagsf" },
-      h("span", { class: "pi" }, h("b", {}, "This plan's tags"),
-        h("small", { class: "muted" }, ` in your Anki under DueCrew › ${tagRootNow()}, with the plan's updates`)),
+      h("span", { class: "pi" }, h("b", {}, "This plan’s tags"),
+        h("small", { class: "muted" }, ` in your Anki under DueCrew › ${tagRootNow()}, with the plan’s updates`)),
       h("div", { class: "ptf" }, list.map((t) => h("span", { class: "ptf1" }, h("b", {}, t.name),
-        h("button", { class: "linkish cps", title: "Copy a search to paste into Anki's Browse", "aria-label": `Copy a search for ${t.name}`,
+        h("button", { class: "linkish cps", title: "Copy a search to paste into Anki’s Browse", "aria-label": `Copy a search for ${t.name}`,
           onclick: (e) => copy(Tags.ankiSearch("tag", ptagPath(t)), e.currentTarget) }, "Copy search")))));
   }
 
@@ -1785,7 +1785,7 @@ async function builder(id, face = null, got = null) {
     const ws = all.slice(0, 16);  // 3.9.2's audit: the headline's week is one the list shows
     const p = Reviews.peak(ws);
     if (!p || p.n < 5) return null;
-    return h("div", { class: "rnote", title: "A typical card's reviews over its first six weeks, new cards aside. A follower's own will differ." },
+    return h("div", { class: "rnote", title: "A typical card’s reviews over its first six weeks, new cards aside. A follower’s own will differ." },
       h("span", {}, "About ", h("b", {}, Reviews.about(p.n)), ` reviews a day by week ${p.wk}`),
       h("span", { class: "muted" }, "Week by week: " + weekly(ws).join(" · ") + (all.length > ws.length ? " · …" : "")));
   }
@@ -1880,7 +1880,7 @@ async function builder(id, face = null, got = null) {
       : c.search && c.n == null ? null  // the line under the date says when it's counted
       : c.search && c.n === 0 ? h("small", { class: "w" }, "finds nothing") : c.n != null ? h("small", {}, c.n.toLocaleString()) : null);
     // 3.8.0: a tag, subdeck or search, copied as a search for Anki's Browse
-    const copySearch = (q) => h("button", { class: "linkish cps", title: `Copy ${q} to paste into Anki's Browse`, onclick: async (ev) => {
+    const copySearch = (q) => h("button", { class: "linkish cps", title: `Copy ${q} to paste into Anki’s Browse`, onclick: async (ev) => {
       const b = ev.currentTarget;
       try {
         await navigator.clipboard.writeText(q);
@@ -1892,7 +1892,7 @@ async function builder(id, face = null, got = null) {
     // 3.8.1: a tag kept to what one of the plan's own tags holds, or all of it
     const onlyPick = (u, c) => {
       const tagPath = c.cut ? c.cut.tag : pathOf(c.key);
-      const sel = h("select", { class: "inpick", title: "Only the cards one of this plan's tags holds", "aria-label": `Only what one of the plan's tags holds, of ${Tags.word(tagPath.split("::").pop())}`,
+      const sel = h("select", { class: "inpick", title: "Only the cards one of this plan’s tags holds", "aria-label": `Only what one of the plan’s tags holds, of ${Tags.word(tagPath.split("::").pop())}`,
         onchange: () => { setCut(u, tagPath, sel.value || null); cleanup(); renameAll(); mark(); draw(); } },
         h("option", { value: "" }, "All of it"), ptags().map((t) => h("option", { value: t.id, selected: c.cut?.in === t.id }, `Only ${t.name}`)));
       return sel;
@@ -2034,7 +2034,7 @@ async function builder(id, face = null, got = null) {
     return h("div", { class: "addc" }, h("span", { class: "lbl" }, after ? "After" : "Prep for"), sel, newEv && newEv.forDay === d ? newEventForm(d, own) : null);
   }
   function newEventForm(d, own) {
-    const name = h("input", { placeholder: "Lecture 12, Micro quiz, Block 2 exam", maxlength: 60, "aria-label": "The event's name" });
+    const name = h("input", { placeholder: "Lecture 12, Micro quiz, Block 2 exam", maxlength: 60, "aria-label": "The event’s name" });
     const day = h("input", { type: "date", value: newEv.day, min: d, "aria-label": "Its day" });
     const make = () => {
       if (!name.value.trim() || !day.value) { name.focus(); return; }
@@ -2063,7 +2063,7 @@ async function builder(id, face = null, got = null) {
     if (!author) return h("div", { class: "evbox" }, h("span", { class: "lbl" }, "Event"), h("b", {}, x.name), h("span", { class: "muted small" }, say));
     // an event needs a name (the server refuses none): cleared, it keeps the one it had
     const was = x.name;
-    const name = h("input", { value: x.name, maxlength: 60, "aria-label": "The event's name", oninput: (e) => { x.name = e.target.value.slice(0, 60); mark(`ev:${x.id}`); },
+    const name = h("input", { value: x.name, maxlength: 60, "aria-label": "The event’s name", oninput: (e) => { x.name = e.target.value.slice(0, 60); mark(`ev:${x.id}`); },
       onchange: (e) => { if (!e.target.value.trim()) { x.name = was.trim() ? was : "Event"; mark(`ev:${x.id}`); draw(); } } });
     const move = movingEv === x.id ? h("label", { class: "inline" }, "Move to ", h("input", { type: "date", value: x.day, "aria-label": "Move the event to", onchange: (e) => {
       if (!e.target.value) return; x.day = e.target.value; doc.events.sort((a, b) => a.day.localeCompare(b.day)); picked = x.day; movingEv = null; mark(); draw(); } }),
@@ -2142,7 +2142,7 @@ async function builder(id, face = null, got = null) {
       const q = input.value.trim(); if (!q) return;
       if (q.length > 500) { why.textContent = "A search is at most 500 characters."; return; }
       // the same rule as the add-on's (plans.shareable_search): nothing about one person's own Anki
-      if (PERSONAL.test(q)) { why.textContent = "That finds different cards in each person's Anki. Use tags or decks."; return; }
+      if (PERSONAL.test(q)) { why.textContent = "That finds different cards in each person’s Anki. Use tags or decks."; return; }
       const u = unitOn(d);
       if (!u) { why.textContent = FULL; return; }
       // a date holds 10 searches and cuts (the server's SEARCH_MAX)
@@ -2163,11 +2163,11 @@ async function builder(id, face = null, got = null) {
     const before = us.filter((u) => u.opens <= d);
     if (!before.length) return null;
     if (!r && (doc.reviews || []).length >= REVIEWS_MAX) return h("small", { class: "muted" }, `A plan holds up to ${REVIEWS_MAX} review days.`);
-    if (!r) return h("button", { class: "linkish", title: "That morning, followers get a Due Crew deck of what they've seen from these sets, most missed first.", onclick: () => {
+    if (!r) return h("button", { class: "linkish", title: "That morning, followers get a Due Crew deck of what they’ve seen from these sets, most missed first.", onclick: () => {
       (doc.reviews ||= []).push({ day: d, from: before[Math.max(0, before.length - 5)].id, to: before[before.length - 1].id }); mark(); draw(); } }, "Make it a review day");
     const pick = (k) => h("select", { "aria-label": k === "from" ? "Review from" : "Review to", onchange: (e) => { r[k] = e.target.value; mark(); draw(); } },
       us.map((u) => h("option", { value: u.id, selected: r[k] === u.id }, `${u.name} · ${pretty(u.opens)}`)));
-    return h("div", { class: "rvbox" }, h("b", { title: "That morning, followers get a Due Crew deck of what they've seen from these sets, most missed first." }, "Review day"),
+    return h("div", { class: "rvbox" }, h("b", { title: "That morning, followers get a Due Crew deck of what they’ve seen from these sets, most missed first." }, "Review day"),
       h("div", { class: "row" }, pick("from"), "to", pick("to"),
         h("button", { class: "quiet", "aria-label": "No review day", onclick: () => { doc.reviews = doc.reviews.filter((x) => x !== r); if (!doc.reviews.length) delete doc.reviews; mark(); draw(); } }, "×")));
   }
@@ -2191,16 +2191,16 @@ async function builder(id, face = null, got = null) {
         draw();
       } catch (err) {
         input.disabled = false; input.value = text;
-        failed(err.body?.error === "too_many_notes" ? "That's as many notes as this plan holds from you. Remove one first."
+        failed(err.body?.error === "too_many_notes" ? "That’s as many notes as this plan holds from you. Remove one first."
           : err.body?.error === "authors_only" ? "On a plan in the library, only its authors write notes."
-            : err.status === 429 ? "That's a lot of notes. Try again in an hour." : "That note didn't post. Try again.");
+            : err.status === 429 ? "That’s a lot of notes. Try again in an hour." : "That note didn’t post. Try again.");
       }
     };
     input.addEventListener("keydown", (ev) => { if (ev.key === "Enter") add(); });
     return h("div", { class: "notes" },
       list.map((x) => h("div", { class: "note" }, h("b", {}, x.mine ? "You" : x.name), " ", h("span", {}, x.text),
         x.remove ? h("button", { class: "x", "aria-label": "Remove this note", onclick: async () => {
-          try { await api("DELETE", `/plans/${id}/notes/${x.id}`); } catch { failed("That note didn't go. Try again."); return; }
+          try { await api("DELETE", `/plans/${id}/notes/${x.id}`); } catch { failed("That note didn’t go. Try again."); return; }
           notes = notes.filter((y) => y !== x); draw(); } }, "×") : null)),
       input, st);
   }
@@ -2229,7 +2229,7 @@ async function builder(id, face = null, got = null) {
         note = "";
         const r = fill(items, u.opens, null, cap);
         const leftN = r.left.reduce((a, x) => a + x.n, 0);
-        note = `Split over ${pretty(firstStudy(u.opens))} to ${pretty(r.lastD || u.opens)}.${leftN ? ` ${note} ${leftN.toLocaleString()} didn't fit: ${leftNames(r.left)}.` : ""}`;
+        note = `Split over ${pretty(firstStudy(u.opens))} to ${pretty(r.lastD || u.opens)}.${leftN ? ` ${note} ${leftN.toLocaleString()} didn’t fit: ${leftNames(r.left)}.` : ""}`;
       } else {
         takeOut(u, key);
         const e = evenUnit(u.opens, key, Math.max(2, Math.min(60, Math.round(Number(days.value) || 2))));
@@ -2322,10 +2322,10 @@ async function builder(id, face = null, got = null) {
     };
     const notes = [];
     const evs = [];     // F1: "2026-10-15 | event | Micro quiz"
-    const forName = new Map();  // unit id -> the event name it's for
+    const forName = new Map();  // unit id -> the event name it’s for
     const warns = [];
-    let localIds = 0;  // dates with pasted numbers not yet turned into note IDs by the author's Anki
-    const why = [];  // 3.6.5: the AI's own notes (which video, and why), shown, never imported
+    let localIds = 0;  // dates with pasted numbers not yet turned into note IDs by the author’s Anki
+    const why = [];  // 3.6.5: the AI’s own notes (which video, and why), shown, never imported
     const pendingCuts = [];  // 3.8.1: tag:PATH in NAME, NAME a tag of this plan (here or already)
     const lines = [];  // the date lines, read; which date each one is comes after (all of them are needed)
     const remarksIn = [];  // 3.8.1: note | tag:PATH | … and note | card:GUID:N | …
@@ -2336,12 +2336,12 @@ async function builder(id, face = null, got = null) {
       const nl = /^note(?:\s*\|\s*|\s{2,})(.*)$/i.exec(line);
       if (nl) {
         const r = Remarks.take(nl[1]);
-        if (!r || r.bad) { errors.push(`Line ${i + 1}: a note is note | tag:PATH | your words, or note | card:ID:N | your words (N the card's number from 1).`); return; }
+        if (!r || r.bad) { errors.push(`Line ${i + 1}: a note is note | tag:PATH | your words, or note | card:ID:N | your words (N the card’s number from 1).`); return; }
         const words = Remarks.clean(r.text);
         if (!words) { errors.push(`Line ${i + 1}: the note has no words.`); return; }
         if (words.length > Remarks.TEXT) warns.push(`Line ${i + 1}: a note is cut to ${Remarks.TEXT} characters.`);
         const x = r.card ? { card: r.card } : { tag: pathOf(planTagKey(r.tag) || findKey("tag", r.tag)) };
-        if (x.tag !== undefined && (!x.tag || x.tag.length > 200)) { errors.push(`Line ${i + 1}: a note's tag is up to 200 characters.`); return; }
+        if (x.tag !== undefined && (!x.tag || x.tag.length > 200)) { errors.push(`Line ${i + 1}: a note’s tag is up to 200 characters.`); return; }
         x.text = words.slice(0, Remarks.TEXT);
         const had = remarksIn.findIndex((y) => Remarks.same(x, y));  // one note a tag or a card: the last line's
         if (had >= 0) remarksIn[had] = x; else remarksIn.push(x);
@@ -2356,7 +2356,7 @@ async function builder(id, face = null, got = null) {
       if (parts.length >= 2 && /^tag$/i.test(parts[0])) {
         const full = parts[1].trim();
         const tname = full.slice(0, 40).trim();
-        if (full.length > 40) warns.push(`Line ${i + 1}: a tag's name is cut to 40 characters.`);
+        if (full.length > 40) warns.push(`Line ${i + 1}: a tag’s name is cut to 40 characters.`);
         const tg = [], dk = [], sq = [];
         for (const part of parts.slice(2)) {
           if (/^search:/i.test(part)) sq.push(part.slice(7).trim());
@@ -2367,8 +2367,8 @@ async function builder(id, face = null, got = null) {
             }
           } else { errors.push(`Line ${i + 1}: a tag line is tag | its name | notes:…, tag:…, deck:… or search:…`); return; }
         }
-        if (picks && picks.bad.length) { errors.push(`Line ${i + 1}: "${picks.bad[0].slice(0, 30)}" isn't a note's ID from Anki (cards: takes ID:N, N the card's number from 1).`); return; }
-        if (sq.some((q) => PERSONAL.test(q))) { errors.push(`Line ${i + 1}: that search finds different cards in each person's Anki; use tags.`); return; }
+        if (picks && picks.bad.length) { errors.push(`Line ${i + 1}: "${picks.bad[0].slice(0, 30)}" isn’t a note’s ID from Anki (cards: takes ID:N, N the card’s number from 1).`); return; }
+        if (sq.some((q) => PERSONAL.test(q))) { errors.push(`Line ${i + 1}: that search finds different cards in each person’s Anki; use tags.`); return; }
         const gs = picks ? picks.notes : [];
         const cs = picks ? picks.cards : [];  // 3.8.1: single cards (Anki's tag goes on their notes)
         if (!tname || (!gs.length && !cs.length && !tg.length && !dk.length && !sq.length)) { errors.push(`Line ${i + 1}: a tag needs a name, and notes:, cards:, a tag:, a deck: or a search:.`); return; }
@@ -2383,7 +2383,7 @@ async function builder(id, face = null, got = null) {
       if (parts.length >= 3 && /^\d{4}-\d{2}-\d{2}$/.test(parts[0]) && /^(event|exam)$/i.test(parts[1])) {
         const full = parts.slice(2).join(" ");
         const name = full.slice(0, 60);
-        if (full.length > 60) warns.push(`Line ${i + 1}: the event's name is cut to 60 characters.`);
+        if (full.length > 60) warns.push(`Line ${i + 1}: the event’s name is cut to 60 characters.`);
         const old = events().find((x) => x.name.toLowerCase() === name.toLowerCase());
         evs.push(Object.assign({ id: old?.id || uid8(), day: parts[0], name }, /^exam$/i.test(parts[1]) ? { kind: "exam" } : {}));
         return;
@@ -2418,8 +2418,8 @@ async function builder(id, face = null, got = null) {
         } else name = name ? `${name} ${part}` : part;
       });
       if (!opens) { errors.push(`Line ${i + 1}: starts with a date (2026-10-05) or "week 3".`); return; }
-      if (searches.some((q) => PERSONAL.test(q))) { errors.push(`Line ${i + 1}: that search finds different cards in each person's Anki; use tags.`); return; }
-      if (picks.bad.length) { errors.push(`Line ${i + 1}: "${picks.bad[0].slice(0, 30)}" isn't a note's ID from Anki (cards: takes ID:N, N the card's number from 1).`); return; }
+      if (searches.some((q) => PERSONAL.test(q))) { errors.push(`Line ${i + 1}: that search finds different cards in each person’s Anki; use tags.`); return; }
+      if (picks.bad.length) { errors.push(`Line ${i + 1}: "${picks.bad[0].slice(0, 30)}" isn’t a note’s ID from Anki (cards: takes ID:N, N the card’s number from 1).`); return; }
       if (!tags.length && !cutsHere.length && !decks.length && !searches.length && !ids.nids.length && !ids.cids.length && !picks.notes.length && !picks.cards.length && !keepCards) { errors.push(`Line ${i + 1}: needs a tag:, a deck:, a search: or notes:.`); return; }
       if (ids.nids.length > 5000 || ids.cids.length > 5000 || picks.notes.length > 5000) { errors.push(`Line ${i + 1}: a set takes up to 5,000 IDs.`); return; }
       if (due && due < opens) { errors.push(`Line ${i + 1}: due is before it opens.`); return; }
@@ -2523,7 +2523,7 @@ async function builder(id, face = null, got = null) {
       if (ev) u.for = ev.id; else errors.push(`"for ${n}": no event by that name. Add a line like 2026-10-15 | event | ${n}`);
     }
     // 3.6.5: pasted ids are this Anki's own numbers until the author's Anki sends what they are
-    if (localIds) warns.push(`${localIds} set${localIds === 1 ? " uses" : "s use"} nids: or cids:, your Anki's own numbers. Open Anki after you save, and they'll work in everyone's copy.`);
+    if (localIds) warns.push(`${localIds} set${localIds === 1 ? " uses" : "s use"} nids: or cids:, your Anki’s own numbers. Open Anki after you save, and they’ll work in everyone’s copy.`);
     if (tagsIn.length + ptags().filter((t) => !tagsIn.some((x) => x.id === t.id)).length > 100) errors.push("A plan holds up to 100 tags.");
     const rmN = whole ? remarksIn.length : remarks().filter((y) => !remarksIn.some((x) => Remarks.same(x, y))).length + remarksIn.length;
     if (rmN > Remarks.MAX) errors.push(`A plan holds up to ${Remarks.MAX} notes on tags and cards; this would make ${rmN}.`);
@@ -2574,7 +2574,7 @@ async function builder(id, face = null, got = null) {
   function textTab() {
     const adding = textMode === "add";
     const ta = h("textarea", { rows: adding ? 8 : Math.max(10, doc.units.length + 3), "aria-label": adding ? "New sets as text" : "The plan as text",
-      placeholder: adding ? "Paste new lines here: an AI's answer, or your own.\n2026-10-07 | Adrenergics | tag:… | for Quiz 2\n2026-10-08 | Chapter 4 | tag:… | read: Chapter 4" : "" });
+      placeholder: adding ? "Paste new lines here: an AI’s answer, or your own.\n2026-10-07 | Adrenergics | tag:… | for Quiz 2\n2026-10-08 | Chapter 4 | tag:… | read: Chapter 4" : "" });
     ta.value = adding ? "" : toText();
     const out = h("div", { class: "status", role: "status" });
     const preview = h("div");
@@ -2589,7 +2589,7 @@ async function builder(id, face = null, got = null) {
       const render = () => {
       preview.replaceChildren();
       out.className = r.missing.length ? "status bad" : "status";
-      out.textContent = `${r.units.length} set${r.units.length === 1 ? "" : "s"}${r.events.length ? `, ${r.events.length} event${r.events.length === 1 ? "" : "s"}` : ""}${r.tags.length ? `, ${r.tags.length} tag${r.tags.length === 1 ? "" : "s"}` : ""}${r.remarks.length ? `, ${r.remarks.length} note${r.remarks.length === 1 ? "" : "s"}` : ""}.${r.missing.length ? ` Not in your deck (they'd find nothing): ${r.missing.slice(0, 5).map((k) => pathOf(k)).join(", ")}${r.missing.length > 5 ? "…" : ""}` : ""}`;
+      out.textContent = `${r.units.length} set${r.units.length === 1 ? "" : "s"}${r.events.length ? `, ${r.events.length} event${r.events.length === 1 ? "" : "s"}` : ""}${r.tags.length ? `, ${r.tags.length} tag${r.tags.length === 1 ? "" : "s"}` : ""}${r.remarks.length ? `, ${r.remarks.length} note${r.remarks.length === 1 ? "" : "s"}` : ""}.${r.missing.length ? ` Not in your deck (they’d find nothing): ${r.missing.slice(0, 5).map((k) => pathOf(k)).join(", ")}${r.missing.length > 5 ? "…" : ""}` : ""}`;
       const placed = new Set(r.units.flatMap(srcs));
       const joins = (u) => adding && doc.units.some((x) => x.id === u.id);
       // P1: a date as it was keeps its count from the author's Anki
@@ -2676,7 +2676,7 @@ async function builder(id, face = null, got = null) {
       const bare = (u) => !(srcs(u).length || (u.cards || []).length || (u.search || []).length || (u.cut || []).length || hasIds(u));
       const usingWhy = (u) => {
         const ts = usesOf(u);
-        const only = (u.cut || []).filter((c) => ts.some((t) => t.id === c.in)).map((c) => `only what's in ${inName(c)}`);
+        const only = (u.cut || []).filter((c) => ts.some((t) => t.id === c.in)).map((c) => `only what’s in ${inName(c)}`);
         const names = ts.filter((t) => !(u.cut || []).some((c) => c.in === t.id)).map((t) => t.name);
         const left = structuredClone(u); takeOff(left, ts);
         return `${[...names, ...only].join(", ")}${bare(left) ? ", nothing else on it: it would find nothing" : ""}`;
@@ -2745,13 +2745,13 @@ async function builder(id, face = null, got = null) {
           ` (pace ${cap.toLocaleString()} a day)`) : null,
         r.warns.length ? h("p", { class: "warn small" }, r.warns.slice(0, 4).join(" ")) : null,
         r.notes.length ? h("div", { class: "hnote" }, h("span", {}, h("b", {}, "To pick in Anki: "), r.notes.map(pickNote).join(" · "))) : null,
-        r.why.length ? h("details", { class: "small", open: !r.units.length }, h("summary", {}, `The AI's notes (${r.why.length})`),
+        r.why.length ? h("details", { class: "small", open: !r.units.length }, h("summary", {}, `The AI’s notes (${r.why.length})`),
           h("ul", { class: "muted", style: "margin:4px 0 0;padding-left:20px;text-align:left" }, r.why.map((x) => h("li", {}, x.slice(0, 300))))) : null,
         h("div", { class: "row" },
           using.length ? h("button", { onclick: takeAll }, "Take them off those sets too") : null,
           using.length ? h("button", { onclick: keepTags }, "Keep the tags") : null,
           adding ? (r.units.length || r.events.length || r.tags.length || r.remarks.length ? h("button", { onclick: () => use(false) }, "Add to the plan") : null)
-            : h("button", { class: gone.length || goneTags.length || goneRmk.length ? "danger" : "", onclick: () => use(true) }, using.length ? "Replace anyway" : "Replace the plan's sets"),
+            : h("button", { class: gone.length || goneTags.length || goneRmk.length ? "danger" : "", onclick: () => use(true) }, using.length ? "Replace anyway" : "Replace the plan’s sets"),
           h("button", { class: "quiet", onclick: () => { preview.replaceChildren(); out.textContent = ""; } }, "Cancel"))));
       };
       render();
@@ -2763,21 +2763,21 @@ async function builder(id, face = null, got = null) {
       h("button", { class: textMode === k ? "on" : "", "aria-pressed": String(textMode === k), onclick: () => { textMode = k; draw(); } }, t)));
     const aiBox = h("div", { class: "aibox" },
       h("b", {}, "Draft it with your own AI"),
-      h("p", { class: "muted small" }, "Copy this prompt into any AI chat, add your syllabus or what you want where it says, and paste its answer into Add sets. It can also check the plan you have. The prompt carries the plan's sets and your deck's tag names with counts; never a card."),
+      h("p", { class: "muted small" }, "Copy this prompt into any AI chat, add your syllabus or what you want where it says, and paste its answer into Add sets. It can also check the plan you have. The prompt carries the plan’s sets and your deck’s tag names with counts; never a card."),
       // 3.6.5: to pick card by card, the AI reads the cards themselves: the person's own export, to their own AI
       h("details", { class: "small" }, h("summary", {}, "Pick card by card: attach your cards"),
         h("ol", { class: "muted", style: "margin:6px 0 0;padding-left:20px;text-align:left" },
-          h("li", {}, "In Anki: Tools › Due Crew › Export cards for my AI, and pick this plan."),
+          h("li", {}, "In Anki’s browser, select the notes, then Notes › Export Notes, as Notes in Plain Text, with Include tags and Include unique identifier ticked."),
           h("li", {}, "Attach the .txt file to the chat with the prompt. A big course works better a block at a time.")),
-        h("p", { class: "muted" }, "On an older Due Crew: in Anki's browser, select the notes, then Notes › Export Notes as Notes in Plain Text, with Include unique identifier ticked. Your cards go only to your AI. Due Crew never sees them.")),
+        h("p", { class: "muted" }, "Your cards go only to your AI. Due Crew never sees them.")),
       h("div", { class: "row" }, h("button", { class: "ghost", onclick: (e) => copy(aiPrompt(), e.target) }, "Copy the prompt"),
         h("details", {}, h("summary", { class: "small" }, "See it"), h("pre", { class: "mono small muted aipre" }, aiPrompt()))),
       // 3.8.0: tag by objective: the plan's own tags, made by the AI from your export
       h("div", { class: "aitag" },
         h("b", {}, "Tag by objective"),
-        h("p", { class: "muted small" }, "Your course's objectives in, the plan's tags out (SLG 12), on everyone's cards who follows it. The AI reads your cards from your own export; Due Crew never sees them."),
+        h("p", { class: "muted small" }, "Your course’s objectives in, the plan’s tags out (SLG 12), on everyone’s cards who follows it. The AI reads your cards from your own export; Due Crew never sees them."),
         h("ol", { class: "muted small", style: "margin:4px 0;padding-left:20px;text-align:left" },
-          h("li", {}, "In Anki: Tools › Due Crew › Export cards for my AI."),
+          h("li", {}, "In Anki’s browser, select the notes, then Notes › Export Notes, as Notes in Plain Text, with Include tags and Include unique identifier ticked."),
           h("li", {}, "Copy this prompt, add your objectives where it says, and attach the export."),
           h("li", {}, "Paste the answer into Add sets. The new tags show before anything changes.")),
         h("div", { class: "row" }, h("button", { class: "ghost", onclick: (e) => copy(tagPrompt(), e.target) }, "Copy the tagging prompt"),
@@ -2785,12 +2785,12 @@ async function builder(id, face = null, got = null) {
     return h("div", { class: "stack" },
       aiBox,
       h("details", { class: "fmt" }, h("summary", { class: "small" }, "Format"),
-        h("p", { class: "muted small" }, "One line per set: when it opens, a name, the tags and subdecks (or notes: with note IDs: in Anki's browser, Due Crew › Copy as plan selector), and an optional due date, separated by |. Add even to split a date evenly up to its due date. A note line puts your words on a tag or a card, in followers' Anki. For example:"),
+        h("p", { class: "muted small" }, "One line per set: when it opens, a name, the tags and subdecks (or notes: with note IDs: in Anki’s browser, Due Crew › Copy as plan selector), and an optional due date, separated by |. Add even to split a date evenly up to its due date. A note line puts your words on a tag or a card, in followers' Anki. For example:"),
         h("pre", { class: "mono small muted", style: "margin:0;white-space:pre-wrap" }, "2026-10-05 | Heart failure | tag:Step1::Cardio::Heart_failure | due 2026-10-09 | even\nweek 2 | Arrhythmia | tag:Step1::Cardio::Arrhythmia\n2026-10-19 | Lecture 12 | notes:Ab3$kL9qZ1 p&x8Hk!eQ2\n2026-10-20 | Chapter 4 | deck:Chemistry::Unit 3::Chapter 4 | read: Chapter 4, sections 1 to 3\nnote | tag:Step1::Cardio::Arrhythmia | Lecture 9's slides cover this better than the book."),
         h("a", { class: "small", href: "/plan-text", target: "_blank", rel: "noopener" }, "The whole format ›")),
       h("div", { class: "row" }, modes, h("span", { class: "muted small" }, adding
-        ? `Adds to the plan's ${doc.units.length} set${doc.units.length === 1 ? "" : "s"}. A line with a set's own day and name adds to that set.`
-        : "Read it shows what would change. Nothing does until you Replace the plan's sets, and Save.")),
+        ? `Adds to the plan’s ${doc.units.length} set${doc.units.length === 1 ? "" : "s"}. A line with a set’s own day and name adds to that set.`
+        : "Read it shows what would change. Nothing does until you Replace the plan’s sets, and Save.")),
       ta, h("div", { class: "row" }, readBtn), out, preview);
   }
 
@@ -2815,7 +2815,7 @@ async function builder(id, face = null, got = null) {
       onchange: (e) => setPh("taper", Math.max(0, Math.min(60, Math.round(Number(e.target.value) || 0)))) });
     const del = h("button", { class: "danger", onclick: async () => {
       if (del.dataset.sure !== "1") { del.dataset.sure = "1"; del.textContent = "Delete it: followers keep their cards open"; return; }
-      try { await api("DELETE", `/plans/${id}`); } catch { del.textContent = "That didn't work. Try again."; del.dataset.sure = ""; return; }
+      try { await api("DELETE", `/plans/${id}`); } catch { del.textContent = "That didn’t work. Try again."; del.dataset.sure = ""; return; }
       dirty = false; go("/plans");
     } }, "Delete this plan");
     // 3.8.1: where to get the deck, for a follower whose Anki has none by its name (the link page, the poster, Anki)
@@ -2835,7 +2835,7 @@ async function builder(id, face = null, got = null) {
       h("label", { for: "ssquad" }, "Offer it to one of my squads"), sq,
       h("label", {}, "Who can follow"), aud("code", "Anyone with the code"), aud("squad", meta.squad ? "Only people in that squad of mine" : "Only people in one of my squads (choose one above)"),
       h("label", {}, "Co-authors"), coauthorsBox(),
-      h("label", { for: "pend" }, "Ends (optional)"), h("div", { class: "row" }, endIn, h("span", { class: "muted small" }, "the exam, or the course's last day")),
+      h("label", { for: "pend" }, "Ends (optional)"), h("div", { class: "row" }, endIn, h("span", { class: "muted small" }, "the exam, or the course’s last day")),
       h("label", { for: "pcatch" }, "Catch-up weeks (nothing new)"), catchup,
       h("label", { for: "ptaper" }, "Review-only days at the end"), h("div", { class: "row" }, taper, h("span", { class: "muted small" }, "before the end date: no new cards")),
       h("label", {}, "Library"), libraryBox(),
@@ -2863,9 +2863,9 @@ async function builder(id, face = null, got = null) {
       btn.disabled = true;
       let r;
       try { r = await api("POST", `/plans/${id}/owner`, { uid }); }
-      catch (err) { btn.disabled = false; failed(err.body?.error === "not_coauthor" ? "Only a co-author who said yes can be handed it." : "That didn't work. Try again."); return; }
+      catch (err) { btn.disabled = false; failed(err.body?.error === "not_coauthor" ? "Only a co-author who said yes can be handed it." : "That didn’t work. Try again."); return; }
       plan = { ...plan, editors: r?.editors || plan.editors, handover: r && "handover" in r ? r.handover : uid };
-      if (uid) coaSaid = "They'll see it on their home page and in Anki. It's theirs once they say yes.";
+      if (uid) coaSaid = "They’ll see it on their home page and in Anki. It’s theirs once they say yes.";
       draw();
     };
     const rows = eds.map((e) => h("div", { class: "coa" },
@@ -2877,7 +2877,7 @@ async function builder(id, face = null, got = null) {
     const pick = h("span");
     const add = eds.length >= 10 ? h("span", { class: "muted small" }, "A plan has up to 10 co-authors.") : h("button", { class: "linkish", onclick: async () => {
       let b;
-      try { b = await api("GET", "/friends"); } catch { failed("Couldn't load your crew. Try again."); return; }
+      try { b = await api("GET", "/friends"); } catch { failed("Couldn’t load your crew. Try again."); return; }
       const have = new Set([plan.owner, ...eds.map((x) => x.uid)]);
       const crew = (b.friends || []).filter((f) => f.mutual && !have.has(f.uid));
       pick.replaceChildren(crew.length
@@ -2889,10 +2889,10 @@ async function builder(id, face = null, got = null) {
           catch (err) {
             e.target.disabled = false; e.target.value = "";
             failed(err.body?.error === "too_many_editors" ? "A plan has up to 10 co-authors."
-              : err.body?.error === "not_crew" ? "Co-authors come from your crew: you add each other." : "That didn't work. Try again.");
+              : err.body?.error === "not_crew" ? "Co-authors come from your crew: you add each other." : "That didn’t work. Try again.");
             return;
           }
-          coaSaid = `Asked ${who.name}. They'll see it on their home page and in Anki.`;
+          coaSaid = `Asked ${who.name}. They’ll see it on their home page and in Anki.`;
           draw(); } },
           h("option", { value: "" }, "Pick from your crew"), crew.map((f) => h("option", { value: f.uid }, f.name)))
         : h("span", { class: "muted small" }, "Co-authors come from your crew."));
@@ -2908,7 +2908,7 @@ async function builder(id, face = null, got = null) {
   function libraryBox() {
     if (plan.listed === -1) {
       return h("div", { class: "libnote out" }, h("b", {}, "Taken out of the library"), h("span", {}, plan.listedNote || ""),
-        h("span", { class: "muted small" }, "It stays yours, and its followers keep following. Send feedback if it's a mistake."));
+        h("span", { class: "muted small" }, "It stays yours, and its followers keep following. Send feedback if it’s a mistake."));
     }
     const why = plan.audience !== "code" ? "Only a plan anyone with the code can follow goes in the library."
       : !plan.doc.units.length ? "Put some sets on it first." : null;
@@ -2918,7 +2918,7 @@ async function builder(id, face = null, got = null) {
       try { plan = await api("PUT", `/plans/${id}/listed`, { listed: e.target.checked }); status.textContent = plan.listed === 1 ? "In the library." : "Out of the library."; }
       catch (err) {
         e.target.checked = !e.target.checked; status.className = "status bad";
-        status.textContent = err.body?.error === "too_many_listed" ? "You have 20 plans in the library. Take one out first." : "That didn't work. Try again.";
+        status.textContent = err.body?.error === "too_many_listed" ? "You have 20 plans in the library. Take one out first." : "That didn’t work. Try again.";
       }
       box.disabled = false;
     } });
@@ -2931,7 +2931,7 @@ async function builder(id, face = null, got = null) {
   /** B4: under the name, one line: whose it is, with whom, who follows. */
   function subline() {
     const eds = (plan.editors || []).filter((x) => x.uid !== me.uid && !x.pending).map((x) => x.name);  // 3.8.1: an invite isn't one yet
-    const whose = plan.owner === me.uid ? "Yours" : `${plan.ownerName}'s plan`;
+    const whose = plan.owner === me.uid ? "Yours" : `${plan.ownerName}’s plan`;
     const with_ = author && plan.owner !== me.uid ? ["you", ...eds] : eds;
     const f = !author && plan.following;
     const bits = [whose, with_.length ? `with ${with_.join(", ")}` : null, `${plan.followers} following`, meta.name === plan.doc.deck ? null : plan.doc.deck,
@@ -2960,7 +2960,7 @@ async function builder(id, face = null, got = null) {
         try {
           await api("PATCH", `/plans/${id}/follow`, { shift: 0, skipped: [], moved: {}, paused: false, until: null, since: null });
           plan = await api("GET", `/plans/${id}`);
-        } catch (e) { if (!e.status) console.error(e); st.className = "status bad"; st.textContent = " That didn't reset. Try again."; return; }
+        } catch (e) { if (!e.status) console.error(e); st.className = "status bad"; st.textContent = " That didn’t reset. Try again."; return; }
         resetAsk = false; draw();
       } }, "Reset"), " · ",
       h("button", { class: "linkish", onclick: () => { resetAsk = false; draw(); } }, "Cancel"), st);
@@ -2986,11 +2986,11 @@ async function builder(id, face = null, got = null) {
         plan = await api("GET", `/plans/${id}`);
       } catch (err) {
         if (!err.status) console.error(err);
-        sel.disabled = false; sel.value = own; st.className = "status bad"; st.textContent = " That didn't change. Try again.";
+        sel.disabled = false; sel.value = own; st.className = "status bad"; st.textContent = " That didn’t change. Try again.";
         return;
       }
       draw();
-    } }, [["", "on the plan's dates"], ["ready", "when I'm ready"], ["next", "when I'm ready, the next once I've seen most of the last"]]
+    } }, [["", "on the plan’s dates"], ["ready", "when I’m ready"], ["next", "when I’m ready, the next once I’ve seen most of the last"]]
       .map(([v, t]) => h("option", { value: v, selected: own === v }, t)));
     return h("div", { class: "pacebox small" },
       own ? h("div", {}, h("b", {}, "At your pace"), next ? ` · next: ${next.name || "?"}` : " · every set is open",
@@ -3005,12 +3005,12 @@ async function builder(id, face = null, got = null) {
       h("summary", {}, "Share"),
       h("div", { class: "sharepop" },
         plan.code && meta.audience !== "squad" ? [
-          h("span", { class: "lbl" }, "The plan's code"),
+          h("span", { class: "lbl" }, "The plan’s code"),
           h("div", { class: "row", style: "justify-content:space-between" }, h("span", { class: "code" }, spaced(plan.code)),
             h("button", { class: "ghost", title: "Send this to your class: the page says how to follow", onclick: (e) => copy(url, e.target) }, "Copy link")),
           calMenu(plan.code),
           h("button", { class: "linkish", onclick: () => { tab = "calendar"; view = "print"; printOpt.poster = true; shareOpen = false; draw(); } }, "A poster for the class, with a QR code")]
-          : h("p", { class: "muted small" }, "Only your squad can follow it. They'll find it in Anki."),
+          : h("p", { class: "muted small" }, "Only your squad can follow it. They’ll find it in Anki."),
         nextYear(),
         h("span", { class: "lbl" }, "Planning it with"),
         people()));
@@ -3033,7 +3033,7 @@ async function builder(id, face = null, got = null) {
     const b = h("button", { class: "linkish", title: `Its first set on ${pretty(addDays(first, 364))}, every set 52 weeks on`, onclick: async () => {
       // 3.9.2's audit: the copy is made of the plan as saved, so it waits for a save, and its first
       // date comes from the saved plan as it is now (a co-author's save since), 364 days on: weekdays kept
-      if (dirty) { st.className = "status small bad"; st.textContent = "Save your changes first, so they're in the copy."; return; }
+      if (dirty) { st.className = "status small bad"; st.textContent = "Save your changes first, so they’re in the copy."; return; }
       b.disabled = true; st.className = "status small"; st.textContent = "Copying…";
       try {
         const got = await api("GET", `/plans/${plan.id}`);
@@ -3050,8 +3050,8 @@ async function builder(id, face = null, got = null) {
         st.textContent = err.message === "no dates" ? "The saved plan has no sets to copy."
           : code === "too_many_plans" ? "You have 50 plans. Delete one first."
           : code === "plans_full" ? "Your plans hold as much as one account can. Delete one first."
-          : err.status === 429 ? "That's a lot of new plans. Try again in an hour."
-          : !err.status ? "That didn't copy: check your connection, then try again." : "That didn't work. Try again.";
+          : err.status === 429 ? "That’s a lot of new plans. Try again in an hour."
+          : !err.status ? "That didn’t copy: check your connection, then try again." : "That didn’t work. Try again.";
       }
     } }, "Copy for next year");
     return h("div", { class: "row" }, b, st);
@@ -3067,9 +3067,9 @@ async function builder(id, face = null, got = null) {
       p.uid === me.uid ? "You" : p.name,
       plan.role === "editor" && p.uid === me.uid
         ? h("button", { class: "x", "aria-label": "Leave", onclick: async () => {
-          try { await api("DELETE", `/plans/${id}/editors/${p.uid}`); } catch { st.className = "status bad small"; st.textContent = "That didn't work. Try again."; return; }
+          try { await api("DELETE", `/plans/${id}/editors/${p.uid}`); } catch { st.className = "status bad small"; st.textContent = "That didn’t work. Try again."; return; }
           go("/plans"); } }, "×") : null));
-    const asked = eds.filter((x) => x.pending).map((x) => h("span", { class: "who2 wait", title: "Asked; hasn't said yes yet" }, `${x.name}, invited`));
+    const asked = eds.filter((x) => x.pending).map((x) => h("span", { class: "who2 wait", title: "Asked; hasn’t said yes yet" }, `${x.name}, invited`));
     const more = owner ? h("button", { class: "linkish", onclick: () => { tab = "settings"; shareOpen = false; draw(); } }, "Co-authors…") : null;
     return h("div", { class: "people2" }, chips, asked, more, st);
   }
@@ -3090,7 +3090,7 @@ async function builder(id, face = null, got = null) {
       h("span", { class: "seg" }, vbtn("month", "Month"), vbtn("week", "Week"), author ? vbtn("list", "List") : null, author ? vbtn("text", "Text") : null, vbtn("print", "Print")));
     const paceLine = () => {
       const days = ["M", "T", "W", "T", "F", "S", "S"].filter((_, i) => pace.days[i]).join("");
-      const how = pace.mode === "end" && doc.end ? `Finish by ${pretty(doc.end)}` : pace.mode === "daily" ? `${pace.daily || 20} new a day` : "I'll place each day";
+      const how = pace.mode === "end" && doc.end ? `Finish by ${pretty(doc.end)}` : pace.mode === "daily" ? `${pace.daily || 20} new a day` : "I’ll place each day";
       return `${how} · ${days === "MTWTFSS" ? "every day" : days}`;
     };
     const paceBox = author ? (narrow()
@@ -3177,7 +3177,7 @@ async function builder(id, face = null, got = null) {
     else {
       const sc = h("script", { src: "/qr.js" });
       sc.onload = draw1;
-      sc.onerror = () => qr.replaceChildren(h("p", { class: "muted" }, "The QR code didn't load. Try again."));
+      sc.onerror = () => qr.replaceChildren(h("p", { class: "muted" }, "The QR code didn’t load. Try again."));
       document.head.append(sc);
     }
     const us = doc.units;
@@ -3194,7 +3194,7 @@ async function builder(id, face = null, got = null) {
       // 3.8.1: where to get the deck; on paper, its address shows
       deckLink(doc.deckUrl) ? h("p", { class: "pdeck" }, h("a", { href: doc.deckUrl, target: "_blank", rel: "noopener" }, "Where to get it ›"), " ",
         h("span", { class: "purl" }, doc.deckUrl.replace(/^https:\/\//, ""))) : null,
-      h("p", { class: "pfoot" }, "Each morning, that day's cards open in your deck."));
+      h("p", { class: "pfoot" }, "Each morning, that day’s cards open in your deck."));
     return h("div", { class: "stack" }, bar, h("div", { class: "paperwrap" }, paper));
   }
 
@@ -3237,7 +3237,7 @@ async function builder(id, face = null, got = null) {
         cells.push(h("span", { class: "t" }, `${u.name}${part}`, fx ? h("span", { class: "fx" }, ` · ${forWord(u)} ${fx.name}, ${pretty(fx.day)}`) : null),
           h("span", { class: "src" }, topics(u).flatMap(([g, xs], i) => [i ? " · " : "", g ? h("b", {}, `${g} `) : null, xs.join(" · ")])));
       }
-      if (r && byId.get(r.from)) cells.push(h("span", { class: "t" }, "Review day"), h("span", { class: "src" }, `${byId.get(r.from).name}${r.to !== r.from && byId.get(r.to) ? ` – ${byId.get(r.to).name}` : ""}, in Anki's own filtered deck`));
+      if (r && byId.get(r.from)) cells.push(h("span", { class: "t" }, "Review day"), h("span", { class: "src" }, `${byId.get(r.from).name}${r.to !== r.from && byId.get(r.to) ? ` – ${byId.get(r.to).name}` : ""}, in Anki’s own filtered deck`));
       if (off && !cells.length) cells.push(h("span", { class: "t muted" }, "Day off"));
       for (const x of dn) cells.push(h("span", { class: "nt" }, `${x.mine ? "You" : x.name}: ${x.text}`));
       const n = own.reduce((a, u) => a + unitTotal(u), 0);
@@ -3248,10 +3248,10 @@ async function builder(id, face = null, got = null) {
     const link = plan.code && plan.audience !== "squad" ? ` · duecrew.com/p/${plan.code}` : "";
     const paper = h("div", { class: "printout" },
       h("h2", {}, meta.name || plan.name),
-      h("p", { class: "pm" }, `${plan.owner === me?.uid ? "Your" : `${plan.ownerName}'s`} plan · ${plan.doc.deck} · ${pretty(from)} – ${pretty(to)}${link}`),
+      h("p", { class: "pm" }, `${plan.owner === me?.uid ? "Your" : `${plan.ownerName}’s`} plan · ${plan.doc.deck} · ${pretty(from)} – ${pretty(to)}${link}`),
       weeks.length ? weeks.flatMap((w) => [h("div", { class: "wk" }, `Week of ${pretty(w.m)}`), h("table", {}, h("tbody", {}, w.rows))])
         : h("p", { class: "muted" }, "Nothing in these dates."),
-      h("p", { class: "pfoot" }, "Each day's cards open in Anki that morning."));
+      h("p", { class: "pfoot" }, "Each day’s cards open in Anki that morning."));
     return h("div", { class: "stack" }, bar, h("div", { class: "paperwrap" }, paper));
   }
 
@@ -3264,17 +3264,17 @@ async function builder(id, face = null, got = null) {
       return h("p", { class: "muted" }, "Loading…");
     }
     const pr = progressData;
-    if (pr.failed) { progressData = null; return h("p", { class: "muted" }, "Couldn't load it. Open the tab again."); }
+    if (pr.failed) { progressData = null; return h("p", { class: "muted" }, "Couldn’t load it. Open the tab again."); }
     byOpens();
     // 3.9.5: an author on the team counts toward the three (inSquad); the counts are the followers',
     // and from two besides me (others, the maintainer)
     const inSquad = pr.inSquad ?? pr.sharing;
     const others = pr.others ?? pr.sharing;
     if (inSquad < 3) {
-      return h("div", {}, h("p", { class: "muted small" }, `${inSquad} ${inSquad === 1 ? "is" : "are"} in its squad. Each set's counts show once 3 or more are in it.`));
+      return h("div", {}, h("p", { class: "muted small" }, `${inSquad} ${inSquad === 1 ? "is" : "are"} in its squad. Each set’s counts show once 3 or more are in it.`));
     }
     if (others < 2) {
-      return h("div", {}, h("p", { class: "muted small" }, `${others} ${others === 1 ? "follower shares" : "followers share"} their progress here. Each set's counts show once 2 or more besides you do.`));
+      return h("div", {}, h("p", { class: "muted small" }, `${others} ${others === 1 ? "follower shares" : "followers share"} their progress here. Each set’s counts show once 2 or more besides you do.`));
     }
     return h("div", {},
       classHints(pr),
@@ -3325,9 +3325,9 @@ async function builder(id, face = null, got = null) {
       return h("p", { class: "muted" }, "Loading…");
     }
     if (history === "loading") return h("p", { class: "muted" }, "Loading…");
-    if (history === "failed") return h("p", { class: "muted" }, "Couldn't load the history. ", h("button", { class: "linkish", onclick: () => { history = null; draw(); } }, "Try again"));
+    if (history === "failed") return h("p", { class: "muted" }, "Couldn’t load the history. ", h("button", { class: "linkish", onclick: () => { history = null; draw(); } }, "Try again"));
     if (!history.length) return h("p", { class: "muted" }, "Nothing yet. Each save shows here.");
-    const ago2 = (t) => { const m = Math.round((Date.now() / 1000 - t) / 60); return m < 1 ? "just now" : m < 60 ? `${m} min ago` : m < 1440 ? `${Math.round(m / 60)} h ago` : pretty(iso(new Date(t * 1000))); };
+    const ago2 = (t) => { const m = Math.round((Date.now() / 1000 - t) / 60); return m < 1 ? "just now" : m < 60 ? `${m}m ago` : m < 1440 ? `${Math.round(m / 60)}h ago` : pretty(iso(new Date(t * 1000))); };
     return h("div", { class: "hist" }, history.map((l) => h("div", { class: "hrow" },
       h("span", {}, h("b", {}, l.uid === me.uid ? "You" : l.name), ` ${l.summary}`), h("small", { class: "muted" }, ago2(l.at)),
       l.undo ? h("button", { class: "linkish", onclick: async () => {
@@ -3350,8 +3350,8 @@ async function builder(id, face = null, got = null) {
       return h("p", { class: "muted" }, "Loading…");
     }
     if (posts === "loading") return h("p", { class: "muted" }, "Loading…");
-    if (posts === "failed") return h("p", { class: "muted" }, "Couldn't load the updates. ", h("button", { class: "linkish", onclick: () => { posts = null; draw(); } }, "Try again"));
-    const ago2 = (t) => { const m = Math.round((Date.now() / 1000 - t) / 60); return m < 1 ? "just now" : m < 60 ? `${m} min ago` : m < 1440 ? `${Math.round(m / 60)} h ago` : pretty(iso(new Date(t * 1000))); };
+    if (posts === "failed") return h("p", { class: "muted" }, "Couldn’t load the updates. ", h("button", { class: "linkish", onclick: () => { posts = null; draw(); } }, "Try again"));
+    const ago2 = (t) => { const m = Math.round((Date.now() / 1000 - t) / 60); return m < 1 ? "just now" : m < 60 ? `${m}m ago` : m < 1440 ? `${Math.round(m / 60)}h ago` : pretty(iso(new Date(t * 1000))); };
     const st = h("span", { class: "status", role: "status" });
     let box = null;
     if (author) {
@@ -3363,7 +3363,7 @@ async function builder(id, face = null, got = null) {
         if (!text) return;
         go.disabled = true;
         try { await api("POST", `/plans/${id}/posts`, { text }); posts = null; draw(); }
-        catch (err) { go.disabled = false; st.className = "status bad"; st.textContent = err.status === 429 ? "Five posts a day per plan. Try tomorrow." : "That didn't post. Try again."; }
+        catch (err) { go.disabled = false; st.className = "status bad"; st.textContent = err.status === 429 ? "Five posts a day per plan. Try tomorrow." : "That didn’t post. Try again."; }
       } }, "Post");
       const [r, of] = plan.reached || [0, 0];
       box = h("div", { class: "stack", style: "max-width:720px;margin-bottom:14px" }, ta,
@@ -3377,7 +3377,7 @@ async function builder(id, face = null, got = null) {
       h("small", { class: "muted" }, ago2(x.at)),
       x.remove ? h("button", { class: "linkish", onclick: async () => {
         try { await api("DELETE", `/plans/${id}/posts/${x.id}`); posts = posts.filter((y) => y.id !== x.id); draw(); }
-        catch { st.className = "status bad"; st.textContent = "That didn't work. Try again."; }
+        catch { st.className = "status bad"; st.textContent = "That didn’t work. Try again."; }
       } }, "Remove") : h("span")))));
   }
 
@@ -3395,7 +3395,7 @@ async function builder(id, face = null, got = null) {
     const join = h("button", { class: "linkish", onclick: async () => {
       join.disabled = true;
       try { await api("POST", `/plans/${id}/team`); PlanSquad.forget(id); open(); }
-      catch (err) { join.disabled = false; st.className = "status bad"; st.textContent = err.body?.error === "team_full" ? "This squad is full." : "That didn't work. Try again."; }
+      catch (err) { join.disabled = false; st.className = "status bad"; st.textContent = err.body?.error === "team_full" ? "This squad is full." : "That didn’t work. Try again."; }
     } }, "Join its squad");
     return h("p", { class: "small muted", style: "margin:4px 0 10px" }, "Its squad sees that you showed up today, and your questions and answers; your progress counts for the plan’s authors. Never your numbers. ", join, " ", st);
   }
@@ -3428,13 +3428,13 @@ async function builder(id, face = null, got = null) {
     const follow = plan.code ? h("button", { onclick: async () => {
       follow.disabled = true;
       try { plan = await api("POST", "/plans/follow", { code: plan.code }); draw(); }
-      catch (err) { follow.disabled = false; status.className = "status bad"; status.textContent = err.body?.error === "too_many_plans" ? "You follow 20 plans. Stop one first." : "That didn't work. Try again."; }
+      catch (err) { follow.disabled = false; status.className = "status bad"; status.textContent = err.body?.error === "too_many_plans" ? "You follow 20 plans. Stop one first." : "That didn’t work. Try again."; }
     } }, "Follow") : null;
     return h("div", { class: "stack", style: "margin:6px 0 12px" },
       h("div", { class: "row" }, follow,
         plan.library ? h("button", { class: "ghost", onclick: () => { copying = !copying; draw(); } }, "Copy to my plans") : null, status),
       copying ? copyForm(plan, () => { copying = false; draw(); }) : null,
-      h("p", { class: "muted small" }, "Following opens each set's cards in Anki on its day", plan.code ? ["; or in Anki, Tools › Due Crew › Follow a plan, and paste ", h("b", { class: "mono" }, plan.code)] : null, "."));
+      h("p", { class: "muted small" }, "Following opens each set’s cards in Anki on its day", plan.code ? ["; or in Anki, Tools › Due Crew › Follow a plan, and paste ", h("b", { class: "mono" }, plan.code)] : null, "."));
   }
 
   // 3.8.0 (Board in Motion, 34): ‹ › slide the calendar; a date moved to another day settles there
@@ -3456,7 +3456,7 @@ async function builder(id, face = null, got = null) {
     const tabBtn = (k, t) => h("button", { role: "tab", "aria-selected": String(tab === k), onclick: () => { tab = k; draw(); } }, t);
     // the plan's name, edited in place: it wraps and grows, so a long name is never cut off
     function titleBox() {
-      const t = h("textarea", { class: "tname", rows: 1, maxlength: 60, "aria-label": "The plan's name", spellcheck: "false" });
+      const t = h("textarea", { class: "tname", rows: 1, maxlength: 60, "aria-label": "The plan’s name", spellcheck: "false" });
       t.value = meta.name;
       const fit = () => { t.style.height = "auto"; t.style.height = `${t.scrollHeight}px`; };
       t.addEventListener("input", () => { t.value = t.value.replace(/[\r\n]+/g, " "); meta.name = t.value; mark("title"); fit(); });
@@ -3611,14 +3611,14 @@ async function builder(id, face = null, got = null) {
   /** what each refusal of a save means (PUT /plans/{id}), in a few words */
   const SAVE_ERRORS = {
     plans_full: "Your plans hold as much as one account can. Make this one smaller, or delete a plan.",
-    bad_plan: "Something in the plan isn't valid. Undo your last change, or reload the page.",
+    bad_plan: "Something in the plan isn’t valid. Undo your last change, or reload the page.",
     bad_name: "A set or an event has no name. Name it, then save.",
-    bad_line: "The plan's one line is too long.",
+    bad_line: "The plan’s one line is too long.",
     bad_post: "The line to followers is too long: 200 characters at most.",
-    bad_squad: "You're not in that squad any more. Pick another in Settings.",
+    bad_squad: "You’re not in that squad any more. Pick another in Settings.",
     bad_audience: "Pick who can follow it in Settings.",
-    not_owner: "Only the plan's owner changes who can follow it.",
-    not_author: "You're not one of this plan's authors any more.",
+    not_owner: "Only the plan’s owner changes who can follow it.",
+    not_author: "You’re not one of this plan’s authors any more.",
     no_plan: "This plan was deleted.",
     too_big: "The plan is too big to save. Take some IDs or sets off.",
     slow_down: Ceilings.SLOW,  // 3.9.9: what didn't save stays on the page
@@ -3685,7 +3685,7 @@ async function builder(id, face = null, got = null) {
       history = null; progressData = null; posts = null;
       const postFailed = plan.posted && plan.posted.error;
       if (!postFailed) tell.value = "";
-      status.textContent = postFailed ? "Saved. Five posts a day per plan: your line didn't go."
+      status.textContent = postFailed ? "Saved. Five posts a day per plan: your line didn’t go."
         : merged ? "Saved, with the other changes kept" : "Saved";
       flash = true; draw();
       setTimeout(() => { flash = false; if (!dirty) document.querySelector(".savebar")?.classList.add("clean"); }, merged ? 5000 : 2200);
@@ -3695,7 +3695,7 @@ async function builder(id, face = null, got = null) {
       // 3.9.9: a ceiling the answer names, with its numbers; an older Worker's answer as before
       status.textContent = Ceilings.said(err.body) || (code === "bad_plan" ? overLimit() || SAVE_ERRORS.bad_plan
         : SAVE_ERRORS[code] || (err.status === 409 ? "It changed again while saving. Save once more."
-          : !err.status ? "That didn't save: check your connection, then try again." : "That didn't save. Try again."));
+          : !err.status ? "That didn’t save: check your connection, then try again." : "That didn’t save. Try again."));
     } finally { saveBtn.disabled = false; }
   }
 

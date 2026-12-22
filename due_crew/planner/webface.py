@@ -243,7 +243,7 @@ class WebFace(NewPlan, PlanCore):
         m = self.followers()
         who = f"{m:,} following it" if m else "Anyone following it"
         self.sheet({"title": f"{n:,} change{'s' if n != 1 else ''} not sent",
-                    "words": f"{who} won't get {'them' if n != 1 else 'it'} till you send. "
+                    "words": f"{who} won’t get {'them' if n != 1 else 'it'} till you send. "
                              f"{'They wait' if n != 1 else 'It waits'} here till then.",
                     "yes": "Review and send", "cmd": "review_send", "no": "Close anyway",
                     "noCmd": "close", "noArgs": {"sure": True}})
@@ -329,7 +329,7 @@ class WebFace(NewPlan, PlanCore):
     def _u(self, uid):
         u = self.unit(uid)
         if u is None:
-            self.say("That set isn't on the plan now.")
+            self.say("That set isn’t on the plan now.")
         return u
 
     def _day_taken(self, day, uid=None):
@@ -501,7 +501,7 @@ class WebFace(NewPlan, PlanCore):
         name = self.plan_name()
         text = ics.calendar((self.plan or {}).get("id") or "plan", name, self.doc, counts, skipped)
         if self.to_calendar(ics.file_name(name), text):
-            self.say("Opened in your calendar app: add it there. The file's in Downloads too.")
+            self.say("Opened in your calendar app: add it there. The file’s in Downloads too.")
 
     def _copy(self, text, said):
         self.copy(text)
@@ -523,7 +523,7 @@ class WebFace(NewPlan, PlanCore):
         if u is None:
             return
         if day is None:
-            self.sheet({"title": "Move it to a day", "words": "That day's set takes it, or it gets a set of its own there.",
+            self.sheet({"title": "Move it to a day", "words": "That day’s set takes it, or it gets a set of its own there.",
                         "fields": [{"name": "day", "type": "date", "value": u.get("opens") or ""}], "yes": "Move it",
                         "cmd": "move_source_form", "args": {"i": i}})
             return
@@ -539,7 +539,7 @@ class WebFace(NewPlan, PlanCore):
         if not q:
             self.say("Its cards are picked one by one: Show in Browse finds them.")
             return
-        self._copy(q, "Copied: its search, for Anki's Browse.")
+        self._copy(q, "Copied: its search, for Anki’s Browse.")
 
     def c_copy_search(self):
         u = self.unit(self.picked[1]) if self.picked and self.picked[0] == "date" else None
@@ -550,7 +550,7 @@ class WebFace(NewPlan, PlanCore):
         if not parts:
             self.say("Its cards are picked one by one: Show in Browse finds them.")
             return
-        self._copy(" OR ".join(parts) if len(parts) > 1 else parts[0], "Copied: its search, for Anki's Browse.")
+        self._copy(" OR ".join(parts) if len(parts) > 1 else parts[0], "Copied: its search, for Anki’s Browse.")
 
     def c_open_now(self):
         u = self.unit(self.picked[1]) if self.picked and self.picked[0] == "date" else None
@@ -675,7 +675,7 @@ class WebFace(NewPlan, PlanCore):
                 u = self.unit(uid)
                 if u is not None and self.idx is not None:
                     cids |= self.idx.match(u, self.swap, self.doc)
-            self.study("behind", None, cids, "what's behind")
+            self.study("behind", None, cids, "what's behind")  # a deck's name: kept as it was
         elif kind == "date" and key:
             u = self.unit(key)
             if u is not None:
@@ -765,7 +765,7 @@ class WebFace(NewPlan, PlanCore):
     def c_new_review_form(self):
         if not self.author():
             return
-        self.sheet({"title": "A review day", "words": "The morning followers get a deck of what they've seen so far.",
+        self.sheet({"title": "A review day", "words": "The morning followers get a deck of what they’ve seen so far.",
                     "fields": [{"name": "day", "label": "Day", "type": "date", "value": self._after_picked()}],
                     "yes": "Next", "cmd": "review_day"})
 
@@ -949,7 +949,7 @@ class WebFace(NewPlan, PlanCore):
                 self.eval_js("dcPlan.pasted()")
             return
         self.say(" ".join(r["errors"][:2]) if r["errors"] else
-                 "Nothing in that reads as plan lines: a set's line starts with its day (2026-11-02 | Cell injury | tag:…).")
+                 "Nothing in that reads as plan lines: a set’s line starts with its day (2026-11-02 | Cell injury | tag:…).")
 
     def _text(self, whole, pasted=""):
         from .text_tab import TextDialog
@@ -965,7 +965,7 @@ class WebFace(NewPlan, PlanCore):
         from . import prompts
         t = self.deck_tree()
         if t is None:
-            self.say("The plan's deck isn't in this Anki: a prompt needs its tags.")
+            self.say("The plan’s deck isn’t in this Anki: a prompt needs its tags.")
             return None
         if which == "plan":
             return prompts.for_plan(self.doc, t, self.plan_name(), B.plan_start(self.doc, B.next_monday(self.ops.today())),
@@ -976,7 +976,7 @@ class WebFace(NewPlan, PlanCore):
         text = self._prompt_text(which)
         if text:
             self._copy(text, "Copied. Paste it in your AI; paste what it answers in the box below, then Show the changes. "
-                             "It has the deck's tag names and counts, never a card.")
+                             "It has the deck’s tag names and counts, never a card.")
 
     def c_see_prompt(self, which):
         text = self._prompt_text(which)
@@ -999,7 +999,7 @@ class WebFace(NewPlan, PlanCore):
             self.notes = got or []
             self.notes_of = pid if got is not None else None
             if got is None:
-                self.say("Its notes didn't load. Close and open the window to try again.")
+                self.say("Its notes didn’t load. Close and open the window to try again.")
             self._ver += 1
             self.push()
         self.ops.ask(self, lambda cl: remote.notes(cl, pid), done)
@@ -1022,7 +1022,7 @@ class WebFace(NewPlan, PlanCore):
             if pid != self.notes_of:
                 return
             if not got:
-                self.say("That note didn't post. Try again.")
+                self.say("That note didn’t post. Try again.")
             elif got[0] != "saved":
                 self.say(str(got[1]))
             else:
@@ -1046,7 +1046,7 @@ class WebFace(NewPlan, PlanCore):
                 self.notes = [y for y in self.notes if y is not x]
                 self._ver += 1
             else:
-                self.say("That note didn't go. Try again.")
+                self.say("That note didn’t go. Try again.")
             self.push()
         self.ops.ask(self, lambda cl: remote.remove_note(cl, pid, nid), done)
 

@@ -6,7 +6,7 @@ A part of the board (due_crew/board/, 3.9.8): see its __init__."""
 import html as _html
 import time
 
-from ..words import t as _t, tn as _tn
+from ..words import month as _month, t as _t, tn as _tn, weekday as _weekday
 from ..logo import board_mark
 from .. import sev as _sev
 
@@ -30,6 +30,7 @@ from .scrapbook import scrapbook_line
 _IC = ('<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" '
        'stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">%s</svg>')
 _IC_REFRESH = _IC % '<path d="M21 4v6h-6"/><path d="M20.5 15a9 9 0 1 1-2.1-9.4L21 10"/>'
+_IC_SHARE = _IC % '<path d="M12 15V3"/><path d="m7 8 5-5 5 5"/><path d="M5 12v8a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-8"/>'
 _IC_GEAR = _IC % ('<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06'
                   'a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33'
                   'l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09'
@@ -53,20 +54,20 @@ def notice_html(notice):
 
 
 def _clock(ts, now=None):
-    """3.9.9: when a refresh last got through, as a person says it: "3:10 PM"
-    today, "Fri 3:10 PM" this past week, "2 Nov" before that; "" for never."""
+    """3.9.9: when a refresh last got through, as a person says it: "15:10"
+    today, "Fri 15:10" this past week, "2 Nov" before that; "" for never."""
     if not ts:
         return ""
     import datetime as _dt
     t, n = time.localtime(ts), time.localtime(now if now is not None else time.time())
-    hm = f"{(t.tm_hour % 12) or 12}:{t.tm_min:02d} {'AM' if t.tm_hour < 12 else 'PM'}"
+    hm = f"{t.tm_hour:02d}:{t.tm_min:02d}"
     day = _dt.date(t.tm_year, t.tm_mon, t.tm_mday)
     back = (_dt.date(n.tm_year, n.tm_mon, n.tm_mday) - day).days
     if back <= 0:
         return hm
     if back < 7:
-        return f"{day.strftime('%a')} {hm}"
-    return f"{day.day} {day.strftime('%b')}"
+        return f"{_weekday(day.weekday())} {hm}"
+    return f"{day.day} {_month(day.month)}"
 
 
 def offline_html(fetched_at, now=None):
@@ -81,27 +82,20 @@ def offline_html(fetched_at, now=None):
             f'<a class="wc" href="#" onclick="{_pycmd("refresh")}">{_t("Try now")}</a></div>')
 
 
-def _review_banner(kind, info):
-    """Personal month or year review, above the board. Local numbers only."""
+def _review_banner(info):
+    """Last month's review, above the board. Local numbers only."""
     r = info["review"]
-    if kind == "month":
-        icon, title = "&#128197;", _t("Your {period}:", period=_html.escape(str(info["name"])))
-        cmd_copy, cmd_x = "monthcopy", "monthdismiss"
-    else:
-        icon, title = "&#127881;", _t("Your {period}:", period=_html.escape(str(info["key"])))
-        cmd_copy, cmd_x = "yearcopy", "yeardismiss"
+    title = _t("Your {period}:", period=_html.escape(str(info["name"])))
     bits = [_t("{n} reviews", n=f'{int(r["reviews"]):,}'), _fmt_time(int(r["time_ms"] or 0)),
             _t("{n} of {of} days", n=int(r["days"]), of=int(r["span"]))]
-    if kind == "month" and r.get("best_day"):
+    if r.get("best_day"):
         bits.append(_t("best day {n}", n=f'{int(r["best_day"][1]):,}'))
-    if kind == "year" and int(r.get("longest_run") or 0) > 1:
-        bits.append("&#128293; " + _t("{n}-day run", n=int(r["longest_run"])))
-    return (f'<div class="dc-wrap"><span>{icon}</span>'
+    return (f'<div class="dc-wrap"><span>&#128197;</span>'
             f'<span><b>{title}</b> {" &middot; ".join(bits)}</span>'
             f'<a class="wc" href="#" title="{_t("Copy for the chat")}" '
-            f'onclick="{_pycmd(cmd_copy)}">{_t("Copy")}</a>'
+            f'onclick="{_pycmd("monthcopy")}">{_t("Copy")}</a>'
             f'<a class="wx" href="#" title="{_t("Dismiss")}" '
-            f'onclick="{_pycmd(cmd_x)}">&times;</a></div>')
+            f'onclick="{_pycmd("monthdismiss")}">&times;</a></div>')
 
 
 def share_menu_items(show_up, squad_ok=False):
@@ -113,7 +107,7 @@ def share_menu_items(show_up, squad_ok=False):
         items.append((_t("My day"), "sharetoday"))
     items.append((_t("Our week"), "sharecrewweek"))
     if squad_ok and not show_up:
-        items.append((_t("The squad's day"), "squadshare"))
+        items.append((_t("The squad’s day"), "squadshare"))
     items.append((None, _t("As a picture")))
     if not show_up:
         items.append((_t("My day…"), "picturetoday"))
@@ -158,12 +152,13 @@ def _one_at_a_time(bans):
 
 
 def _use_line(cfg):
-    """3.9.9: what's counted now, said once in a line at the board's foot
-    (errs_flow.NOTE): its way to the switch, and Got it."""
+    """3.9.9: what's counted now, said once in a line (errs_flow.NOTE): its
+    way to the switch, and Got it. 3.11.8: on top of the board, there until
+    it's answered (at the foot, most people never saw it)."""
     from .. import errs_flow
     if not errs_flow.note_due(cfg):
         return ""
-    return (f'<div class="dc-calm"><span>{_t(errs_flow.NOTE)}</span><span class="sp"></span>'
+    return (f'<div class="dc-calm top"><span>{_t(errs_flow.NOTE)}</span><span class="sp"></span>'
             f'<a href="#" onclick="{_pycmd("usesee")}">{_t("Privacy")}</a>'
             f'<a href="#" onclick="{_pycmd("usetold")}">{_t("Got it")}</a></div>')
 
@@ -191,8 +186,8 @@ def _live_line(cfg):
     if errs_flow.note_due(cfg) or not together.live_note_due(cfg):
         return ""
     return (f'<div class="dc-calm"><span>{_t(together.LIVE_NOTE)}</span><span class="sp"></span>'
-            f'<a href="#" onclick="{_pycmd("livesee")}">Privacy</a>'
-            f'<a href="#" onclick="{_pycmd("livetold")}">Got it</a></div>')
+            f'<a href="#" onclick="{_pycmd("livesee")}">{_t("Privacy")}</a>'
+            f'<a href="#" onclick="{_pycmd("livetold")}">{_t("Got it")}</a></div>')
 
 
 def _calm_line(cfg):
@@ -213,12 +208,34 @@ def _calm_line(cfg):
     return ""
 
 
+def _start_card(start):
+    """3.11.8, Start here (calm.start_view): a new person's three things to do, a row each in Settings' look, a
+    tick on what's done and a way in on what isn't; × puts it away for good."""
+    from .. import calm
+    from .. import views as _views
+    _views.seen("start", start)
+    rows = {r.get("key"): r for r in (start or {}).get("rows") or [] if isinstance(r, dict)}
+    out = ""
+    for key, label, go, cmd in calm.START:
+        r = rows.get(key)
+        if r is None:
+            continue
+        done = bool(r.get("done"))
+        out += (f'<div class="sh-row{" done" if done else ""}"><span><i class="sh-t{" on" if done else ""}"></i>{_t(label)}</span>'
+                + ("" if done else f'<a href="#" onclick="{_pycmd(cmd)}">{_t(go)}</a>') + '</div>')
+    if not out:
+        return ""
+    return (f'<div class="dc-start"><div class="sh-h"><span>{_t("Start here")}</span>'
+            f'<a href="#" class="x" title="{_t("Put this away")}" aria-label="{_t("Put this away")}" onclick="{_pycmd("startx")}">&times;</a></div>'
+            f'<div class="sh-box">{out}</div></div>')
+
+
 def render(data, cfg, fetched_at, wrap=None, deltas=None, exam_eve=None,
            rules_stale=False, squad_view=None, knocks=None, reviews=None,
            sync_error=False, live=False, tricky=None, milestones=None, room=None, plans=None,
            notice=None, asks=None, due=None, you=None, sticking=None, sev=None, milestone_sev=None, closet=None,
            halloween=None, wrapped=None, fridge=None, fridge_gone=None, ahead=None, dance=None, offline=False, asked=None,
-           again=None, thanked=None, helped=None):
+           again=None, thanked=None, helped=None, start=None, past=None):
     """3.8.0: two parts, apart. On top the You bubble (you_html): due,
     Due's view (due_flow.view, None when Due is off), and you, its Plans and
     Insights ({tab, folded, plans, insights}; None draws Due alone). Under it
@@ -241,6 +258,7 @@ def render(data, cfg, fetched_at, wrap=None, deltas=None, exam_eve=None,
     fridge_gone: the one just taken down, for its Undo (closet_flow.gone).
     ahead (3.9.2): {did, name, day, n, week} when reviews in my most reviewed deck climb (ahead_line).
     dance (3.9.6): song of the moment's dance floor (song_flow.floor_view), for the Decks screen's corner (dance_html).
+    past (3.11.8): my row from back then, under mine (past.row), or None.
     offline (3.9.9): the last refresh couldn't reach Due Crew; a line on top of every tab (offline_html)."""
     period = cfg.get("period", "today")
     hidden = hidden_tabs(cfg)
@@ -252,7 +270,7 @@ def render(data, cfg, fetched_at, wrap=None, deltas=None, exam_eve=None,
             else _squads_html(squad_view or {"state": "none"}, cfg,
                               {e.get("user_id"): e for e in data.get("entries") or [] if not e.get("you")})
             if period == "squads"
-            else _table_html(data, cfg, period, pick))
+            else _table_html(data, cfg, period, pick, past))
     # 3.4 review, H6: one banner at a time, the most time-bound first; the
     # rest wait behind "1 of N ›". The admin's notice and my own room stay.
     bans = []
@@ -355,9 +373,8 @@ def render(data, cfg, fetched_at, wrap=None, deltas=None, exam_eve=None,
                     f'onclick="{_pycmd("wrapcopy")}">{_t("Copy")}</a>'
                     f'<a class="wx" href="#" title="{_t("Dismiss")}" '
                     f'onclick="{_pycmd("wrapdismiss")}">&times;</a></div>')
-    for kind in ("month", "year"):
-        if reviews and reviews.get(kind):
-            bans.append(_review_banner(kind, reviews[kind]))
+    if reviews and reviews.get("month"):
+        bans.append(_review_banner(reviews["month"]))
     if period == "squads":
         bans += _split_wraps(_offer_banners((plans or {}).get("offers")))  # and on You's Plans
     body = ((offline_html(fetched_at) if offline else "") + (notice_html(notice) if notice else "")
@@ -365,16 +382,16 @@ def render(data, cfg, fetched_at, wrap=None, deltas=None, exam_eve=None,
 
     # 3.9.10: three words, each saying what it opens.
     # Friends is the Friends window (its list, my code, Copy invite: the Crew menu went, Shared decks to
-    # Crew › Decks); Share my stats is Share's menu by what leaves. I'm studying went (the dot shows by
+    # Crew › Decks). 3.11.8: Closet took Share my stats' place (Pip's, so it goes with Pip), and Share's menu,
+    # by what leaves, is an icon beside Refresh: people open the one ten times as often. I'm studying went (the dot shows by
     # itself) and Open a room is the top bar's (▶ Fifteen?'s arrow). Refresh and Settings stay quiet icons
     left = ""
     if rules_stale:
         left += (f'<span class="warn" title="{_t("The server is behind this version; some sharing is paused until it catches up.")}">'
                  f'&#9888; {_t("server catching up")}</span>')
     left += (f'<a href="#" title="{_t("Your crew, your code, Copy invite")}" onclick="{_pycmd("friends")}">{_t("Friends")}</a>'
-             f'<a href="#" title="{_t("What your crew sent you and what you did, by month")}" onclick="{_pycmd("scrapbook")}">{_t("Scrapbook")}</a>'
-             f'<a href="#" title="{_t("Your day, week or year, as text or a picture")}" '
-             f'onclick="{_pycmd("sharemenu")}">{_t("Share my stats")}</a>')
+             + (f'<a href="#" title="{_t("Pip’s closet")}" onclick="{_pycmd("closet")}">{_t("Closet")}</a>' if cfg.get("sev", True) else "")
+             + f'<a href="#" title="{_t("What your crew sent you and what you did, by month")}" onclick="{_pycmd("scrapbook")}">{_t("Scrapbook")}</a>')
     n_pending = len(data.get("pending", []))
     if n_pending:
         left += (f'<a class="warn" href="#" title="{_t("You added them; you’re crew when they add you back")}" '
@@ -383,8 +400,9 @@ def render(data, cfg, fetched_at, wrap=None, deltas=None, exam_eve=None,
     ago, _tone = _ago_secs(max(0.0, time.time() - fetched_at)) if fetched_at else (_t("just now"), "")
     failed = (f'<span class="warn" title="{_t("The last sync didn’t reach Due Crew. Your numbers are safe; Refresh tries again.")}">'
               f'{_t("Couldn’t sync")}</span> &middot; ') if sync_error else ""
-    foot = (_calm_line(cfg) + _share_line(cfg) + _use_line(cfg) + _live_line(cfg) + f'<div class="dc-foot"><span class="fl">{left}</span><span class="sp"></span>'
+    foot = (_calm_line(cfg) + _share_line(cfg) + _live_line(cfg) + f'<div class="dc-foot"><span class="fl">{left}</span><span class="sp"></span>'
             f'<span class="fr">{failed}<span class="upd">{_t("Updated {when}", when=ago)}</span>'
+            f'<a class="ic" href="#" title="{_t("Share my stats")}" aria-label="{_t("Share my stats")}" onclick="{_pycmd("sharemenu")}">{_IC_SHARE}</a>'
             f'<a class="ic" href="#" title="{_t("Refresh")}" aria-label="{_t("Refresh")}" onclick="{_pycmd("refresh")}">{_IC_REFRESH}</a>'
             f'<a class="ic" href="#" title="{_t("Settings")}" aria-label="{_t("Settings")}" onclick="{_pycmd("settings")}">{_IC_GEAR}</a></span></div>')
 
@@ -398,15 +416,16 @@ def render(data, cfg, fetched_at, wrap=None, deltas=None, exam_eve=None,
     sheet = f'<style>{SEV_CSS}{CLOSET_CSS}{HW_CSS if halloween else ""}{seat}{_sev.CSS}</style>' if cfg.get("sev", True) else ""
     people = {x.get("user_id"): x for x in data.get("entries") or []}  # 3.8.22: a plan's squad line, mine too
     return (f'<div id="due-crew" class="dc-frame dc-split">{_css(cfg)}<style>{DUE_CSS}</style>{sheet}'
-            f'{you_html(cfg, due, you, people)}<div class="dc-sheet">'
-            f'{_head(period, show_up, hidden, cfg.get("crew_view") or period, sev)}{halloween_html(halloween, cfg)}{body}{foot}</div>'
+            f'{you_html(cfg, due, you, people)}<div class="dc-sheet">{_use_line(cfg)}'
+            f'{_head(period, show_up, hidden, cfg.get("crew_view") or period, sev)}{halloween_html(halloween, cfg)}{_start_card(start) if start else ""}{body}{foot}</div>'
             f'{fridge_html(fridge, people, cfg, fridge_gone)}'  # 3.9.1: the doodles, pinned around the Decks screen
             f'{dance_html(dance, cfg)}</div>')  # 3.9.6: the dance floor, in its corner (dance_js puts it there)
 
 
 def you_html(cfg, due=None, you=None, people=None):
     """3.8.0, the You bubble: Today, Upcoming and Later (Due's lists, when
-    Due is on), then Plans and Insights unless hidden in Settings. due:
+    Due is on), then Plans and Insights unless hidden in Settings (3.11.8:
+    Plans right after Today while I follow one). due:
     due.view or None; you: {tab, folded, plans, insights, opened}, from the glue
     (None: Due's lists alone, as before). "" when there's nothing to show.
     people (3.8.22): {uid: crew entry}, mine too, for a plan's squad line."""
@@ -427,7 +446,8 @@ def you_html(cfg, due=None, you=None, people=None):
             else party_html(you.get("party")) if tab == "party"
             else ai_html(you.get("ai")) if tab == "ai" else "")
     return _due_html(due, more, tab if tab in dict(more) else None, body, folded=bool(you.get("folded")),
-                     magic=cfg.get("magic_search", True) is not False)
+                     magic=cfg.get("magic_search", True) is not False,
+                     second="plans" if (you.get("plans") or {}).get("cards") else "")
 
 
 def _card(cfg, title, body_html, sheet=""):

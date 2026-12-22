@@ -33,6 +33,16 @@ def first_answers(db, cards_sql):
     return first
 
 
+def _midnight(day):
+    """The first second of a date by this computer's clock (one that skips or repeats its midnight included)."""
+    t = int(time.mktime(day.timetuple()))
+    while datetime.date.fromtimestamp(t) < day:
+        t += 900
+    while datetime.date.fromtimestamp(t - 1) >= day:
+        t -= 900
+    return t
+
+
 class StatsQueries:
     PER_CARD_DAYS = 31  # 3.9.1: new_cards_by_day over more days than this looks each card up once
 
@@ -95,23 +105,29 @@ class StatsQueries:
         return self.accuracy_for_day(0)
 
     def studied_days_ago(self, max_days=None):
-        """Set of days-ago ints (0 = today) that have at least one answer.
-        One query; `max_days` bounds it to an index range scan so per-sync
-        callers stay cheap on huge collections."""
+        """Set of days-ago ints (0 = today) that have at least one answer,
+        each answer's Anki day by that day's own clock (3.10.4). 3.11.8: a
+        look per day for one answer inside it, off the log's own order; every
+        answer's date was worked out before, half a second on a million."""
         cut = datetime.datetime.fromtimestamp(self._cutoff_s())
         today = (cut - datetime.timedelta(days=1)).date()
         start_ms = 0 if max_days is None else self._day_end_s(max_days) * 1000
-        # 3.10.4: each answer's own Anki day, by that day's clock (SQLite's localtime knows the clock changes)
-        rows = self.col.db.list(
-            "SELECT DISTINCT date(id / 1000 - ?, 'unixepoch', 'localtime') "
-            "FROM revlog WHERE ease > 0 AND id >= ? AND id < ?",
-            cut.hour * 3600 + cut.minute * 60 + cut.second, start_ms, self._cutoff_s() * 1000)
-        out = set()
-        for lb in rows or []:
-            try:
-                out.add((today - datetime.date.fromisoformat(str(lb))).days)
-            except (TypeError, ValueError):
-                continue
+        end_ms = self._cutoff_s() * 1000
+        oldest = self.col.db.scalar("SELECT id FROM revlog WHERE ease > 0 AND id >= ? ORDER BY id LIMIT 1", start_ms)
+        if not oldest:
+            return set()
+        off = cut.hour * 3600 + cut.minute * 60 + cut.second
+        far = (today - datetime.date.fromtimestamp(int(oldest) // 1000 - off)).days
+        out, begin = set(), end_ms
+        spans = []
+        for ago in range(0, far + 1):
+            was, begin = begin, (_midnight(today - datetime.timedelta(days=ago)) + off) * 1000
+            spans.append(f"({ago},{max(begin, start_ms)},{was})")
+            if len(spans) == 1000 or ago == far:
+                out.update(int(n) for n in self.col.db.list(
+                    f"WITH d(n, a, b) AS (VALUES {','.join(spans)}) SELECT n FROM d WHERE EXISTS "
+                    f"(SELECT 1 FROM revlog WHERE id >= d.a AND id < d.b AND ease > 0)"))
+                spans = []
         return out
 
     def daily_totals(self, days, skip=0):

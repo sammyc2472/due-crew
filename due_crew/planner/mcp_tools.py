@@ -30,6 +30,7 @@ TIP_COUNT = 50      # tips a propose_tips call
 
 DECK = {"type": "string", "description": "A deck's name or id. Left out: the deck picked in You › Insights."}
 CARDS = {"type": "array", "maxItems": IDS_MAX, "items": {"type": "integer"}, "description": "Card ids (find_cards, stuck_cards)."}
+EXAM = {"type": "string", "description": "The exam's name, or its day as YYYY-MM-DD. In a plan's text it's a line of its own: 2026-10-30 | exam | Block exam"}
 WHY = {"type": "string", "maxLength": 200, "description": "One line the person reads beside it in Anki."}
 FILE = {"type": "string", "description": "A picture or sound: the whole path of a file on this computer (~/Downloads/loop.png), "
                                           "or the bare name of a file this Anki's media already has (card_media and read_cards name them). "
@@ -96,7 +97,7 @@ TOOLS = [
           "the rules, and this deck's tags with their card counts (names and counts, never a card's words). Then "
           "write the lines it asks for and give them to propose_plan as text.",
           {"deck": DECK, "name": {"type": "string", "maxLength": 60}, "start": {"type": "string", "description": "YYYY-MM-DD, next Monday unless said"},
-           "finish_by": {"type": "string", "description": "YYYY-MM-DD"}, "exam": {"type": "string"}}),
+           "finish_by": {"type": "string", "description": "YYYY-MM-DD"}, "exam": EXAM}),
     _tool("numbers", "plan_progress",
           "The plans this person follows, set by set, counted in this Anki: each set's day, its cards, how many are "
           "open (in their reviews) and how many they've seen, how many are young and mature, reviews due now, and "
@@ -153,6 +154,14 @@ TOOLS = [
           "are in it now, have been through it, or it is ahead.", {"deck": DECK}),
     _tool("numbers", "insights",
           "A deck's Insights: right % these two weeks and the two before, the topics not sticking, leeches.",
+          {"deck": DECK}),
+    _tool("numbers", "readiness",
+          "Am I ready for my exam? The cards their next exam covers (their own exam date, or a plan's event, within "
+          "three weeks), counted in this Anki: solid (started, and Anki shows them again before the day or has them "
+          "at their target or better by then), slipping (started, not shown again before the day, and under their "
+          "target by then: these are worth studying early), not seen (never answered), and, "
+          "at their own pace, when the not-seen ones are all seen. Counts only, never a score: say cards, not a grade. "
+          "Without FSRS it can only say seen and not seen.",
           {"deck": DECK}),
     _tool("numbers", "stuck_cards",
           "The cards this person misses most in a deck: id, lapses, interval, topic, suspended or not, and what kind "
@@ -268,11 +277,17 @@ TOOLS = [
           "A lecture, scheduled ahead, as one thing to say yes to: the cards the deck already has for it (cards), "
           f"new notes only for what's missing (deck, note_type, notes, up to {NOTES_MAX}), and its day. On a yes they "
           "are all tagged Lecture::<name>; the ones not in their reviews yet stay out until that morning, then open "
-          "by themselves. date left out or today: they open at once. covers: how many of the lecture's ideas the "
-          "deck already had, and of how many, if you counted.",
+          "by themselves. date left out or today: they open at once. ideas: the lecture's ideas, each a few words of "
+          "your own, with the cards of this lecture that test it (cards) or, where the deck had none, the new note you "
+          "wrote for it (note: its place in notes, from 0). Always send ideas: the person opens it on what their deck has of the lecture, "
+          "then the gaps with your new card for each, and can leave single cards out. An idea is covered or it's a gap: "
+          "if the deck's cards miss part of one, write a card and it's a gap. covers: only the two counts, if you "
+          "can't list the ideas.",
           {"name": {"type": "string", "maxLength": 60}, "date": {"type": "string", "description": "YYYY-MM-DD, the lecture's day"},
            "cards": CARDS, "deck": {"type": "string"}, "note_type": {"type": "string"},
            "notes": {"type": "array", "maxItems": NOTES_MAX, "items": NOTE},
+           "ideas": {"type": "array", "maxItems": 60, "items": {"type": "object", "properties": {
+               "idea": {"type": "string", "maxLength": 80}, "cards": CARDS, "note": {"type": "integer", "minimum": 0}}, "required": ["idea"]}},
            "covers": {"type": "object", "properties": {"have": {"type": "integer"}, "of": {"type": "integer"}}},
            "why": WHY}, ["name"]),
     _tool("changes", "propose_exam",
@@ -282,11 +297,16 @@ TOOLS = [
           "A new study plan, whole, as one thing to say yes to: name, deck, and text, the plan in the plan text format "
           "(plan_brief first: it has the format, the rules and this deck's tags. A line a set: '2026-10-05 | Heart failure | tag:Cardio::Heart_Failure | due 2026-10-09'; an exam: "
           "'2026-10-30 | exam | Block exam'; read_plan shows a plan this way, find_topics has this deck's tags). On a "
-          "yes Due Crew makes it with every set and opens it; nobody else sees it till they share it. Tags and dates "
+          "yes Due Crew makes it and starts it: each set's cards open on its morning. Nobody else sees it till they share it. check in the "
+          "answer names tags that match no card. Tags and dates "
           "only, never a card's words. Without text: only finish_by, and Anki opens New plan with the date in for "
           "them to finish. To offer options, propose two or three, each named for what differs.",
           {"name": {"type": "string", "maxLength": 60}, "deck": DECK, "text": {"type": "string"},
-           "finish_by": {"type": "string", "description": "YYYY-MM-DD"}, "exam": {"type": "string"}, "why": WHY}),
+           "finish_by": {"type": "string", "description": "YYYY-MM-DD"}, "exam": EXAM, "why": WHY}),
+    _tool("changes", "take_back",
+          "Take back one change of yours that still waits for their yes: a mistake in it, or a better one to propose in its "
+          "place. id: what the propose_ call answered as waiting (scheduled lists them). It can't undo what they said yes to.",
+          {"id": {"type": "string"}}, ["id"]),
 ]
 
 NAMES = tuple(t["name"] for t in TOOLS)
@@ -312,20 +332,29 @@ RECIPES = [
                "finish_line again only to try another pace or a daily limit",
                "say the date, what a day costs, and the one change that helps most",
                "propose_plan or propose_exam if they want it set up"]},
+    {"job": "Am I ready for my exam?",
+     "steps": ["readiness once: solid, slipping and not seen",
+               "say the counts and the day first, then the one thing to do: the slipping cards first",
+               "suspended_not_counted, when it's there: say how many cards the counts leave out, and ask if the exam covers them",
+               "studying the slipping ones is one press in Anki: You › Insights, Study",
+               "insights for the topics not sticking; propose_study with one's search if they want it lined up; never call it a score or a grade"]},
     {"job": "Tomorrow's lecture (or any lecture ahead): slides or notes in, cards ready that morning",
      "steps": ["match_cards once, with every idea in the slides: a big deck usually has the card already",
-               "keep only the cards that really test each idea",
+               "look_at names the ideas with a likely card: read it, it usually is the card. none_for names the real gaps",
+               "keep only the cards that really test each idea, with their same_note cards when the whole note fits",
                "note_types, then write new notes only for what's missing, one fact a card",
-               "propose_lecture once, with the lecture's name and day, the cards found, the new notes, and covers",
+               "propose_lecture once, with the lecture's name and day, the cards found, the new notes, and ideas "
+               "(each idea with its cards, or the new note written for it)",
                "say what waits in Anki and the day it opens; scheduled lists what's already set up"]},
     {"job": "My syllabus, calendar or block into a plan",
      "steps": ["plan_brief once, for the deck: the line format, the rules, and the deck's tags with their counts",
                "find_topics only for a lecture the brief's tags don't settle",
                "propose_plan with name, deck and text, a line a set (date | name | tag:...); two or three if they want options",
-               "say it waits in Anki: one yes makes it and opens it",
+               "if it answers with check, a tag there matches no card: fix it, take_back the first and propose again",
+               "say it waits in Anki: one yes makes it and starts it, and each set's cards open on its morning",
                "add_to_changes instead, when it belongs on a plan they already write (read_plan first)"]},
     {"job": "Make cards from my notes, no date",
-     "steps": ["find_topics and find_cards for each idea", "propose_open for the ones that exist and are suspended",
+     "steps": ["match_cards once, with every idea", "propose_open for the ones that exist and are suspended",
                "note_types, then propose_cards only for what's missing", "propose_tags so they share a tag"]},
     {"job": "Cards with a picture or a sound (a slide's figure, a diagram, a heart sound)",
      "steps": ["get the picture or clip into a file on this computer and know its whole path (if you can't write files, "
@@ -356,13 +385,16 @@ CAN = (
     "What you can do here, each in as few calls as it takes:\n"
     "- Am I on track? on_track, one call: today, the next two weeks, the finish date, the deck's blocks, the cards "
     "missed most, and each plan they follow set by set. study_history has the weeks behind them.\n"
+    "- Am I ready for my exam? readiness, one call: the cards in their reviews as solid, slipping and not seen, and how many "
+    "suspended ones those counts leave out. Say both.\n"
     "- What am I weak on? stuck_cards: each card's kind of miss, grouped by topic. read_cards has their words.\n"
-    "- A lecture or notes into cards: match_cards once with every idea (the deck usually has the card), write new "
-    "ones only for the gaps, then propose_lecture once with its day.\n"
+    "- A lecture or notes into cards: match_cards once with every idea (the deck usually has the card), read the "
+    "likely ones it names in look_at, write new ones only for the real gaps (none_for), then propose_lecture once with its day and ideas: each "
+    "idea with its cards, or the new note written for it, so they see what their deck covers.\n"
     "- Drill my misses: propose_study with a rule (missed_days, a search), no card ids needed.\n"
     "- Their materials into a plan (a syllabus, a calendar, a block's lectures): plan_brief first (the format and "
     "the deck's tags), then a new one whole with propose_plan (name, deck, text: a line a set); onto one they write with add_to_changes, where they review and send. Offer "
-    "options as two or three proposals. list_plans, read_plan and plan_progress read what's there. preview_changes "
+    "options as two or three proposals. A yes starts the plan: each set's cards open on its morning. list_plans, read_plan and plan_progress read what's there. preview_changes "
     "warns of a tag that matches no card; read_cards gives a card's plan_pick for a set that names single cards.\n"
     "- When will I finish if...? simulate: their breaks, days off, a pace that changes, each school block's cards on its dates. "
     "finish_line is the quick answer at one pace.\n"
@@ -373,7 +405,7 @@ CAN = (
     "label by label: propose_occlusion. A card they have: propose_edit, to add media, or to reword only when they asked "
     "for that. start_here's media_how, edit_how and occlusion_how say exactly how.\n"
     "Rules: every propose_ changes nothing by itself. It waits in Anki (You \u203a AI) for their yes, so tell them "
-    "it's there. A tool whose switch is off says so: tell them where to turn it on, don't work around it. Never "
+    "it's there; take_back removes one of yours that was wrong before you propose it again. A tool whose switch is off says so: tell them where to turn it on, don't work around it. Never "
     "answer reviews, delete notes or rewrite a shared deck's cards. Nothing here is about their friends. "
     "Give the date or the number first, then one thing to do. start_here has what's switched on and every job's steps.")
 
@@ -390,14 +422,14 @@ PROMPTS = [
              "what my exam would need, and the one change that helps most. Short."},
     {"name": "cards_from_notes", "description": "Turn my notes into cards, without doubling what my deck has",
      "arguments": [{"name": "notes", "description": "Your notes or slides, pasted", "required": True}],
-     "text": "Use Due Crew. For each idea in the notes below, look for a card my deck already has (find_topics, "
-             "find_cards). Propose opening the ones that exist, and new cards only for what's missing.\n\n{notes}"},
+     "text": "Use Due Crew. For each idea in the notes below, look for a card my deck already has (match_cards, "
+             "once, with every idea). Propose opening the ones that exist, and new cards only for what's missing.\n\n{notes}"},
     {"name": "lecture", "description": "Get a lecture's cards ready for its day",
      "arguments": [{"name": "name", "description": "The lecture's name", "required": True},
                    {"name": "date", "description": "Its day, YYYY-MM-DD", "required": True},
                    {"name": "slides", "description": "The slides or notes, pasted (or attach them)", "required": False}],
      "text": "Use Due Crew. Lecture: {name}, on {date}. For each idea in the slides, find the cards my deck already has "
-             "and write new ones only for the gaps. Then propose it as one lecture (propose_lecture) so the cards open "
+             "and write new ones only for the gaps. Then propose it as one lecture (propose_lecture, with ideas) so the cards open "
              "that morning. Tell me how much my deck already covered.\n\n{slides}"},
     {"name": "missed_question", "description": "I missed a practice question: line up the cards for it",
      "arguments": [{"name": "question", "description": "The question and what you picked", "required": True}],

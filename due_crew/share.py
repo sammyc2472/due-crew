@@ -50,21 +50,21 @@ def _date(label):
 
 
 def day_text(label):
-    """'Sep 9' from an ISO label; '' when unparsable."""
+    """'9 Sep' from an ISO label; '' when unparsable."""
     d = _date(label)
-    return f"{d:%b} {d.day}" if d else ""
+    return f"{d.day} {d:%b}" if d else ""
 
 
 def date_range(labels_oldest_first):
-    """'Sep 1–7' or 'Aug 30 – Sep 5' from the first and last ISO labels."""
+    """'1–7 Sep' or '30 Aug – 5 Sep' from the first and last ISO labels."""
     if not labels_oldest_first:
         return ""
     a, b = _date(labels_oldest_first[0]), _date(labels_oldest_first[-1])
     if not a or not b:
         return ""
     if a.month == b.month:
-        return f"{a:%b} {a.day}–{b.day}"
-    return f"{a:%b} {a.day} – {b:%b} {b.day}"
+        return f"{a.day}–{b.day} {b:%b}"
+    return f"{a.day} {a:%b} – {b.day} {b:%b}"
 
 
 def week_squares(flags):

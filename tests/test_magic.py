@@ -559,7 +559,7 @@ def test_what_it_found_and_the_tiles():
     check("a pace's ends held (a card left open over lunch)", M.pace_from(10 ** 9, 10, 10, 20, [])["new_s"] == 240
           and M.pace_from(10, 10, 10, 20, [])["rev_s"] == 3)
     check("the time said short", [M.says_time(x) for x in (20, 120, 2700, 3600, 13190)]
-          == ["under a minute", "about 2 min", "about 45 min", "about 1 h", "about 3 h 40 min"])
+          == ["under a minute", "about 2m", "about 45m", "about 1h", "about 3h 40m"])
     pace = {"new_s": 30, "rev_s": 10, "day_min": 20, "known": True}
     check("how many of my days it takes, one at least, two weeks at most",
           (M.days_for(60, pace), M.days_for(1201, pace), M.days_for(10 ** 6, pace)) == (1, 2, 14))
@@ -571,7 +571,7 @@ def test_what_it_found_and_the_tiles():
     check("what it found, each card once: due, new (its suspended said), seen and not due, none a leech here",
           (f["n"], f["due"], f["new"], f["susp_new"], f["notdue"], f["leech"]) == (27, 2, 17, 9, 8, 0)
           and f["due"] + f["new"] + f["notdue"] + f["leech"] == f["n"], f)
-    check("Study now's set at my pace, beside my usual day", f["study"] == 19 and f["time"] == "about 9 min" and f["usual"] == "20 min"
+    check("Study now's set at my pace, beside my usual day", f["study"] == 19 and f["time"] == "about 9m" and f["usual"] == "20m"
           and not f["big"] and f["days"] == 0, f)
     check("four tiles: under my day, Study now's filled; Study all the seen ones too; Unsuspend's count; the new deck's name",
           t == {"study": 19, "all": 27, "days": 0, "keep": "Heart Failure", "uns": 9, "rec": "study", "deck": "Due Crew \u203a Heart Failure"}, t)
@@ -760,11 +760,11 @@ def test_schedule_ahead_spreads_open_cards_v399():
     # a save that fails: nothing was held or moved (they'd be suspended with no date to open them)
     n_calls = len(calls)
     real = ops.write_plan
-    ops.write_plan = lambda pid, o, idx, done, name=None, deck=None: done(("failed", pid, None, "Couldn't save it."))
+    ops.write_plan = lambda pid, o, idx, done, name=None, deck=None: done(("failed", pid, None, "Couldn’t save it."))
     face.picked = ["2026-11-05", "2026-11-06"]
     face.on("put", {})
     check("a save that fails: the cards aren't touched, and it says the save failed",
-          len(calls) == n_calls and face.view()["said"]["text"] == "Couldn't save it.", face.view()["said"])
+          len(calls) == n_calls and face.view()["said"]["text"] == "Couldn’t save it.", face.view()["said"])
     ops.write_plan = real
     # onto a plan with followers: the dates wait in Review and send, so nothing is held yet, and it says so
     face.on("dest", {"key": "pB"})
@@ -772,7 +772,7 @@ def test_schedule_ahead_spreads_open_cards_v399():
     face.on("put", {})
     s2 = face.view()["said"]
     check("waiting in Review and send: the open cards stay put till it's sent, said", len(calls) == n_calls
-          and "open already" in s2["text"] and "till it's sent" in s2["text"] and s2["undo"] == "draft", s2)
+          and "open already" in s2["text"] and "till it’s sent" in s2["text"] and s2["undo"] == "draft", s2)
     face.on("undo", {})
     face.on("dest", {"key": "mine"})
     # today's share stays as it is; nothing open, nothing said or done

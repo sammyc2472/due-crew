@@ -60,6 +60,9 @@ def check(file, media_dir):
     said = str(file or "").strip()
     if not said or "\x00" in said:
         raise Refused("file is a path on this computer, or the name of a file this Anki's media has.")
+    if said.replace("\\", "/").startswith("//"):
+        # a share's path (\\\\server\\...): only looking at it signs this computer in to that server
+        raise Refused("A card's picture or sound is a file on this computer, not on another. Save it here first, then name the file.")
     folder = os.path.realpath(media_dir) if media_dir else ""
     bare = os.path.basename(said) == said
     inside = os.path.realpath(os.path.join(folder, said)) if folder and bare else ""

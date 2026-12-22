@@ -313,11 +313,11 @@ def test_shares_v21():
     flags = [True, True, True, False, True, True, True]
     mine = share.my_week(labels, flags, 3412, 28920000, 17)
     check("share: my week", mine.split("\n") == [
-        "This week · Sep 1–7", "🟩🟩🟩⬜🟩🟩🟩 6 of 7 days",
+        "This week · 1–7 Sep", "🟩🟩🟩⬜🟩🟩🟩 6 of 7 days",
         "3,412 reviews · 8h 02m · 🔥 17", share.FOOTER], mine)
     today = share.my_today("2026-09-09", 512, 4320000, 91.6, 17)
     check("share: today line", today.split("\n") == [
-        "Today · Sep 9", "📚 512 reviews · ⏱ 1h 12m · 🎯 91.6% · 🔥 17", share.FOOTER], today)
+        "Today · 9 Sep", "📚 512 reviews · ⏱ 1h 12m · 🎯 91.6% · 🔥 17", share.FOOTER], today)
     check("share: today without retention",
           share.my_today("2026-09-09", 3, 60000, None, 1).split("\n")[1]
           == "📚 3 reviews · ⏱ 1m · 🔥 1")
@@ -329,7 +329,7 @@ def test_shares_v21():
     ], 21430, 148320000)
     rows = crew.split("\n")
     check("share: crew week header, order (most days first), absence silent",
-          rows[0] == "orca · Sep 1–7" and len(rows) == 6
+          rows[0] == "orca · 1–7 Sep" and len(rows) == 6
           and rows[1].endswith(" igk <b> x") and rows[2].endswith(" sammy")
           and rows[3] == "🟩⬜🟩🟩⬜🟩🟩 Ameya · as of Tue", crew)
     check("share: crew totals line",
@@ -337,7 +337,7 @@ def test_shares_v21():
     check("share: nobody studied -> None",
           share.crew_week("orca", labels, [("a", [False] * 7, "")], 0, 0) is None)
     check("share: month-crossing range",
-          share.date_range(["2026-08-30", "2026-09-05"]) == "Aug 30 – Sep 5")
+          share.date_range(["2026-08-30", "2026-09-05"]) == "30 Aug – 5 Sep")
     js = board.profile_overlay_js({"name": "Sammy", "you": True, "cells": None})
     check("share: own card offers today and week",
           "duecrew:sharetoday" in js and "duecrew:shareweek" in js)
@@ -499,7 +499,7 @@ def test_away_flag():
           '<span class="chip">away · back tomorrow</span>' in today_html, today_html[-600:])
     doc3 = {"away": True, "awayTo": d(3)}
     check("away: badge names the return day",
-          board._away_text(doc3, d(0)) == f"back {TODAY + datetime.timedelta(days=4):%b} {(TODAY + datetime.timedelta(days=4)).day}"
+          board._away_text(doc3, d(0)) == f"back {(TODAY + datetime.timedelta(days=4)).day} {TODAY + datetime.timedelta(days=4):%b}"
           and board._away_text({"away": True}, d(0)) == "away")
     check("away: day flags are three-state",
           shares._day_flag({"studied": True, "away": True}) is True
@@ -835,7 +835,7 @@ def test_v25_edges_emoji_week():
                         {"period": "squads"}, 0, squad_view=view)
     check("squad board: Share the squad's day is in the Share menu, not on the squad's line",
           "squadshare" not in html and "sharemenu" in page
-          and ("The squad's day", "squadshare") in board.share_menu_items(False, True)
+          and ("The squad’s day", "squadshare") in board.share_menu_items(False, True)
           and not any(k == "squadshare" for _l, k in board.share_menu_items(False, False)))
     crew = board.render({"entries": [{"user_id": "sam", "name": "Sammy", "emoji": "🦊", "you": True,
                                        "paused": False, "last_updated": "", "exam_date": "",
@@ -890,11 +890,11 @@ def test_personal_reviews():
     m = share.my_month(sept, "September", so_far=True)
     check("month share text", m.split("\n")[:3] == [
         "My September so far", "12 reviews · 1m · 4 of 13 days",
-        "best day Sep 1 (3) · 🎯 66.7%"], m)
+        "best day 1 Sep (3) · 🎯 66.7%"], m)
     y = share.my_year(year, 2026, so_far=True)
     check("year share text", y.split("\n")[:4] == [
         "My 2026 so far", "18 reviews · 1m · 6 of 256 days",
-        "best month September (12) · best day Mar 3 (3)",
+        "best month September (12) · best day 3 Mar (3)",
         "🔥 longest run 3 days · 🎯 66.7%"], y)
     first, end, name = shares._month_bounds(today, last=True)
     check("month bounds: last month is August 1–31",
@@ -902,13 +902,12 @@ def test_personal_reviews():
     first, end, name = shares._month_bounds(datetime.date(2026, 12, 5))
     check("month bounds: this month ends on the 31st across the year edge",
           (first, end, name) == (datetime.date(2026, 12, 1), datetime.date(2026, 12, 31), "December"))
-    banners = {"month": {"key": "2026-08", "name": "August", "review": sept},
-               "year": {"key": "2026", "review": year}}
+    banners = {"month": {"key": "2026-08", "name": "August", "review": sept}}
     html = board.render({"entries": [], "labels": [today.isoformat()], "tomorrow": "", "pending": []},
                         {"period": "today"}, 0, reviews=banners)
-    check("board: month and year banners with Copy and dismiss",
-          "Your August:" in html and "Your 2026:" in html and "monthcopy" in html
-          and "yeardismiss" in html and "&#128293; 3-day run" in html and "best day 3" in html)
+    check("board: the month's banner with Copy and dismiss (3.11.8: the year's went, the scrapbook has it)",
+          "Your August:" in html and "Your 2026" not in html and "monthcopy" in html
+          and "monthdismiss" in html and "yeardismiss" not in html and "best day" in html, html[:1500])
     js = board.profile_overlay_js({"name": "Sammy", "you": True, "cells": None})
     check("own card offers month and year", "duecrew:sharemonth" in js and "duecrew:shareyear" in js)
 
@@ -1241,7 +1240,7 @@ def test_wrap_file_is_durable():
         with open(path) as f:
             saved = json.load(f)
         check("wrap.json: saved whole, no temp file left", saved == {"life": {"reviews": 1234}}
-              and os.listdir(wrap._profile_files()) == ["wrap.json"])
+              and sorted(os.listdir(wrap._profile_files())) == ["wrap.json", "wrap.json.bad"])  # the one that wasn't ours, aside
 
         class DiesHalfway:  # 3.9.1: the text is made first, then written in one go
             def __init__(self, f):
@@ -1268,7 +1267,7 @@ def test_wrap_file_is_durable():
             after = json.load(f)
         check("wrap.json: a write that dies halfway leaves the last good file in place",
               after == {"life": {"reviews": 1234}}
-              and os.listdir(wrap._profile_files()) == ["wrap.json"])
+              and sorted(os.listdir(wrap._profile_files())) == ["wrap.json", "wrap.json.bad"])
     finally:
         wrap._state.clear()
         wrap._state.update(keep)
@@ -1586,8 +1585,8 @@ def test_code_knocks_v29():
           sam.add_back("priya")["mutual"] is True and sam.list_knocks() == [])
     check("code knock: errors say what happened",
           priya.add_friend("SAM123")[1] == "Already in your crew."
-          and priya.add_friend("ZZZ999")[1] == "That code doesn't match anyone."
-          and sam.add_friend("SAM123")[1] == "That's your own code.")
+          and priya.add_friend("ZZZ999")[1] == "That code doesn’t match anyone."
+          and sam.add_friend("SAM123")[1] == "That’s your own code.")
     fc = shapes.friend_code_from
     check("invite paste: a friend code from a code, a spaced code, or either invite wording",
           fc("k7q2zp") == "K7Q2ZP" and fc(" K7Q 2ZP ") == "K7Q2ZP"
@@ -1619,10 +1618,10 @@ def test_new_code():
     check("new code: the crew is untouched", store.mutual("sam", "priya"))
     priya = new_client(store, "priya", "Priya")
     check("new code: the old code no longer matches anyone",
-          priya.add_friend("SAM123")[1] == "That code doesn't match anyone.")
+          priya.add_friend("SAM123")[1] == "That code doesn’t match anyone.")
     store.down = True
     check("new code: offline, the code is unchanged and it says so",
-          sam.new_friend_code(code) == (None, "Couldn't make a new code. Check your connection.")
+          sam.new_friend_code(code) == (None, "Couldn’t make a new code. Check your connection.")
           and store.codes.get(code) == "sam")
     store.down = False
 
@@ -1859,9 +1858,9 @@ def test_study_rooms_v212():
         st["entries"] = None
     check("join: the key in the Join command finds the room", picked == [room])
     check("done line: how long together and with whom, escaped",
-          "1 h 55 m together" in dh and "&lt;Ameya&gt;" in dh and "roomshare" in dh)
+          "1h 55m together" in dh and "&lt;Ameya&gt;" in dh and "roomshare" in dh)
     check("done share: one line for the chat",
-          rm.done_share(done).startswith("Studied together on Due Crew: 4 rounds, 1 h 55 m with Dre"))
+          rm.done_share(done).startswith("Studied together on Due Crew: 4 rounds, 1h 55m with Dre"))
 
     check("placement: the top bar, else the bottom bar, else the margin",
           rm.placement(False, False) == "chip" and rm.placement(False, True) == "chip"
@@ -2967,7 +2966,7 @@ def test_invite_link_v341():
     check("invite: once only; after that it adds and knocks (a group chat); my own says so",
           err is None and late["knocked"] and not late["mutual"] and ("sam", "kai") not in store.friends
           and ("sam", "kai") in store.knocks
-          and sam.redeem_invite(sam.create_invite())[1] == "That's your own invite.", (late, err))
+          and sam.redeem_invite(sam.create_invite())[1] == "That’s your own invite.", (late, err))
     store.friends.discard(("kai", "sam"))
     store.knocks.clear()
     # offline, Copy invite falls back to my friend code in the same link
@@ -3021,12 +3020,11 @@ def test_settings_in_board_v341():
           reset["hidden_tabs"] == [] and reset["accent"] == "green"
           and not any(k.startswith("share_") or k in ("show_up", "paused", "exam_date") for k in reset))
     view = {"tab": "you", "signed_in": True, "name": "Sam <b>", "emoji": "🦊", "status": 'coffee "&" cards',
-            "sync": "sam@x.edu · Synced 2m ago · v3.5.0", "crew": 3, "squads": ["<i>ORCA</i>", "Block 3", "Lab"],
-            "decks": ["Big Deck"]}
+            "sync": "sam@x.edu · Synced 2m ago · v3.5.0"}
     you = board.settings_html(view, {"crew_label": "Crew"})
-    check("settings: You, escaped; three squads read as two and 1 more",
-          'id="due-crew"' in you and "Sam &lt;b&gt;" in you and "&lt;i&gt;ORCA&lt;/i&gt;, Block 3 and 1 more" in you
-          and "coffee &quot;&amp;&quot; cards" in you and "3 in your crew" in you and "<i>ORCA" not in you
+    check("settings: You, escaped; no rows for the crew, squads and decks (3.11.8: You › Friends and You › Decks have them)",
+          'id="due-crew"' in you and "Sam &lt;b&gt;" in you and "Your people" not in you
+          and "coffee &quot;&amp;&quot; cards" in you and "in your crew" not in you
           and "duecrew:setclose" in you and "Delete account" in you, you[-600:])
     bd = board.settings_html(dict(view, tab="board"), {"crew_label": 'a"><script>', "accent": "teal",
                                                          "hidden_tabs": ["decks"], "calm": False})
@@ -3103,6 +3101,7 @@ def test_every_board_command_has_a_handler():
         handled |= set(re.findall(r'cmd == "([a-z0-9]+)"', text)) | set(re.findall(r'message == "duecrew:([a-z0-9]+)"', text))
         for group in re.findall(r'cmd in \(([^)]*)\)', text):
             handled |= set(re.findall(r'"([a-z0-9]+)"', group))
+    handled |= set(dc.plan_flow.PLAN_CMDS)  # 3.11.8: the plans' table
     prefixes = {"plan", "room", "knows", "hm"}  # 'duecrew:' + a name built at run time
     missing = sorted(c for c in emitted - handled - prefixes)
     check("commands: every one the add-on emits has a handler", not missing and len(emitted) > 60, missing)
@@ -3121,6 +3120,68 @@ def test_every_board_command_has_a_handler():
           and dc._board_cmd("fridgemove", ["duecrew", "fridgemove", "a", "l", "-12", "40"]) is not None
           and dc._board_cmd("noticex", ["duecrew", "noticex", "7a"]) is None
           and dc._board_cmd("planopen", ["duecrew", "planopen"]) is not None)
+    says = dc.plan_flow.on_message
+    check("commands (3.11.8, the plans' table): a name it hasn't, a value missing, empty or refused by its check, is nothing",
+          [says(p[0], ["duecrew"] + p) for p in (["plannosuch", "p"], ["planskip", "p"], ["planskip", "", "u"], ["planstudy"],
+                                                 ["planmoveto", "p", "u", "x"], ["planpick", "a b"], ["planinvite", "p", "maybe"],
+                                                 ["planjump", "p", "today"], ["plansite", "a/b"])] == [False] * 9
+          and all(k.startswith("plan") and isinstance(need, int) and (ok is None or callable(ok)) and callable(run)
+                  for k, (need, ok, run) in dc.plan_flow.PLAN_CMDS.items()))
+
+
+def test_every_shared_value_is_declared():
+    """3.11.8: what Due Crew remembers while Anki is open (app._state) is named in runtime.py, in the group that says
+    how long it lasts, so a profile switch lets go of all that was the last profile's (28 days of a collection's
+    pace, a plan's turned-to week, a fifteen's day carried over until then)."""
+    import ast
+    import glob
+    from due_crew import app, runtime
+    known = set(runtime.MINE) | runtime.WORKED_OUT | runtime.SCREEN
+    used, odd = {}, []
+    for path in glob.glob(os.path.join(REPO, "due_crew", "**", "*.py"), recursive=True):
+        name = os.path.relpath(path, os.path.join(REPO, "due_crew"))
+        tree = ast.parse(open(path, encoding="utf-8").read())
+        if name in ("runtime.py", "words.py") or not any(  # words.py has a small _state of its own
+                isinstance(n, ast.Name) and n.id == "_state" or isinstance(n, ast.Attribute) and n.attr == "_state"
+                for n in ast.walk(tree)):
+            continue
+        is_it = lambda v: isinstance(v, ast.Name) and v.id == "_state" or isinstance(v, ast.Attribute) and v.attr == "_state"  # noqa: E731
+        for n in ast.walk(tree):
+            key = None
+            if isinstance(n, ast.Subscript) and is_it(n.value):
+                key = n.slice
+            elif isinstance(n, ast.Call) and isinstance(n.func, ast.Attribute) and is_it(n.func.value):
+                if n.func.attr in ("get", "pop", "setdefault") and n.args:
+                    key = n.args[0]
+                elif n.func.attr == "update":
+                    for k in n.keywords:
+                        used.setdefault(k.arg, name)
+            if isinstance(key, ast.Constant):
+                used.setdefault(key.value, name)
+            elif isinstance(key, ast.expr):
+                odd.append(f"{name}:{key.lineno}")  # a name worked out: a reader handed the key by its caller
+    missing = sorted(f"{k} ({w})" for k, w in used.items() if k not in known)
+    check("shared: every value app._state holds is declared in runtime.py", not missing and len(used) > 80, missing)
+    texts = "\n".join(open(p, encoding="utf-8").read() for p in glob.glob(os.path.join(REPO, "due_crew", "**", "*.py"), recursive=True)
+                      if not p.endswith("runtime.py"))
+    gone = sorted(k for k in known if f'"{k}"' not in texts and f"'{k}'" not in texts and k not in used)
+    check("shared: runtime.py declares nothing nobody reads, and each once", not gone
+          and len(known) == len(runtime.MINE) + len(runtime.WORKED_OUT) + len(runtime.SCREEN), (gone, odd))
+    was = dict(app._state)
+    try:
+        app._state.update({k: "the last profile's" for k in known})
+        app._reset_runtime()
+        left = sorted(k for k in known - runtime.SCREEN if app._state.get(k) == "the last profile's" and k != "anki_synced")
+        check("shared: another profile starts with none of the last one's", not left
+              and all(app._state[k] == make() for k, make in runtime.MINE.items() if k != "anki_synced")
+              and not any(k in app._state for k in runtime.WORKED_OUT), left)
+        app._state["entries"] = []
+        app._state["decks"]["x"] = 1
+        app._reset_runtime()
+        check("shared: a first value is made new each time, never one dict handed out twice", app._state["decks"] == {}, app._state["decks"])
+    finally:
+        app._state.clear()
+        app._state.update(was)
 
 
 def _takes(mod, fn, *args):
@@ -3148,13 +3209,13 @@ def check_every_board_click_is_taken():
     for anywhere in the suite (BOARD_DREW, as _pycmd leaves it), sent down
     the board's own route: _on_js's room and knows families, BOARD_CMDS'
     count and check, and a family's own chain (plan_flow, team_flow,
-    due_flow, song_flow, leech_flow, habits_flow, the closet's, Wrapped's,
+    due_flow, song_flow, leech_flow, the closet's, Wrapped's,
     Settings' and Pip Party's). A name having a handler isn't enough: a
     plan family's chain that falls through, or values its check refuses,
     is a control that does nothing.
     A family's own steps are stood in for, so nothing runs but the choice."""
     import due_crew as dc
-    from due_crew import (closet, gamenight_flow, habits_flow, leech_flow, plan_flow, team_flow, due_flow, song_flow, rooms,
+    from due_crew import (closet, gamenight_flow, leech_flow, plan_flow, team_flow, due_flow, song_flow, rooms,
                           settings_model, cards as crew_cards)
     takes = _takes
     party_src = open(gamenight_flow.__file__, encoding="utf-8").read()  # party:<what>: the names its chain reads
@@ -3182,8 +3243,6 @@ def check_every_board_click_is_taken():
                 return False  # team_flow says True to a deck that isn't a number, and does nothing
             if cmd == "insleech":
                 return takes(leech_flow, leech_flow.on_message, int(arg), x, p[4] if len(p) > 4 else "")
-            if cmd == "inshabits":
-                return takes(habits_flow, habits_flow.on_message, x)
             return takes(team_flow, team_flow.on_message, cmd, p)
         if cmd.startswith(("song", "dance")):
             return takes(song_flow, song_flow.on_message, cmd, p)
@@ -3239,11 +3298,11 @@ def test_every_widget_press_is_taken():
     fbreak = dict(rm.make_fifteen("sam", now - datetime.timedelta(minutes=17)), rounds=2)
     review = ("gutter", "break", "ask", "card")  # on the review screen: a card's own page
     cases = [(k, room) for k in ("chip", "bottom", "gutter", "card") for room in (before, going, fif)]
-    cases += [("break", resting), ("break", fbreak), ("ask", asking), ("start", None), ("start", "sit")]
+    cases += [("break", resting), ("break", fbreak), ("ask", asking), ("start", None)]
 
     def data(kind, room):
         if kind == "start":
-            return rm.start_data(acc, "right", True, nap=False, sit=35 if room == "sit" else 0)
+            return rm.start_data(acc, "right", True, nap=False)
         return rm.widget_data(room, [dict(e, room=room) for e in ents], acc, cards=12, total=40)
     dom = r"""
 class Sty { constructor() { this.cssText = ''; } setProperty(k, v) { this[k] = v; } }

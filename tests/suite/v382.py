@@ -515,8 +515,8 @@ def test_closet_site_rows_v382():
           and "script-src 'self'" in open(os.path.join(REPO, "site", "src", "index.ts"), encoding="utf-8").read())
     table, presence = app_js.split("  function nameCell(r, period) {")[1], app_js.split("  function presence(people, today, picker = null) {")[1]
     check("the site's crew rows (Today, Week and the days view) say who with Pip, no emoji; so do squads (3.8.21)",
-          table.split("\n")[2].strip() == 'const cell = h("td", { class: "nm" }, who(p));'
-          and 'h("td", { class: "nm" }, who(r.p), note(r))' in presence.split("  function decks(")[0]
+          'const cell = h("span", { class: "nmt" }, who(p));' in table.split("\n")[3]
+          and 'h("td", { class: "nm" }, r.you ? [who(r.p), note(r)] : withPill([who(r.p), note(r)], cheerPill(' in presence.split("  function decks(")[0]
           and "Sev.row(p.look, accentPair(p.accent)" in app_js and "you: true, accent: me?.accent || worn }" in app_js
           and 'squadPip(r, pips) || (r.emoji ? r.emoji + " " : ""), r.name)' in app_js)
     check("…its accent by day and night from board.py's, a name not ours the default's",
@@ -1344,6 +1344,132 @@ def test_the_site_wears_the_boards_tokens_v3912():
           all(want_ in open(os.path.join(REPO, "due_crew", f), encoding="utf-8").read() for f, want_ in pages.items()))
 
 
+class _Locked:
+    """Another program holds this file: every read of it fails while `on`."""
+
+    def __init__(self, path):
+        self.path, self.on, self.asked = str(path), True, 0
+
+    def __enter__(self):
+        import builtins
+        self.real = builtins.open
+
+        def held(f, mode="r", *a, **k):
+            if self.on and str(f) == self.path and "w" not in mode:
+                self.asked += 1
+                raise PermissionError(13, "held")
+            return self.real(f, mode, *a, **k)
+        builtins.open = held
+        return self
+
+    def __exit__(self, *_exc):
+        import builtins
+        builtins.open = self.real
+
+
+def test_a_file_that_wont_read_is_never_written_over():
+    """Dec 2026, the foundations round: a file that couldn't be read was taken for an empty one, and the next
+    save wrote over it (a scrapbook of 400 things became one). Held by another program: left alone and asked
+    again. Damaged: moved aside. Every file a person can't get back, through its own module."""
+    from due_crew import bingo_flow, gamenight_flow, hooks, plan_flow, scrap_flow, store, wrap
+    from due_crew import app
+    from due_crew.backend.api import ApiClient
+    from due_crew.plan_flow import state as PS
+    from due_crew.planner import flow as PF
+    d = tempfile.mkdtemp()
+    was, sleep = [(m, n, getattr(m, n)) for m, n in ((wrap, "_profile_files"), (bingo_flow, "_profile_files"),
+                  (gamenight_flow, "_profile_files"), (app, "_profile_files"))], store.time.sleep
+    for m, n, _f in was:
+        setattr(m, n, lambda: d)
+    store.time.sleep = lambda _s: None
+
+    def forget():
+        wrap._wrap.update(profile=None, data=None, disk=None)
+        bingo_flow._mem.update(profile=None, data=None)
+        for c in (hooks._STORE, scrap_flow._BOOK):
+            c.update(path=None, data=None, disk=None)
+        PF._drafts_store.update(profile=None, data=None)
+        PS._store.update(profile=None, data=None)
+    keep = {"by": {"g1": {"t": "mine"}}, "kept": [{"name": "Heart", "picks": [{"by": "tag", "path": "x"}], "of": "all"}],
+            "plans": {"p1": {"held": [1, 2]}}, "drafts": {"p1": {}}, "life": {"reviews": 900}, "wk": "2026-W50"}
+    files = (("wrap.json", lambda: (wrap._wrap_data().update(new=1), wrap._save_wrap())),
+             ("bingo.json", lambda: (bingo_flow._data().update(new=1), bingo_flow._save())),
+             ("hooks.json", lambda: (hooks._data().update(new=1), hooks._save())),
+             ("scrapbook.json", lambda: (scrap_flow._data().update(new=1), scrap_flow._save())),
+             ("game_night.json", lambda: gamenight_flow._write(gamenight_flow.kept())),
+             ("plan_drafts.json", lambda: PF._save_drafts(dict(PF._drafts(), new=1))),
+             ("plans.json", lambda: plan_flow._psave(dict(plan_flow._pcfg(), new=1))))
+    toasts, PS.tooltip = PS.tooltip, lambda *a, **k: None
+    try:
+        for name, change in files:
+            path = os.path.join(d, name)
+            text = json.dumps(keep)
+            with open(path, "w") as f:
+                f.write(text)
+            forget()
+            with _Locked(path) as lock:
+                change()
+                first = lock.asked
+                change()
+            check(f"held file: {name} is asked for a moment, then left as it was",
+                  open(path).read() == text and first >= store.TRIES and store.held(path), open(path).read()[:80])
+            change()
+            got = json.loads(open(path).read())
+            check(f"held file: {name}, let go, is read again and saved with what it held",
+                  not store.held(path) and ("kept" in got if name == "game_night.json" else got.get("life") == {"reviews": 900}
+                                            and got.get("new") == 1) and not os.path.exists(path + ".bad"), got)
+            with open(path, "w") as f:
+                f.write(text[:40])
+            forget()
+            change()
+            check(f"damaged file: {name} is moved aside whole, and a new one starts",
+                  open(path + ".bad").read() == text[:40] and isinstance(json.loads(open(path).read()), dict))
+        # a session: held at launch reads as signed in once it's let go; damaged, no copy of it (a token) is left
+        p = os.path.join(d, "session.json")
+        with open(p, "w") as f:
+            json.dump({"token": "t", "user_id": "u"}, f)
+        with _Locked(p):
+            cl = ApiClient(p)
+            out = cl.signed_in
+            cl._save_session()
+        check("held file: the session isn't lost to it", out is False and cl.signed_in and cl.user_id == "u")
+        with open(p, "w") as f:
+            f.write('{"token": "t')
+        cl = ApiClient(p)
+        check("damaged file: a session's isn't kept aside", not cl.signed_in and not [x for x in os.listdir(d) if x.startswith("session.json.")])
+        # plans that can't be read open nothing
+        path = os.path.join(d, "plans.json")
+        with open(path, "w") as f:
+            json.dump(keep, f)
+        forget()
+        with _Locked(path):
+            check("held file: plans.json, and no morning runs over what it can't see", plan_flow.unread())
+        check("held file: and once it reads, it does", not plan_flow.unread())
+        bad = store.os.replace
+        with open(path, "w") as f:
+            f.write("half")
+        forget()
+
+        def no_move(a, b):
+            if str(a) == path:
+                raise PermissionError(13, "held")
+            return bad(a, b)
+        store.os.replace = no_move
+        try:
+            plan_flow._pcfg()
+            plan_flow._psave({"plans": {}})
+        finally:
+            store.os.replace = bad
+        check("damaged file: one that can't be moved aside isn't written over", open(path).read() == "half")
+    finally:
+        for m, n, f in was:
+            setattr(m, n, f)
+        store.time.sleep = sleep
+        PS.tooltip = toasts
+        forget()
+        store._HELD.clear()
+
+
 def test_one_way_to_keep_a_file_v3912():
     """3.9.12, the foundations round: every file Due Crew keeps is written by
     store.py (whole to a .tmp, then swapped in; a failed write takes its
@@ -1543,7 +1669,7 @@ def test_scrapbook_v3910():
         SF._BOOK.update(path=None, data=None, disk=None)
     src = srcs.glue_src()
     check("its ways in: the foot's Scrapbook, Tools › Due Crew › Scrapbook… (Your year… is gone), the December line",
-          '(_later("Scrapbook…"), lambda: open_scrapbook())' in src and "Your year…" not in src)
+          '(_later("Scrapbook…"), lambda: open_scrapbook(), "scrapbook")' in src and "Your year…" not in src)
 
 
 def test_banner_actions_sit_together_v390():
@@ -1559,7 +1685,7 @@ def test_banner_actions_sit_together_v390():
     check("the closet's line: two actions, Wear it and Closet", line.count('class="wc"') == 2 and "Wear it" in line)
     check("a banner's second action sits beside the first, no auto margin splitting the space; actions on one line",
           ".dc-wrap .wc + .wc { margin-left: 4px; }" in css and re.search(r"\.dc-wrap \.wc \{[^}]*white-space: nowrap", css)
-          and ".dc-wrap.cl-earn { text-align: left; }" in css)
+          and re.search(r"#due-crew \.dc-wrap \{[^}]*text-align: left", css))
 
 
 def _keyframe_lists(src):
@@ -1706,11 +1832,11 @@ def test_doodle_cheers_v391():
     dre.send_cheer("sam", party, doodle={"k": "draw", "s": [[16, 1, 1]]})
     check("never on a good-luck line or a tip; a broken one isn't sent, the cheer still goes",
           lucky["doodle"] is None and lucky["luck"] and store.cheers[("sam", "dre")]["doodle"] is None)
-    dre.send_cheer("sam", party, doodle={"k": "sign", "t": "you've got this"})
+    dre.send_cheer("sam", party, doodle={"k": "sign", "t": "you’ve got this"})
     sam = new_client(store, "sam", "Sammy")
     data, _labels, _t = fetch_as(store, sam, make_user_col([TODAY]))
     check("received: the sign comes with the cheer, read through the same gate",
-          data["cheers"][0].get("doodle") == {"k": "sign", "t": "you've got this"}, data["cheers"])
+          data["cheers"][0].get("doodle") == {"k": "sign", "t": "you’ve got this"}, data["cheers"])
     check("only to someone who added me, as every cheer (Nia hasn't added Dre)",
           dre.send_cheer("nia", party, doodle=draw) is False and ("nia", "dre") not in store.cheers)
     newer = store._cheer
@@ -2101,9 +2227,8 @@ def test_more_emoji_v392():
 
 
 def test_cheer_pill_and_window_v391():
-    """3.9.1: a crewmate's row has a "🎉 Cheer"
-    pill after the name (only while the pointer or a key is on the name:
-    "not persistent all the time"), the 🎉 column is gone, and the
+    """3.9.1: a crewmate's row has a cheer pill after the name (3.11.8:
+    always there, drawn), the 🎉 column is gone, and the
     Cheer window is drawn on the Decks screen in the board's look, its Send
     checked again in Python."""
     labels = [(TODAY - datetime.timedelta(days=i)).isoformat() for i in range(7)]
@@ -2122,17 +2247,20 @@ def test_cheer_pill_and_window_v391():
           'class="chc"' not in page and "dc-cheer" not in page
           and dres.count("<td") == head.count("<th") + head.count('colspan="2"'), (dres.count("<td"), head.count("<th")))
     check("a crewmate's cheer is a pill after the name (escaped), opening the Cheer window; never on my own row",
-          "duecrew:cheerpick:dre" in nm and "&#127881; Cheer" in nm and 'aria-label="Cheer Dre &lt;b&gt;"' in nm
+          "duecrew:cheerpick:dre" in nm and board.CHEER_IC + "</a>" in nm and "&#127881;" not in nm and 'aria-label="Cheer Dre &lt;b&gt;"' in nm
           and nm.index("dc-pl") < nm.index("dc-cpill") and "dc-cpill" not in mine)
-    check("the pill shows only while the pointer (or a key) is on the name, never on every row; a long name gives way so it's never cut off",
-          "td.nm:hover a.dc-cpill" in page and "td.nm:focus-within a.dc-cpill" in page and "max-width: 56%" in page
-          and "tr:hover a.dc-cpill" not in page and "dc-pills" not in page and not hasattr(board, "pills_always")
-          and "dc-pills" not in board.render(data, {"period": "today", "cheer_pill_from": labels[6]}, 0))
+    css = page[page.index("#due-crew a.dc-cpill {"):].split("}")[0]
+    check("3.11.8: the pill is always there, no pointer needed; a long line gives way so it's never cut off",
+          "display: inline-flex" in css and "flex: none" in css and "td.nm:hover" not in page and "td.nm:focus-within" not in page
+          and nm.startswith('<span class="nml"><span class="nmt">') and "td.nm .nmt { min-width: 0; overflow: hidden; text-overflow: ellipsis;" in page
+          and '<span class="nml">' not in mine)
     app_js = open(os.path.join(REPO, "site", "public", "app.js")).read()
     app_css = open(os.path.join(REPO, "site", "public", "app.css")).read()
-    check("the site's twin: the pill after the name, only while the pointer's on the name; no 🎉 column, never on every row",
+    drawn = re.search(r"const CHEER_IC = (.*?);\n", app_js, re.S).group(1)
+    check("the site's twin: the same drawing", "".join(re.findall(r"'([^']*)'", drawn)) == board.CHEER_IC)
+    check("the site's twin: the pill after the name, always there; no 🎉 column",
           '"linkish cpill"' in app_js and 'class: "chc"' not in app_js and "dc-pill-from" not in app_js and "cpills" not in app_js
-          and ".brdt td.nm:hover .cpill, .brdt td.nm:focus-within .cpill" in app_css
+          and ".brdt .cpill { flex: none; display: inline-flex;" in app_css and "nm:hover" not in app_css
           and "tr:hover .cpill" not in app_css and "hover: none" not in app_css and ".chc" not in app_css)
     import shutil
     import subprocess
@@ -2140,18 +2268,18 @@ def test_cheer_pill_and_window_v391():
     if node:
         # the bug hunt: the pill sat inside the line's if/else chain, so a crewmate's " · yesterday" and
         # " · 3 days this week" never showed (only mine did, and mine has no pill)
-        body = app_js[app_js.index("  function nameCell(r, period) {"):app_js.index("  /** board._corner", app_js.index("  function nameCell(r, period) {"))]
+        body = app_js[app_js.index("  const cheerPill = (uid, name)"):app_js.index("  /** board._corner", app_js.index("  function nameCell(r, period) {"))]
         prog = ("function h(tag, attrs, ...kids) { const n = { tag, attrs, kids: [] }; n.append = (...k) => n.kids.push(...k);"
                 " n.append(...kids.flat().filter((x) => x != null)); return n; }\n"
-                "const text = (n) => typeof n === 'string' ? n : (n.kids || []).map(text).join('');\n"
-                "const nameCell = new Function('h', 'who', 'ago', 'planTarget', 'cheerMenu', " + json.dumps(body + "\nreturn nameCell;")
-                + ")(h, (p) => p.name, () => ['2h'], () => null, () => {});\n"
+                "const text = (n) => typeof n === 'string' ? n : n.innerHTML ? '[pill]' : (n.kids || []).map(text).join('');\n"
+                "const nameCell = new Function('h', 'who', 'ago', 'planTarget', 'cheerMenu', 'CHEER_IC', " + json.dumps(body + "\nreturn nameCell;")
+                + ")(h, (p) => p.name, () => ['2h'], () => null, () => {}, 'svg');\n"
                 "const base = { p: { name: 'Priya', uid: 'u1' }, you: false };\n"
                 "console.log(JSON.stringify([nameCell({ ...base, stale: true }, 'today'), nameCell({ ...base, showup: true, daysWk: 3 }, 'today'),"
                 " nameCell({ ...base, you: true, stale: true }, 'today')].map(text)));")
         run = subprocess.run([node, "-e", prog], capture_output=True, text=True, timeout=60)
         check("the site's row (the bug hunt): a crewmate's line still shows, then the pill; mine has the line and no pill",
-              run.stdout.strip() == json.dumps(["Priya · yesterday🎉 Cheer", "Priya · 3 days this week🎉 Cheer", "Priya · yesterday"],
+              run.stdout.strip() == json.dumps(["Priya · yesterday[pill]", "Priya · 3 days this week[pill]", "Priya · yesterday"],
                                                separators=(",", ":"), ensure_ascii=False), run.stdout + run.stderr[-1500:])
     # the Cheer window, in the board's look
     js = board.cheer_overlay_js({"uid": "dre", "name": "Dre </script><b>", "emojis": ["🎉", "💪"], "pip": None,
@@ -2180,7 +2308,7 @@ def test_cheer_pill_and_window_v391():
     check("other opens a drawer of emoji, by group, each found by its words; every one can be sent (clean_emoji keeps it whole)",
           view["drawer"] == ED.view() and len(every) == len(set(every)) > 150
           and all(clean_emoji(e) == e for e in every) and all(w.strip() for _, items in ED.GROUPS for _, w in items)
-          and "el('button', 'ot', 'other')" in js and "aria-expanded" in js and "function openDrawer()" in js
+          and "el('button', 'ot', 'Other')" in js and "aria-expanded" in js and "function openDrawer()" in js
           and "Find one: heart, coffee, owl" in js and "oneEmoji(find.value.trim())" in js,
           [e for e in every if clean_emoji(e) != e])
     check("Draw and Sign start shut (a cheer is the emoji and the note); a second press shuts one, and only an open one is sent",
@@ -2192,7 +2320,7 @@ def test_cheer_pill_and_window_v391():
     mv = json.loads(re.search(r"var V = (\{.*?\});\n", mine).group(1).replace("<\\/", "</"))
     check("the pad has every accent, mine first, then black; a stroke's colour goes as its place in DOODLE_INKS",
           [x[0] for x in mv["inks"]] == [board.accent_pair(n)[0] for n in DOODLE_INKS] and mv["mine"] == DOODLE_INKS.index("teal")
-          and "'My colour'" in mine and "'Black'" in mine and "pen = (pen & 1) | (x[0] << 1)" in mine
+          and "'My accent'" in mine and "'Black'" in mine and "pen = (pen & 1) | (x[0] << 1)" in mine
           and "cx.strokeStyle = inkOf(s.pen)" in mine and f"INK = '{board.DOODLE_INK}'" in mine and "__INK__" not in mine)
     import shutil
     import subprocess
@@ -2215,7 +2343,7 @@ def test_cheer_pill_and_window_v391():
     try:
         dc._on_js(False, as_board("duecrew:cheerpick:dre"), DeckBrowser())
         opened = evals[-1] if evals else ""
-        send({"to": "dre", "emoji": "🔥", "note": "go  go", "doodle": {"k": "sign", "t": "you've got this"}})
+        send({"to": "dre", "emoji": "🔥", "note": "go  go", "doodle": {"k": "sign", "t": "you’ve got this"}})
         got = dict(store.cheers.get(("dre", "sam")) or {})
         store.cheers.clear()
         for bad in ({"to": "sam", "emoji": "🔥"}, {"to": "nia", "emoji": "🔥"}, {"to": "dre", "emoji": "lol"}, ["dre"]):
@@ -2225,7 +2353,7 @@ def test_cheer_pill_and_window_v391():
         check("cheerpick opens the window on the Decks screen, for that crewmate",
               "dc-cheer" in opened and '"uid": "dre"' in opened)
         check("Send: one cheer with its note and sign; me, a stranger, a word for an emoji or a broken payload send nothing; a broken doodle goes without it",
-              got.get("emoji") == "🔥" and got.get("note") == "go go" and got.get("doodle") == {"k": "sign", "t": "you've got this"}
+              got.get("emoji") == "🔥" and got.get("note") == "go go" and got.get("doodle") == {"k": "sign", "t": "you’ve got this"}
               and list(store.cheers) == [("dre", "sam")] and store.cheers[("dre", "sam")]["doodle"] is None)
         said, tip = [], social.tooltip
         social.tooltip = said.append
@@ -2250,9 +2378,9 @@ def test_cheer_pill_and_window_v391():
 def test_two_buttons_v391():
     """3.9.1, two buttons: Again and Good alone,
     every deck, 2, 3 and 4 count as Good, FSRS off allowed with a note; a
-    switch in Settings › Board › Reviewing, and Try two buttons on Insights'
-    Hard habit line, with its Undo there. Two of Anki's hooks; nothing sent."""
-    from due_crew import two_buttons as TB, account, rooms, settings_model as SM, team_flow as TF
+    switch in Settings › Study › Reviewing (3.11.8: Insights' Hard line, which
+    offered it, went). Two of Anki's hooks; nothing sent."""
+    from due_crew import two_buttons as TB, account, rooms, settings_model as SM
     from due_crew.app import _state
     four = ((1, "Again"), (2, "Hard"), (3, "Good"), (4, "Easy"))
     check("the bar: Again and Good with it on, in Anki's own words; off, or not Anki's four: as it came",
@@ -2310,34 +2438,6 @@ def test_two_buttons_v391():
     ix = board.settings_index(view, {})
     found = [x for x in ix if x["f"] == "set:two_buttons:"]
     check("Find a setting: hard, easy or buttons finds it", found and all(w in found[0]["k"] for w in ("hard", "easy", "buttons")), found)
-    # Insights' Hard habit line
-    hh = board._insights_html(10, {"hard": {"pct": 22, "n": 640}, "two": ""})
-    tried = board._insights_html(10, {"hard": {"pct": 22, "n": 640}, "two": "tried"})
-    check("the Hard habit line offers Try two buttons beside Not now; tried: it's on, with Undo; on: there's no Hard to press",
-          "instwo" not in hh and "Try two buttons" not in hh and "You press Hard" in hh
-          and "instwono" not in tried
-          and "You press Hard" not in board._insights_html(10, {"hard": {"pct": 22, "n": 640}, "two": "on"}))
-    # the clicks, as the board sends them
-    import due_crew as dc
-    from aqt.deckbrowser import DeckBrowser
-    if "aqt.reviewer" not in sys.modules:
-        sys.modules["aqt.reviewer"] = types.SimpleNamespace(Reviewer=type("Reviewer", (), {}))
-    mine = {}
-    saved = (TF.cfg, TF.save_cfg, appmod.swap)
-    swaps = []
-    TF.cfg = lambda: mine
-    TF.save_cfg = lambda c, **k: mine.update(c)
-    appmod.swap = lambda c, **k: swaps.append(1)
-    try:
-        dc._on_js(False, as_board("duecrew:instwo:10"), DeckBrowser())
-        tried_on = (mine.get("two_buttons"), _state.get("two_tried"))
-        dc._on_js(False, as_board("duecrew:instwono:10"), DeckBrowser())
-        undone = (mine.get("two_buttons"), _state.get("two_tried"))
-    finally:
-        TF.cfg, TF.save_cfg, appmod.swap = saved
-        _state["two_tried"] = False
-    check("Try two buttons turns it on (saved as Settings saves it) and says so; Undo turns it off, back to the line",
-          tried_on == (True, True) and undone == (False, False) and len(swaps) == 2, (tried_on, undone))
 
 
 def test_efficiency_review_screen_v391():
@@ -3101,7 +3201,7 @@ def test_sheets_v391():
           pick["field"]["at"] == 1 and none["field"] is None and odd["field"] is None)
     check("sheet: the board's tokens and font, the Cheer window's buttons, its answer one keyed command; Esc and the backdrop say no",
           js.startswith(board.POP_JS) and "window.dcPop.theme()" in board.SHEET_JS and "var font = T.font;" in board.SHEET_JS
-          and "#dc-sheet .go{background:' + accent" in board.SHEET_JS and "#dc-sheet .no{background:none" in board.SHEET_JS
+          and "+ this.look(s);" in board.POP_JS and "go + '{background:' + accent" in board.POP_JS and "no + '{background:none;" in board.POP_JS
           and "pycmd('duecrew:sheet:' + V.id + ':' + encodeURIComponent(JSON.stringify(p)) + '|' + window.dcBK)" in board.SHEET_JS
           and "pop.show(card, { esc: function () { say({ ok: false }); } });" in board.SHEET_JS
           and "dc-sheet" in board.VEIL_IDS)
@@ -3489,14 +3589,19 @@ def test_reviews_ahead_392():
           tr[0] < min(due_only), (tr[0], due_only))
     # ---- the board ----
     s0 = _ahead_sample(exam_in=10)
-    html = board._ins_ahead(10, s0, "<b>Spanish")
+    html = board._ins_ahead(10, s0, "<b>Spanish", True)
     check("board: Reviews ahead is its line and its chart (3.9.10: no ways to pick, no Do it, nothing under it)",
           html.count('class="ahw"') == 1 and " hidden>" not in html and 'data-k="pace">' in html
           and 'role="radiogroup"' not in html and "Your pace &middot;" not in html and "Stop new" not in html
           and "insaheadoff" not in html and "Counted from" not in html and "xact" not in html, html[:1500])
     check("board: data first: the cards I've started first, what new ones add at my pace, this week, the time; the exam week against my pace",
           "Next 2 weeks: <b>" in html and "a day from cards you&rsquo;ve started, <b>+" in html and "new at your pace" in html
-          and " a day &middot; this week 100</div>" in html and "new at your pace, about " in html, html)
+          and " a day &middot; this week 100 &middot; <a" in html and "new at your pace, about " in html, html)
+    shut = board._ins_ahead(10, s0, "Spanish")
+    check("board: 3.11.8, folded: the line and See six weeks, no chart, key or pattern; open: the chart and its way back",
+          "Next 2 weeks: <b>" in shut and "See six weeks" in shut and "duecrew:insaheadsee:10:1" in shut
+          and "<svg" not in shut and "ikey" not in shut and 'aria-expanded="false"' in shut
+          and "Hide the chart" in html and "duecrew:insaheadsee:10:0" in html and "See six weeks" not in html, shut)
     check("board: a stop says what it holds back and when they start again (a real deck: the cost was unsaid)",
           "new cards wait till" not in html, html)  # (3.9.10: only a running stop says it: `paused`, below)
     hv = A.view(A.existing([(1, 10)] * 20, *A.habits([])), A.GENERIC, [20.0] * 7, 0, 900, 100, [50] * 7, exam_in=10,
@@ -3505,7 +3610,7 @@ def test_reviews_ahead_392():
     check("ahead: a stop's held cards, a plan's dates in it among them; the pace holds none",
           hw["now"]["held"] == 150 and hw["now"]["plan_held"] == 50 and hw["week"]["plan_held"] == 0
           and "held" not in hw["pace"], {k: (w.get("held"), w.get("plan_held")) for k, w in hw.items()})
-    hh = board._ins_ahead(10, dict(_ahead_sample(exam_in=10), ways=hv["ways"]), "Step")
+    hh = board._ins_ahead(10, dict(_ahead_sample(exam_in=10), ways=hv["ways"]), "Step", True)
     check("board: a plan's share of what waits (the day with its month)",
           "insaheadoff" not in hh and "plan&rsquo;s sets" not in hh, hh)  # (3.9.10: no stop is offered to say it of)
     check("ahead: new cards named the climb's cause only when they're it (200 in two weeks, twice the two before)",
@@ -3518,7 +3623,7 @@ def test_reviews_ahead_392():
     check("board: the track record, and each bar's band from it", "within 9% a week" not in html and "&ndash;" in html)
     check("board: the exam on its day; the last 7 days, today, then by week", ">Exam<" in html and ">today<" in html
           and ">by week<" in html and "Week of " in html, html)
-    paused = board._ins_ahead(10, _ahead_sample(exam_in=10, off=(0, 10)), "Spanish")
+    paused = board._ins_ahead(10, _ahead_sample(exam_in=10, off=(0, 10)), "Spanish", True)
     check("board: paused: its way on, Turn new cards back on in Do it's place",
           'class="ahw" data-k="now"' in paused and paused.count('class="ahw"') == 1 and "new cards wait till" in paused
           and "insaheadon" not in paused
@@ -3526,7 +3631,7 @@ def test_reviews_ahead_392():
           and "New cards stopped in Sp&lt;i&gt;" in board.settings_html({"tab": "study", "signed_in": True, "new_stops": [(10, "Sp<i>")]}, {})
           and "New cards stopped" not in board.settings_html({"tab": "study", "signed_in": True}, {})
           and "duecrew:insaheadoff:10:now" not in paused and "No new cards in Spanish till your exam" in paused, paused[-2500:])
-    generic = board._ins_ahead(10, dict(_ahead_sample(), own=False, trust=None), "Spanish")
+    generic = board._ins_ahead(10, dict(_ahead_sample(), own=False, trust=None), "Spanish", True)
     check("board: no exam: stop for good; a typical curve said; no track record yet",
           "insaheadoff" not in generic and "typical curve" not in generic and "within" not in generic, generic[-1500:])
     rh = board.render({"entries": [], "labels": ["2026-09-01"], "tomorrow": "", "pending": []}, {}, 0, ahead={"did": 10, "name": "<i>Spanish", "day": "2026-09-08", "n": 330, "week": 250})
@@ -3694,11 +3799,11 @@ def test_ahead_audit_v392():
     tr = A.trust(res)
     check("track record: a week off is a whole miss, never 400% of one", tr and all(e <= 1.0 for e in tr[1]) and tr[0] <= 1.0, tr)
     sample = _ahead_sample
-    exam_today = board._ins_ahead(10, sample(exam_in=0), "Spanish")
-    passed = board._ins_ahead(10, sample(exam_in=-4), "Spanish")
-    far = board._ins_ahead(10, sample(exam_in=60, off=(0, 60), pause={"kind": "now", "exam": True, "from": 0}), "Spanish")
-    later = board._ins_ahead(10, sample(exam_in=10, off=(0, 10), pause={"kind": "now", "exam": False, "from": 0}), "Spanish")
-    week = board._ins_ahead(10, sample(exam_in=10, off=(3, 10), pause={"kind": "week", "exam": True, "from": 3}), "Spanish")
+    exam_today = board._ins_ahead(10, sample(exam_in=0), "Spanish", True)
+    passed = board._ins_ahead(10, sample(exam_in=-4), "Spanish", True)
+    far = board._ins_ahead(10, sample(exam_in=60, off=(0, 60), pause={"kind": "now", "exam": True, "from": 0}), "Spanish", True)
+    later = board._ins_ahead(10, sample(exam_in=10, off=(0, 10), pause={"kind": "now", "exam": False, "from": 0}), "Spanish", True)
+    week = board._ins_ahead(10, sample(exam_in=10, off=(3, 10), pause={"kind": "week", "exam": True, "from": 3}), "Spanish", True)
     check("board: an exam today: Stop new now, till I turn them back on (never 'to the exam')",
           "to the exam" not in exam_today and "insaheadoff" not in exam_today, exam_today[-1800:])
     check("board: an exam passed: the same", "to the exam" not in passed and "till your exam" not in passed, passed[-1800:])
@@ -3740,7 +3845,7 @@ def test_builder_audit_v392():
           got[:4] == ["Pharm block (next year)", "x" * 48 + " (next year)", "Pharm block (next year)", "Cardio (next year)"]
           and all(len(x) <= 60 for x in got) and got[4] == "Pharm for second years with Dr. Lopez and the (next year)"
           and "PUT\", `/plans/${mine.id}`" in ny and "name: named(got.name || plan.name)" in ny and "go(`/plans/${mine.id}`)" in ny
-          and "The saved plan has no sets to copy." in ny and "That didn't copy: check your connection" in ny,
+          and "The saved plan has no sets to copy." in ny and "That didn’t copy: check your connection" in ny,
           (got, out.stderr[-300:]))
     rev = js[js.index("const Reviews = (() => {"):js.index("})();", js.index("const Reviews = (() => {")) + 5]
     wk = js[js.index("function weekly(ws) {"):js.index("\n  }", js.index("function weekly(ws) {")) + 4]
@@ -3851,7 +3956,7 @@ def test_leeches_392():
         tags = lambda nid: conn.execute("SELECT tags FROM notes WHERE id = ?", (nid,)).fetchone()[0]  # noqa: E731
         was = q(102)
         check("glue: the tip in a sheet, its words alone (3.9.12: Insights is data only, nothing to bring back from here); the card as it was",
-              sheets_asked[-1] == ("Dre's tip", "Dre: fiesta takes ser: it's an event", "OK") and q(102) == was and was[0] == -1, (sheets_asked[-1], was))
+              sheets_asked[-1] == ("Dre’s tip", "Dre: fiesta takes ser: it's an event", "OK") and q(102) == was and was[0] == -1, (sheets_asked[-1], was))
         LF.bring_back(10, [102])
         check("glue: bring back: unsuspended, schedule kept, the leech tag off, one undo step",
               q(102) == (2, 8, 2)
@@ -3881,8 +3986,8 @@ def test_leeches_392():
         dc._on_js(False, as_board("duecrew:insleech:10:shut:0"), DeckBrowser())
         check("glue: Insights › takes the view away", not LF.is_open(10))
         line = board._insights_html(10, {"leeches": 3, "near": 2})
-        check("board: Insights' line: suspended and one miss away, See them",
-              "<b>3</b> leeches Anki stopped showing you &middot; <b>2</b> one miss away" in line and "duecrew:insleeches:10" in line, line)
+        check("board: Insights' line: suspended and one miss away, one count (3.11.8), See them",
+              "<b>5</b> leeches or close to it" in line and "duecrew:insleeches:10" in line, line)
     finally:
         (F._pcfg, F._psave, F._after_change, F._browse, mw.col, LF.tooltip, LF.app.swap, LF.app.sync, _state["entries"],
          _state["leech_view"], _state["leech_open"], sess) = saved

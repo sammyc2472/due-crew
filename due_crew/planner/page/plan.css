@@ -48,7 +48,7 @@ body .dcp [tabindex]:focus-visible { box-shadow: 0 0 0 2px var(--dc-bg), 0 0 0 4
 
 /* buttons: the board's pills; .pri filled; .t a plain word */
 .dcp .b { display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--dc-line); background: var(--dc-bg);
-  color: var(--dc-accent); font-weight: 650; border-radius: 999px; padding: 5px 12px; cursor: pointer; white-space: nowrap; line-height: 1.2; font-size: 13px; }
+  color: var(--dc-accent); font-weight: 650; border-radius: 999px; padding: 5px 14px; cursor: pointer; white-space: nowrap; line-height: 18px; font-size: 13px; }
 .dcp .b:hover { border-color: var(--dc-accent); }
 .dcp .b:disabled, .dcp .b.off { opacity: .45; cursor: default; border-color: var(--dc-line); }
 .dcp .b.pri { background: var(--dc-accent); border-color: var(--dc-accent); color: var(--dc-accent-ink); }
@@ -67,12 +67,12 @@ body .dcp .b.bad:disabled, body .dcp .b.bad:disabled:hover { color: #c62828; }
 .dcp .row.sp { justify-content: space-between; }
 
 /* boxes */
-.dcp .in, .dcp select.in { border: 1px solid transparent; background: var(--dc-well); border-radius: 10px; padding: 6px 10px; min-width: 0; outline: none; }
+.dcp .in, .dcp select.in { border: 1px solid transparent; background: var(--dc-bg); border-radius: 8px; padding: 6px 10px; min-width: 0; outline: none; }
 .dcp .in:focus { border-color: var(--dc-accent); background: var(--dc-bg); }
 .dcp textarea.in { resize: vertical; line-height: 1.4; }
 .dcp .seg { display: inline-flex; background: var(--dc-well); border-radius: 999px; padding: 2px; flex-wrap: wrap; }
 .dcp .seg button { border: 0; background: none; color: var(--dc-muted); font-weight: 600; padding: 4px 11px; border-radius: 999px; cursor: pointer; font-size: 13px; }
-.dcp .seg button.on { background: var(--dc-bg); color: var(--dc-ink); box-shadow: 0 1px 2px rgba(0,0,0,.15); }
+.dcp .seg button.on { background: var(--dc-accent); color: var(--dc-accent-ink); }
 
 /* the head */
 .dcp .top { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
@@ -154,6 +154,7 @@ body .dcp .b.bad:disabled, body .dcp .b.bad:disabled:hover { color: #c62828; }
 .dcp .src:hover { background: var(--dc-bg); }
 .dcp .src .n { color: var(--dc-muted); font-size: 12.5px; font-variant-numeric: tabular-nums; }
 .dcp .line { display: flex; gap: 8px; justify-content: space-between; align-items: baseline; padding: 3px 0; font-size: 13.5px; }
+.dcp label.line { justify-content: flex-start; align-items: center; }  /* a tick's words sit beside its box */
 .dcp .note { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 8px; font-size: 13px; padding: 3px 0; }
 .dcp .note b { font-weight: 650; }
 .dcp .link { color: var(--dc-accent); cursor: pointer; font-weight: 600; }
@@ -269,7 +270,6 @@ body .dcp .b.bad:disabled, body .dcp .b.bad:disabled:hover { color: #c62828; }
 .dcp .b.t, .dcp .b.t:hover:not(:disabled) { background: none; }
 .dcp .b.t:hover:not(:disabled) { text-decoration: underline; text-underline-offset: 3px; }
 .dcp .seg { background: color-mix(in srgb, var(--dc-ink) 9%, var(--dc-bg)); }
-.dcp .seg button.on { background: var(--dc-bg); color: var(--dc-ink); box-shadow: 0 1px 2px rgba(0,0,0,.2), 0 0 0 1px var(--dc-edge); }
 .dcp .side .sh { color: color-mix(in srgb, var(--dc-ink) 72%, var(--dc-bg)); }
 /* the bar: how you look, what to show, what to do (3.9.6) */
 .dcp .ptools { flex: none; }

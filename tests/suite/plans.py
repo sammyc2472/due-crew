@@ -412,37 +412,6 @@ def test_plans_selector_365():
     check("selector: reads back to that card", idx.match({"cards": [[g, int(n) - 1]]}) == {6})
 
 
-def test_export_for_my_ai_365():
-    """3.6.5, P3: a plan's notes, or a deck's, in Anki's own plain-text
-    format with the unique identifier first, for the person's own AI. To
-    a file only; formatting and media out unless asked."""
-    from due_crew import plans as P
-    col = _plan_col()
-    col.db.conn.execute("UPDATE notes SET flds = ? WHERE id = 1", ("<b>Heart</b> failure\x1f{{c1::BNP}} rises<br>[sound:x.mp3]\tand \"so\"",))
-    idx = P.DeckIndex(col, 10)
-    doc = {"deck": "Step 1", "units": [{"id": "hf", "opens": "2026-10-05", "tags": ["Step1::Cardio::Heart_failure"], "decks": []}],
-           "pace": {"cover": ["tag:Step1::Cardio", "deck:Step 1::Extras"]}}
-    check("export: what the plan's dates open, as notes", P.export_scope(idx, doc, "dates") == {1, 2})
-    check("export: what the plan covers (the builder's ticks)", P.export_scope(idx, doc, "cover") == {1, 2, 3, 4})
-    check("export: the whole deck", P.export_scope(idx, doc, "deck") == {1, 2, 3, 4, 50, 8, 9})
-    text, n = P.export_notes(col, {1, 50})
-    lines = text.splitlines()
-    check("export: Anki's header, the guid column first", lines[:7] == ["#separator:tab", "#html:false", "#guid column:1",
-          "#notetype column:2", "#deck column:3", "#tags column:4", "#cards column:5"] and n == 2, str(lines[:7]))
-    row = next(x for x in lines if x.startswith("guid000001"))
-    cells = row.split("\t")
-    check("export: a row is guid, notetype, deck, tags, its card numbers (3.8.1), then the fields, as plain text",
-          cells[2] == "Step 1" and "Step1::Cardio::Heart_failure" in cells[3] and cells[4] == "1" and cells[5] == "Heart failure"
-          and cells[6] == '"{{c1::BNP}} rises and ""so"""', str(cells))
-    col.db.conn.execute("INSERT INTO cards (id, nid, did, odid, type, queue, ivl, ord, due, lapses) VALUES (777, 1, 10, 0, 0, 0, 0, 2, 0, 0)")
-    cells = next(x for x in P.export_notes(col, {1})[0].splitlines() if x.startswith("guid000001")).split("\t")
-    check("export: a note's card numbers are the ones it has (a cloze with c1 and c3: 1 3)", cells[4] == "1 3", str(cells[4]))
-    check("export: one line a note, no tabs inside a field", len(lines) == 9 and all(x.count("\t") >= 5 for x in lines[7:]))
-    raw, _ = P.export_notes(col, {1}, plain=False)
-    check("export: formatting kept when asked", "#html:true" in raw and "<b>Heart</b>" in raw)
-    check("export: a size estimate errs high", P.export_size(col, {1, 50}) >= len(text) - 200)
-
-
 def test_feedback_365():
     """3.6.5, P6: Send feedback, from Tools › Due Crew and Settings
     (the board's You tab, and the dialog), with the versions if ticked."""
@@ -583,7 +552,7 @@ def test_browse_from_the_board_380():
               _state["plan_week"].get("pB") == week and _state["plan_focus"] == {"pB": _day(4)} and "Rhythm" in said[-1], said[-1])
         check("show on my plan: that plan stays the one shown (round five, pick 3)", kept and kept[-1].get("plan_pick") == "pB", kept[-1:])
         F.show_on_plan(types.SimpleNamespace(selected_cards=lambda: [7]))
-        check("show on my plan: a card in no plan I follow says so", said[-1] == "It isn't on a plan you follow.", said[-1])
+        check("show on my plan: a card in no plan I follow says so", said[-1] == "It isn’t on a plan you follow.", said[-1])
         wk = P.week_view(F.mine(plan)["doc"], {}, _day(0), P.week_start(_day(4)))
         html = board._week_html({"week": wk, "week_offset": week, "focus": _day(4)}, "pB")
         i = next(k for k, d in enumerate(wk) if d["day"] == _day(4))
@@ -1351,7 +1320,7 @@ def test_your_own_days_376():
     check("moved: the week marks it", any(u.get("moved") for d in week for u in d["units"] if u["uid"] == "ar"))
     ls = P.late_start(dict(doc, end=_day(16)), _day(0))
     check("late: the passed dates, how far back the start is, where it would end and what it runs past",
-          ls["passed"] == ["hf"] and ls["shift"] == 7 and ls["ends"] == _day(21) and ls["after"] == ("the plan's end", _day(16)), ls)
+          ls["passed"] == ["hf"] and ls["shift"] == 7 and ls["ends"] == _day(21) and ls["after"] == ("the plan’s end", _day(16)), ls)
     check("late: nothing passed, nothing to ask", P.late_start({"units": _plan_units()[1:]}, _day(0))["passed"] == [])
     check("reset: says exactly what goes back, and nothing when nothing changed",
           F.reset_lines({"doc": doc, "shift": 3, "skipped": ["ex"], "moved": {"ar": 2}, "until": _day(4)})
@@ -1794,6 +1763,11 @@ def test_morning_waits_for_decks_v380():
     import due_crew as dc
     from due_crew import plan_flow as F
     from due_crew.app import _state
+    import threading
+    for left in threading.enumerate():  # an earlier test's refresh, still landing on a busy computer, leaves a morning waiting
+        if left is not threading.current_thread() and left.name.endswith("(job)"):
+            left.join(5)
+    _state["plans_morning"] = None
     store = world({"dre": "Dre", "maya": "Maya"})
     pid, code = store.add_plan("dre", "Step 1", "Step 1", _plan_units())
     maya = new_client(store, "maya", "Maya")
@@ -1963,7 +1937,7 @@ def test_plain_prompts_v311():
     try:
         together.send_luck_line("dre")  # off the board: Qt's plain-text prompt (3.9.1: on it, a sheet's textContent)
         check("prompts: a crewmate's name goes through the plain-text prompt",
-              len(got) == 1 and got[0].startswith("A line for <b>Dre</b>'s exam morning"), got)
+              len(got) == 1 and got[0].startswith("A line for <b>Dre</b>’s exam morning"), got)
     finally:
         if saved[0] is not None:
             ui.ask_text = saved[0]
@@ -2443,7 +2417,7 @@ def test_who_knows_v32():
           K.chip_view({"knows": ["dre"]}, [], names, mine=True)["act"] == "Asked" and v["act"] == "Ask"
           and v["short"] == "\U0001F419 Dre +1")
     check("chip: a tip's short form names whose tip it is",
-          K.chip_view(cardsin["guid000003"], [], names)["short"] == "\U0001F4A1 Dre's tip")
+          K.chip_view(cardsin["guid000003"], [], names)["short"] == "\U0001F4A1 Dre’s tip")
     js = K.chip_js({"text": "</span><script>x</script>", "cmd": "knowsask", "act": "Ask", "accent": "#0a0"})
     check("chip: text goes in as text (3.8.22: the one markup is a Pip's own drawing)", "textContent" in js and js.count("innerHTML") == 1 and "p.innerHTML = D.pip.svg" in js)
     acked(sam, sam.fetch_board(labels))  # Dre's tip is read, and the next refresh

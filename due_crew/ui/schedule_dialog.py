@@ -13,7 +13,7 @@ from aqt.qt import (
 
 from . import _dark, attach_alive, heading, note, role, tone
 from .. import schedule as S
-from ..words import later as _later, month as _month, t as _t, tn as _tn, weekday as _weekday
+from ..words import later as _later, length as _length, month as _month, t as _t, tn as _tn, weekday as _weekday
 
 DAY_NAMES = ("M", "T", "W", "T", "F", "S", "S")
 MINUTES = (30, 45, 60, 90, 120, 180)
@@ -67,7 +67,7 @@ class LoadChart(QWidget):
                 p.setPen(muted)
                 p.drawText(int(x - 4), h - 4, label)
         p.setPen(ink)
-        cap_text = _t("your {m} min ≈ {cap}", m=v.get('minutes', 60), cap=f"{v['cap']:,}")
+        cap_text = _t("your {time} ≈ {cap}", time=_length(v.get('minutes', 60), round_hours=True), cap=f"{v['cap']:,}")
         tw = p.fontMetrics().horizontalAdvance(cap_text)
         p.drawText(w - 4 - tw, max(10, int(y(v["cap"])) - 4), cap_text)
         pen = p.pen()
@@ -130,7 +130,7 @@ class ScheduleDialog(QDialog):
         lay.addWidget(self._label(_t("Time a day")))
         self.minutes = QComboBox()
         for m in MINUTES:
-            self.minutes.addItem(_t("{n} min", n=m) if m < 60 or m % 60 else _t("{n} h", n=m // 60), m)
+            self.minutes.addItem(_length(m, round_hours=True), m)
         at = min(range(len(MINUTES)), key=lambda i: abs(MINUTES[i] - int(have.get("minutes") or 60)))
         self.minutes.setCurrentIndex(at)
         lay.addWidget(self.minutes)
@@ -141,8 +141,8 @@ class ScheduleDialog(QDialog):
         self.summary.setTextFormat(Qt.TextFormat.PlainText)
         self.summary.setWordWrap(True)
         lay.addWidget(self.summary)
-        small = QLabel(_t("The plan's dates are the window; your days decide how each one fills. "
-                          "Rest days open no new cards. Anki's reviews still come due."))
+        small = QLabel(_t("The plan’s dates are the window; your days decide how each one fills. "
+                          "Rest days open no new cards. Anki’s reviews still come due."))
         small.setTextFormat(Qt.TextFormat.PlainText)
         lay.addWidget(note(small))
 
@@ -211,15 +211,17 @@ class ScheduleDialog(QDialog):
         view = S.load_view(self.plan["doc"], sched, self.totals, self.today, self.base, secs_review, secs_new)
         self.chart.set_view(view)
         if not view or not any(self.totals.values()):
-            self.summary.setText(_t("None of this plan's cards are in the deck it runs on here yet."))
+            self.summary.setText(_t("None of this plan’s cards are in the deck it runs on here yet."))
             return
         text = _t("About {n} new cards a study day. Reviews peak near {peak} a day.", n=f"{view['new_a_day']:,}", peak=f"{view['peak']:,}")
         if view["over"]:
             n = len(view["over"])
             if any(k == 0 for k in self.days):
-                text += " " + _tn("{n} week go past your {m} min: add a study day, or give it more time.",
-                                  "{n} weeks go past your {m} min: add a study day, or give it more time.", n, m=sched['minutes'])
+                text += " " + _tn("{n} week go past your {time}: add a study day, or give it more time.",
+                                  "{n} weeks go past your {time}: add a study day, or give it more time.", n,
+                                  time=_length(sched['minutes'], round_hours=True))
             else:
-                text += " " + _tn("{n} week go past your {m} min: give it more time a day.",
-                                  "{n} weeks go past your {m} min: give it more time a day.", n, m=sched['minutes'])
+                text += " " + _tn("{n} week go past your {time}: give it more time a day.",
+                                  "{n} weeks go past your {time}: give it more time a day.", n,
+                                  time=_length(sched['minutes'], round_hours=True))
         self.summary.setText(text)

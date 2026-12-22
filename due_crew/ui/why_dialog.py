@@ -17,7 +17,7 @@ class WhyDialog(QDialog):
     def __init__(self, parent, groups, on_fix, more=False):
         super().__init__(parent)
         attach_alive(self)
-        self.setWindowTitle(_t("Why isn't it showing?"))
+        self.setWindowTitle(_t("Why isn’t it showing?"))
         self.setMinimumWidth(460)
         self._fix = on_fix
         lay = QVBoxLayout(self)
@@ -70,7 +70,7 @@ class WhyDialog(QDialog):
         if self._more:
             bits.append(_t("Only the first 2,000 picked cards were read."))
         if any(g.get("fix") and g["fix"][0] != "study" for g in groups):
-            bits.append(_t("Each fix is Anki's own, and Edit › Undo takes it back."))
+            bits.append(_t("Each fix is Anki’s own, and Edit › Undo takes it back."))
         self.note.setText(" ".join(bits))
         self.note.setVisible(bool(bits))
 
