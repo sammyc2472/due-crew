@@ -1287,6 +1287,23 @@ def main(out):
             raise RuntimeError("remark: a card with none starts empty, Save off")
         shoot(dlg, os.path.join(out, "plan-remark-new.png"))
 
+    def ai_photo():
+        """A phone's photo, its turn said beside its pixels: the smaller copy an AI app or the board is given stands upright."""
+        import struct
+        from aqt.qt import QBuffer, QByteArray, QImage, QIODevice
+        from due_crew import ai_flow as AF
+        img = QImage(2000, 1000, QImage.Format.Format_RGB32)
+        img.fill(255)
+        arr = QByteArray()
+        buf = QBuffer(arr)
+        buf.open(QIODevice.OpenModeFlag.WriteOnly)
+        img.save(buf, "JPG")
+        raw = bytes(arr.data())
+        exif = b"Exif\0\0II*\0\x08\0\0\0\x01\0" + struct.pack("<HHIHH", 0x112, 3, 1, 6, 0) + b"\0\0\0\0"
+        got = AF._image(raw[:2] + b"\xff\xe1" + struct.pack(">H", len(exif) + 2) + exif + raw[2:])
+        if (got.width(), got.height()) != (1000, 2000):
+            raise RuntimeError(f"ai photo: on its side, {got.width()} x {got.height()}")
+
     def ai_app():
         """Your AI app (planner/mcp_dialog.py): the local MCP server's switch, off;
         then on, its address, the token hidden, and the setup to copy (the shim's,
@@ -1519,7 +1536,7 @@ def main(out):
                          ("report", report), ("plans", plans), ("schedule", schedule), ("map card", map_card),
                          ("share card", share_card), ("why", why), ("plan tags", plan_tags), ("open cards", open_cards),
                          ("remark", remark), ("hook", hook), ("ask", ask_one), ("no stray window", no_stray), ("held back", held), ("welcome back", away), ("planner", planner),
-                         ("ai app", ai_app)):
+                         ("ai app", ai_app), ("ai photo", ai_photo)):
         if os.environ.get("DC_ONLY") and label not in os.environ["DC_ONLY"].split(","):
             continue  # DC_ONLY=planner,plans: just those (while working on them)
         attempt(label, build)

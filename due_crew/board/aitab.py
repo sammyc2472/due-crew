@@ -186,8 +186,9 @@ def _ai_cards(op, wid, cmd):
              if op.get("x") else "<span></span>")
         idea = f'<b>{e(str(it["idea"]))}</b>' if it.get("idea") else ""
         said = "" if plain else f'<small>{_ai_named(files) or "Text only"}</small>'
+        more = f'<span style="white-space: pre-line; opacity: .75">{_ai_cloze(it["rest"])}</span>' if it.get("rest") else ""  # its other fields
         out += (f'<div class="ai-nc{" plain" if plain else ""}">{"" if plain else box}<span class="ai-tx">{idea}<span>{_ai_cloze(it.get("text"))}</span>'
-                f'{_ai_strip(rest, wid, cmd)}{said}</span>{x}</div>')
+                f'{more}{_ai_strip(rest, wid, cmd)}{said}</span>{x}</div>')
     if cover:
         out += bare + _ai_cover_foot(op, wid, cmd)
     return out
@@ -272,7 +273,7 @@ def ai_html(v):
             rows += row(f'<b>{e(str(w.get("title") or ""))}</b>', e(str(w.get("why") or "")),
                         f'{look}<a class="b2" href="#" onclick="{cmd("no", wid)}">No</a>'
                         f'<a class="bt" href="#" onclick="{cmd("yes", wid)}">Yes</a>', lines) + under
-        many = sum(1 for w in waiting if not w.get("own"))  # a change to a card I have takes its own yes
+        many = sum(1 for w in waiting if w.get("all", not w.get("own")))  # a card I have, and plans offered as options, take their own (ai_flow.in_all)
         wait = sec("Waiting for your yes", f'<div class="ai-box">{rows}</div>'
                    + (f'<div class="ai-note" style="text-align: right"><a href="#" onclick="{cmd("yesall")}">Yes to all {many}</a></div>'
                       if many > 1 else ""))
