@@ -640,6 +640,7 @@ def test_you_bubble_v380():
     foot = bh.split('class="dc-foot"')[1]
     # 3.9.10: three words, each saying what it opens. 3.13.0: Closet took Share my stats' place, which is an icon beside Refresh
     words = re.findall(r'<a [^>]*onclick="pycmd\(\'duecrew:([a-z]+)\|[^>]*>([^<]+)</a>', foot.split('class="sp"')[0])
+    check("the box's tabs wrap in a narrow window: none cut off", ".du-tabs { display: inline-flex; flex-wrap: wrap;" in board.DUE_CSS)
     icons = re.findall(r'<a class="ic" [^>]*aria-label="([^"]+)" onclick="pycmd\(\'duecrew:([a-z]+)\|', foot)
     check("the foot's icons: Share my stats, Refresh, Settings, each named", icons == [("Share my stats", "sharemenu"), ("Refresh", "refresh"),
                                                                                       ("Settings", "settings")], icons)

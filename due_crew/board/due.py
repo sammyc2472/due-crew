@@ -38,7 +38,7 @@ DUE_CSS = """
     #due-crew .du-tm { overflow: hidden; text-overflow: ellipsis; min-width: 0; flex: 0 1 auto; }
     /* 3.8.0: the box's tabs are words (the board's pills are the buttons): the
        one on screen in ink, underlined, in one row (3.13.0: no rule in it) */
-    #due-crew .du-tabs { display: inline-flex; gap: 14px; white-space: nowrap; }
+    #due-crew .du-tabs { display: inline-flex; flex-wrap: wrap; gap: 2px 14px; min-width: 0; white-space: nowrap; }
     #due-crew .du-tabs a { font-size: 12px; font-weight: 700; color: var(--dc-muted); padding: 1px 0 3px; }
     #due-crew .du-tabs a:hover { color: var(--dc-ink); }
     #due-crew .du-tabs a i { font-style: normal; font-size: 10px; font-weight: 700; color: var(--dc-accent-ink); background: var(--dc-accent);
