@@ -44,7 +44,7 @@ DUE_CSS = """
     #due-crew .du-tabs a i { font-style: normal; font-size: 10px; font-weight: 700; color: var(--dc-accent-ink); background: var(--dc-accent);
       border-radius: 99px; padding: 0 5px; margin-left: 3px; }
     #due-crew .du-tabs a.on { color: var(--dc-ink); box-shadow: inset 0 -2px var(--dc-accent); }
-    #due-crew .du-tabs .du-beta { margin-left: 5px; padding: 0 4px; border: 1px solid var(--dc-line); border-radius: 4px;
+    #due-crew .du-tabs .du-beta, #due-crew .st-l .du-beta { margin-left: 5px; padding: 0 4px; border: 1px solid var(--dc-line); border-radius: 4px;
       font-size: 9px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--dc-muted);
       vertical-align: 1px; }
     #due-crew .du-r { display: grid; grid-template-columns: 16px minmax(0, 1fr) auto; gap: 2px 9px; align-items: start;

@@ -23,6 +23,7 @@ from .dance import dance_html
 from .fridge import fridge_html
 from .squads import _squads_html
 from .closet import CLOSET_CSS, closet_line
+from .outloud import outloud_line
 from .scrapbook import scrapbook_line
 
 # 3.9.10: the
@@ -400,7 +401,7 @@ def render(data, cfg, fetched_at, wrap=None, deltas=None, exam_eve=None,
     ago, _tone = _ago_secs(max(0.0, time.time() - fetched_at)) if fetched_at else (_t("just now"), "")
     failed = (f'<span class="warn" title="{_t("The last sync didn’t reach Due Crew. Your numbers are safe; Refresh tries again.")}">'
               f'{_t("Couldn’t sync")}</span> &middot; ') if sync_error else ""
-    foot = (_calm_line(cfg) + _share_line(cfg) + _live_line(cfg) + f'<div class="dc-foot"><span class="fl">{left}</span><span class="sp"></span>'
+    foot = (_calm_line(cfg) + _share_line(cfg) + (_live_line(cfg) or outloud_line(data.get("outloud"))) + f'<div class="dc-foot"><span class="fl">{left}</span><span class="sp"></span>'
             f'<span class="fr">{failed}<span class="upd">{_t("Updated {when}", when=ago)}</span>'
             f'<a class="ic" href="#" title="{_t("Share my stats")}" aria-label="{_t("Share my stats")}" onclick="{_pycmd("sharemenu")}">{_IC_SHARE}</a>'
             f'<a class="ic" href="#" title="{_t("Refresh")}" aria-label="{_t("Refresh")}" onclick="{_pycmd("refresh")}">{_IC_REFRESH}</a>'
