@@ -78,8 +78,6 @@ waits for your yes in Anki.
   Glutanimate; none of its code is used here.
 - **Pick your colour.** Six of them, and every picture here is a
   different one.
-- **Looks.** Stickers, Snail mail, Subway, Diner or Mixtape: a whole
-  outfit for Anki, in one click.
 - **Out loud (Beta).** Pip reads you the card and you say the answer.
   English only. It's a separate download, about 560 MB, and only if you
   ask for it.

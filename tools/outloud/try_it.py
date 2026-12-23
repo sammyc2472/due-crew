@@ -183,7 +183,9 @@ def main():
         if n == 0 and s.up and card == 1:
             w.more.click()
             shot("options")
+            up, w.raise_ = w.raise_, lambda: errors.append("raised over another app")   # on a Mac that pulls Anki to the front
             w.float(True)
+            w.raise_ = up
             QTimer.singleShot(200, lambda: (w.grab().save(os.path.join(args.out, "floating.png")), w.float(False), w.more.click(), shot("back")))
             n = 1
         elif n == 1 and card == 2:

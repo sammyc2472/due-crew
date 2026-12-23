@@ -11,7 +11,7 @@ import sys as _sys
 from .. import due as _D
 from ..words import lang as _lang, later as _later, month as _month, t as _t, weekday as _weekday
 
-from .base import _pycmd, _short_day, _tab_word
+from .base import _pycmd, _tab_word
 from .insights import _tn
 from .planweek import _remark_lines, _topic_a, _topic_go, _wbar, _why_shut
 from .plancards import _opened_line
@@ -883,7 +883,7 @@ def _due_html(v, more=(), more_tab=None, more_body="", folded=None, magic=False,
                 f'<span class="du-n du-tm" title="{", ".join(e(x) for x in nxt)}">'
                 f'{_t("Tomorrow") if v["tomorrow"] else e(v["next"]["day"])}: '
                 f'{", ".join(e(x) for x in nxt)}</span>' if nxt else "")
-        return (f'<div class="du du-one{" du-ok" if v.get("done") else ""}" data-today="{today}" data-day="{_short_day(v["today"])}"><a href="#" onclick="{_pycmd("duefold")}" title="{_t("Show")}">'
+        return (f'<div class="du du-one" data-today="{today}"><a href="#" onclick="{_pycmd("duefold")}" title="{_t("Show")}">'
                 f'<b>{e(v["name"])}</b></a><span class="du-n">{count or _t("nothing today")}</span>{bar}{behind}'
                 f'<span class="sp"></span>{go}{qids}<a href="#" class="du-fold" title="{_t("Show the whole list")}" '
                 f'onclick="{_pycmd("duefold")}">{_t("Show")} &#9662;</a></div>')
