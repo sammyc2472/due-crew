@@ -28,7 +28,8 @@ password.
 
 Connect Claude, ChatGPT or Gemini to your Anki. Ask if you're on track
 for your exam. Hand it Thursday's slides and get the cards ready for
-Thursday. Every change waits for your yes in Anki.
+Thursday, pictures, audio and image occlusion included. Every change
+waits for your yes in Anki.
 
 ## Magic search
 
@@ -77,6 +78,11 @@ Thursday. Every change waits for your yes in Anki.
   Glutanimate; none of its code is used here.
 - **Pick your colour.** Six of them, and every picture here is a
   different one.
+- **Looks.** Stickers, Snail mail, Subway, Diner or Mixtape: a whole
+  outfit for Anki, in one click.
+- **Out loud (Beta).** Pip reads you the card and you say the answer.
+  English only. It's a separate download, about 560 MB, and only if you
+  ask for it.
 
 ## Privacy
 
@@ -89,6 +95,8 @@ Thursday. Every change waits for your yes in Anki.
   follower's Anki looks them up in its own deck.
 - An AI app you connect reads your cards only if you turn that on.
   They go from your computer to that app, never to Due Crew.
+- Out loud listens on your own computer, only while it's on. Nothing you
+  say is sent anywhere.
 - Insights, your topic map, your year and your bingo progress stay on
   your computer.
 - Your email is only used to sign you in.

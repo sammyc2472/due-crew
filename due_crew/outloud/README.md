@@ -1,6 +1,6 @@
 # Out loud
 
-Verbal reviews on Anki's own review screen (3.11.9, Beta): Pip reads the card, you answer, it's graded there and then.
+Verbal reviews on Anki's own review screen (3.11.8, Beta): Pip reads the card, you answer, it's graded there and then.
 
 Anyone can find it, and nothing downloads till the person has read what it is and how big, and pressed Download: a line on the
 board (shown till it's opened or put away), Settings › Study › Reviewing, Tools › Due Crew › Out loud, Control-Option-A (Ctrl+Alt+A). All

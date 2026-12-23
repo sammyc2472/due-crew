@@ -1230,7 +1230,7 @@ def main(out):
         host.close()
 
     def teach():
-        # 3.11.9: Out loud › Teach Pip a word: a word and how it sounds; what's taught is listed, taken back, and kept here
+        # 3.11.8: Out loud › Teach Pip a word: a word and how it sounds; what's taught is listed, taken back, and kept here
         from due_crew.outloud import kept
         from due_crew.outloud.teach import Teach
         kept.put("words", {"urease": "YUR-ee-ace", "cholecystokinin": "koh-lih-sis-toh-KY-nin"})

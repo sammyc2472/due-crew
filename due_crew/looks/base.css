@@ -1,0 +1,50 @@
+/* Every look's: the board's own tokens on the look's colours, its face, and what no look changes.
+   A look's file comes after it. Parts: deck (Decks and Overview), bar (the top bar, a bottom bar), card (the review
+   screen); a part is what's under its line. */
+/* == deck */
+/* night: a look brings its own dark colours, and Anki's forced dark is off for its pages (backdrop_flow._own_dark) */
+html.dc-lk-night { color-scheme: dark; }
+html.dc-lk body { color: var(--ik); }
+html.dc-lk #due-crew { --dc-bg: var(--cd) !important; --dc-ink: var(--ik) !important; --dc-mark: var(--ik) !important; --dc-accent: var(--ac) !important; --dc-accent-ink: var(--ai) !important;
+  --dc-fresh: var(--ac) !important; --dc-you-bg: var(--hi) !important; --dc-muted: var(--mu) !important; --dc-line: var(--ln) !important; --dc-well: var(--wl) !important; }
+html.dc-lk-night #due-crew { --dc-hours: #ffc27a !important; --dc-faded: var(--fd) !important; }
+html.dc-lk :is(#due-crew, #due-crew *:not(svg *), #dc-mgf *, #dc-heat, #dc-heat *, [data-pop] *:not(svg *)),
+html.dc-lk center > table[cellpadding="3"], html.dc-lk center > table[cellpadding="3"] *, html.dc-lk #studiedToday { font-family: var(--ff) !important; }
+html.dc-lk center > table[cellpadding="3"] .zero-count { color: var(--fd) !important; }
+html.dc-lk #dc-fridge .fz:not(.fgone) { --fz-photo: #fff; }
+html.dc-lk #due-crew tr.you td { background: var(--hi) !important; }
+html.dc-lk #due-crew .dc-scroll { max-height: 470px; }  /* ten rows and a half, with a row's Pip as big as a look draws it */
+html.dc-lk #dc-mgf { background: var(--cd) !important; color: var(--ik) !important; }
+html.dc-lk #dc-mgf * { background-color: transparent !important; color: var(--ik) !important; }
+html.dc-lk #dc-mgf input::placeholder { color: var(--mu) !important; opacity: 1; }
+html.dc-lk center > table[cellpadding="3"] { background: var(--cd) !important; color: var(--ik) !important; }
+@media (max-width: 640px) { html.dc-lk center > table[cellpadding="3"] { box-sizing: border-box; max-width: calc(100vw - 32px); min-width: 0 !important; } html.dc-lk center > table[cellpadding="3"] :is(td.decktd, th) { min-width: 0 !important; } }
+html.dc-lk center > table[cellpadding="3"] a.deck { color: var(--ik) !important; }
+html.dc-lk #studiedToday { color: var(--mu) !important; }
+html.dc-lk center > #studiedToday, html.dc-lk body > #studiedToday { background: var(--cd) !important; border: 1.5px solid var(--ol) !important; }
+html.dc-lk #due-crew table .dc-rsev { display: inline-block; position: relative; }
+html.dc-lk #due-crew table .dc-rsev .sv-slot { position: absolute; margin: 0 !important; transform: none !important; display: block !important; }
+html.dc-lk #due-crew table .dc-rsev .sv-slot svg { position: static !important; display: block !important; margin: 0 !important; transform: none !important; overflow: visible; }
+@media (max-width: 380px) { html.dc-lk #due-crew table .dc-rsev { display: none !important; } }
+html.dc-lk #due-crew .du { position: relative; }
+/* the day's done, on Due folded to its line: the look's own sign for it */
+html.dc-lk #due-crew .du-ok::before, html.dc-lk #due-crew .du-ok::after { position: absolute; pointer-events: none; z-index: 4; box-sizing: border-box; }
+/* Overview: the deck's name, counts and buttons on the look's paper */
+html.dc-lk body.dc-lk-over > center { box-sizing: border-box; width: min(640px, calc(100vw - 48px)); margin: 26px auto 0; padding: 18px 24px 22px; background: var(--cd); color: var(--ik); text-shadow: none !important; font-family: var(--ff) !important; }
+html.dc-lk body.dc-lk-over > center :is(h3, table, td, button, .descfont) { font-family: var(--ff) !important; }
+html.dc-lk body.dc-lk-over > center button { background: var(--ac) !important; color: var(--ai) !important; border: 1.5px solid var(--ol) !important; }
+/* == bar */
+html.dc-lk body:not(.dc-quiet) { color: var(--bi) !important; text-shadow: none !important; }
+html.dc-lk body:not(.dc-quiet) #dc-bg { left: 0 !important; top: 0 !important; width: 100% !important; height: 100% !important; background: var(--bb) !important; }
+html.dc-lk .toolbar { background: transparent !important; border-color: transparent !important; box-shadow: none !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
+html.dc-lk .toolbar .hitem { color: var(--bi) !important; font-family: var(--ff) !important; font-weight: 600 !important; font-size: 14px !important; }
+html.dc-lk .toolbar .hitem:hover { background: var(--bh) !important; }
+html.dc-lk body:not(.dc-quiet) :is(#outer td, #outer .stattxt, #outer .nobold, #time) { color: var(--bi) !important; font-family: var(--ff) !important; }
+html.dc-lk body:not(.dc-quiet) #outer button:not(#dc-look):not(.dc-chip), html.dc-lk body:not(.dc-quiet) button.dc-chip {
+  background: var(--bt) !important; color: var(--bk, var(--bi)) !important; border: 1.5px solid var(--be) !important; font-family: var(--ff) !important; box-shadow: none !important; }
+html.dc-lk body:not(.dc-quiet) #outer button:focus-visible { outline-color: var(--bi) !important; }
+/* Fifteen? and a room's chip, at the top bar's end */
+html.dc-lk :is(#dc-room-start, #dc-room-chip) { background: var(--bt) !important; color: var(--bk, var(--bi)) !important; border-color: var(--be) !important; font-family: var(--ff) !important; }
+html.dc-lk #dc-room-start :is(button, a, span, b):not(svg *) { color: var(--bk, var(--bi)) !important; font-family: var(--ff) !important; background: none !important; }
+/* == card */
+html.dc-lk #qa { box-shadow: none !important; }

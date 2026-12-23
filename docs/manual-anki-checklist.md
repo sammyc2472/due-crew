@@ -1115,10 +1115,18 @@ Two Ankis, two accounts in each other's crew, sharing a deck. The Worker deploye
 - [ ] Mac's clock set to 12 hours: the board's foot, a room's end and duecrew.com still say 15:10.
 - [ ] The drawn popper, no party emoji, on: Send in the Cheer window, Send a cheer on a crewmate's card, Send on a streak's banner, Cheer the room at a break and after it. Share › My year with Cheers on: it's before "Cheered on N times by my crew", in the saved picture too.
 
-## 3.11.9: Out loud, on a Mac (nothing here can press these)
+## 3.11.8: Out loud, on a Mac (nothing here can press these)
 
 - [ ] The board's line, Hear one: the sample plays; the download's parts add up to the button's size. Not now: the line is gone, Settings › Study › Reviewing still has it.
 - [ ] Download, then Stop, then again: it carries on from where it was. Closed, it goes on, and says when it's ready.
 - [ ] Control-Option-A in a deck: the Mac asks for the microphone; Pip reads, hears, grades. Another app in front: Pip's little window stays over it.
 - [ ] With headphones: answer over Pip. Say the opposite (hyper for hypo): it isn't counted.
+- [ ] In each look, a short window: Out loud's window reads well, its Download in sight.
 - [ ] Settings › Study › Remove: the folder in Library › Application Support › Due Crew Voice is gone.
+
+## 3.11.8: looks
+- [ ] Decks › Look: five looks on top. Click each: the wall, both bars, the deck list, Due, the board and the window itself change at once. Click it again: Anki as it was.
+- [ ] A look's Color: five dots; each look remembers its own.
+- [ ] In each look: fold and open Due, then Plans, Insights, Settings, Closet, a friend's cheer window. Then a deck's Overview, a card, its answer. Light and dark.
+- [ ] A cheer comes in the look's way (a click opens it, or four seconds do), then lands as before. With Reduce motion it just lands.
+- [ ] Everything done today, Due folded: the look's sign (done!, a postmark, Last stop, All served!, End of side A).

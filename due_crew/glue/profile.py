@@ -151,7 +151,7 @@ def _tools_menu():
                  (_later("Squads…"), open_squads, "squads"),
                  ("Pip Party…", open_game_night, "see.party"),  # 3.9.5: the You bubble on it; shown when it is (gamenight_flow.shown)
                  (_later("Your AI app…"), open_ai, "see.ai"),  # 3.11.8: the You bubble on AI (ai_flow.open_tab), so the tab can be found
-                 (_later("Out loud…"), aloud.toggle, None),  # 3.11.9 (Beta): starts and stops it; till it's downloaded, its window
+                 (_later("Out loud…"), aloud.toggle, None),  # 3.11.8 (Beta): starts and stops it; till it's downloaded, its window
                  "plans", None,  # 3.9.3: Plans ▸, the plan windows among its entries
                  (_later("Settings…"), open_settings, "settings"),
                  (_later("Pip’s closet…"), lambda: open_closet(), "closet"),

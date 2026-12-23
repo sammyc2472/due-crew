@@ -82,13 +82,15 @@ add-on.
   Claude's stand-in and the calendar reader behind it went). Routes the builder uses already;
   nothing new on the server. Its tests: `tests/test_planner.py`,
   `tests/test_plan_ops.py`.
+- `due_crew/looks/` — the Look window's five looks (3.11.8): a look is the backdrop's setting under another name,
+  its styles a css file cut in deck, bar and card; a new board part is looked at in each.
 - `poc/course_mac/` — Course on a Mac, a separate add-on proof of concept
 : a
   block's calendar read, each lecture's cards found by Apple's on-device model
   (a Swift helper built on the Mac, or the `fm` command) or plain rules, ticked
   and opened; Copy as plan text is its one bridge to the builder. Its own
   tests, `poc/tests/`, and `poc/README.md`; CI doesn't run them.
-- `due_crew/outloud/` — Out loud (3.11.9, Beta): verbal reviews on Anki's own review screen (Pip reads, the person answers
+- `due_crew/outloud/` — Out loud (3.11.8, Beta): verbal reviews on Anki's own review screen (Pip reads, the person answers
   aloud, a real grade). `offer.py` is its way in (the board's line and window, `board/outloud.py`; the download, only when
   asked; the key), `session.py` a session, `worker.py` a helper process in a Python of its own outside Anki
   (`voice_setup.py`), never imported by the add-on. `due_crew/outloud/README.md`; `tests/test_outloud.py`;
@@ -198,7 +200,7 @@ version (`docs/history.md` is its index). Read a feature's entry there before ch
   3.11.6 (Labs): `user_files/launch.json`, a launch's timings by function (`launch_log.py`), copied only by me.
   3.11.6: what my AI app proposed, the lectures it scheduled and when it last asked (`ai.json`).
   3.11.8: exam readiness (Insights' exam box: solid, slipping, not seen; `ready.py`), and a waiting lecture's ideas as my AI app read them (`ai.json`, gone at the yes or the no).
-  3.11.9: Out loud's `out_loud.json` (ways of saying an answer I had counted, what I say for what, the words I taught Pip); what is said
+  3.11.8: Out loud's `out_loud.json` (ways of saying an answer I had counted, what I say for what, the words I taught Pip); what is said
   aloud never leaves the computer and is in no file but that one.
   3.9.9: `errs.json` (beside `wrap.json`) is the exception: what went wrong
   in this install by code (`errs.py`: `save:`, `py:`, `cmd:`, `req:`; never a
