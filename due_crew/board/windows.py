@@ -14,6 +14,7 @@ from .. import songs as _songs
 from .base import PILL, _ago, _fmt_time, _label, _pycmd, today_text
 from .page import VEIL_IDS, js_q, js_words
 from .. import words as _words
+from ..icons import CHEER_IC
 from ..words import later as _later, t as _t
 
 # a month's whole name ("since June", a crewmate's card), said with _t
@@ -58,6 +59,16 @@ POP_JS = r"""
                          return v || (night ? dark : light);
                      } };
         },
+        // a button's words after a drawing of ours (icons.py's: markup we wrote; the words go in as text)
+        drawn: function (b, svg, words) {
+            var i = document.createElement('span'), w = document.createElement('span');
+            i.className = 'ic';
+            i.innerHTML = svg;
+            w.textContent = words;
+            b.textContent = '';
+            b.appendChild(i);
+            b.appendChild(w);
+        },
         // 3.11.8: every window's buttons and boxes, once: button.go its main one, button.no what's beside it (Cancel first,
         // then the main one, both at the right: .foot, whose .sp takes the room), input.tx a box; the board's own
         // sizes (base.control_css). A window adds nothing of its own to them
@@ -67,7 +78,7 @@ POP_JS = r"""
             return s + ' .foot{display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:8px;}' + s + ' .foot .sp{flex:1;}' +
                 go + ',' + no + '{box-sizing:border-box;border-radius:99px;__BIG__white-space:nowrap;cursor:pointer;}' +
                 go + '{background:' + accent + ';color:' + tok('accent-ink', '#ffffff', '#122912') + ';border:1px solid ' + accent + ';font-weight:700;}' +
-                go + ':disabled{opacity:.45;cursor:default;}' +
+                go + ':disabled{opacity:.45;cursor:default;}' + go + ' .ic svg{vertical-align:-2px;margin-right:6px;}' +
                 no + '{background:none;color:inherit;border:1px solid ' + line + ';font-weight:600;}' +
                 no + ':disabled{opacity:.6;cursor:default;}' +
                 tx + '{box-sizing:border-box;width:100%;height:30px;padding:0 10px;border:1px solid ' + line + ';border-radius:8px;background:' +
@@ -892,7 +903,7 @@ def profile_overlay_js(profile):
         act_label, act_primary = _json.dumps(_t("Privacy…")), "false"
         act_cmd = _json.dumps("duecrew:settings:privacy")
     else:
-        act_label, act_primary = _json.dumps("\U0001F389 " + _t("Send a cheer")), "true"
+        act_label, act_primary = _json.dumps(_t("Send a cheer")), "true"
         act_cmd = _json.dumps(f"duecrew:cheerpick:{profile.get('uid', '')}")
     return POP_JS + """
     (function() {
@@ -943,7 +954,8 @@ def profile_overlay_js(profile):
             b.className = primary ? 'go' : 'no';
             return b;
         }
-        var act = btn(%s, %s);
+        var act = btn(%s, %s), ic = %s;
+        if (ic) { window.dcPop.drawn(act, ic, act.textContent); }  // a cheer's
         act.addEventListener('click', function() {
             pop.close();
             if (typeof pycmd !== 'undefined') { pycmd(%s + '|' + window.dcBK); }
@@ -956,4 +968,4 @@ def profile_overlay_js(profile):
         back.appendChild(card);
         pop.show(card);  // Esc or the shade closes it; 3.8.0: out of the name and back into it (dcPop)
     })();
-    """ % (_json.dumps(str(profile.get("name") or "?")), inner, act_label, act_primary, act_cmd, js_q(_t("Close")))
+    """ % (_json.dumps(str(profile.get("name") or "?")), inner, act_label, act_primary, _json.dumps("" if you else CHEER_IC), act_cmd, js_q(_t("Close")))

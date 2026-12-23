@@ -15,7 +15,7 @@ from aqt.qt import (
 from . import attach_alive, _night, title
 from . import note as ui_note
 from .map_card_dialog import _font, _logo, _text
-from .. import sharecard as S, sev
+from .. import icons, sharecard as S, sev
 from ..words import t as _t
 
 BOX_W, BOX_H = 380, 475  # the preview: a story fills it, a link sits in its middle
@@ -72,6 +72,9 @@ def paint(kind, size, data, on, look="light"):
             p.setPen(Qt.PenStyle.NoPen)
             p.setBrush(QColor(color))
             p.drawEllipse(QPointF(x, y), r, r)
+        elif op[0] == "icon":
+            _o, svg, x, y, z, color = op
+            _svg(p, icons.still(svg, color), QRectF(x, y, z, z))
         elif op[0] == "sev":
             _o, pose, x, y, z, color = op[:6]
             _sev(p, pose, color, QRectF(x, y, z, z), op[6] if len(op) > 6 else ())
@@ -80,14 +83,9 @@ def paint(kind, size, data, on, look="light"):
 
 
 def _sev(p, pose, color, rect, wear=()):
-    """Pip, still, in the card's accent: sev.py's one drawing, by QtSvg
-    (where this Qt can't read SVG the card goes without). 3.8.2: in what it
+    """Pip, still, in the card's accent: sev.py's one drawing. 3.8.2: in what it
     has on from the closet (my cards are mine: my look). 3.9.6: wear, what
     the card puts on it over that (a finished plan's grad cap)."""
-    try:
-        from PyQt6.QtSvg import QSvgRenderer
-    except Exception:
-        return
     try:
         from ..closet_flow import look
         mine = look()
@@ -96,7 +94,16 @@ def _sev(p, pose, color, rect, wear=()):
     if wear:  # over the look, a costume off (it would hide them)
         from .. import closet
         mine = closet.clean([k for k in closet.clean(mine or []) if closet.BY[k]["slot"] != closet.COSTUME] + list(wear))
-    r = QSvgRenderer(QByteArray(sev.still(pose, color, look=mine).encode("utf-8")))
+    _svg(p, sev.still(pose, color, look=mine), rect)
+
+
+def _svg(p, svg, rect):
+    """A drawing of ours in that square, by QtSvg (where this Qt can't read SVG the card goes without)."""
+    try:
+        from PyQt6.QtSvg import QSvgRenderer
+    except Exception:
+        return
+    r = QSvgRenderer(QByteArray(svg.encode("utf-8")))
     if r.isValid():
         r.render(p, rect)
 

@@ -12,6 +12,7 @@ numbers they keep home switched off, and I can turn them on."""
 import datetime
 import math
 
+from .icons import CHEER_IC
 from .mapcard import mix
 
 # cards.js LOOKS and SIZES (the square size is bingo's, not drawn here)
@@ -221,7 +222,8 @@ class _Ops:
     """What a card draws, in order: ("logo", x, y, h); ("text", s, x, y,
     px, color, weight, align, track), y the baseline; ("rect", x, y, w,
     h, r, color); ("ring", x, y, w, h, r, color, width, dashed); ("dot",
-    x, y, r, color), a filled circle; ("sev", pose, x, y, size, color),
+    x, y, r, color), a filled circle; ("icon", svg, x, y, size, color),
+    icons.still(svg, color) in that square; ("sev", pose, x, y, size, color),
     sev.still(pose, color) in that square."""
 
     def __init__(self, measure, pal):
@@ -244,6 +246,9 @@ class _Ops:
 
     def dot(self, x, y, r, color):
         self.ops.append(("dot", x, y, r, color))
+
+    def icon(self, svg, x, y, size, color):
+        self.ops.append(("icon", svg, x, y, size, color))
 
     def sev(self, pose, x, y, size, color, wear=()):
         # wear (3.9.6): things it has on for this card (the finish's grad cap), over what it has on
@@ -420,9 +425,10 @@ def _week(o, W, H, size, d, on):
 
 
 def _cheered(o, d, on, x, y, px=34):
-    """Cheers my crew sent me (received only, never sent; my own cards only)."""
+    """Cheers my crew sent me (received only, never sent; my own cards only), after the cheer's own drawing."""
     if on.get("cheers") and d.get("cheers"):
-        o.text(f"🎉 Cheered on {_plural(d['cheers'], 'time')} by my crew", x, y, px, o.pal["ink"], 600)
+        o.icon(CHEER_IC, x, y - px * 0.9, px * 1.1, o.pal["g"])
+        o.text(f"Cheered on {_plural(d['cheers'], 'time')} by my crew", x + px * 1.45, y, px, o.pal["ink"], 600)
 
 
 def _year(o, W, H, size, d, on):

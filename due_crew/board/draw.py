@@ -7,6 +7,7 @@ import html as _html
 import time
 
 from ..words import month as _month, t as _t, tn as _tn, weekday as _weekday
+from ..icons import CHEER_IC
 from ..logo import board_mark
 from .. import sev as _sev
 
@@ -313,8 +314,8 @@ def render(data, cfg, fetched_at, wrap=None, deltas=None, exam_eve=None,
         icon = f'<span class="dc-fig">{_sev.slot(fig, 40)}</span>' if fig else f"<span>{emoji}</span>"
         bans.append(f'<div class="dc-wrap">{icon}'
                     f'<span>{_t("{who} just reached a {n}-day streak.", who=f"<b>{_html.escape(str(who))}</b>", n=int(days))}</span>'
-                    f'<a class="wc" href="#" title="{_t("Send a cheer")}" '
-                    f'onclick="{_pycmd("milestonecheer:" + str(uid))}">{_t("Send")} {emoji}</a>'
+                    f'<a class="wc" href="#" title="{_t("Send {emoji}", emoji=emoji)}" '
+                    f'onclick="{_pycmd("milestonecheer:" + str(uid))}">{CHEER_IC} {_t("Send")}</a>'
                     f'<a class="wx" href="#" title="{_t("Dismiss")}" '
                     f'onclick="{_pycmd("milestonex:" + str(uid))}">&times;</a></div>')
     if ahead and ahead.get("did"):

@@ -203,6 +203,7 @@ def _css(cfg):
     #due-crew .dc-wrap .wc {{ margin-left: auto; color: var(--dc-accent);
       text-decoration: none; font-weight: 700; font-size: 10.5px; white-space: nowrap; }}
     /* a banner's second action sits beside the first: two auto margins would split the free space between them */
+    #due-crew .dc-wrap .wc svg {{ vertical-align: -2.5px; }}
     #due-crew .dc-wrap .wc + .wc {{ margin-left: 4px; }}
     #due-crew .dc-wrap .wx {{ color: var(--dc-muted);
       text-decoration: none; font-weight: 700; }}
