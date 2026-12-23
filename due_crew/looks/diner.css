@@ -1,0 +1,70 @@
+/* Diner, 1955: laminate with boomerangs, a marquee, a neon sign, a guest check, red vinyl and chrome. */
+/* == deck */
+html.dc-lk { --sc: Yellowtail, cursive; --r: 12px; --ch: linear-gradient(#fbfcfc, #cfd5d9 22%, #8f989f 44%, #f2f4f5 50%, #aeb6bc 64%, #dfe3e6 82%, #838c93); }
+/* chrome round everything that opens */
+html.dc-lk body :is(#due-crew .dc-sheet:not(#x), #due-crew.dc-frame:not(.dc-split), [data-pop] > div:not(#x), #dc-heat), html.dc-lk body.dc-lk-over > center { background: var(--cd) !important; color: var(--ik) !important;
+  border: 9px solid !important; border-color: #dfe3e6 #aeb6bc #9aa2a9 #cfd5d9 !important; border-radius: 26px !important; box-shadow: inset 0 0 0 1.5px #7d858c, 0 0 0 1.5px #7d858c, 0 7px 12px rgba(30,10,10,.35) !important; }
+html.dc-lk #dc-mgf#dc-mgf { border: 4px solid #cfd5d9 !important; border-radius: 99px !important; box-shadow: 0 0 0 1px #7d858c, 0 3px 6px rgba(30,10,10,.25) !important; }
+/* the marquee: bulbs all the way round the menu */
+html.dc-lk body center > table[cellpadding="3"] { border: 0 !important; border-radius: 18px !important; padding: 22px 32px 24px !important; color: #fffdf6 !important; --dc-bg-line: #55514f; --dc-bg-mute: #d9d4cb;
+  background: repeating-linear-gradient(#1d1c1d 0 7px, #2b2a2b 7px 8px) 50% 50% / calc(100% - 32px) calc(100% - 32px) no-repeat, radial-gradient(circle, #fffbe0 0 2px, #ffd45c 2.6px 3.8px, rgba(90,15,10,.55) 4.4px 5px, transparent 5.4px) 0 0 / 16px 16px round, var(--li) !important;
+  box-shadow: 0 0 0 4px #dfe3e6, 0 0 0 5px #7d858c, 0 6px 10px rgba(30,10,10,.35) !important; }
+html.dc-lk body center > table[cellpadding="3"] th { font: 400 20px/1.1 var(--sc) !important; color: #ffd45c !important; border-bottom-color: #55514f !important; }
+html.dc-lk body center > table[cellpadding="3"] a.deck { color: #fffdf6 !important; }
+html.dc-lk body center > table[cellpadding="3"] :is(.current td, tr.deck:hover td) { background: rgba(255,255,255,.1) !important; }
+html.dc-lk body center > table[cellpadding="3"] #studiedToday { color: #d9d4cb !important; }
+html.dc-lk body center > table[cellpadding="3"] .new-count { color: #9cc6ff !important; }
+html.dc-lk body center > table[cellpadding="3"] .review-count { color: #9be09a !important; }
+html.dc-lk body center > table[cellpadding="3"] .learn-count { color: #ffaca2 !important; }
+html.dc-lk body center > table[cellpadding="3"] .zero-count { color: #96918d !important; }
+/* the board's sign, in neon */
+html.dc-lk #due-crew .dc-head { --hs: #241736; --hk: #fff2f7; --hl: #6f5a8c; --ha: #7ff0e2; --ti: #241736; background: radial-gradient(120% 140% at 30% 40%, #43265c, #241736 65%); border-radius: 15px; padding: 23px 30px 22px !important;
+  box-shadow: inset 0 0 0 7px #241736, inset 0 0 0 9.5px #ff86b0, inset 0 0 13px 10px rgba(255,80,140,.55); }
+html.dc-lk #due-crew .dc-head:first-child { border-radius: 15px 15px 0 0; }
+html.dc-lk #due-crew .dc-head .dc-title svg { filter: drop-shadow(0 0 3px rgba(255,111,159,.95)) drop-shadow(0 0 9px rgba(255,80,140,.7)); }
+html.dc-lk #due-crew .dc-head .dc-pill { border: 2px solid #7ff0e2 !important; color: #d8fffa !important; background: none !important; box-shadow: 0 0 7px rgba(90,235,220,.6), inset 0 0 6px rgba(90,235,220,.35); margin-left: 6px; }
+html.dc-lk #due-crew .dc-head .dc-pill.on { background: #7ff0e2 !important; color: #241736 !important; }
+/* script, wherever a sign painter would */
+html.dc-lk #due-crew :is(.ik, .st-h, .du-sec) { font: 400 23px/1.15 var(--sc) !important; color: var(--sk) !important; letter-spacing: 0 !important; text-transform: none !important; }
+html.dc-lk #due-crew .ik :is(span, a, .ikey) { font: 500 13px/1.3 var(--ff) !important; }
+/* Due: a guest check on the wheel */
+html.dc-lk #due-crew.dc-split > .du { --ck: #c98d86; --cd: var(--gc); border: 0 !important; border-top: 16px solid transparent !important; background: var(--ch) 0 0 / 100% 16px no-repeat border-box, var(--gc) !important; background-origin: border-box !important;
+  border-radius: 3px 3px 0 0 !important; box-shadow: 0 3px 6px rgba(30,10,10,.25) !important; padding: 0 16px 16px !important; margin-bottom: 18px; }
+html.dc-lk #due-crew.dc-split > .du:not(.du-one)::after { content: ""; position: absolute; left: 0; right: 0; top: 100%; height: 8px; background: linear-gradient(135deg, var(--gc) 50%, transparent 50%) 0 0 / 12px 12px repeat-x, linear-gradient(-135deg, var(--gc) 50%, transparent 50%) 0 0 / 12px 12px repeat-x; }
+html.dc-lk #due-crew.dc-split > .du-one { padding: 8px 16px 11px !important; align-items: center; box-shadow: inset 0 -3px 0 var(--gc), inset 0 -4.5px 0 var(--ck), 0 3px 6px rgba(30,10,10,.25) !important; }
+html.dc-lk #due-crew .du-one > a:first-child b { font: 400 25px/1 var(--sc) !important; color: var(--sk) !important; }
+html.dc-lk #due-crew .du-h { padding: 11px 0 8px !important; margin-bottom: 8px; border-bottom: 3px double var(--sk) !important; }
+html.dc-lk #due-crew .du-tabs a { font: 400 20px/1.2 var(--sc) !important; padding: 2px 11px 3px !important; }
+html.dc-lk #due-crew .du-r { border-top-color: var(--ck) !important; }
+/* a plan's week: title strips off the jukebox */
+html.dc-lk #due-crew .pwk { gap: 5px; background: linear-gradient(90deg, #f0504a, #ffb347 18%, #ffe98a 34%, #7ff0c8 50%, #6fc8f5 66%, #c79af5 82%, #f0504a); padding: 7px; border-radius: 26px 26px 6px 6px; box-shadow: 0 0 0 3px #dfe3e6, 0 0 0 4px #7d858c; margin: 10px 5px 14px; }
+html.dc-lk #due-crew .pwk .pc { --dc-ink: #22201f !important; --dc-muted: #5f5a57 !important; --dc-accent: #1f6b2a !important; --dc-line: #dcd8ce !important; color: #22201f; background: #fffdf6 !important; border: 0 !important; border-radius: 3px; box-shadow: inset 0 6px 0 #c4272f, inset 0 -4px 0 #c4272f !important; padding: 14px 7px 11px; }
+html.dc-lk #due-crew .pwk .pc.sel { background: #ffe9a8 !important; }
+html.dc-lk #due-crew .pwk .pc:first-child { border-top-left-radius: 19px; }
+html.dc-lk #due-crew .pwk .pc:last-child { border-top-right-radius: 19px; }
+html.dc-lk #due-crew .pwk .pc.off { box-shadow: inset 0 6px 0 #d9b4af, inset 0 -4px 0 #d9b4af !important; }
+/* a stool each, in their own colour */
+html.dc-lk #due-crew table .dc-rsev { width: 42px; height: 42px; border-radius: 50%; margin-bottom: 3px; box-shadow: 0 0 0 1px #7d858c, 0 3px 5px rgba(30,10,10,.35);
+  background: radial-gradient(circle, #fffdf6 0 13.5px, transparent 14px), radial-gradient(circle at 36% 28%, rgba(255,255,255,.55) 0 4px, transparent 9px), radial-gradient(circle, var(--rs-l) 0 18px, transparent 18.5px), conic-gradient(#f7f8f9, #8d959c, #f7f8f9, #aab1b7, #f7f8f9, #8d959c, #f7f8f9); }
+html.dc-lk #due-crew table .dc-rsev .sv-slot { left: 8px; top: 7px; }
+/* a doodle: a 45 in its sleeve */
+html.dc-lk #dc-fridge .fz:not(.fgone) { border: 0; border-bottom: 7px solid #c4272f; border-radius: 3px; box-shadow: 0 4px 8px rgba(30,10,10,.4); }
+html.dc-lk #dc-fridge .fz:not(.fgone)::before { top: -30px; width: 124px; height: 30px; margin-left: -62px; transform: none; border-radius: 0; opacity: 1; box-shadow: none;
+  background: radial-gradient(circle at 50% 62px, #c4272f 0 34px, #1b191c 34.5px 38px, #4a454d 39px, #1b191c 40px 44px, #4a454d 45px, #1b191c 46px 50px, #4a454d 51px, #1b191c 52px 61px, transparent 62px); }
+/* the day's done: an arrow with bulbs */
+html.dc-lk #due-crew.dc-split > .du-ok { overflow: visible; }
+html.dc-lk #due-crew .du-ok::before { content: ""; left: 42%; top: -30px; width: 172px; height: 60px; background: var(--sign) 0 0 / 172px 60px no-repeat; }
+html.dc-lk #due-crew .du-ok::after { content: var(--w1); left: 42%; top: -30px; width: 132px; height: 60px; text-align: center; font: 400 21px/60px var(--sc); color: #fff; white-space: nowrap; }
+@media (max-width: 720px) { html.dc-lk #due-crew .du-ok::before { left: auto; right: 60px; } html.dc-lk #due-crew .du-ok::after { left: auto; right: 100px; } }
+@media (max-width: 640px) { html.dc-lk #due-crew .du-tabs a { font-size: 16px !important; padding: 2px 6px 3px !important; } html.dc-lk #due-crew .dc-head { padding: 22px 20px 20px !important; } }
+/* == bar */
+html.dc-lk { --ch: linear-gradient(#fbfcfc, #cfd5d9 22%, #8f989f 44%, #f2f4f5 50%, #aeb6bc 64%, #dfe3e6 82%, #838c93); }
+html.dc-lk .toolbar .hitem { font: 400 20px/1.2 Yellowtail, cursive !important; letter-spacing: .01em; border-radius: 99px !important; }
+html.dc-lk body:not(.dc-quiet) button { font-weight: 600 !important; }
+html.dc-lk-top body #dc-bg { background: var(--ch) 0 100% / 100% 14px no-repeat, var(--bb) !important; }
+html.dc-lk-top .header { padding: 4px 0 18px !important; }
+html.dc-lk-foot body:not(.dc-quiet) #dc-bg { background: var(--ch) 0 0 / 100% 14px no-repeat, var(--bb) !important; }
+html.dc-lk-foot body:not(.dc-quiet) { padding-top: 20px !important; }
+html.dc-lk body:not(.dc-quiet) #outer :is(.new-count, .learn-count, .review-count) { color: #fff !important; }
+/* == card */
+html.dc-lk #qa { border: 9px solid; border-color: #dfe3e6 #aeb6bc #9aa2a9 #cfd5d9; border-radius: 26px !important; box-shadow: inset 0 0 0 1.5px #7d858c, 0 0 0 1.5px #7d858c, 0 7px 12px rgba(30,10,10,.35) !important; }

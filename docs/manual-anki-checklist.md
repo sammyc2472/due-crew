@@ -1113,3 +1113,10 @@ Two Ankis, two accounts in each other's crew, sharing a deck. The Worker deploye
 - [ ] Settings › Find a setting: "exam", "magic", "calm" each find their row and flash it.
 - [ ] Your plans… › Settings › This computer › Your AI app › Set up…: You › AI opens, no second window.
 - [ ] Mac's clock set to 12 hours: the board's foot, a room's end and duecrew.com still say 15:10.
+
+## 3.11.8: looks
+- [ ] Decks › Look: five looks on top. Click each: the wall, both bars, the deck list, Due, the board and the window itself change at once. Click it again: Anki as it was.
+- [ ] A look's Color: five dots; each look remembers its own.
+- [ ] In each look: fold and open Due, then Plans, Insights, Settings, Closet, a friend's cheer window. Then a deck's Overview, a card, its answer. Light and dark.
+- [ ] A cheer comes in the look's way (a click opens it, or four seconds do), then lands as before. With Reduce motion it just lands.
+- [ ] Everything done today, Due folded: the look's sign (done!, a postmark, Last stop, All served!, End of side A).

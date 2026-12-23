@@ -13,6 +13,7 @@ from .. import app
 from .. import cards as crew_cards
 from .. import due_flow
 from .. import keys
+from .. import looks
 from .. import plan_flow
 from .. import rooms
 from .. import together
@@ -27,8 +28,8 @@ from .refresh import refresh_board
 
 
 # 3.10.3: the Fifteen's recording, for the top bar's page (rooms._sound_files)
-# 3.11.4: and a background photo of the person's own (backdrop_flow), by the name Due Crew gave it
-mw.addonManager.setWebExports(__name__.split(".")[0], r"(sounds/[^/]+\.ogg|user_files/backdrop/photo-\d+\.(jpg|jpeg|png|webp))")
+# 3.11.4: and a background photo of the person's own (backdrop_flow), by the name Due Crew gave it; and the looks' faces (looks/)
+mw.addonManager.setWebExports(__name__.split(".")[0], r"(sounds/[^/]+\.ogg|" + looks.FONT_FILES + r"|user_files/backdrop/photo-\d+\.(jpg|jpeg|png|webp))")
 
 gui_hooks.deck_browser_will_render_content.append(_on_render)
 gui_hooks.overview_will_render_content.append(heat_flow.on_overview)  # 3.11.5: a deck's own heat map, on its screen

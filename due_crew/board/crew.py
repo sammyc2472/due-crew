@@ -129,6 +129,11 @@ def with_pill(line, pill):
     return f'<span class="nml"><span class="nmt">{line}</span>{pill}</span>' if pill else line
 
 
+def _initial(row):
+    """A name's first letter, for a look that sets it in tile (looks/subway.css)."""
+    return _html.escape(str(row.get("name") or "").strip()[:1].upper(), quote=True)
+
+
 def _row_html(row, rank, cfg, period="today", held=False):
     """held (3.9.9): a cheer I sent them while Due Crew couldn't be reached, waiting to go."""
     fig, name = _who(row, cfg)
@@ -188,7 +193,7 @@ def _row_html(row, rank, cfg, period="today", held=False):
         status = f'<div class="dc-stw"><span class="dc-st" title="{st}">{lead}{st}</span></div>'
     if row["you"]:
         cheer = ""
-        name = (f'{fig}<a class="dc-pl" href="#" title="{_t("See what your crew sees")}" '
+        name = (f'{fig}<a class="dc-pl" data-i="{_initial(row)}" href="#" title="{_t("See what your crew sees")}" '
                 f'onclick="{_pycmd("profile:" + str(row["user_id"]))}">{name}</a>')
     else:
         # 3.9.1: the cheer is a pill after the name (and its chip), where the eye already is. 3.11.8: always there
@@ -201,7 +206,7 @@ def _row_html(row, rank, cfg, period="today", held=False):
         # 3.8.2: their Pip opens the profile too, outside the name's underline
         sev_link = (f'<a class="dc-rsevl" href="#" tabindex="-1" aria-hidden="true" '
                     f'onclick="{_pycmd("profile:" + str(row["user_id"]))}">{fig}</a>') if fig else ""
-        name = (sev_link + f'<a class="dc-pl" href="#" title="{_t("Open profile")}" '
+        name = (sev_link + f'<a class="dc-pl" data-i="{_initial(row)}" href="#" title="{_t("Open profile")}" '
                 f'onclick="{_pycmd("profile:" + str(row["user_id"]))}" '
                 f'oncontextmenu="{_pycmd("rowmenu:" + str(row["user_id"]))}">{name}</a>')
     line = f"{name}{chip}{la}{extra}"

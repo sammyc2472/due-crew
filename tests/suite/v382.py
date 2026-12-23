@@ -3061,8 +3061,9 @@ def test_decks_page_key_v391():
     check("Decks key: the Decks page's render sets it down and says so; leaving it says so",
           "app.on_decks_render()\n    content.stats += board.key_js()" in src
           and "gui_hooks.state_will_change.append(app.on_state_will_change)" in src
+          and "app.board_eval(looks.arrive_js(" in open(os.path.join(REPO, "due_crew", "social.py")).read()  # flurry_js, in a look's way
           and all(f"app.board_eval(board.{f}" in open(os.path.join(REPO, "due_crew", mod)).read()
-                  for mod, f in (("social.py", "flurry_js"), ("social.py", "cheer_overlay_js"), ("social.py", "profile_overlay_js"),
+                  for mod, f in (("social.py", "cheer_overlay_js"), ("social.py", "profile_overlay_js"),
                                  ("squads.py", "stranger_card_js"), ("together.py", "luck_card_js"))))
 
 

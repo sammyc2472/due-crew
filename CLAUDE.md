@@ -82,6 +82,8 @@ add-on.
   Claude's stand-in and the calendar reader behind it went). Routes the builder uses already;
   nothing new on the server. Its tests: `tests/test_planner.py`,
   `tests/test_plan_ops.py`.
+- `due_crew/looks/` — the Look window's five looks (3.11.8): a look is the backdrop's setting under another name,
+  its styles a css file cut in deck, bar and card; a new board part is looked at in each.
 - `poc/course_mac/` — Course on a Mac, a separate add-on proof of concept
 : a
   block's calendar read, each lecture's cards found by Apple's on-device model
