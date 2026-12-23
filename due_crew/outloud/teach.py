@@ -33,6 +33,7 @@ class Teach(QDialog):
         row.addStretch(1)
         row.addWidget(self.keep)
         self.list = QListWidget()
+        self.list.setMaximumHeight(130)
         self.list.itemClicked.connect(lambda item: self._show(item.text().split("  ")[0]))
         self.gone = QPushButton("Forget this word")
         self.gone.setAutoDefault(False)

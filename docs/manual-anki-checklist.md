@@ -1113,3 +1113,11 @@ Two Ankis, two accounts in each other's crew, sharing a deck. The Worker deploye
 - [ ] Settings › Find a setting: "exam", "magic", "calm" each find their row and flash it.
 - [ ] Your plans… › Settings › This computer › Your AI app › Set up…: You › AI opens, no second window.
 - [ ] Mac's clock set to 12 hours: the board's foot, a room's end and duecrew.com still say 15:10.
+
+## 3.11.9: Out loud, on a Mac (nothing here can press these)
+
+- [ ] The board's line, Hear one: the sample plays; the download's parts add up to the button's size. Not now: the line is gone, Settings › Study › Reviewing still has it.
+- [ ] Download, then Stop, then again: it carries on from where it was. Closed, it goes on, and says when it's ready.
+- [ ] Control-Option-A in a deck: the Mac asks for the microphone; Pip reads, hears, grades. Another app in front: Pip's little window stays over it.
+- [ ] With headphones: answer over Pip. Say the opposite (hyper for hypo): it isn't counted.
+- [ ] Settings › Study › Remove: the folder in Library › Application Support › Due Crew Voice is gone.
