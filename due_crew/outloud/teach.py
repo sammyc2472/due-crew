@@ -1,25 +1,7 @@
-"""Tools › Out loud › Teach Pip a word: how a word is said, kept on this computer."""
-import json
-import os
-
+"""Teach Pip a word, from the little window: how a word is said, kept on this computer (kept.py)."""
 from aqt.qt import QDialog, QDialogButtonBox, QFormLayout, QHBoxLayout, QLabel, QLineEdit, QListWidget, QPushButton, QVBoxLayout
 
-KEPT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "user_files", "said.json")
-
-
-def load():
-    try:
-        with open(KEPT, encoding="utf-8") as f:
-            return json.load(f)
-    except (OSError, ValueError):
-        return {}
-
-
-def save(words):
-    os.makedirs(os.path.dirname(KEPT), exist_ok=True)
-    with open(KEPT + ".tmp", "w", encoding="utf-8") as f:
-        json.dump(words, f, ensure_ascii=False, indent=1, sort_keys=True)
-    os.replace(KEPT + ".tmp", KEPT)
+from . import kept
 
 
 class Teach(QDialog):
@@ -27,7 +9,7 @@ class Teach(QDialog):
         """`hear(words, word)`: say `word` with these corrections, or None when Pip isn't running. `changed(words)`: they were saved."""
         super().__init__(parent)
         self.setWindowTitle("Teach Pip a word")
-        self.words, self.hear_it, self.changed = load(), hear, changed
+        self.words, self.hear_it, self.changed = dict(kept.get("words")), hear, changed
         self.word, self.like = QLineEdit(word), QLineEdit()
         self.word.setPlaceholderText("urease")
         self.like.setPlaceholderText("YUR-ee-ace")
@@ -101,7 +83,7 @@ class Teach(QDialog):
         self._kept()
 
     def _kept(self):
-        save(self.words)
+        kept.put("words", dict(self.words))
         self.changed(self.words)
         self.word.clear()
         self.like.clear()

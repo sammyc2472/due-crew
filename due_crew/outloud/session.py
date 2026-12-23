@@ -12,12 +12,11 @@ from aqt.operations import CollectionOp, QueryOp
 from aqt.qt import QTimer
 from aqt.sound import av_player
 
-from . import flow, judge, mixups, speech, teach
+from . import flow, judge, kept, mixups, speech, voice_setup
 from .engine import Engine
 from .window import Window
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-KEPT = os.path.join(HERE, "user_files")
 NAMES = flow.NAMES
 GUESS_EVERY = 12       # cards, at least, between Pip's own wrong answers
 
@@ -26,7 +25,6 @@ class Session:
     def __init__(self, conf, keep, on_end, on_teach):
         """`conf`: voice, speed, you_grade ("I'll grade myself"), hide (cover the card, so it has to be listened to), pace (seconds of
         quiet that make an answer a slow one), at (where the little window is). `keep(name=value)`: remembers one of them."""
-        os.makedirs(KEPT, exist_ok=True)
         self.voice, self.speed, self.you_grade = conf.get("voice") or "af_heart", conf.get("speed") or 1.0, bool(conf.get("you_grade"))
         self.hide, self.pace, self.keep, self.on_end = bool(conf.get("hide")), conf.get("pace") or flow.PACE, keep, on_end
         self.up = self.paused = False
@@ -41,8 +39,7 @@ class Session:
         self.force = None         # (card id, grade): answer it so as soon as it's up
         self.grade = None         # the grade on its way in from the flow
         self.tally = {}           # card id to its grade: what was answered out loud since the last deck was done
-        self.learned = _load("learned.json", {})
-        self.mixed = _load("mixups.json", [])
+        self.learned, self.mixed = kept.get("learned"), kept.get("mixed")
         self.offered = set()      # pairs put side by side since the start, so once is enough
         self.since = GUESS_EVERY // 2       # cards since Pip last got one wrong
         self.told = set()         # words whose sound has been put right today
@@ -51,7 +48,7 @@ class Session:
             "voice": lambda name: self.sound(voice=name), "speed": lambda speed: self.sound(speed=speed), "you_grade": self.set_you_grade,
             "reply": self.reply, "grade": self.by_button, "at": lambda at: keep(at=at)})
         self.face.say("ask", "Getting Pip ready", "")
-        self.engine = Engine(mw.taskman.run_on_main, self.message, os.path.join(KEPT, "voice.log"))
+        self.engine = Engine(mw.taskman.run_on_main, self.message, os.path.join(voice_setup.home(), "voice.log"))
         self.hooks = (
             (gui_hooks.reviewer_did_show_question, self.question),
             (gui_hooks.reviewer_did_show_answer, self.answer),
@@ -82,7 +79,7 @@ class Session:
             return
         if msg.get("up"):
             self.up = True
-            self.engine.send(do="said", words=teach.load())
+            self.engine.send(do="said", words=kept.get("words"))
             self.engine.send(do="voice", name=self.voice, speed=self.speed)
             self.face.setToolTip(f"Listening on {msg['mic']}, speaking on {msg['speaker']}")
             self.begin()
@@ -382,7 +379,7 @@ class Session:
             if grade > 1 and last["grade"] == 1:
                 self._learn(last["key"], "yes", last["said"])
                 self.mixed = mixups.drop(self.mixed, last["key"])
-                _save("mixups.json", self.mixed)
+                kept.put("mixed", self.mixed)
             elif grade == 1 and last["grade"] > 1:
                 self._learn(last["key"], "no", last["said"])
         self.said = last["said"]
@@ -429,11 +426,11 @@ class Session:
     def _learn(self, key, side, said):
         if not key or not said or judge.thinking(said) or len(said.split()) > 10:
             return
-        kept = self.learned.setdefault(key, {})
+        mine = self.learned.setdefault(key, {})
         other = "no" if side == "yes" else "yes"
-        kept[other] = [x for x in kept.get(other, []) if judge.words(x) != judge.words(said)]
-        kept[side] = [x for x in kept.get(side, []) if judge.words(x) != judge.words(said)][-7:] + [said]
-        _save("learned.json", self.learned)
+        mine[other] = [x for x in mine.get(other, []) if judge.words(x) != judge.words(said)]
+        mine[side] = [x for x in mine.get(side, []) if judge.words(x) != judge.words(said)][-7:] + [said]
+        kept.put("learned", self.learned)
 
     def _word(self, s):
         """The answer, when it's one long word worth hearing how it was said."""
@@ -446,13 +443,13 @@ class Session:
         """A miss is remembered. When it's one they've made before, a card whose answer is what they said is looked for; the
         flow waits for that, and this is True."""
         s, key, day = self.spoken, self.card[1], mw.col.sched.today
-        kept = mixups.add(self.mixed, day, key, s.answers[0], said)
-        new = kept is not self.mixed
+        all_of = mixups.add(self.mixed, day, key, s.answers[0], said)
+        new = all_of is not self.mixed
         if new:
-            self.mixed = kept
-            _save("mixups.json", kept)
+            self.mixed = all_of
+            kept.put("mixed", all_of)
         name = mixups.short(said)
-        times = mixups.count(kept, s.answers[0], said) if name else 0
+        times = mixups.count(all_of, s.answers[0], said) if name else 0
         pair = frozenset((name, mixups.short(s.answers[0])))
         if not new or times < mixups.TWICE or pair in self.offered:
             return False
@@ -463,7 +460,7 @@ class Session:
             if other:
                 self.offered.add(pair)
                 self.mixed = mixups.real(self.mixed, s.answers[0], said, other.answers[0].strip(" ."))
-                _save("mixups.json", self.mixed)
+                kept.put("mixed", self.mixed)
             if self.hooks and self.waiting == ident:
                 self.step(dict(times=times, name=other.answers[0].strip(" ."), other=other) if other else None)
         QueryOp(parent=mw, op=lambda col: _other(col, name, s, key), success=found).failure(lambda _e: found(None)).run_in_background()
@@ -519,18 +516,3 @@ def _other(col, name, here, key):
         if s.judged and len(s.answers) == 1 and not s.picture and mixups.is_it(s.answers[0], name) and f"{card.note().guid}:{card.ord}" != key:
             found[cid] = s
     return found.get(mixups.likest(here, found))
-
-
-def _load(name, empty):
-    try:
-        with open(os.path.join(KEPT, name), encoding="utf-8") as f:
-            return json.load(f)
-    except (OSError, ValueError):
-        return empty
-
-
-def _save(name, what):
-    path = os.path.join(KEPT, name)
-    with open(path + ".tmp", "w", encoding="utf-8") as f:
-        json.dump(what, f, ensure_ascii=False, indent=1)
-    os.replace(path + ".tmp", path)

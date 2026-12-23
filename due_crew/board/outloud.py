@@ -14,7 +14,7 @@ OUTLOUD_WORDS = (
     _later("Out loud"), _later("Beta"), _later("Close"),
     _later("Pip reads you the card. You say the answer. It’s graded on the spot."),
     _later("Hear one"), _later("Stop the sample"), _later("Pip"), _later("You"),
-    _later("Say it your way"), _later("Close answers count. “Make that hard” and “undo” work too."),
+    _later("Say it your way"), _later("Close answers count. “Make that hard” and “undo” work too. English only, for now."),
     _later("Nothing you say leaves this computer"), _later("Your cards don’t either. Once it’s here, it works with no internet."),
     _later("One download, about {mb} MB"),
     _later("It’s Pip’s voice and hearing. Keep studying while it comes. It needs about {disk} GB of disk, and Settings › Study takes it off again."),
@@ -160,7 +160,7 @@ OUTLOUD_JS = r"""
             });
             box.appendChild(s);
             var y = el('div', 'why');
-            y.appendChild(row('say', W('Say it your way'), W('Close answers count. “Make that hard” and “undo” work too.')));
+            y.appendChild(row('say', W('Say it your way'), W('Close answers count. “Make that hard” and “undo” work too. English only, for now.')));
             y.appendChild(row('here', W('Nothing you say leaves this computer'), W('Your cards don’t either. Once it’s here, it works with no internet.')));
             y.appendChild(row('get', W('One download, about {mb} MB', V),
                 W('It’s Pip’s voice and hearing. Keep studying while it comes. It needs about {disk} GB of disk, and Settings › Study takes it off again.', V)));
@@ -229,6 +229,13 @@ def outloud_line(view):
     return (f'<div class="dc-calm"><span>{_t("<b>New:</b> Pip can quiz you out loud. You say the answer, Pip grades it.")}</span><span class="sp"></span>'
             f'<a href="#" onclick="{_pycmd("outloud:see")}">{_t("Hear one")}</a>'
             f'<a href="#" onclick="{_pycmd("outloud:told")}">{_t("Not now")}</a></div>') if (view or {}).get("tell") else ""
+
+
+def outloud_row_js(view):
+    """Settings' row, open while the download goes on: how far it is."""
+    words = _t("{done} of {mb} MB", done=int(view.get("done") or 0), mb=int(view.get("mb") or 0))
+    return ("(function(){var a=document.querySelector('#due-crew [data-f=\"outloudsee\"]');if(a&&%s){a.textContent=%s;}})();"
+            % ("true" if view.get("state") == "working" else "false", _json.dumps(words).replace("</", "<\\/")))
 
 
 def _script(view):

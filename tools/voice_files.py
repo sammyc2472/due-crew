@@ -1,22 +1,21 @@
 #!/usr/bin/env python3
 """Out loud's files, made from their makers' own: what due_crew/outloud/voice_setup.py downloads to a person's computer.
 
-    pip install ctranslate2==4.9.4 transformers torch faster-whisper==1.2.1
+    pip install ctranslate2==4.9.4 transformers==5.27.1 torch faster-whisper==1.2.1
     python3 tools/voice_files.py <folder>
 
 The voice is Kokoro 82M (hexgrad, Apache 2.0) as kokoro-onnx has it, in half precision. The ears are OpenAI's Whisper small
 (MIT), its weights in 8 bits: that's how they run on a computer anyway, so nothing is lost, and it is half the download.
 `.github/workflows/voice.yml` runs this, and puts the folder on the release "pip-voice-1" when a person presses Run."""
-import hashlib
 import os
 import subprocess
 import sys
 import urllib.request
 
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "due_crew", "outloud"))
+import voice_setup  # noqa: E402  (the files the add-on expects, and their sums)
+
 WHISPER = "openai/whisper-small"
-KOKORO = "https://github.com/thewh1teagle/kokoro-onnx/releases/download/model-files-v1.0/"
-VOICE = {"kokoro-v1.0.fp16.onnx": "c1610a859f3bdea01107e73e50100685af38fff88f5cd8e5c56df109ec880204",
-         "voices-v1.0.bin": "bca610b8308e8d99f32e6fe4197e7ec01679264efed0cac9140fe9c29f1fbf7d"}
 NOTICE = """The files Due Crew's Out loud downloads, once, to a person's own computer.
 
 kokoro-v1.0.fp16.onnx, voices-v1.0.bin
@@ -35,21 +34,10 @@ ears-*
 """
 
 
-def sha(path):
-    h = hashlib.sha256()
-    with open(path, "rb") as f:
-        while block := f.read(1 << 20):
-            h.update(block)
-    return h.hexdigest()
-
-
 def main(out):
     os.makedirs(out, exist_ok=True)
-    for name, want in VOICE.items():
-        path = os.path.join(out, name)
-        urllib.request.urlretrieve(KOKORO + name, path)
-        if sha(path) != want:
-            sys.exit(f"{name} isn't the file that was tested: {sha(path)}")
+    for name, _size, _sum, places in voice_setup.VOICE_FILES:
+        urllib.request.urlretrieve(places[0].format(name), os.path.join(out, name))
     ears = out.rstrip("/") + "-ears"
     subprocess.run(["ct2-transformers-converter", "--model", WHISPER, "--output_dir", ears, "--quantization", "int8",
                     "--copy_files", "tokenizer.json", "preprocessor_config.json", "--force"], check=True)
@@ -57,9 +45,13 @@ def main(out):
         os.replace(os.path.join(ears, name), os.path.join(out, "ears-" + name))
     with open(os.path.join(out, "NOTICE.txt"), "w") as f:
         f.write(NOTICE)
-    for name in sorted(os.listdir(out)):
-        path = os.path.join(out, name)
-        print(sha(path), os.path.getsize(path), name)
+    bad = 0
+    for name, size, want, _places in voice_setup.VOICE_FILES + voice_setup.EARS_FILES[0]:
+        path = os.path.join(out, name.replace("/", "-"))
+        got = voice_setup._sha(path)
+        bad += got != want
+        print("ok " if got == want else "NOT THE ONE THE ADD-ON EXPECTS", got, os.path.getsize(path), size, name)
+    sys.exit(bool(bad))
 
 
 if __name__ == "__main__":

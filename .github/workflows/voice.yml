@@ -5,7 +5,7 @@ name: Pip's voice files
 on:
   workflow_dispatch:
   push:
-    paths: [".github/workflows/voice.yml", "tools/voice_files.py"]
+    paths: [".github/workflows/voice.yml", "tools/voice_files.py", "due_crew/outloud/voice_setup.py"]
 
 permissions:
   contents: read
@@ -18,22 +18,25 @@ jobs:
       - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
+      - run: sudo apt-get install -y ffmpeg
       - run: pip install torch --index-url https://download.pytorch.org/whl/cpu
-      - run: pip install ctranslate2==4.9.4 transformers faster-whisper==1.2.1
+      - run: pip install ctranslate2==4.9.4 transformers==5.27.1 faster-whisper==1.2.1
       - run: python tools/voice_files.py out
       - name: the ears hear the sample, as the full-size ones do
         run: |
           mkdir ears && for f in out/ears-*; do cp "$f" "ears/$(basename "$f" | sed 's/^ears-//')"; done
           python - <<'PY'
-          import hashlib, os
+          import hashlib, os, subprocess
+          import numpy as np
           from faster_whisper import WhisperModel, download_model
           whole = download_model("small")
           for n in sorted(os.listdir(whole)):
               p = os.path.join(whole, n)
               print("full size:", hashlib.sha256(open(p, "rb").read()).hexdigest(), os.path.getsize(p), os.path.realpath(whole).split("/")[-1], n)
-          said = []
+          said, sound = [], np.frombuffer(subprocess.run(["ffmpeg", "-v", "error", "-i", "due_crew/outloud/sample.ogg", "-ar", "16000", "-ac", "1", "-f", "f32le", "-"],
+                                                         capture_output=True, check=True).stdout, np.float32)
           for m in ("ears", whole):
-              s, _ = WhisperModel(m, device="cpu", compute_type="int8").transcribe("due_crew/outloud/sample.ogg", language="en", beam_size=1)
+              s, _ = WhisperModel(m, device="cpu", compute_type="int8").transcribe(sound, language="en", beam_size=1)
               said.append(" ".join(x.text.strip() for x in s))
           print(said)
           assert "radial nerve" in said[0].lower() and said[0] == said[1]

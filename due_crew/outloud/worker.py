@@ -1,7 +1,7 @@
 """Pip's voice and ears: a program of its own, in its own Python, that the add-on starts and talks to.
 
-One JSON object a line on stdin and stdout. Nothing here opens a network connection once the two models are on disk, and
-what is said is never written anywhere.
+One JSON object a line on stdin and stdout. Nothing here opens a network connection (voice_setup.py has put the
+models on disk), and what is said is never written anywhere.
 
   in   {"id", "do": "say", "text", "lean", "names"}       which words to lean on; its abbreviations, in full
        {"id", "do": "listen", "answers", "hints", "limit", "extra"}
@@ -19,16 +19,13 @@ what is said is never written anywhere.
        {"id", "done": true}         {"id", "heard": text or null, "after": seconds of quiet before it, "off": how "word" goes, if it was said wrong}
        {"status": text}             {"up": true, "mic", "speaker"}       {"error": text}       {"level": 0 to 1}
 """
-import hashlib
 import json
 import os
 import queue
 import re
-import ssl
 import sys
 import threading
 import time
-import urllib.request
 from collections import OrderedDict
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -38,6 +35,7 @@ import lexicon  # noqa: E402
 import sounds   # noqa: E402
 import stumble  # noqa: E402
 import think    # noqa: E402
+import voice_setup  # noqa: E402
 
 RATE = 16000             # what the recognizer hears
 VOICE_RATE = 24000       # what the voice speaks
@@ -45,12 +43,6 @@ FRAME = 512              # the speech detector's step at 16 kHz
 SHORT_PAUSE = 0.45       # quiet this long: try what was said, and take it if it already settles the card
 LONG_PAUSE = 1.1         # quiet this long: they've finished
 LONGEST = 25             # seconds in one answer
-FILES = {
-    "kokoro-v1.0.onnx": ("7d5df8ecf7d4b1878015a32686053fd0eebe2bc377234608764cc0ef3636a6c5", 326),
-    "voices-v1.0.bin": ("bca610b8308e8d99f32e6fe4197e7ec01679264efed0cac9140fe9c29f1fbf7d", 28),
-}
-FROM = ("https://github.com/thewh1teagle/kokoro-onnx/releases/download/model-files-v1.0/{}",
-        "https://sourceforge.net/projects/kokoro-onnx.mirror/files/model-files-v1.0/{}/download")
 
 _out = threading.Lock()
 
@@ -62,38 +54,6 @@ def tell(**msg):
 
 
 # ---- the models
-
-def fetch(folder):
-    """The voice's two files, checked against the copies this was tested with."""
-    import certifi
-    trust = ssl.create_default_context()
-    trust.load_verify_locations(certifi.where())      # a Python of its own may not find the computer's certificates
-    for name, (want, size) in FILES.items():
-        path = os.path.join(folder, name)
-        if os.path.exists(path):
-            continue
-        why = ""
-        for url in FROM:
-            tmp, h, got = path + ".part", hashlib.sha256(), 0
-            try:
-                with urllib.request.urlopen(url.format(name), timeout=60, context=trust) as r, open(tmp, "wb") as f:
-                    while True:
-                        block = r.read(1 << 20)
-                        if not block:
-                            break
-                        f.write(block)
-                        h.update(block)
-                        got += len(block)
-                        tell(status=f"Downloading Pip's voice: {got // 1000000} of {size} MB")
-                if h.hexdigest() == want:
-                    os.replace(tmp, path)
-                    break
-                why = "the file wasn't the one expected"
-            except OSError as e:
-                why = str(e)
-        else:
-            raise RuntimeError(f"Pip's voice didn't download: {why}")
-
 
 def _field(number, body):
     """One length-delimited protobuf field."""
@@ -115,14 +75,14 @@ class Voice:
         import onnxruntime
         from kokoro_onnx import Kokoro
         voices = os.path.join(folder, "voices-v1.0.bin")
-        with open(os.path.join(folder, "kokoro-v1.0.onnx"), "rb") as f:
+        with open(os.path.join(folder, voice_setup.VOICE), "rb") as f:
             model = f.read()
         try:
             session = onnxruntime.InferenceSession(timed(model), providers=["CPUExecutionProvider"])
             session._model_path = folder
             self.model = Kokoro.from_session(session, voices)
         except Exception:   # noqa: BLE001 - no word lights up, and the voice is the same
-            self.model = Kokoro(os.path.join(folder, "kokoro-v1.0.onnx"), voices)
+            self.model = Kokoro(os.path.join(folder, voice_setup.VOICE), voices)
         self.name, self.speed = "af_heart", 1.0
         self.kept = OrderedDict()
         self.lock = threading.Lock()
@@ -168,9 +128,8 @@ class Ears:
         import faster_whisper.transcribe as inside
         from faster_whisper import WhisperModel
         from faster_whisper.vad import get_vad_model
-        self.model = WhisperModel(os.environ.get("OUT_LOUD_EARS") or "small", device="cpu", compute_type="int8", cpu_threads=max(4, (os.cpu_count() or 4) // 2),
-                                  num_workers=2,      # the words so far, and the answer, side by side
-                                  download_root=folder)
+        self.model = WhisperModel(os.path.join(folder, voice_setup.EARS), device="cpu", compute_type="int8", cpu_threads=max(4, (os.cpu_count() or 4) // 2),
+                                  num_workers=2)      # the words so far, and the answer, side by side
         self.detector = get_vad_model()
         # Whisper always listens to 30 seconds, mostly padding here. An answer fits in 15: over twice as fast, and in
         # tests a little better at hearing. (faster-whisper is pinned in voice_setup.py, since this reaches inside it.)
@@ -528,12 +487,10 @@ def tone(grade):
 
 def main():
     folder = sys.argv[1]
-    os.makedirs(folder, exist_ok=True)
     try:
-        fetch(folder)
         tell(status="Warming up Pip's voice")
         voice = Voice(folder)
-        tell(status="Warming up Pip's ears (the first time, a 480 MB download)")
+        tell(status="Warming up Pip's ears")
         ears = Ears(folder)
         if os.environ.get("OUT_LOUD_TEST"):
             import fake_sound

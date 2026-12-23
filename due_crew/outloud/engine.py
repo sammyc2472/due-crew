@@ -17,7 +17,6 @@ class Engine:
         self.closing = False
 
     def start(self):
-        """Sets the voice up first when it isn't here yet, in the background."""
         threading.Thread(target=self._start, daemon=True).start()
 
     def _tell(self, msg):
@@ -25,10 +24,6 @@ class Engine:
 
     def _start(self):
         try:
-            if not voice_setup.ready():
-                voice_setup.install(lambda text: self._tell({"status": text}))
-            if self.closing:
-                return
             with open(self.log, "w") as err:
                 self.proc = subprocess.Popen(
                     [voice_setup.python(), "-I", os.path.join(HERE, "worker.py"), voice_setup.models()], stdin=subprocess.PIPE,
