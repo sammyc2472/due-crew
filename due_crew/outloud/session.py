@@ -12,6 +12,7 @@ from aqt.operations import CollectionOp, QueryOp
 from aqt.qt import QTimer
 from aqt.sound import av_player
 
+from .. import app, two_buttons
 from . import flow, judge, kept, mixups, speech, voice_setup
 from .engine import Engine
 from .window import Window
@@ -186,7 +187,8 @@ class Session:
         known = self.learned.get(self.card[1], {})
         self.extra, self.trying = known.get("yes", []), ""
         guess = self._mistake(s)
-        self.flow = flow.card(s, self.you_grade, self.extra, known.get("no", []), self.before, self.pace, guess)
+        self.two = two_buttons.on(app.cfg())
+        self.flow = flow.card(s, self.you_grade, self.extra, known.get("no", []), self.before, self.pace, guess, self.two)
         self.step()
         self._ahead(card.id)
         if self._word(s) and self._word(s) not in self.told:
@@ -205,7 +207,7 @@ class Session:
         self.said = ""
         self.step()
 
-    flipping = lit = held = dark = False
+    flipping = lit = held = dark = two = False
     asked = heard = ""
     trying = ""
 
@@ -300,6 +302,7 @@ class Session:
                 self.heard = more[0]
                 self.face.say("ask", self.face.title, more[0])
             elif do == "tone":
+                more[0] = self._grade(more[0])
                 self.engine.send(do="tone", grade=more[0])
                 self.face.say("ask" if more[0] == 1 else "cheer", NAMES[more[0]], self.heard, grade=more[0])
                 if self.dark:
@@ -319,16 +322,20 @@ class Session:
                     self._learn(self.card[1], "yes", self.said)
             elif do == "answer":
                 self.flow = None
-                self.grade = more[0]
+                self.grade = self._grade(more[0])
                 # Long enough to see it on the card, and for the sound.
                 here = self.card[0]
                 QTimer.singleShot(450, lambda: self._give(here))
             elif do in ("regrade", "undo"):
                 self.flow = None
-                self._take_back(more[0] if more else None)
+                self._take_back(self._grade(more[0]) if more and more[0] else None)
             elif do == "stop":
                 self.flow = None
                 QTimer.singleShot(0, self.end)
+
+    def _grade(self, grade):
+        """With two buttons, 2, 3 and 4 are all Good."""
+        return two_buttons.ease((True, grade), self.two)[1] if self.two else grade
 
     def _talking(self, text, shown=False):
         """`shown`: it's on the screen some other way, so the little window needn't say it."""

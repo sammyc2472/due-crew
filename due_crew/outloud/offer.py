@@ -58,7 +58,7 @@ def view():
     free = voice_setup.free()
     need = voice_setup.DISK_MB / 1000
     return {**row_view(), "disk": f"{need:.1f}", "free": "" if free is None else f"{free:.1f}", "tight": free is not None and free < need,
-            "left": _left(), "last": _now["last"], "error": _now["error"], "pip": pip_art.art("listen"),
+            "left": _left(), "last": _now["last"], "error": _now["error"], "pip": pip_art.art("listen"), "parts": voice_setup.parts(),
             "sample": f"/_addons/{__name__.split('.')[0]}/outloud/sample.ogg"}
 
 

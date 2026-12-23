@@ -1262,7 +1262,7 @@ def test_copy_rules_v3912():
             if f.endswith(".py"):
                 files[os.path.relpath(os.path.join(root, f), os.path.join(REPO, "due_crew"))] = open(os.path.join(root, f), encoding="utf-8").read()
     # names that are names: the product, its parts, a person's own things
-    names_ok = ("Due Crew", "Pip Party", "Your plans", "Magic search", "Big Step", "Your AI", "My plan", "Anki", "Apple Music", "Study Session", "Step 1", "Step 2")
+    names_ok = ("Due Crew", "Pip Party", "Your plans", "Magic search", "Big Step", "Your AI", "My plan", "Anki", "Teach Pip", "Apple Music", "Study Session", "Step 1", "Step 2")
     title = []
     for f, text in files.items():
         for m in re.finditer(r'(?:QPushButton|addButton|setWindowTitle|addAction|heading|QCheckBox|QRadioButton)\(\s*f?"([^"]{3,60})"', text):

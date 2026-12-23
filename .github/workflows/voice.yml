@@ -18,9 +18,8 @@ jobs:
       - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
-      - run: sudo apt-get install -y ffmpeg
       - run: pip install torch --index-url https://download.pytorch.org/whl/cpu
-      - run: pip install ctranslate2==4.9.4 transformers==5.27.1 faster-whisper==1.2.1
+      - run: pip install ctranslate2==4.9.4 transformers==5.27.1 faster-whisper==1.2.1 imageio-ffmpeg==0.6.0
       - run: python tools/voice_files.py out
       - name: the ears hear the sample, as the full-size ones do
         run: |
@@ -28,12 +27,13 @@ jobs:
           python - <<'PY'
           import hashlib, os, subprocess
           import numpy as np
+          from imageio_ffmpeg import get_ffmpeg_exe
           from faster_whisper import WhisperModel, download_model
           whole = download_model("small")
           for n in sorted(os.listdir(whole)):
               p = os.path.join(whole, n)
               print("full size:", hashlib.sha256(open(p, "rb").read()).hexdigest(), os.path.getsize(p), os.path.realpath(whole).split("/")[-1], n)
-          said, sound = [], np.frombuffer(subprocess.run(["ffmpeg", "-v", "error", "-i", "due_crew/outloud/sample.ogg", "-ar", "16000", "-ac", "1", "-f", "f32le", "-"],
+          said, sound = [], np.frombuffer(subprocess.run([get_ffmpeg_exe(), "-v", "error", "-i", "due_crew/outloud/sample.ogg", "-ar", "16000", "-ac", "1", "-f", "f32le", "-"],
                                                          capture_output=True, check=True).stdout, np.float32)
           for m in ("ears", whole):
               s, _ = WhisperModel(m, device="cpu", compute_type="int8").transcribe(sound, language="en", beam_size=1)

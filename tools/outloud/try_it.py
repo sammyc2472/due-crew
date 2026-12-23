@@ -2,9 +2,9 @@
 """Out loud in real Anki: the add-on, its helper and both models, with files for a microphone.
 
     QT_QPA_PLATFORM=offscreen QTWEBENGINE_DISABLE_SANDBOX=1 QTWEBENGINE_CHROMIUM_FLAGS="--no-sandbox --disable-gpu" \\
-        <python with aqt> poc/tests/out_loud_anki.py --voice <folder> --mic <folder of 0.wav, 1.wav, ...> --out <folder>
+        <python with aqt> tools/outloud/try_it.py --voice <folder> --mic <folder of 0.wav, 1.wav, ...> --out <folder>
 
-`--voice` stands in for the folder `voice_setup.py` makes: python/ (with the libraries), models/, and the ready mark.
+`--voice` is a folder as `voice_setup.py` makes it: python/ (with the libraries), models/, and the ready mark.
 The recordings are `SAID` below, in order: one for each time it listens."""
 import argparse
 import json
@@ -69,27 +69,24 @@ def main():
     for name in ("voice", "mic", "out"):
         ap.add_argument("--" + name, required=True)
     ap.add_argument("--hands", action="store_true")
-    ap.add_argument("--due-crew", action="store_true", help="with Due Crew installed beside it")
     ap.add_argument("--hide", action="store_true", help="the cards covered")
     ap.add_argument("--over", action="store_true", help="headphones: they answer while Pip is still talking")
     ap.add_argument("--night", action="store_true")
     ap.add_argument("--slow", action="store_true", help="Pip takes as long as it really does, a picture every 0.4 s")
     ap.add_argument("--next", action="store_true", help="mix-ups, a stumble, a slow answer, Pip's own mistake")
+    ap.add_argument("--two", action="store_true", help="two buttons: Again and Good are all there is")
     ap.add_argument("--one", action="store_true", help="a deck of one card: how it says the deck is done")
     ap.add_argument("--limit", type=float, default=100)
     args = ap.parse_args()
     os.makedirs(args.out, exist_ok=True)
     base = tempfile.mkdtemp(prefix="out-loud-")
     os.makedirs(os.path.join(base, "User 1"))
-    dest = os.path.join(base, "addons21", "due_crew_out_loud")
-    shutil.copytree(os.path.join(os.path.dirname(HERE), "out_loud"), dest, ignore=shutil.ignore_patterns("user_files", "__pycache__"))
-    shutil.copy(os.path.join(HERE, "fake_sound.py"), dest)
-    if args.due_crew:
-        theirs = os.path.join(base, "addons21", "due_crew")
-        shutil.copytree(os.path.join(HERE, "..", "..", "due_crew"), theirs, ignore=shutil.ignore_patterns("user_files", "__pycache__"))
-        with open(os.path.join(theirs, "meta.json"), "w") as f:       # a Pip of their own
-            json.dump({"config": {"accent": "blue", "sev_closet": {"bowtie": "2026-01-01"}, "sev_look": ["bowtie"]}}, f)
-    os.environ.update(XDG_DATA_HOME=args.voice, OUT_LOUD_TEST=os.path.abspath(args.mic))
+    dest = os.path.join(base, "addons21", "due_crew")
+    shutil.copytree(os.path.join(HERE, "..", "..", "due_crew"), dest, ignore=shutil.ignore_patterns("user_files", "__pycache__"))
+    shutil.copy(os.path.join(HERE, "fake_sound.py"), os.path.join(dest, "outloud"))
+    with open(os.path.join(dest, "meta.json"), "w") as f:       # a Pip of their own, and nobody signed in
+        json.dump({"config": {"accent": "blue", "sev_closet": {"bowtie": "2026-01-01"}, "sev_look": ["bowtie"], "two_buttons": args.two}}, f)
+    os.environ.update(OUT_LOUD_HOME=args.voice, OUT_LOUD_TEST=os.path.abspath(args.mic))
 
     from anki.collection import Collection
     col = Collection(os.path.join(base, "User 1", "collection.anki2"))
@@ -106,8 +103,9 @@ def main():
     if args.next:
         col.sched.set_due_date(ids[4:], "9")
         guids = [col.get_card(i).note().guid for i in ids]
-        os.makedirs(os.path.join(dest, "user_files"))
-        with open(os.path.join(dest, "user_files", "mixups.json"), "w") as f:       # as they were days ago
+        was = os.path.join(base, "addons21", "due_crew_out_loud", "user_files")
+        os.makedirs(was)
+        with open(os.path.join(was, "mixups.json"), "w") as f:       # as the test add-on had them, days ago
             json.dump([dict(day=-5, key=guids[0] + ":0", card="ulnar", said="radial")] +
                       [dict(day=-d, key=guids[3] + ":0", card="protamine", said="vitamin k", real=True, name="vitamin K") for d in (3, 9)], f)
     col.close()
@@ -126,6 +124,10 @@ def main():
         os.remove(turns)
     sys.excepthook = lambda t, v, tb: (errors.append(f"{t.__name__}: {v}"), sys.__excepthook__(t, v, tb))
     held, result, todo, want = [0], {}, list(HANDS) if args.hands else [], HANDS_WANT if args.hands else {0: 3} if args.one else NEXT_WANT if args.next else WANT
+    if args.two:
+        want = {i: 1 if e == 1 else 3 for i, e in want.items()}
+        if args.next:
+            want[3] = 1       # nobody asked "Hard?", so that "Yes" agrees with Pip's wrong one
 
     def shot(name):
         if aqt.mw:
@@ -141,7 +143,7 @@ def main():
         aqt.mw.unloadProfileAndExit()
 
     def watch():
-        menu = sys.modules["due_crew_out_loud.menu"]
+        menu = sys.modules["due_crew.outloud.offer"]
         s = menu._now["session"]
         if s and args.hands:
             try:
@@ -173,7 +175,7 @@ def main():
 
     def poke(n=0):
         """--next: the little window's own buttons, and what it looks like over another app."""
-        s = sys.modules["due_crew_out_loud.menu"]._now["session"]
+        s = sys.modules["due_crew.outloud.offer"]._now["session"]
         if not s:
             QTimer.singleShot(100, lambda: poke(n))
             return
@@ -190,7 +192,7 @@ def main():
         QTimer.singleShot(100, lambda: poke(n))
 
     def later():
-        s = sys.modules["due_crew_out_loud.menu"]._now["session"]
+        s = sys.modules["due_crew.outloud.offer"]._now["session"]
         if s:
             s.since = 99 if aqt.mw.reviewer.card and ids.index(aqt.mw.reviewer.card.id) == 2 else 0
         QTimer.singleShot(100, later)
@@ -202,8 +204,8 @@ def main():
         aqt.mw.resize(900, 640)
         aqt.mw.col.decks.select(1)
         aqt.mw.moveToState("overview")
-        menu = sys.modules["due_crew_out_loud.menu"]
-        menu._keep(hide=args.hide)
+        menu = sys.modules["due_crew.outloud.offer"]
+        menu.keep(hide=args.hide)
         if args.night:
             aqt.mw.set_theme(aqt.theme.Theme.DARK)
         if args.over:

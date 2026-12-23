@@ -1229,6 +1229,26 @@ def main(out):
             raise RuntimeError("pane: Esc closes it")
         host.close()
 
+    def teach():
+        # 3.11.9: Out loud › Teach Pip a word: a word and how it sounds; what's taught is listed, taken back, and kept here
+        from due_crew.outloud import kept
+        from due_crew.outloud.teach import Teach
+        kept.put("words", {"urease": "YUR-ee-ace", "cholecystokinin": "koh-lih-sis-toh-KY-nin"})
+        said, told = [], []
+        dlg = Teach(None, "amiodarone", lambda words, word: said.append((word, words[word])), told.append)
+        dlg.like.setText("am-ee-OH-duh-rohn")
+        settle()
+        dlg.play.click()
+        shoot(dlg, os.path.join(out, "teach-pip.png"))
+        dlg.keep.click()
+        if said != [("amiodarone", "am-ee-OH-duh-rohn")] or len(kept.get("words")) != 3 or told[-1] != kept.get("words") or dlg.list.count() != 3:
+            raise RuntimeError(f"teach: {said!r} {kept.get('words')!r}")
+        dlg._show("urease")
+        dlg.gone.click()
+        if "urease" in kept.get("words") or not dlg.gone.isVisibleTo(dlg):
+            raise RuntimeError("teach: Forget this word")
+        dlg.close()
+
     def remark():
         # 3.8.1: Browse › note for the plan's followers: only plans I write; the note on this
         # card there is filled in and edited (it stays one note) or taken off; names stay text
@@ -1468,7 +1488,7 @@ def main(out):
                          ("welcome", welcome), ("logo", logo), ("room", room), ("emoji", emoji),
                          ("report", report), ("plans", plans), ("schedule", schedule), ("map card", map_card),
                          ("share card", share_card), ("why", why), ("plan tags", plan_tags), ("open cards", open_cards),
-                         ("remark", remark), ("hook", hook), ("ask", ask_one), ("no stray window", no_stray), ("held back", held), ("welcome back", away), ("planner", planner),
+                         ("remark", remark), ("teach pip", teach), ("hook", hook), ("ask", ask_one), ("no stray window", no_stray), ("held back", held), ("welcome back", away), ("planner", planner),
                          ("ai photo", ai_photo)):
         if os.environ.get("DC_ONLY") and label not in os.environ["DC_ONLY"].split(","):
             continue  # DC_ONLY=planner,plans: just those (while working on them)

@@ -17,8 +17,9 @@ OUTLOUD_WORDS = (
     _later("Say it your way"), _later("Close answers count. “Make that hard” and “undo” work too. English only, for now."),
     _later("Nothing you say leaves this computer"), _later("Your cards don’t either. Once it’s here, it works with no internet."),
     _later("One download, about {mb} MB"),
-    _later("It’s Pip’s voice and hearing. Keep studying while it comes. It needs about {disk} GB of disk, and Settings › Study takes it off again."),
-    _later("Not now"), _later("Download {mb} MB"), _later("Only {free} GB is free on this computer, and Out loud needs {disk} GB."),
+    _later("Pip’s voice, by hexgrad"), _later("hears your answers, by OpenAI"), _later("runs those two, apart from Anki’s own"),
+    _later("All free and open, from GitHub, Hugging Face and Python’s own library site. It takes about {disk} GB of disk, and Settings › Study takes it off again."),
+    _later("Not now"), _later("Download {mb} MB"), _later("{mb} MB"), _later("Only {free} GB is free on this computer, and Out loud needs {disk} GB."),
     _later("Pip is learning to talk"), _later("{done} of {mb} MB"), _later("about {n} min left"), _later("less than a minute left"),
     _later("Putting it together. Another minute or so."),
     _later("Close this and keep studying. Pip will say when it’s ready."), _later("Stop"), _later("Keep studying"),
@@ -81,6 +82,10 @@ OUTLOUD_JS = r"""
         '#dc-outloud .hear:hover{border-color:' + accent + ';}#dc-outloud .hear svg{color:' + accent + ';}' +
         '#dc-outloud .why{display:grid;gap:11px;}#dc-outloud .why>div{display:grid;grid-template-columns:20px 1fr;gap:11px;}' +
         '#dc-outloud .why b{display:block;}#dc-outloud .why span span{color:' + muted + ';font-size:12.5px;}#dc-outloud .ic{color:' + accent + ';}' +
+        '#dc-outloud .what{list-style:none;margin:6px 0 7px;padding:0;border:1px solid ' + line + ';border-radius:10px;font-size:12.5px;}' +
+        '#dc-outloud .what li{display:flex;justify-content:space-between;gap:12px;margin:0;padding:6px 10px;}#dc-outloud .what li+li{border-top:1px solid ' + line + ';}' +
+        '#dc-outloud .what b{display:inline;}#dc-outloud .what small{display:block;color:' + muted + ';font-size:11.5px;overflow-wrap:anywhere;}' +
+        '#dc-outloud .what em{font-style:normal;white-space:nowrap;color:' + muted + ';font-variant-numeric:tabular-nums;}' +
         '#dc-outloud .pb{height:10px;border-radius:99px;background:' + well + ';overflow:hidden;}' +
         '#dc-outloud .pb i{display:block;height:100%;border-radius:99px;background:' + accent + ';transition:width .4s;}' +
         '#dc-outloud .cnt{display:flex;justify-content:space-between;gap:12px;font-size:12.5px;color:' + muted + ';font-variant-numeric:tabular-nums;margin-top:6px;}' +
@@ -163,7 +168,18 @@ OUTLOUD_JS = r"""
             y.appendChild(row('say', W('Say it your way'), W('Close answers count. “Make that hard” and “undo” work too. English only, for now.')));
             y.appendChild(row('here', W('Nothing you say leaves this computer'), W('Your cards don’t either. Once it’s here, it works with no internet.')));
             y.appendChild(row('get', W('One download, about {mb} MB', V),
-                W('It’s Pip’s voice and hearing. Keep studying while it comes. It needs about {disk} GB of disk, and Settings › Study takes it off again.', V)));
+                W('All free and open, from GitHub, Hugging Face and Python’s own library site. It takes about {disk} GB of disk, and Settings › Study takes it off again.', V)));
+            var list = el('ul', 'what'), at = y.lastChild.lastChild;
+            (V.parts || []).forEach(function (p) {
+                var i = el('li'), t = el('div');
+                t.appendChild(el('b', null, p[0]));
+                t.appendChild(document.createTextNode(' ' + W(p[1])));
+                if (p[3]) { t.appendChild(el('small', null, p[3])); }
+                i.appendChild(t);
+                i.appendChild(el('em', null, W('{mb} MB', { mb: p[2] })));
+                list.appendChild(i);
+            });
+            at.insertBefore(list, at.lastChild);
             box.appendChild(y);
             if (V.tight) { box.appendChild(el('p', 'err', W('Only {free} GB is free on this computer, and Out loud needs {disk} GB.', V))); }
             return foot(W('Not now'), function () { out('later'); }, W('Download {mb} MB', V), function () { hush(); say('get'); }, V.tight);
@@ -244,7 +260,7 @@ def _script(view):
 
 
 def outloud_js(view):
-    """Opens the window. view: {state: offer, working, failed or ready; mb: what's to come down; disk, free: GB; tight;
+    """Opens the window. view: {state: offer, working, failed or ready; mb: what's to come down; parts: [[name, its job, MB, what else is in it]]; disk, free: GB; tight;
     done, left: MB and minutes; last: everything is here; error; keys; pip: my own Pip's markup; sample: its address}."""
     return POP_JS + OUTLOUD_JS.replace("__VIEW__", _script(view)).replace("__LINES__", _json.dumps(SAMPLE))
 

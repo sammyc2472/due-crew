@@ -14,6 +14,8 @@ Board › Language says otherwise.
   it brings no markup, `&` or `"` the English hasn't.
 - A phrase is whole: never built from halves ("nothing " + "yet"), since word order differs. A count
   gets `tn`. A name or number goes in by {name}.
+- Out loud speaks and understands English only, so Pip's little window and its lines stay English; the board's window for it, its
+  Settings row and the menu are translated and say so.
 - Not translated: Due Crew, Pip, Pip Party, a person's own words (names, statuses, tips), deck names.
 
 ## Wrapping a surface

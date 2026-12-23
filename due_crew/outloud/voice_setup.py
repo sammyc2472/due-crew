@@ -81,6 +81,14 @@ def size():
     return _mb(VOICE_FILES + EARS_FILES[0]) + PYTHON_MB
 
 
+def parts():
+    """What comes down, by name, for the person to read first: (name, its job, MB, what else is in it)."""
+    return (("Kokoro 82M", "Pip’s voice, by hexgrad", _mb(VOICE_FILES), ""),
+            ("Whisper small", "hears your answers, by OpenAI", _mb(EARS_FILES[0]), ""),
+            ("Python 3.12", "runs those two, apart from Anki’s own", PYTHON_MB,
+             "ONNX Runtime, CTranslate2, faster-whisper (with Silero VAD), kokoro-onnx, eSpeak NG, NumPy, sounddevice"))
+
+
 def _mb(files):
     return round(sum(f[1] for f in files) / 1e6)
 

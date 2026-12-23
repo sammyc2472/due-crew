@@ -2,12 +2,14 @@
 from aqt.qt import QDialog, QDialogButtonBox, QFormLayout, QHBoxLayout, QLabel, QLineEdit, QListWidget, QPushButton, QVBoxLayout
 
 from . import kept
+from ..ui import attach_alive, heading
 
 
 class Teach(QDialog):
     def __init__(self, parent, word, hear, changed):
         """`hear(words, word)`: say `word` with these corrections, or None when Pip isn't running. `changed(words)`: they were saved."""
         super().__init__(parent)
+        attach_alive(self)
         self.setWindowTitle("Teach Pip a word")
         self.words, self.hear_it, self.changed = dict(kept.get("words")), hear, changed
         self.word, self.like = QLineEdit(word), QLineEdit()
@@ -18,6 +20,7 @@ class Teach(QDialog):
         form.addRow("Sounds like", self.like)
         how = QLabel("Write it the way it sounds, with dashes between the parts and the loud part in capitals.")
         how.setWordWrap(True)
+        self.how = how
         self.play = QPushButton("Hear it")
         self.play.setToolTip("" if hear else "Start Out loud first, and Pip can say it.")
         self.play.setAutoDefault(False)
@@ -42,6 +45,7 @@ class Teach(QDialog):
         foot.addStretch(1)
         foot.addWidget(close)
         page = QVBoxLayout(self)
+        heading(self, page)
         page.addWidget(how)
         page.addLayout(form)
         page.addLayout(row)

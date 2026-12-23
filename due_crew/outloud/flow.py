@@ -35,10 +35,10 @@ class Heard(str):
 NAMES = {1: "Again", 2: "Hard", 3: "Good", 4: "Easy"}
 
 
-def card(s, you_grade=False, extra=(), blocked=(), before=None, pace=PACE, guess=""):
+def card(s, you_grade=False, extra=(), blocked=(), before=None, pace=PACE, guess="", two=False):
     """`s`: speech.Spoken. `extra` and `blocked`: ways of saying it that a person has counted, or taken back.
     `before`: the last card's Spoken, since "why?" comes once Pip has moved on.
-    `pace`: seconds before an answer that make it slow. `guess`: Pip answers this one, wrongly, and is to be set straight."""
+    `two`: Again and Good are the only grades. `pace`: seconds before an answer that make it slow. `guess`: Pip answers this one, wrongly, and is to be set straight."""
     hints = [f for a in s.answers for f in _hints(a)] if s.judged else _long_words(s.full)
     reading = s.read or "This one's a picture. Have a look."
     if guess:
@@ -60,9 +60,9 @@ def card(s, you_grade=False, extra=(), blocked=(), before=None, pace=PACE, guess
                 quiet, read, waited = 0, True, 0
             continue
         waited += getattr(heard, "after", 0)
-        cmd = judge.command(heard)
-        if guess and cmd in ("no", "yes"):
-            if cmd == "yes":
+        order = judge.command(heard)
+        if guess and order in ("no", "yes"):
+            if order == "yes":
                 yield ("say", "It fooled me too.")
                 yield from _missed(s, "", you_grade)
                 return
@@ -70,29 +70,29 @@ def card(s, you_grade=False, extra=(), blocked=(), before=None, pace=PACE, guess
             read = False
             continue
         # An answer can also be a command's word ("low" never is, "stop codon" might start one): the card comes first.
-        if cmd and not (s.judged and judge.verdict(heard, s.answers, asked=s.read) == "right"):
-            if isinstance(cmd, tuple) or cmd == "undo":
-                yield cmd if isinstance(cmd, tuple) else ("undo",)
+        if order and not (s.judged and judge.verdict(heard, s.answers, asked=s.read) == "right"):
+            if isinstance(order, tuple) or order == "undo":
+                yield order if isinstance(order, tuple) else ("undo",)
                 return
-            if cmd == "stop":
+            if order == "stop":
                 yield ("stop",)
                 return
-            if cmd == "pause":
+            if order == "pause":
                 yield ("say", "Paused. Say go when you're ready.")
                 yield from _wait()
                 read, waited = True, 0
                 continue
-            if cmd in ("repeat", "go"):
+            if order in ("repeat", "go"):
                 read, waited = True, 0
                 continue
-            if cmd == "why":
+            if order == "why":
                 yield _why(before)
                 read = True
                 continue
-            if cmd == "look":
+            if order == "look":
                 yield ("look",)
                 continue
-            if cmd == "skip":
+            if order == "skip":
                 yield from _missed(s, "", you_grade)
                 return
             continue
@@ -107,15 +107,15 @@ def card(s, you_grade=False, extra=(), blocked=(), before=None, pace=PACE, guess
         if guess and v != "right" and judge.put_right(said, s.answers, s.read):
             v = "right"
         if v == "right":
-            g = 2 if helped else 3
+            g = 2 if helped and not two else 3
             yield ("flip",)
             slow = waited >= pace + 6 * s.picture or waited >= pace / 2 and judge.unsure(said)
-            if slow and not helped and not guess:
+            if slow and not two and not helped and not guess:
                 g = yield from _slow()
                 if not g:
                     return
             yield ("tone", g)
-            if helped:
+            if helped and not two:
                 yield ("say", "Hard, because I helped.")
             elif guess:
                 yield ("say", s.answers[0][:1].upper() + s.answers[0][1:].rstrip(".") + ". Of course. Thanks.", s.lean)
@@ -152,18 +152,18 @@ def shown(s, yes=3, no=1):
         heard = yield ("listen", [], ["again", "hard", "good", "easy"], 60)
         if heard is None:
             continue
-        cmd = judge.command(heard)
-        g = {"yes": yes, "no": no}.get(cmd) or judge.grade(heard)
+        order = judge.command(heard)
+        g = {"yes": yes, "no": no}.get(order) or judge.grade(heard)
         if g:
             yield ("tone", g)
             yield ("answer", g)
             return
-        if cmd == "stop":
+        if order == "stop":
             yield ("stop",)
             return
-        if cmd == "repeat":
+        if order == "repeat":
             yield ("say", _answer(s), s.lean)
-        if cmd == "why":
+        if order == "why":
             yield _why(s)
 
 
@@ -215,8 +215,8 @@ def _side_by_side(a, b):
         yield ("pair", [list(x) for x in up])
         s = one[0]
         heard = yield ("ask", s.read, s.answers, [f for x in s.answers for f in _hints(x)], 12, s)
-        cmd = judge.command(heard or "")
-        if cmd == "stop":
+        order = judge.command(heard or "")
+        if order == "stop":
             yield ("pair", [])
             return "stop"
         right = judge.verdict(heard or "", s.answers, asked=s.read) == "right"
@@ -234,11 +234,11 @@ def _slow():
     """Right, but it took a while. The person has the last word; quiet is a yes. None: they want to stop."""
     yield ("say", "Right. That took a while. Hard?")
     reply = yield ("listen", [], ["yes", "no", "good", "hard"], 5)
-    cmd = judge.command(reply or "")
-    if cmd == "stop":
+    order = judge.command(reply or "")
+    if order == "stop":
         yield ("stop",)
         return None
-    g = cmd[1] if isinstance(cmd, tuple) else {"yes": 2, "no": 3}.get(cmd) or judge.grade(reply or "") or 2
+    g = order[1] if isinstance(order, tuple) else {"yes": 2, "no": 3}.get(order) or judge.grade(reply or "") or 2
     if g > 2:
         yield ("slower",)
     return g

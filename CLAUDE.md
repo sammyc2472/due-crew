@@ -88,9 +88,11 @@ add-on.
   (a Swift helper built on the Mac, or the `fm` command) or plain rules, ticked
   and opened; Copy as plan text is its one bridge to the builder. Its own
   tests, `poc/tests/`, and `poc/README.md`; CI doesn't run them.
-- `poc/out_loud/` — Out loud, a separate add-on for testing, meant to move in here: verbal reviews on the review
-  screen (Pip reads, the person answers aloud, a real grade), voice and listening in a helper process on the
-  computer. `poc/out_loud/README.md`; its tests are in `poc/tests/`, and CI doesn't run them.
+- `due_crew/outloud/` — Out loud (3.11.9, Beta): verbal reviews on Anki's own review screen (Pip reads, the person answers
+  aloud, a real grade). `offer.py` is its way in (the board's line and window, `board/outloud.py`; the download, only when
+  asked; the key), `session.py` a session, `worker.py` a helper process in a Python of its own outside Anki
+  (`voice_setup.py`), never imported by the add-on. `due_crew/outloud/README.md`; `tests/test_outloud.py`;
+  `tools/outloud/try_it.py` runs it in real Anki. The files it downloads: `tools/voice_files.py`, `.github/workflows/voice.yml`.
 - `tests/` — `python3 tests/test_due_crew.py` (it runs `tests/suite/`, eight parts in the order the
   tests were written, one namespace, 3.9.12; `tests/srcs.py` reads a module that became a package as one
   text; client behavior against
@@ -196,6 +198,8 @@ version (`docs/history.md` is its index). Read a feature's entry there before ch
   3.11.6 (Labs): `user_files/launch.json`, a launch's timings by function (`launch_log.py`), copied only by me.
   3.11.6: what my AI app proposed, the lectures it scheduled and when it last asked (`ai.json`).
   3.11.8: exam readiness (Insights' exam box: solid, slipping, not seen; `ready.py`), and a waiting lecture's ideas as my AI app read them (`ai.json`, gone at the yes or the no).
+  3.11.9: Out loud's `out_loud.json` (ways of saying an answer I had counted, what I say for what, the words I taught Pip); what is said
+  aloud never leaves the computer and is in no file but that one.
   3.9.9: `errs.json` (beside `wrap.json`) is the exception: what went wrong
   in this install by code (`errs.py`: `save:`, `py:`, `cmd:`, `req:`; never a
   message, card text, a name or an id), sent to the maintainer as counts behind

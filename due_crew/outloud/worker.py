@@ -136,6 +136,14 @@ class Ears:
         whole = inside.pad_or_trim
         inside.pad_or_trim = lambda a, length=3000, *, axis=-1: whole(a, self.window.frames, axis=axis)
         self.window = threading.local()
+        from faster_whisper.tokenizer import Tokenizer
+        self.letters = Tokenizer(self.model.hf_tokenizer, True, task="transcribe", language="en")
+        encode = self.model.encode
+
+        def kept(features):
+            self.window.sound = encode(features)
+            return self.window.sound
+        self.model.encode = kept
 
     def speaking(self, audio):
         """How sure the detector is, for each 32 ms of `audio`."""
@@ -146,12 +154,29 @@ class Ears:
         """The recognizer is told the words this card expects. In tests that put right the drug names it mangled and
         never turned a wrong answer into the right one. `about`: the question, to tell it what the talk is of."""
         self.window.frames = 1500 if len(audio) < 14 * RATE else 3000
+        twins = [t for h in hints for t in judge.twins(h)]
         parts, _ = self.model.transcribe(
             audio, language="en", beam_size=1, temperature=0, without_timestamps=True, condition_on_previous_text=False,
-            hotwords=", ".join(hints[:24]) or about[:300] or None)
+            hotwords=", ".join([*hints[:24], *twins[:6]]) or about[:300] or None)
         said = " ".join(p.text.strip() for p in parts if p.no_speech_prob < 0.85)
+        if twins and len(said.split()) < 9:
+            said = self._which(said)
         # What it writes when there was only a cough or a door.
         return "" if re.sub(r"\W+", " ", said).strip().lower() in ("thank you", "thanks for watching", "you", "bye") else said
+
+    def _which(self, said):
+        """`said`, or it with a word turned into its twin (hypokalemia, hyperkalemia), whichever the sound fits better with no
+        hint at all. A hint alone had the opposite of the answer taken for it half the time."""
+        import numpy as np
+        ways = [said, *judge.twins(said)[:3]]
+        if len(ways) == 1:
+            return said
+        fits = []
+        for way in ways:
+            spelled = self.letters.encode(" " + way.rstrip(".?! "))
+            found = self.model.model.align(self.window.sound, self.letters.sot_sequence, [spelled], self.window.frames)[0]
+            fits.append(float(np.log(np.maximum(found.text_token_probs, 1e-9)).sum()))
+        return ways[int(np.argmax(fits))]
 
 
 # ---- the microphone and speaker

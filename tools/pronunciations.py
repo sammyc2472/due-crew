@@ -1,6 +1,6 @@
-"""Makes out_loud/said/words.txt.gz and two.txt from two open dictionaries.
+"""Makes due_crew/outloud/said/words.txt.gz and two.txt from two open dictionaries.
 
-    python3 poc/tools/pronunciations.py <misaki 0.7.4, unpacked> <wiki-pronunciation-dict 1.0.1, unpacked>
+    python3 tools/pronunciations.py <misaki 0.7.4, unpacked> <wiki-pronunciation-dict 1.0.1, unpacked>
 
 The first is on PyPI (its wheel), the second on npm. `ours.txt` beside them is written by hand and wins over both."""
 import glob
@@ -16,7 +16,7 @@ if len(sys.argv) != 3:
     sys.exit(__doc__)
 D = os.path.join(sys.argv[1], "misaki", "data", "")
 WIKI = glob.glob(os.path.join(sys.argv[2], "**", "en-raw.json"), recursive=True)[0]
-OUT = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "out_loud", "said", "")
+OUT = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "due_crew", "outloud", "said", "")
 VOC=set("AIOWYbdfhijklmnpstuvwzæðŋɑɔəɛɜɡɪɹʃʊʌʒʤʧˈˌθT")
 V="AIOWYiuæɑɔəɛɜɪʊʌ"
 def k(p): return p.replace('ɾ','T').replace('ᵻ','ɪ').replace('ᵊ','ə').replace('ɐ','ə')

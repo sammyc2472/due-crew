@@ -24,6 +24,13 @@ OPPOSITES = (("hyper", "hypo"), ("intra", "extra"), ("nephrotic", "nephritic"), 
              ("systolic", "diastolic"), ("afferent", "efferent"), ("abduct", "adduct"), ("proximal", "distal"))
 
 
+# Alike by ear, and not each other: told to expect one, the recognizer hears it in the other (worker.Ears._which)
+TWINS = (*OPPOSITES, ("glucagon", "glycogen"), ("ureter", "urethra"), ("ureteral", "urethral"), ("dysphagia", "dysphasia"), ("supra", "infra"),
+         ("inter", "intra"))
+# Said the same: nobody can hear which, so either counts
+SAID_ALIKE = {"ileum": "ilium", "illium": "ilium", "mucous": "mucus", "peroneal": "perineal"}
+
+
 ROMAN = {"I": 1, "II": 2, "III": 3, "IV": 4, "V": 5, "VI": 6, "VII": 7, "VIII": 8, "IX": 9, "X": 10, "XI": 11, "XII": 12, "XIII": 13}
 _ROMAN = re.compile(r"\b(II|III|VI|VII|VIII|IX|XI|XII|XIII)\b|(?<=\b(?:CN|HR|LA|DR) )([IVX]+)\b|(?i:(?<=type )|(?<=stage )|(?<=grade )|(?<=class )|(?<=nerve )"
                     r"|(?<=factor )|(?<=phase )|(?<=lead ))([IVX]+)\b")
@@ -121,6 +128,17 @@ def forms(answer):
         w = [x for x in w if x not in SMALL] or w
         if w and w not in out:
             out.append(w)
+    return out
+
+
+def twins(text):
+    """`text` with a word turned into what it's mistaken for: "hyperkalemia" gives ["hypokalemia"]."""
+    out = []
+    for pair in TWINS:
+        for a, b in (pair, pair[::-1]):
+            other = re.sub(rf"\b{a}", b, text, flags=re.I)
+            if other != text and other not in out:
+                out.append(other)
     return out
 
 
@@ -240,6 +258,7 @@ def _directions(ws):
 def closeness(said, form):
     """How well a form was said, 0 to 1: as well as its worst word, so "aortic stenosis" is no match for "pyloric
     stenosis". A long answer may miss one word and is then only close."""
+    said, form = ([SAID_ALIKE.get(w, w) for w in x] for x in (said, form))
     each = [_best(said, w) for w in form]
     got = sorted(each)
     # "Protamine" for "protamine sulfate": the word that names it, so worth asking.
@@ -278,7 +297,7 @@ def _opposite(a, b):
     """Pairs that sound alike and mean the reverse are never close."""
     if {a, b} == {"increased", "decreased"}:
         return True
-    return any((x in a and y in b and y not in a) or (y in a and x in b and x not in a) for x, y in OPPOSITES)
+    return any((x in a and y in b and y not in a) or (y in a and x in b and x not in a) for x, y in TWINS)
 
 
 def _like(a, b):

@@ -18,6 +18,7 @@ from .. import keys
 from .. import magic_flow
 from .. import onigiri
 from .. import plan_flow
+from ..outloud import offer as aloud
 from .. import rooms
 from .. import sheets
 from .. import together
@@ -378,7 +379,7 @@ def _board_html(c):
                         sev=rooms.board_sev(c, due), closet=_state.get("closet_new"),
                         halloween=closet_flow.halloween_view(_state["labels"][0] if _state["labels"] else "",
                                                              _state["entries"], c),
-                        wrapped=_wrapped_banner(c), ahead=ahead_flow.board_line(c),
+                        wrapped=_wrapped_banner(c), outloud=aloud.row_view(), ahead=ahead_flow.board_line(c),
                         fridge=closet_flow.fridge(client().user_id),
                         fridge_gone=closet_flow.gone(), dance=_state["dance_view"])
 

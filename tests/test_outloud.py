@@ -1,14 +1,18 @@
-"""Out loud's judging, reading and conversation. Standard library only: python3 poc/tests/test_out_loud.py"""
+"""Out loud: its judging, reading, conversation, download and way in. Standard library only: python3 tests/test_outloud.py"""
 import os
 import re
 import sys
 
-os.environ["OUT_LOUD_PURE"] = "1"
-POC = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-sys.path[:0] = [POC, os.path.join(POC, "out_loud")]
+HERE = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.dirname(HERE)
+sys.path[:0] = [HERE, ROOT, os.path.join(ROOT, "due_crew", "outloud")]
+import fakes  # noqa: E402
+
+fakes.install_fake_requests(fakes.FakeWorker())
+fakes.install_fake_aqt()
 import lexicon  # noqa: E402  (the helper's own, so it is read from its folder)
 import sounds  # noqa: E402
-from out_loud import back, flow, judge, mixups, speech, stumble  # noqa: E402
+from due_crew.outloud import back, flow, judge, mixups, speech, stumble  # noqa: E402
 
 
 def play(gen, replies, **thoughts):
@@ -307,6 +311,278 @@ def test_pip_gets_one_wrong():
     assert grade(go("no, it's warfarin")) == ("answer", 1) and grade(go("skip")) == ("answer", 1)
     b = speech.spoken({"Front": "What enzyme converts urea into ammonia?", "Back": "Urease"}, "{{Front}}", "{{Back}}", 0, False)
     assert play(flow.card(b, guess="arginase"), ["urease"])[1][1] == "My turn. Arginase converts urea into ammonia?"
+
+
+# ---- the download
+
+def place(tmp, there, cut=None, bad=()):
+    """voice_setup on files of a few bytes, from a pretend internet: `there` is {address: bytes}. `cut`: (address, after how
+    many bytes) the connection goes, once. `bad`: addresses that come down damaged once. Gives (module, what was asked)."""
+    import hashlib
+    from due_crew.outloud import voice_setup as V
+    asked, cut, bad = [], list(cut or ()), list(bad)
+
+    class Answer:
+        def __init__(self, url, have):
+            self.url, self.body, self.status_code = url, there.get(url), 206 if have else 200
+            if self.body is None:
+                self.status_code = 404
+            else:
+                self.body = self.body[have:]
+
+        __enter__ = lambda self: self
+        __exit__ = lambda self, *a: False
+
+        def raise_for_status(self):
+            if self.status_code == 404:
+                e = OSError("404")
+                e.response = self
+                raise e
+
+        def iter_content(self, _n):
+            body = self.body
+            if self.url in bad:
+                bad.remove(self.url)
+                body = b"x" * len(body)
+            for i in range(0, len(body), 10):
+                if cut and cut[0] == self.url and i >= cut[1]:
+                    cut.clear()
+                    raise OSError(None, "The connection was lost")
+                yield body[i:i + 10]
+
+    def get(url, stream, timeout, headers):
+        have = int(headers["Range"][6:-1]) if headers else 0
+        asked.append((url, have))
+        return Answer(url, have)
+
+    def row(name, body, *urls):
+        return (name, len(body), hashlib.sha256(body).hexdigest(), urls)
+    sys.modules["requests"].get = get
+    os.environ["OUT_LOUD_HOME"] = tmp
+    V.VOICE_FILES = (row("voice", b"v" * 100, "a/{}", "b/{}"),)
+    V.EARS_FILES = ((row("ears/model.bin", b"e" * 60, "ours/ears-{}"), row("ears/small.json", b"s" * 5, "ours/ears-{}")),
+                    (row("ears/model.bin", b"w" * 120, "whole/{}"), row("ears/whole.json", b"j" * 5, "whole/{}")))
+    V.Install._libraries = lambda self: None
+    V.Install._rest = lambda self, seconds: None
+    return V, asked
+
+
+ALL = {"a/voice": b"v" * 100, "ours/ears-model.bin": b"e" * 60, "ours/ears-small.json": b"s" * 5,
+       "whole/model.bin": b"w" * 120, "whole/whole.json": b"j" * 5}
+
+
+def in_a_folder(test):
+    import tempfile
+    from due_crew.outloud import voice_setup as V
+    was = V.VOICE_FILES, V.EARS_FILES, V.Install._libraries, V.Install._rest
+    with tempfile.TemporaryDirectory() as tmp:
+        try:
+            test(tmp)
+        finally:
+            V.VOICE_FILES, V.EARS_FILES, V.Install._libraries, V.Install._rest = was
+            os.environ.pop("OUT_LOUD_HOME", None)
+
+
+def files(tmp):
+    return sorted(os.path.relpath(os.path.join(at, n), tmp).replace(os.sep, "/") for at, _d, names in os.walk(tmp) for n in names)
+
+
+def test_download_all_and_checked():
+    def go(tmp):
+        V, asked = place(tmp, ALL)
+        V.Install(lambda *a: None).run()
+        assert files(tmp) == ["models/ears/model.bin", "models/ears/small.json", "models/voice", V.MARK]
+        asked.clear()
+        V.Install(lambda *a: None).run()
+        assert asked == []                                   # what's here and right isn't fetched again
+    in_a_folder(go)
+
+
+def test_download_carries_on():
+    def go(tmp):
+        V, asked = place(tmp, ALL, cut=("a/voice", 40))
+        V.Install(lambda *a: None).run()
+        assert asked[:2] == [("a/voice", 0), ("a/voice", 40)]          # the line went at 40: from there, not from the start
+        with open(os.path.join(tmp, "models", "voice"), "rb") as f:
+            assert f.read() == ALL["a/voice"]
+    in_a_folder(go)
+
+
+def test_download_stops_and_keeps():
+    def go(tmp):
+        V, asked = place(tmp, ALL)
+        job = V.Install(lambda done, mb, last: None)
+        full = sys.modules["requests"].get
+
+        def get(url, **kw):
+            answer = full(url, **kw)
+            blocks = answer.iter_content
+            def some(n):
+                for i, b in enumerate(blocks(n)):
+                    if i == 3:
+                        job.stop()
+                    yield b
+            answer.iter_content = some
+            return answer
+        sys.modules["requests"].get = get
+        try:
+            job.run()
+        except V.Stopped:
+            pass
+        else:
+            raise AssertionError("it went on")
+        assert files(tmp) == ["models/voice.part"] and not V.ready()
+        sys.modules["requests"].get = full
+        asked.clear()
+        V.Install(lambda *a: None).run()
+        assert asked[0] == ("a/voice", 40)
+    in_a_folder(go)
+
+
+def test_download_damaged_and_elsewhere():
+    def go(tmp):
+        V, asked = place(tmp, ALL, bad=["a/voice"])
+        V.Install(lambda *a: None).run()
+        assert [u for u, _h in asked][:2] == ["a/voice", "a/voice"]    # damaged: dropped, and fetched whole
+    in_a_folder(go)
+
+    def other(tmp):
+        there = {k: v for k, v in ALL.items() if k != "a/voice"}
+        V, asked = place(tmp, {**there, "b/voice": ALL["a/voice"]})
+        V.Install(lambda *a: None).run()
+        assert [u for u, _h in asked][:2] == ["a/voice", "b/voice"]
+    in_a_folder(other)
+
+
+def test_download_whole_ears_when_ours_are_gone():
+    def go(tmp):
+        V, asked = place(tmp, {k: v for k, v in ALL.items() if not k.startswith("ours")})
+        V.Install(lambda *a: None).run()
+        assert files(tmp) == ["models/ears/model.bin", "models/ears/whole.json", "models/voice", V.MARK]
+        assert [u for u, _h in asked].count("a/voice") == 1            # the voice isn't fetched twice for it
+    in_a_folder(go)
+
+    def none(tmp):
+        V, _asked = place(tmp, {"a/voice": ALL["a/voice"]})
+        try:
+            V.Install(lambda *a: None).run()
+        except RuntimeError as e:
+            assert "send feedback" in str(e) and not os.path.exists(os.path.join(tmp, V.MARK))
+        else:
+            raise AssertionError("ready with no ears")
+    in_a_folder(none)
+
+
+# ---- the way in: the board's line and window, pressed as the board does
+
+def test_way_in():
+    import tempfile
+    import due_crew as dc
+    from aqt import mw
+    from aqt.deckbrowser import DeckBrowser
+    from due_crew import app, board, uses
+    from due_crew.outloud import offer
+    from due_crew.outloud import voice_setup as V
+    conf, page, jobs, started = {}, [], [], []
+    mw.addonManager.getConfig, mw.addonManager.writeConfig = lambda n: dict(conf), lambda n, c: conf.update(c)
+    mw.col = object()
+    kept = app.cfg, app.save_cfg, app.board_eval, app.board_up, offer._swap, V.Install, offer.threading.Thread, V.ready
+    app.cfg, app.save_cfg = lambda: dict(conf), lambda c: (conf.clear(), conf.update(c))
+    app.board_eval, app.board_up, offer._swap = page.append, lambda: True, lambda: page.append("swap")
+
+    class Job:
+        mb = 558
+
+        def __init__(self, tell):
+            self.tell, self.halted = tell, False
+            jobs.append(self)
+
+        def run(self):
+            pass
+
+        def stop(self):
+            self.halted = True
+    V.Install = Job
+    offer.threading.Thread = lambda target, daemon: type("T", (), {"start": lambda self: None})()
+    here = [False]
+    V.ready = lambda: here[0]
+    press = lambda what: dc._on_js(False, "duecrew:outloud:" + what + "|" + board.BOARD_KEY, DeckBrowser())      # noqa: E731
+    try:
+        with tempfile.TemporaryDirectory() as tmp:
+            os.environ["OUT_LOUD_HOME"] = tmp
+            line = board.outloud_line(offer.row_view())
+            assert "Hear one" in line and "duecrew:outloud:" in line and offer.row_view()["mb"] < 600
+            assert dc._on_js(False, "duecrew:outloud:get", DeckBrowser()) and not jobs      # without the board's key: nothing
+            press("see")
+            assert "Pip reads you the card" in page[-1] and not jobs and board.outloud_line(offer.row_view()) == ""       # met; nothing fetched
+            page.clear()
+            offer.toggle()                                              # the key, before it's here: the window, no more
+            assert page and not jobs and not offer.on()
+            press("get")
+            press("get")
+            assert len(jobs) == 1 and offer.state() == "working"
+            jobs[0].tell(120, 558, False)
+            assert offer.row_view()["done"] == 120 and "120" in page[-1]
+            press("stop")
+            assert jobs[0].halted
+            offer._over(jobs[0], None)
+            assert offer.state() == "offer"
+            press("get")
+            offer._over(jobs[1], "The connection was lost at 120 MB.")
+            assert offer.state() == "failed" and "The connection was lost" in page[-1]
+            press("get")
+            offer._over(jobs[0], "")                                    # an older job's end is nobody's
+            assert offer.state() == "working"
+            here[0] = True
+            offer._over(jobs[2], "")
+            assert offer.state() == "ready"
+            assert uses.part_of("outloud", "get") == "outloud" and uses.part_of("outloud", "later") is None
+            assert not started
+    finally:
+        os.environ.pop("OUT_LOUD_HOME", None)
+        app.cfg, app.save_cfg, app.board_eval, app.board_up, offer._swap, V.Install, offer.threading.Thread, V.ready = kept
+        offer._now.update(session=None, install=None, error="", done=0, mb=0, began=None)
+
+
+def test_twins_and_words_said_the_same():
+    assert "hypokalemia" in judge.twins("hyperkalemia") and "Afferent arteriole" not in judge.twins("Afferent arteriole")
+    assert judge.twins("radial") == [] and "ureter" in judge.twins("urethra")
+    for a, b in (("ileum", "ilium"), ("common peroneal nerve", "common perineal")):
+        assert judge.verdict(b, [a], asked="Which nerve?") == "right"             # nobody can hear which
+    for a, b in (("hypokalemia", "hyperkalemia"), ("glucagon", "glycogen"), ("ureter", "urethra"), ("dysphagia", "dysphasia")):
+        assert judge.verdict(b, [a]) != "right" and judge.verdict(a, [b]) != "right"
+
+
+def test_two_buttons_never_hard():
+    s = speech.spoken({"Front": "What reverses heparin?", "Back": "Protamine"}, "{{Front}}", "{{Back}}", 0, False)
+    for waited in (0, 60):
+        done = play(flow.card(s, two=True), [heard("protamine", waited)])
+        assert ("answer", 3) in done and not any("Hard" in str(d) for d in done)
+
+
+def test_kept_from_the_test_addon():
+    from due_crew import app
+    from due_crew.outloud import kept
+    import json
+    import tempfile
+    was = app._profile_files, kept.__file__
+    with tempfile.TemporaryDirectory() as tmp:
+        try:
+            theirs = os.path.join(tmp, "addons21", "due_crew_out_loud", "user_files")
+            os.makedirs(theirs)
+            os.makedirs(os.path.join(tmp, "p"))
+            with open(os.path.join(theirs, "said.json"), "w") as f:
+                json.dump({"urease": "YUR-ee-ace"}, f)
+            kept.__file__ = os.path.join(tmp, "addons21", "due_crew", "outloud", "kept.py")
+            app._profile_files = lambda: os.path.join(tmp, "p")
+            kept._STORE.update(path=None, data=None, disk=None)
+            assert kept.get("words") == {"urease": "YUR-ee-ace"} and kept.get("mixed") == []
+            kept.put("words", {})
+            kept._STORE.update(path=None, data=None, disk=None)
+            assert kept.get("words") == {}                    # once: what's forgotten here doesn't come back
+        finally:
+            app._profile_files, kept.__file__ = was
+            kept._STORE.update(path=None, data=None, disk=None)
 
 
 if __name__ == "__main__":

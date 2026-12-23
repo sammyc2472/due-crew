@@ -1,6 +1,6 @@
-"""The recordings `out_loud_anki.py` plays for a microphone, said by the voice itself: Michael, since Pip is Heart.
+"""The recordings `try_it.py` plays for a microphone, said by the voice itself: Michael, since Pip is Heart.
 
-    <the helper's python> poc/tests/record.py <models folder> <folder>      makes clips/, hands/ and next/ in it"""
+    <the helper's python> tools/outloud/record.py <models folder> <folder>      makes clips/, hands/ and next/ in it"""
 import ast
 import os
 import sys
@@ -9,12 +9,12 @@ import wave
 import numpy as np
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-sys.path[:0] = [os.path.join(os.path.dirname(HERE), "out_loud")]
+sys.path[:0] = [os.path.join(HERE, "..", "..", "due_crew", "outloud")]
 import worker  # noqa: E402
 
 
 def main(models, out):
-    with open(os.path.join(HERE, "out_loud_anki.py"), encoding="utf-8") as f:
+    with open(os.path.join(HERE, "try_it.py"), encoding="utf-8") as f:
         kept = {n.targets[0].id: ast.literal_eval(n.value) for n in ast.parse(f.read()).body if isinstance(n, ast.Assign) and "SAID" in n.targets[0].id}
     voice = worker.Voice(models)
     voice.name = "am_michael"

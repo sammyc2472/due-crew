@@ -236,7 +236,7 @@ def render(data, cfg, fetched_at, wrap=None, deltas=None, exam_eve=None,
            sync_error=False, live=False, tricky=None, milestones=None, room=None, plans=None,
            notice=None, asks=None, due=None, you=None, sticking=None, sev=None, milestone_sev=None, closet=None,
            halloween=None, wrapped=None, fridge=None, fridge_gone=None, ahead=None, dance=None, offline=False, asked=None,
-           again=None, thanked=None, helped=None, start=None, past=None):
+           again=None, thanked=None, helped=None, start=None, past=None, outloud=None):
     """3.8.0: two parts, apart. On top the You bubble (you_html): due,
     Due's view (due_flow.view, None when Due is off), and you, its Plans and
     Insights ({tab, folded, plans, insights}; None draws Due alone). Under it
@@ -401,7 +401,7 @@ def render(data, cfg, fetched_at, wrap=None, deltas=None, exam_eve=None,
     ago, _tone = _ago_secs(max(0.0, time.time() - fetched_at)) if fetched_at else (_t("just now"), "")
     failed = (f'<span class="warn" title="{_t("The last sync didn’t reach Due Crew. Your numbers are safe; Refresh tries again.")}">'
               f'{_t("Couldn’t sync")}</span> &middot; ') if sync_error else ""
-    foot = (_calm_line(cfg) + _share_line(cfg) + (_live_line(cfg) or outloud_line(data.get("outloud"))) + f'<div class="dc-foot"><span class="fl">{left}</span><span class="sp"></span>'
+    foot = (_calm_line(cfg) + _share_line(cfg) + (_live_line(cfg) or outloud_line(outloud)) + f'<div class="dc-foot"><span class="fl">{left}</span><span class="sp"></span>'
             f'<span class="fr">{failed}<span class="upd">{_t("Updated {when}", when=ago)}</span>'
             f'<a class="ic" href="#" title="{_t("Share my stats")}" aria-label="{_t("Share my stats")}" onclick="{_pycmd("sharemenu")}">{_IC_SHARE}</a>'
             f'<a class="ic" href="#" title="{_t("Refresh")}" aria-label="{_t("Refresh")}" onclick="{_pycmd("refresh")}">{_IC_REFRESH}</a>'

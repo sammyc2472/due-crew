@@ -1174,11 +1174,11 @@ cheer_js = board.cheer_overlay_js({"uid": "dre", "name": "Dre", "emojis": ["\U00
                                    "pip": board.card_sev({"name": "Dre", "accent": "blue", "look": ["partyhat"]}, {})})
 from due_crew import magic as _magic  # noqa: E402
 magic_how_js = board.magic_howto_js(_magic.howto("Ctrl+Shift+F"))
-_out_pip = open(os.path.join(os.path.dirname(board.__file__), "..", "outloud", "pip", "listen.svg"), encoding="utf-8").read()
-_out = {"mb": 800, "disk": "0.9", "free": "212", "keys": "⌃⌥A", "pip": _out_pip, "sample": "../due_crew/outloud/sample.ogg"}
+from due_crew.outloud import pip_art as _pip_art, voice_setup as _voice_setup  # noqa: E402
+_out = {"mb": _voice_setup.size(), "parts": _voice_setup.parts(), "disk": "1.1", "free": "212", "keys": "⌃⌥A", "pip": _pip_art.art("listen"), "sample": "../due_crew/outloud/sample.ogg"}
 outloud_js = {k: board.outloud_js({**_out, **v}) for k, v in {
     "offer": {"state": "offer"}, "tight": {"state": "offer", "tight": True, "free": "0.6"},
-    "working": {"state": "working", "done": 312, "left": 2}, "last": {"state": "working", "done": 800, "last": True},
+    "working": {"state": "working", "done": 312, "left": 2}, "last": {"state": "working", "done": 558, "last": True},
     "failed": {"state": "failed", "error": "The connection was lost at 312 MB."}, "ready": {"state": "ready"}}.items()}
 stranger_js = board.stranger_card_js({"uid": "u2", "name": "Maya R.",
                                       "reviews": 488, "time_ms": 3900000,
