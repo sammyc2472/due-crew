@@ -1,0 +1,63 @@
+/* Mixtape, 1974: big curving stripes and daisies, a wood hi-fi, a cassette, everyone in bloom. */
+/* == deck */
+html.dc-lk { --sc: Shrikhand, serif; --r: 18px; }
+html.dc-lk body :is(#due-crew .dc-sheet:not(#x), #due-crew.dc-frame:not(.dc-split), #due-crew .du, #dc-heat), html.dc-lk body.dc-lk-over > center { background: var(--cd) !important; color: var(--ik) !important;
+  border: 0 !important; border-radius: 24px !important; box-shadow: 0 3px 8px rgba(58,29,16,.32) !important; }
+html.dc-lk body [data-pop] > div:not(#x):not(#y), html.dc-lk body.dc-lk-over > center { color: var(--ik) !important; border: 0 !important; border-radius: 24px !important; padding-top: 50px !important; background: var(--wave) 0 0 / 60px 36px repeat-x, var(--cd) !important; }
+html.dc-lk #dc-mgf#dc-mgf { border: 3px solid var(--li) !important; border-radius: 99px !important; box-shadow: 0 2px 5px rgba(58,29,16,.25) !important; }
+/* the deck list: a cassette with a wavy label */
+html.dc-lk body center > table[cellpadding="3"] { border: 14px solid var(--ol) !important; border-bottom-width: 22px !important; border-radius: 20px !important; padding: 42px 16px 8px !important; background: var(--wave) 0 0 / 60px 36px repeat-x padding-box, var(--cd) !important; box-shadow: 0 3px 8px rgba(58,29,16,.32) !important; }
+html.dc-lk body center > table[cellpadding="3"] th { font: 400 15.5px/1.2 var(--sc) !important; color: var(--ik) !important; }
+/* the board: a wood hi-fi */
+html.dc-lk #due-crew .dc-head { --hs: #6d3819; border-radius: 0; padding: 20px 26px 16px !important; margin-bottom: 46px !important; }
+html.dc-lk #due-crew .dc-head:first-child { border-radius: 24px 24px 0 0; }
+html.dc-lk #due-crew :is(.dc-head, .du-h)::after { content: ""; position: absolute; left: 0; right: 0; top: 100%; height: 36px; background: var(--wave) 0 0 / 60px 36px repeat-x; pointer-events: none; }
+html.dc-lk #due-crew .dc-head .dc-pill.on { color: var(--ti) !important; }
+html.dc-lk #due-crew :is(.ik, .st-h, .du-sec) { font: 400 17.5px/1.25 var(--sc) !important; color: var(--sk) !important; letter-spacing: 0 !important; text-transform: none !important; }
+html.dc-lk #due-crew .ik :is(span, a, .ikey) { font: 500 12.5px/1.3 var(--ff) !important; }
+/* Due: the track list */
+html.dc-lk #due-crew.dc-split > .du { padding: 0 18px 16px !important; }
+html.dc-lk #due-crew .du-h { position: relative; background: var(--hd); color: var(--hk); margin: 0 -18px 46px !important; padding: 11px 16px !important; border: 0 !important; border-radius: 24px 24px 0 0; }
+html.dc-lk #due-crew .du-h :is(a, span) { color: var(--hk) !important; }
+html.dc-lk #due-crew .du-tabs a { font: 400 15px/1.2 var(--sc) !important; padding: 4px 11px 5px !important; }
+html.dc-lk #due-crew .du-tabs a.on { color: var(--ti) !important; }
+html.dc-lk body #due-crew.dc-split > .du-one:not(#x) { border-radius: 99px !important; padding: 11px 20px 11px 64px !important; align-items: center; background: linear-gradient(100deg, #d9502b 0 12px, #f0922e 12px 24px, #f6c344 24px 36px, #2a9088 36px 48px, transparent 48.5px), var(--cd) !important; }
+html.dc-lk #due-crew .du-one > a:first-child b { font: 400 19px/1 var(--sc) !important; color: var(--sk) !important; }
+/* a flower for a box to tick: it opens in colour when it's done */
+html.dc-lk #due-crew .du-r > .du-bx { width: 22px; height: 22px; box-sizing: border-box; margin-top: 0; border: 0; border-radius: 0; -webkit-mask: var(--bloom) center / 100% 100%; mask: var(--bloom) center / 100% 100%; background: radial-gradient(circle, var(--cd) 0 5px, #c9a878 5.5px); }
+html.dc-lk #due-crew .du-r { grid-template-columns: 24px minmax(0, 1fr) auto; }
+html.dc-lk #due-crew .du-r > .du-bx.part { background: radial-gradient(circle, var(--cd) 0 5px, transparent 5.5px), linear-gradient(90deg, #f0922e 50%, #c9a878 50%); }
+html.dc-lk #due-crew .du-r > .du-bx.on { background: radial-gradient(circle, #f6c344 0 5px, #d9502b 5.5px); }
+html.dc-lk #due-crew .du-r > .du-bx.on::after { display: none; }
+/* a plan's week: a flower a day */
+html.dc-lk #due-crew .pwk { gap: 2px; margin-top: 6px; }
+html.dc-lk #due-crew .pwk .pc { background: none !important; border: 0 !important; box-shadow: none !important; border-radius: 18px; padding: 0 5px 8px; text-align: center; justify-items: stretch; }
+html.dc-lk #due-crew .pwk .pc.sel { background: var(--hi) !important; }
+html.dc-lk #due-crew .pwk .pc .d { display: block; text-align: center; padding-top: 6px; }
+html.dc-lk #due-crew .pwk .pc .d b { position: relative; z-index: 0; display: grid; place-items: center; width: 54px; height: 54px; margin: 2px auto 4px; font: 400 17px/1 var(--sc) !important; color: #4a2110 !important; }
+html.dc-lk #due-crew .pwk .pc .d b::before { content: ""; position: absolute; inset: 0; z-index: -1; -webkit-mask: var(--bloom) center / 100% 100%; mask: var(--bloom) center / 100% 100%; background: radial-gradient(circle, #fff6df 0 14px, var(--pt, #f0922e) 14.5px); }
+html.dc-lk #due-crew .pwk .pc:nth-child(3n+2) { --pt: #2a9088; }
+html.dc-lk #due-crew .pwk .pc:nth-child(3n) { --pt: #f6c344; }
+html.dc-lk #due-crew .pwk .pc.off { --pt: #cbb189; }
+html.dc-lk #due-crew .pwk .pc:is(.sel, .now) { --pt: #d9502b; }
+@media (max-width: 640px) { html.dc-lk #due-crew .pwk .pc { padding: 0 2px 8px; } html.dc-lk #due-crew .pwk .pc .d b { width: 42px; height: 42px; font-size: 14px !important; } html.dc-lk #due-crew .du-tabs a { font-size: 12.5px !important; padding: 4px 6px 5px !important; } }
+/* everyone's in bloom, in their own colour */
+html.dc-lk #due-crew table .dc-rsev { width: 48px; height: 48px; margin: 0 6px 0 0; background: radial-gradient(circle, #fff6df 0 14.5px, var(--rs-l) 15px); -webkit-mask: var(--bloom) center / 100% 100%; mask: var(--bloom) center / 100% 100%; }
+html.dc-lk #due-crew table .dc-rsev .sv-slot { left: 11px; top: 10px; }
+html.dc-lk #due-crew tr.you td:first-child { border-radius: 99px 0 0 99px; }
+html.dc-lk #due-crew tr.you td:last-child { border-radius: 0 99px 99px 0; }
+/* a doodle: an album cover */
+html.dc-lk #dc-fridge .fz:not(.fgone) { border: 0; border-radius: 10px; padding-top: 42px; background: var(--wave) 0 0 / 60px 36px repeat-x, #fff6df; box-shadow: 0 4px 8px rgba(58,29,16,.4); overflow: hidden; }
+html.dc-lk #dc-fridge .fz { --fz-photo: transparent; }
+html.dc-lk #dc-fridge .fz:not(.fgone)::before { display: none; }
+/* the day's done */
+html.dc-lk #due-crew.dc-split > .du-ok { overflow: visible; }
+html.dc-lk #due-crew .du-ok::before { content: var(--w1); left: 45%; top: -18px; padding: 0 17px; border-radius: 99px; background: #fff6df; color: #4a2110; box-shadow: 0 0 0 5px #f6c344, 0 0 0 11px #d9502b, 0 5px 9px 9px rgba(58,29,16,.25); font: 400 16px/28px var(--sc); white-space: nowrap; }
+@media (max-width: 720px) { html.dc-lk #due-crew .du-ok::before { left: auto; right: 84px; } }
+/* == bar */
+html.dc-lk .toolbar .hitem { font: 400 15.5px/1.3 Shrikhand, serif !important; border-radius: 99px !important; }
+html.dc-lk-top .header { padding: 5px 0 7px !important; }
+html.dc-lk body:not(.dc-quiet) #outer :is(.new-count, .learn-count, .review-count) { color: #fff0cf !important; }
+/* == card */
+html.dc-lk #qa { border-radius: 24px !important; padding-top: 50px !important; box-shadow: 0 3px 8px rgba(58,29,16,.32) !important; position: relative; }
+html.dc-lk #qa::before { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 36px; border-radius: 24px 24px 0 0; background: var(--wave) 0 0 / 60px 36px repeat-x; pointer-events: none; }

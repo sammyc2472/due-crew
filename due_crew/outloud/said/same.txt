@@ -1,0 +1,246 @@
+# One line a meaning: ways of saying the same thing on a ward or in a textbook. Any of them counts for any other. Only true equals go
+# here; "close" is the judge's to ask about.
+myocardial infarction = heart attack = mi
+hypertension = high blood pressure = htn
+hypotension = low blood pressure
+cerebrovascular accident = stroke = cva
+transient ischemic attack = tia = mini stroke
+congestive heart failure = chf = heart failure = cardiac failure
+atrial fibrillation = afib = a fib = af
+ventricular tachycardia = v tach = vtach = vt
+ventricular fibrillation = v fib = vfib = vf
+tachycardia = fast heart rate = rapid heart rate = high heart rate
+bradycardia = slow heart rate = low heart rate
+pulmonary embolism = pe = pulmonary embolus = lung clot
+deep vein thrombosis = dvt = deep venous thrombosis
+coronary artery disease = cad
+chronic obstructive pulmonary disease = copd
+acute respiratory distress syndrome = ards
+shortness of breath = dyspnea = trouble breathing = sob
+tachypnea = fast breathing = rapid breathing
+hypoxia = low oxygen
+hypoxemia = low blood oxygen
+hemoptysis = coughing up blood = coughing blood
+hematemesis = vomiting blood = throwing up blood
+hematuria = blood in the urine = blood in urine = bloody urine
+proteinuria = protein in the urine = protein in urine
+glycosuria = glucosuria = glucose in the urine = glucose in urine = sugar in the urine
+dysuria = painful urination = pain with urination
+polyuria = excessive urination = increased urination
+polydipsia = excessive thirst = increased thirst
+oliguria = low urine output = decreased urine output
+chronic kidney disease = ckd = chronic renal disease
+acute kidney injury = aki = acute renal failure
+urinary tract infection = uti
+kidney stones = nephrolithiasis = renal stones = renal calculi = kidney stone
+gallstones = cholelithiasis = gall stones
+inflammation of the gallbladder = cholecystitis = gallbladder inflammation
+benign prostatic hyperplasia = bph = enlarged prostate
+gastroesophageal reflux disease = gerd = acid reflux = reflux
+peptic ulcer disease = pud
+inflammatory bowel disease = ibd
+irritable bowel syndrome = ibs
+jaundice = yellow skin = icterus
+hepatomegaly = enlarged liver = big liver
+splenomegaly = enlarged spleen = big spleen
+hepatosplenomegaly = enlarged liver and spleen
+cardiomegaly = enlarged heart = big heart
+lymphadenopathy = swollen lymph nodes = enlarged lymph nodes
+dysphagia = difficulty swallowing = trouble swallowing
+odynophagia = painful swallowing = pain with swallowing
+constipation = trouble pooping
+melena = black tarry stool = black tarry stools = tarry stool
+steatorrhea = fatty stool = fatty stools = fat in the stool = greasy stool
+diabetes mellitus = diabetes = dm
+type 1 diabetes = type 1 diabetes mellitus = t1dm
+type 2 diabetes = type 2 diabetes mellitus = t2dm
+diabetic ketoacidosis = dka
+hypoglycemia = low blood sugar = low glucose = low blood glucose
+hyperglycemia = high blood sugar = high glucose = high blood glucose
+hyponatremia = low sodium
+hypernatremia = high sodium
+hypokalemia = low potassium
+hyperkalemia = high potassium
+hypocalcemia = low calcium
+hypercalcemia = high calcium
+hypomagnesemia = low magnesium
+hypermagnesemia = high magnesium
+hypophosphatemia = low phosphate = low phosphorus
+hyperphosphatemia = high phosphate = high phosphorus
+hyperuricemia = high uric acid
+hypoalbuminemia = low albumin
+hyperlipidemia = high cholesterol = high lipids
+hypothyroidism = underactive thyroid = low thyroid
+hyperthyroidism = overactive thyroid = high thyroid
+syndrome of inappropriate antidiuretic hormone = siadh = syndrome of inappropriate adh
+antidiuretic hormone = adh = vasopressin
+adrenocorticotropic hormone = acth = corticotropin
+thyroid stimulating hormone = tsh = thyrotropin
+parathyroid hormone = pth
+growth hormone = gh = somatotropin
+follicle stimulating hormone = fsh
+luteinizing hormone = lh
+human chorionic gonadotropin = hcg = beta hcg
+epinephrine = adrenaline
+norepinephrine = noradrenaline
+acetaminophen = paracetamol = tylenol
+aspirin = acetylsalicylic acid = asa
+acetylcholine = ach
+dopamine = da
+serotonin = 5 ht = 5 hydroxytryptamine
+gamma aminobutyric acid = gaba
+n acetylcysteine = acetylcysteine = nac
+nitroglycerin = glyceryl trinitrate = nitro
+furosemide = lasix
+diphenhydramine = benadryl
+albuterol = salbutamol
+naloxone = narcan
+levothyroxine = synthroid = t4
+vitamin b1 = thiamine = thiamin
+vitamin b2 = riboflavin
+vitamin b3 = niacin = nicotinic acid
+vitamin b5 = pantothenic acid = pantothenate
+vitamin b6 = pyridoxine
+vitamin b7 = biotin
+vitamin b9 = folate = folic acid
+vitamin b12 = cobalamin = cyanocobalamin
+vitamin c = ascorbic acid
+vitamin e = tocopherol
+vitamin k = phytonadione
+vitamin a = retinol
+iron deficiency anemia = low iron anemia
+anemia = low hemoglobin
+leukocytosis = high white count = high white blood cell count = high white cell count
+leukopenia = low white count = low white blood cell count = low white cell count
+neutropenia = low neutrophils
+thrombocytopenia = low platelets = low platelet count
+thrombocytosis = high platelets = high platelet count
+polycythemia = high red cell count
+disseminated intravascular coagulation = dic
+immune thrombocytopenic purpura = itp = immune thrombocytopenia
+thrombotic thrombocytopenic purpura = ttp
+hemolytic uremic syndrome = hus
+acute lymphoblastic leukemia = all = acute lymphocytic leukemia
+acute myeloid leukemia = aml = acute myelogenous leukemia
+chronic lymphocytic leukemia = cll
+chronic myeloid leukemia = cml = chronic myelogenous leukemia
+red blood cell = rbc = red cell = erythrocyte
+red blood cells = rbcs = red cells = erythrocytes
+white blood cell = wbc = white cell = leukocyte
+white blood cells = wbcs = white cells = leukocytes
+platelets = thrombocytes
+systemic lupus erythematosus = lupus = sle
+rheumatoid arthritis = ra
+osteoarthritis = oa = degenerative joint disease
+multiple sclerosis = ms
+amyotrophic lateral sclerosis = als = lou gehrig disease = lou gehrig
+alzheimer disease = alzheimers disease = alzheimers = alzheimer
+parkinson disease = parkinsons disease = parkinsons = parkinson
+seizure = convulsion
+syncope = fainting = passing out
+headache = cephalalgia
+double vision = diplopia
+drooping eyelid = ptosis = droopy eyelid
+pinpoint pupils = miosis = constricted pupils = pupillary constriction = small pupils
+dilated pupils = mydriasis = pupillary dilation = big pupils
+itching = pruritus = itchiness = itch
+hives = urticaria
+bruising = ecchymosis = bruise
+nosebleed = epistaxis = nose bleed = nosebleeds
+hair loss = alopecia
+fever = pyrexia = high temperature
+sweating = diaphoresis
+swelling = edema
+fatigue = tiredness
+nausea and vomiting = n v = throwing up
+diarrhea = loose stools
+tuberculosis = tb = mycobacterium tuberculosis
+human immunodeficiency virus = hiv
+epstein barr virus = ebv
+cytomegalovirus = cmv
+herpes simplex virus = hsv
+varicella zoster virus = vzv
+human papillomavirus = hpv
+respiratory syncytial virus = rsv
+staphylococcus aureus = staph aureus = s aureus
+streptococcus pneumoniae = strep pneumoniae = strep pneumo = s pneumoniae = s pneumo = pneumococcus
+streptococcus pyogenes = strep pyogenes = s pyogenes = group a strep = group a streptococcus = gas
+streptococcus agalactiae = strep agalactiae = s agalactiae = group b strep = group b streptococcus = gbs
+escherichia coli = e coli
+haemophilus influenzae = h influenzae = h flu = h influenza
+helicobacter pylori = h pylori
+pseudomonas aeruginosa = pseudomonas = p aeruginosa
+klebsiella pneumoniae = klebsiella = k pneumoniae
+clostridioides difficile = c diff = c difficile = clostridium difficile
+neisseria meningitidis = n meningitidis = meningococcus
+neisseria gonorrhoeae = n gonorrhoeae = gonococcus = gonorrhea
+listeria monocytogenes = listeria = l monocytogenes
+treponema pallidum = t pallidum = syphilis
+polymerase chain reaction = pcr
+magnetic resonance imaging = mri
+computed tomography = ct = ct scan = cat scan
+electrocardiogram = ecg = ekg
+echocardiogram = echo = echocardiography
+lumbar puncture = spinal tap = lp
+nonsteroidal anti inflammatory drugs = nsaids = nsaid
+angiotensin converting enzyme inhibitors = ace inhibitors = ace inhibitor
+angiotensin receptor blockers = arbs = arb
+proton pump inhibitor = ppi = ppis = proton pump inhibitors
+selective serotonin reuptake inhibitors = ssris = ssri
+calcium channel blockers = ccbs = ccb = calcium channel blocker
+beta blockers = beta blocker
+intravenous immunoglobulin = ivig
+intravenous = iv = by vein
+intramuscular = im
+subcutaneous = sub q = subq
+nitric oxide = no = n o
+carbon dioxide = co2
+carbon monoxide = co
+cerebrospinal fluid = csf
+glomerular filtration rate = gfr
+nicotinamide adenine dinucleotide = nad
+adenosine triphosphate = atp
+autosomal dominant = ad = dominant
+autosomal recessive = ar = recessive
+x linked recessive = xlr
+low density lipoprotein = ldl
+high density lipoprotein = hdl
+menstruation = menses = period = periods
+amenorrhea = no periods = absent periods = no menstruation = absence of menses
+menopause = the change
+miscarriage = spontaneous abortion
+childbirth = labor and delivery = delivery
+fracture = broken bone
+collarbone = clavicle
+shoulder blade = scapula
+shin bone = tibia = shinbone
+thigh bone = femur = thighbone
+kneecap = patella = knee cap
+breastbone = sternum
+tailbone = coccyx
+heel bone = calcaneus
+windpipe = trachea
+voice box = larynx = voicebox
+food pipe = esophagus
+belly button = umbilicus
+kidney = renal = kidneys
+liver = hepatic
+heart = cardiac
+lung = pulmonary = lungs
+stomach = gastric
+brain = cerebral
+skin = cutaneous
+armpit = axilla
+mouth = oral
+eardrum = tympanic membrane = ear drum
+TP = true positives = true positive
+FP = false positives = false positive
+TN = true negatives = true negative
+FN = false negatives = false negative
+HR = heart rate
+SV = stroke volume
+EDV = end diastolic volume
+ESV = end systolic volume
+SVR = systemic vascular resistance
+PPV = positive predictive value
+NPV = negative predictive value

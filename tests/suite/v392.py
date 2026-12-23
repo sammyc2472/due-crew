@@ -204,7 +204,7 @@ def test_cheer_window_runs_v392():
         def run(steps):
             out = subprocess.run([node, os.path.join(here, "fake_dom.js"), js, steps], capture_output=True, text=True, timeout=30)
             return json.loads(out.stdout.strip().splitlines()[-1]) if out.stdout.strip() else {"errors": [out.stderr[-300:]]}
-        r = run("quick:🔥,button:🎉 Send")
+        r = run("quick:🔥,button:Send")
         check("cheer window: a quick pick and Send send one cheer, with it, and close; no errors",
               not r.get("errors") and not r.get("open") and len(r.get("sent") or []) == 1
               and r["sent"][0].startswith("duecrew:cheersend:") and "%F0%9F%94%A5" in r["sent"][0], r)
@@ -292,7 +292,7 @@ def test_one_overlay_v398():
               all(not r.get("errors") for r in got.values())
               and all(r.get("open") == (st == "") and not r.get("sent") for (n, st), r in got.items()),
               {k: v for k, v in got.items() if v.get("errors") or v.get("open") != (k[1] == "") or v.get("sent")})
-        r = run("profile", "button:\U0001F389 Send a cheer")
+        r = run("profile", "button:Send a cheer")
         check("one overlay, run: a card's own button closes it and sends its one command",
               not r.get("errors") and not r.get("open") and r.get("sent") == ["duecrew:cheerpick:dre"], r)
 

@@ -7,7 +7,7 @@ import time
 
 from aqt import mw
 
-from . import app, backdrop, store
+from . import app, backdrop, looks, store
 from .errs import oops
 from .words import t
 
@@ -82,7 +82,10 @@ def _clock():
 
 
 def _view(cfg, kind):
-    return backdrop.view(cfg, _night(), kind, _photo_url(cfg), _Run.look, _hour())
+    from . import board
+    mine = board.ACCENTS.get(cfg.get("accent"), board.ACCENTS[board.DEFAULT_ACCENT])["dark" if _night() else "light"]
+    return backdrop.view(cfg, _night(), kind, _photo_url(cfg), _Run.look, _hour(), mine[:2],
+                         "/_addons/%s/looks/" % mw.addonManager.addonFromModule(__name__))
 
 
 def _kind(context):
@@ -184,6 +187,8 @@ def on_set_content(web_content, context):
                 web_content.body += "<script>%s</script>" % backdrop.text_js(scale, font)
         v = _view(app.cfg(), kind) if kind else None
         web = _web_of(context)
+        if web is not None and kind:
+            _own_dark(web, kind)
         if v is None or web is None:
             return
         played, left = _clock()
@@ -204,10 +209,41 @@ def apply():
             if kind == "card":
                 web.eval(backdrop.text_js(*backdrop.text_look(cfg)))
             web.eval(backdrop.set_js(_view(cfg, kind), _box(web), played, left))
+            _own_dark(web, kind)
+            _fit(web, kind)
         except Exception:
             oops()
     _hear()
     live()
+
+
+def _own_dark(web, kind):
+    """At night Anki has Chromium repaint light things dark on every page. A look brings its own dark colours, so its
+    pages are left as drawn; a card's page keeps Anki's (a note type may count on it), and Quiet review's bar."""
+    try:
+        from aqt.qt import QWebEngineSettings
+        attr = getattr(QWebEngineSettings.WebAttribute, "ForceDarkMode", None)
+        if attr is None:
+            return  # an older Qt, which has no such thing
+        cfg = app.cfg()
+        ours = bool(looks.at(cfg)) and kind in ("deck", "over", "bar") and not (kind == "bar" and getattr(mw, "state", "") == "review" and cfg.get("quiet"))
+        web.page().settings().setAttribute(attr, _night() and not ours)
+    except Exception:
+        oops()
+
+
+def _dark():
+    for web, kind in _webs():
+        _own_dark(web, kind)
+    if getattr(mw, "web", None) is not None and getattr(mw, "state", "") not in ("deckBrowser", "overview", "review"):
+        _own_dark(mw.web, "")
+
+
+def _fit(web, kind):
+    """A bar's page may have grown or shrunk (a look's bars are taller than Anki's): the bar as tall as its page,
+    as Anki sizes it when it builds one. Not Quiet review's, which sizes its own."""
+    if kind == "bar" and not (getattr(mw, "state", "") == "review" and app.cfg().get("quiet")) and hasattr(web, "adjustHeightToFit"):
+        web.adjustHeightToFit()
 
 
 def live():
@@ -289,7 +325,7 @@ def on_state_will(new=None, old=None, *_a):
 
 def on_state(*_a):
     from aqt.qt import QTimer
-    QTimer.singleShot(0, lambda: (place(), live()))
+    QTimer.singleShot(0, lambda: (_dark(), place(), live()))
 
 
 def on_question(*_a):
@@ -340,7 +376,7 @@ _SETTINGS = {"theme": ("auto", "light", "dark"), "answers": ("colour", "plain", 
 def look_ok(parts):
     what, val = parts[2], parts[3] if len(parts) > 3 else ""
     from . import board
-    return ((what == "bg" and (val in ("none", "day") or val in backdrop.PICKS)) or (what == "card" and val in backdrop.CARD)
+    return ((what == "bg" and (val in ("none", "day") or val in backdrop.PICKS or val in looks.IDS)) or (what == "hue" and any(val == c[0] for k in looks.IDS for c in looks.COLOURS[k])) or (what == "card" and val in backdrop.CARD)
             or (what in ("photo", "quiet", "heat", "detail", "counts") and val in ("0", "1")) or (what == "heatby" and val in ("count", "time")) or (what == "varyk" and val in backdrop.VARY) or (what == "dim" and val.isdigit() and int(val) <= backdrop.DIM_MAX)
             or (what in ("use", "drop") and backdrop._photo_ok_name(val)) or (what == "text" and val in backdrop.TEXT)
             or (what == "font" and val in backdrop.FONTS) or (what in _SETTINGS and val in _SETTINGS[what]) or (what == "accent" and val in board.ACCENTS))
@@ -429,6 +465,12 @@ def on_look(parts):
     again = False
     if what == "bg":
         c["backdrop"] = "" if val == "none" else val
+    elif what == "hue":  # the colour of the look that's on
+        worn = looks.at(c)
+        if not worn or val not in [x[0] for x in looks.COLOURS[worn]]:
+            return
+        kept = c.get("backdrop_hue")
+        c["backdrop_hue"] = dict(kept if isinstance(kept, dict) else {}, **{worn: val})
     elif what == "use":
         if val in backdrop.photos(c):
             c["backdrop_photos"], c["backdrop_photo"], c["backdrop"] = backdrop.photos(c), val, "photo"

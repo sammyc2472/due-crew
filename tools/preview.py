@@ -1174,6 +1174,12 @@ cheer_js = board.cheer_overlay_js({"uid": "dre", "name": "Dre", "emojis": ["\U00
                                    "pip": board.card_sev({"name": "Dre", "accent": "blue", "look": ["partyhat"]}, {})})
 from due_crew import magic as _magic  # noqa: E402
 magic_how_js = board.magic_howto_js(_magic.howto("Ctrl+Shift+F"))
+from due_crew.outloud import pip_art as _pip_art, voice_setup as _voice_setup  # noqa: E402
+_out = {"mb": _voice_setup.size(), "parts": _voice_setup.parts(), "disk": "1.1", "free": "212", "keys": "⌃⌥A", "pip": _pip_art.art("listen"), "sample": "../due_crew/outloud/sample.ogg"}
+outloud_js = {k: board.outloud_js({**_out, **v}) for k, v in {
+    "offer": {"state": "offer"}, "tight": {"state": "offer", "tight": True, "free": "0.6"},
+    "working": {"state": "working", "done": 312, "left": 2}, "last": {"state": "working", "done": 558, "last": True},
+    "failed": {"state": "failed", "error": "The connection was lost at 312 MB."}, "ready": {"state": "ready"}}.items()}
 stranger_js = board.stranger_card_js({"uid": "u2", "name": "Maya R.",
                                       "reviews": 488, "time_ms": 3900000,
                                       "retention": 89.0, "streak": 31, "rank": 3,
@@ -1310,6 +1316,7 @@ page = f"""<!doctype html><html><head><meta charset="utf-8">
   <button onclick="eval(FLURRY_JS)">flurry</button>
   <button onclick="eval(CHEER_JS)">cheer</button>
   <button onclick="eval(MAGIC_HOW_JS)">magic</button>
+  <button onclick="eval(OUTLOUD_JS.offer)">out loud</button>
   <button onclick="eval(STRANGER_JS)">stranger</button>
   <button onclick="eval(LUCK_JS)">luck</button>
   <button onclick="eval(SHEET_TEXT)">status</button>
@@ -1326,6 +1333,7 @@ page = f"""<!doctype html><html><head><meta charset="utf-8">
   var FLURRY_JS = {json.dumps(flurry)};
   var CHEER_JS = {json.dumps(cheer_js)};
   var MAGIC_HOW_JS = {json.dumps(magic_how_js)};
+  var OUTLOUD_JS = {json.dumps(outloud_js)};
   var STRANGER_JS = {json.dumps(stranger_js)};
   var LUCK_JS = {json.dumps(luck_js)};
   var SHEET_TEXT = {json.dumps(sheet_text)};

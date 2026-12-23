@@ -5,7 +5,8 @@
   "version": "3.11.8",
   "homepage": "",
   "conflicts": [
-    "leaderboard_sidebar"
+    "leaderboard_sidebar",
+    "due_crew_out_loud"
   ],
   "min_point_version": 55
 }

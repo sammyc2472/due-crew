@@ -654,6 +654,12 @@ def start_menu():
     quiet.setCheckable(True)
     quiet.setChecked(bool(cfg().get("quiet", False)))
     quiet.triggered.connect(lambda on=False: set_quiet(bool(on)))
+    from .outloud import offer  # 3.11.8: and Out loud's, once it's here
+    if offer.on() or offer.state() == "ready":
+        aloud = menu.addAction(_t("Out loud"))
+        aloud.setCheckable(True)
+        aloud.setChecked(offer.on())
+        aloud.triggered.connect(lambda _=False: offer.toggle())
     menu.exec(QCursor.pos())
 
 

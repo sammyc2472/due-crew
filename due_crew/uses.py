@@ -58,6 +58,7 @@ DEEDS = {  # part: the presses that use it
     # the rest
     "magic": "magic",
     "aiapp": "aiapp",
+    "outloud": "outloud",  # hear one, get it; a session started counts itself here too
     "look": "look lookopen",
     "deckdetail": "deckdetail",
     "settings": "settings",
@@ -79,7 +80,7 @@ NOT = {  # why it's no part's: the presses
 }
 
 # values that make a part's press none: turned off, put away, folded
-ARGS_NOT = {"aiapp": ("off", "no", "dis", "more"), "party": ("find", "clear", "drop", "forget"), "deckdetail": ("0",),
+ARGS_NOT = {"aiapp": ("off", "no", "dis", "more"), "outloud": ("told", "later", "stop", "close", "remove", "start"), "party": ("find", "clear", "drop", "forget"), "deckdetail": ("0",),
             "hmcrew": ("0",)}
 # a fold's press that opens it
 OPENS = {("dancefold", "0"): "dance", ("knowsbar", "open"): "asks"}

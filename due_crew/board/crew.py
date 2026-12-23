@@ -5,6 +5,7 @@ A part of the board (due_crew/board/, 3.9.8): see its __init__."""
 import html as _html
 from datetime import datetime
 
+from ..icons import CHEER_IC
 from ..logo import board_mark
 from .. import sev as _sev
 
@@ -99,17 +100,6 @@ def _chip(row):
     return ""
 
 
-# 3.11.8: a cheer, drawn: a popper throwing the week's squares, in the person's colour (app.js's CHEER_IC is the same drawing)
-CHEER_IC = ('<svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">'
-            '<path d="M7.2 9.6c.5-1.2 1.6-1 2.7-.1l4.6 4.6c.9 1.1 1.1 2.2-.1 2.7L3.6 21.8c-.9.4-1.8-.5-1.4-1.4Z"/>'
-            '<rect x="11.2" y="4.2" width="3.6" height="3.6" rx="1" transform="rotate(18 13 6)"/>'
-            '<rect x="16.5" y="9" width="3.6" height="3.6" rx="1" transform="rotate(-14 18.3 10.8)"/>'
-            '<rect x="17.5" y="2.6" width="3.6" height="3.6" rx="1" transform="rotate(30 19.3 4.4)"/>'
-            '<rect x="10.9" y="1" width="2.6" height="2.6" rx="1" opacity="0.55" transform="rotate(-10 12.2 2.3)"/>'
-            '<rect x="20.3" y="14.1" width="2.6" height="2.6" rx="1" opacity="0.55" transform="rotate(12 21.6 15.4)"/>'
-            '</svg>')
-
-
 def _who(row, cfg):
     """3.8.2: a crew row's name, with their Pip in the emoji's place (Pip
     on), or their emoji (Pip off), as before."""
@@ -127,6 +117,11 @@ def cheer_pill(uid, name):
 def with_pill(line, pill):
     """A name's line and its pill: the line gives way in a narrow window, the pill never does."""
     return f'<span class="nml"><span class="nmt">{line}</span>{pill}</span>' if pill else line
+
+
+def _initial(row):
+    """A name's first letter, for a look that sets it in tile (looks/subway.css)."""
+    return _html.escape(str(row.get("name") or "").strip()[:1].upper(), quote=True)
 
 
 def _row_html(row, rank, cfg, period="today", held=False):
@@ -188,7 +183,7 @@ def _row_html(row, rank, cfg, period="today", held=False):
         status = f'<div class="dc-stw"><span class="dc-st" title="{st}">{lead}{st}</span></div>'
     if row["you"]:
         cheer = ""
-        name = (f'{fig}<a class="dc-pl" href="#" title="{_t("See what your crew sees")}" '
+        name = (f'{fig}<a class="dc-pl" data-i="{_initial(row)}" href="#" title="{_t("See what your crew sees")}" '
                 f'onclick="{_pycmd("profile:" + str(row["user_id"]))}">{name}</a>')
     else:
         # 3.9.1: the cheer is a pill after the name (and its chip), where the eye already is. 3.11.8: always there
@@ -201,7 +196,7 @@ def _row_html(row, rank, cfg, period="today", held=False):
         # 3.8.2: their Pip opens the profile too, outside the name's underline
         sev_link = (f'<a class="dc-rsevl" href="#" tabindex="-1" aria-hidden="true" '
                     f'onclick="{_pycmd("profile:" + str(row["user_id"]))}">{fig}</a>') if fig else ""
-        name = (sev_link + f'<a class="dc-pl" href="#" title="{_t("Open profile")}" '
+        name = (sev_link + f'<a class="dc-pl" data-i="{_initial(row)}" href="#" title="{_t("Open profile")}" '
                 f'onclick="{_pycmd("profile:" + str(row["user_id"]))}" '
                 f'oncontextmenu="{_pycmd("rowmenu:" + str(row["user_id"]))}">{name}</a>')
     line = f"{name}{chip}{la}{extra}"

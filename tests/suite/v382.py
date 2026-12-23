@@ -1262,7 +1262,7 @@ def test_copy_rules_v3912():
             if f.endswith(".py"):
                 files[os.path.relpath(os.path.join(root, f), os.path.join(REPO, "due_crew"))] = open(os.path.join(root, f), encoding="utf-8").read()
     # names that are names: the product, its parts, a person's own things
-    names_ok = ("Due Crew", "Pip Party", "Your plans", "Magic search", "Big Step", "Your AI", "My plan", "Anki", "Apple Music", "Study Session", "Step 1", "Step 2")
+    names_ok = ("Due Crew", "Pip Party", "Your plans", "Magic search", "Big Step", "Your AI", "My plan", "Anki", "Teach Pip", "Apple Music", "Study Session", "Step 1", "Step 2")
     title = []
     for f, text in files.items():
         for m in re.finditer(r'(?:QPushButton|addButton|setWindowTitle|addAction|heading|QCheckBox|QRadioButton)\(\s*f?"([^"]{3,60})"', text):
@@ -3061,8 +3061,9 @@ def test_decks_page_key_v391():
     check("Decks key: the Decks page's render sets it down and says so; leaving it says so",
           "app.on_decks_render()\n    content.stats += board.key_js()" in src
           and "gui_hooks.state_will_change.append(app.on_state_will_change)" in src
+          and "app.board_eval(looks.arrive_js(" in open(os.path.join(REPO, "due_crew", "social.py")).read()  # flurry_js, in a look's way
           and all(f"app.board_eval(board.{f}" in open(os.path.join(REPO, "due_crew", mod)).read()
-                  for mod, f in (("social.py", "flurry_js"), ("social.py", "cheer_overlay_js"), ("social.py", "profile_overlay_js"),
+                  for mod, f in (("social.py", "cheer_overlay_js"), ("social.py", "profile_overlay_js"),
                                  ("squads.py", "stranger_card_js"), ("together.py", "luck_card_js"))))
 
 

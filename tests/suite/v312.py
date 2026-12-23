@@ -2341,3 +2341,39 @@ def test_one_wording_v3118():
     check("the plan's three ways to pace new cards read the same here and on duecrew.com",
           len(modes) == 3 and all(f'["{k}", "{v}"]' in planface for k, v in modes), modes)
     check("one way in to the AI app: its own older window is gone", not os.path.exists(os.path.join(REPO, "due_crew", "planner", "mcp_dialog.py")))
+
+
+def test_the_cheer_icon_v3118():
+    """Asked: the drawn popper is on whatever sends a cheer, never a party emoji in its place; the emoji a cheer
+    carries is still that emoji. One drawing (icons.py), and duecrew.com's copies are it."""
+    import re
+    from due_crew import icons, room_model as rm, sharecard
+    ic = icons.CHEER_IC
+    app_js, cards_js = (open(os.path.join(REPO, "site", "public", f), encoding="utf-8").read() for f in ("app.js", "cards.js"))
+    check("the cheer icon: one drawing, and duecrew.com's two copies are it",
+          board.CHEER_IC is ic and "".join(re.findall(r"'([^']*)'", re.search(r"const CHEER_IC = (.*?);\n", app_js, re.S).group(1))) == ic
+          and f"const CHEER = '{icons.still(ic, '%A%')}';" in cards_js and "currentColor" not in icons.still(ic, "#123456"))
+    win = board.cheer_overlay_js({"uid": "dre", "name": "Dre", "emojis": ["\U0001F389", "\U0001F525"]})
+    card = {"uid": "dre", "name": "Dre", "days": [], "you": False}
+    them, me = board.profile_overlay_js(card), board.profile_overlay_js(dict(card, you=True))
+    check("the cheer icon: on the Cheer window's Send and a crewmate's card, not on my own card",
+          json.dumps(ic).replace("</", "<\\/") in win and "drawn(go, V.ic, say('Send'))" in win and "ic = " + json.dumps(ic) in them and 'ic = "";' in me)
+    now = datetime.datetime.now(datetime.timezone.utc)
+    room = {"start": now.isoformat().replace("+00:00", "Z"), "rounds": 4, "round": 25, "brk": 5, "host": "dre"}
+    data = rm.widget_data(room, [], ("#6b3fb5", "#b89cf0"))
+    done = board.room_html({"done": {"rounds": 4, "minutes": 115}})
+    check("the cheer icon: on Cheer the room, at its break and once it's done",
+          "pop.innerHTML = " + json.dumps(ic) in rm.widget_js("break", data) and f"{ic} Cheer the room</a>" in done, done[:300])
+    loose = []
+    for root, _dirs, files in os.walk(os.path.join(REPO, "due_crew")):
+        for f in files:
+            if not f.endswith((".py", ".js")):
+                continue
+            for i, line in enumerate(open(os.path.join(root, f), encoding="utf-8"), 1):
+                if re.search(r"\U0001F389|&#127881;|U0001F389", line) and re.search(r"[Cc]heer", line) and re.search(r"_t\(|say\(|W\(|\.text\(", line):
+                    loose.append((f, i, line.strip()[:90]))
+    check("the cheer icon: no words about a cheer carry a party emoji in its place", loose == [], loose)
+    yr = sharecard.year({"2026-03-02": [5, 60000]}, "2026", "2026-03-10", 7)
+    for on, want in ((True, [ic]), (False, [])):
+        ops = sharecard.draw("year", "story", yr, {"cheers": on}, "light", lambda s, px, w: len(s) * px * 0.5)[2]
+        check(f"the cheer icon: on a shared picture's cheers line ({'on' if on else 'off'})", [o[1] for o in ops if o[0] == "icon"] == want)

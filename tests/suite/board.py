@@ -1869,6 +1869,7 @@ def test_study_rooms_v212():
     js = rm.widget_js("chip", data)
     check("widgets: names ride as JSON data and go in as text",
           '"title": "Dre\\u2019s room"' in js and "innerHTML" not in js.replace("s.innerHTML = SQ", "").replace("w.innerHTML = D.sev[key2]", "")
+          .replace("pop.innerHTML = " + json.dumps(board.CHEER_IC), "")  # our own drawing
           and "textContent" in js)
     check("widgets: faces are each person's own initial, mine too (not Y for 'you')",
           data["initials"] == ["D", "A", "S"] and data["names"][-1] == "you")
@@ -2341,7 +2342,8 @@ def test_together_v210():
           old_style["text"] == "\U0001F4A1 Eve: S3 = Kentucky" and "act" not in old_style)
     js = board.luck_card_js("Marisa", [("Dre", "</div><script>x</script>")])
     check("good-luck card: lines go in as text, and Thanks is wired",
-          "textContent" in js and "innerHTML" not in js and "duecrew:luckthanks" in js
+          "textContent" in js and "duecrew:luckthanks" in js
+          and "innerHTML" not in js.replace("i.innerHTML = svg", "")  # dcPop.drawn: a drawing of ours
           and json.dumps("</div><script>x</script>")[1:-1] in js)
     eve = board.render({"entries": [], "labels": labels, "tomorrow": "", "pending": []}, {}, 0,
                        exam_eve={"people": [("m1", "Marisa")]})

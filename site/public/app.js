@@ -1088,7 +1088,7 @@ const Board = (() => {
     return `since ${MONTHS[new Date(t).getMonth()]}`;
   }
 
-  // board/crew.py's CHEER_IC, the same drawing: a popper throwing the week's squares, in the person's colour
+  // icons.py's CHEER_IC, the same drawing: a popper throwing the week's squares, in the person's colour
   const CHEER_IC = '<svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">'
     + '<path d="M7.2 9.6c.5-1.2 1.6-1 2.7-.1l4.6 4.6c.9 1.1 1.1 2.2-.1 2.7L3.6 21.8c-.9.4-1.8-.5-1.4-1.4Z"/>'
     + '<rect x="11.2" y="4.2" width="3.6" height="3.6" rx="1" transform="rotate(18 13 6)"/>'

@@ -14,6 +14,7 @@ from .. import magic_flow
 from .. import plan_flow
 from .. import keys
 from .. import onigiri
+from ..outloud import offer as aloud
 from .. import plan_share_flow
 from .. import sheets
 from .. import together
@@ -77,6 +78,7 @@ BOARD_CMDS = {
     "pastx": (0, None, _past_off),  # 3.11.8: Past you, put away
     "calmopen": (1, lambda p: p[2] in ("decks", "squads", "plans", "insights"), _calm_cmd),
     "party": (0, None, lambda c, p: gamenight_flow.on_message(p)),  # 3.9.5's last round: You › Pip Party
+    "outloud": (1, None, lambda c, p: aloud.on_message(p)),  # 3.11.8: Out loud (Beta): its window, the download, start
     "aiapp": (1, None, lambda c, p: ai_flow.on_message(p)),  # 3.11.6 (Labs): You › AI
     # 3.9.7: Magic search (Find a setting); 3.9.9: from its field under the deck list, with what was typed
     "magic": (0, None, lambda c, p: open_magic(" ".join(_unquote(":".join(p[2:])).split())[:400] if len(p) > 2 else "")),

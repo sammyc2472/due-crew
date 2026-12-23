@@ -1,0 +1,66 @@
+name: Pip's voice files
+
+# Out loud's files, made from their makers' own (tools/voice_files.py). A change here only makes them and checks they hear.
+# Run workflow, pressed by the maintainer, puts them on the release "pip-voice-1", which the add-on downloads from.
+on:
+  workflow_dispatch:
+  push:
+    paths: [".github/workflows/voice.yml", "tools/voice_files.py", "due_crew/outloud/voice_setup.py"]
+
+permissions:
+  contents: read
+
+jobs:
+  make:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - run: pip install torch --index-url https://download.pytorch.org/whl/cpu
+      - run: pip install ctranslate2==4.9.4 transformers==5.27.1 faster-whisper==1.2.1 imageio-ffmpeg==0.6.0
+      - run: python tools/voice_files.py out
+      - name: the ears hear the sample, as the full-size ones do
+        run: |
+          mkdir ears && for f in out/ears-*; do cp "$f" "ears/$(basename "$f" | sed 's/^ears-//')"; done
+          python - <<'PY'
+          import hashlib, os, subprocess
+          import numpy as np
+          from imageio_ffmpeg import get_ffmpeg_exe
+          from faster_whisper import WhisperModel, download_model
+          whole = download_model("small")
+          for n in sorted(os.listdir(whole)):
+              p = os.path.join(whole, n)
+              print("full size:", hashlib.sha256(open(p, "rb").read()).hexdigest(), os.path.getsize(p), os.path.realpath(whole).split("/")[-1], n)
+          said, sound = [], np.frombuffer(subprocess.run([get_ffmpeg_exe(), "-v", "error", "-i", "due_crew/outloud/sample.ogg", "-ar", "16000", "-ac", "1", "-f", "f32le", "-"],
+                                                         capture_output=True, check=True).stdout, np.float32)
+          for m in ("ears", whole):
+              s, _ = WhisperModel(m, device="cpu", compute_type="int8").transcribe(sound, language="en", beam_size=1)
+              said.append(" ".join(x.text.strip() for x in s))
+          print(said)
+          assert "radial nerve" in said[0].lower() and said[0] == said[1]
+          PY
+      - uses: actions/upload-artifact@v7
+        with:
+          name: pip-voice
+          path: out
+          retention-days: 3
+          compression-level: 0
+
+  release:
+    needs: make
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v7
+        with:
+          name: pip-voice
+          path: out
+      - run: |
+          gh release create pip-voice-1 out/* --repo "$GITHUB_REPOSITORY" --latest=false --title "Pip's voice and ears, 1" \
+            --notes "What Due Crew's Out loud downloads, once, if someone turns it on. Not a version of the add-on. Licenses: NOTICE.txt."
+        env:
+          GH_TOKEN: ${{ github.token }}

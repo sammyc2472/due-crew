@@ -10,6 +10,7 @@ from .. import ahead_flow
 from .. import due_flow
 from .. import errs_flow
 from .. import plan_flow
+from ..outloud import offer as aloud
 from .. import rooms
 from .. import sheets
 from ..app import ADDON_VERSION
@@ -50,6 +51,7 @@ def _settings_view():
             "emoji": c.get("emoji"), "status": c.get("status"), "sync": sync,
             "fsrs": _fsrs_on(),  # 3.9.1: two buttons' note, with FSRS off
             "leech_reach": _leech_reach(),  # 3.9.3: Recover leeches' line, by this profile's answer
+            "outloud": aloud.row_view(),  # 3.11.8: Out loud: hear one, how far the download is, or start
             "past": _past_times(c),  # 3.11.8: Past you: the times this log reaches, and the one drawn
             "new_stops": _new_stops()}  # 3.9.10: new cards stopped (Reviews ahead's, till then): Settings › Study turns them back on
 

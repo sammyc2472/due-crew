@@ -236,7 +236,19 @@ def _settings_board(cfg, past=None):
               f'<a class="st-lk" href="#" {_st_click("setreset")}>{_t(RESET_WORDS)}</a></div>')
 
 
-def _settings_study(cfg, fsrs=None, reach=None, stops=()):
+def _outloud_row(view):
+    """Settings › Study: hear one and get it, how far the download is, or start and take it off."""
+    v = view or {}
+    link = lambda what, words: f'<a class="st-lk" href="#" data-f="outloud{what}" onclick="{_pycmd("outloud:" + what)}">{words}</a>'  # noqa: E731
+    way = {"ready": lambda: link("start", _t("Start")) + " &nbsp; " + link("remove", _t("Remove…")),
+           "working": lambda: link("see", _t("{done} of {mb} MB", done=int(v.get("done") or 0), mb=int(v.get("mb") or 0))),
+           "failed": lambda: link("see", _t("Try again"))}.get(v.get("state"), lambda: link("see", _t("Hear one")))()
+    sub = (_t("{keys} starts and stops it. Its options are on Pip’s little window.", keys=v.get("keys") or "") if v.get("state") == "ready" else
+           _t("Pip reads you the card. You say the answer. Nothing you say leaves this computer. One download, about {mb} MB.", mb=int(v.get("mb") or 0)))
+    return _st_row(f'{_t("Out loud")} <span class="du-beta">{_t("Beta")}</span>', way, sub)
+
+
+def _settings_study(cfg, fsrs=None, reach=None, stops=(), aloud=None):
     """3.9.9: what works while I study, a tab of its own (it was spread through Board).
     fsrs (3.9.1): whether FSRS is on in this collection (None: not known),
     for two buttons' one-line note; reach: Recover leeches' count."""
@@ -272,6 +284,7 @@ def _settings_study(cfg, fsrs=None, reach=None, stops=()):
                                                cfg.get("quiet_answers") if cfg.get("quiet_answers") in ("plain", "hidden") else "colour",
                                                _t("Answers")),
                        _t("Hidden: they show when the pointer is at the bottom. The keys work as ever.")) if g("quiet", False) else "")
+            + _outloud_row(aloud)
             # 3.10.1:
             # the two things that come up by themselves on a card's answer, each its own switch; what someone left
             # for me (a tip, a question, a plan's note) always shows
@@ -436,7 +449,7 @@ def _settings_tab(tab, view, cfg, pip=True):
     if tab == "board":
         return _settings_board(cfg, view.get("past"))
     if tab == "study":
-        return _settings_study(cfg, view.get("fsrs"), view.get("leech_reach"), view.get("new_stops") or ())
+        return _settings_study(cfg, view.get("fsrs"), view.get("leech_reach"), view.get("new_stops") or (), view.get("outloud"))
     return _settings_privacy(cfg)
 
 

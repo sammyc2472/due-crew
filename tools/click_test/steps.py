@@ -410,7 +410,7 @@ class Run:
         pop = yield from self.open_pop("cheerpick:dre", "dc-cheer", "the Cheer window (again)")
         if pop:
             self.probe.step = "windows: the Cheer window: Send"
-            res = json.loads((yield self.js(pagejs.press_text("#dc-cheer button", "\U0001F389 Send"))))
+            res = json.loads((yield self.js(pagejs.press_text("#dc-cheer button", "Send"))))
             self.check("windows: the Cheer window's Send sends", res.get("found") and any(
                 s.startswith("duecrew:cheersend:") for s in res.get("sent", [])), res)
             yield self.r.until(lambda: ("dre", "me") in st.cheers and self.probe.settled(self.mw), 10,
@@ -1985,8 +1985,42 @@ class Run:
         self.check("backdrop: off again, nothing is left on any page", all(g == [False, False] for g in got), str(got))
         yield self.r.do(lambda: mw.moveToState("deckBrowser"))
         yield from self.wait_board()
+        probe.step = "backdrop: looks"
+        from due_crew import looks
+        HEAD = "(function(){var r=document.documentElement;return [r.classList.contains('dc-lk'),!!document.getElementById('dc-bg')];})()"
+        WHERE = "(function(){var l=document.getElementById('studiedToday');return l?!!l.closest('tr.dc-st'):null;})()"
+        FACE = "getComputedStyle(document.querySelector('#due-crew')).fontFamily"
+        plain_face, faces = (yield self.js(FACE)), []
+        yield self.js("document.getElementById('dc-look').click()", mw.bottomWeb)
+        yield self.r.pause(700)
+        TILE = "document.querySelectorAll('#dc-look-pop .lk-looks .lk-t')[%d].click()"
+        for n, look in enumerate(looks.IDS):
+            yield self.js(TILE % n)
+            yield self.r.pause(700)
+            got = []
+            for w in webs():
+                got.append((yield self.js(HEAD, w)))
+            self.check("looks: %s clicked is drawn on every page" % look, app.cfg().get("backdrop") == look and got == [[True, True]] * 3, str(got))
+            faces.append((yield self.js(FACE)))
+            wide = yield self.js("document.documentElement.scrollWidth - innerWidth")
+            self.check("looks: %s keeps to the window's width" % look, wide is not None and wide <= 0, str(wide))
+            self.shot("77-look-%s" % look)
+        self.check("looks: each brings its face (Stickers and Mixtape read in the same one)", len(set(faces)) == 4 and plain_face not in faces, str(faces))
+        self.check("looks: the Studied line is in the deck list with one on", (yield self.js(WHERE)) is True)
+        yield self.js("document.querySelectorAll('#dc-look-pop .lk-hue')[3].click()")
+        yield self.r.pause(400)
+        self.check("looks: a colour clicked is that look's", app.cfg().get("backdrop_hue", {}).get("tape") == "plum", str(app.cfg().get("backdrop_hue")))
+        yield self.js(TILE % (len(looks.IDS) - 1))
+        yield self.r.pause(500)
+        got = []
+        for w in webs():
+            got.append((yield self.js(HEAD, w)))
+        self.check("looks: the one that's on, clicked again, is off everywhere, the Studied line back under the list",
+                   got == [[False, False]] * 3 and (yield self.js(WHERE)) is False and (yield self.js(FACE)) == plain_face, str(got))
+        yield self.js("document.dispatchEvent(new KeyboardEvent('keydown', {key: 'Escape', bubbles: true}));")
+        yield self.r.pause(400)
         c = app.cfg()
-        for k in ("backdrop", "backdrop_card", "backdrop_dim", "backdrop_vary", "card_text", "card_font", "quiet"):
+        for k in ("backdrop", "backdrop_hue", "backdrop_card", "backdrop_dim", "backdrop_vary", "card_text", "card_font", "quiet"):
             c.pop(k, None)
         app.save_cfg(c)
 

@@ -6,6 +6,7 @@ from aqt import mw
 from .. import backdrop_flow
 from .. import heat_flow
 from .. import quiet_flow
+from ..outloud import offer as aloud
 from .. import account
 from .. import ahead_flow
 from .. import ai_flow
@@ -13,6 +14,7 @@ from .. import app
 from .. import cards as crew_cards
 from .. import due_flow
 from .. import keys
+from .. import looks
 from .. import plan_flow
 from .. import rooms
 from .. import together
@@ -27,8 +29,9 @@ from .refresh import refresh_board
 
 
 # 3.10.3: the Fifteen's recording, for the top bar's page (rooms._sound_files)
-# 3.11.4: and a background photo of the person's own (backdrop_flow), by the name Due Crew gave it
-mw.addonManager.setWebExports(__name__.split(".")[0], r"(sounds/[^/]+\.ogg|user_files/backdrop/photo-\d+\.(jpg|jpeg|png|webp))")
+# 3.11.4: and a background photo of the person's own (backdrop_flow), by the name Due Crew gave it; the looks' faces (looks/);
+# and Out loud's sample
+mw.addonManager.setWebExports(__name__.split(".")[0], r"(sounds/[^/]+\.ogg|outloud/sample\.ogg|" + looks.FONT_FILES + r"|user_files/backdrop/photo-\d+\.(jpg|jpeg|png|webp))")
 
 gui_hooks.deck_browser_will_render_content.append(_on_render)
 gui_hooks.overview_will_render_content.append(heat_flow.on_overview)  # 3.11.5: a deck's own heat map, on its screen
@@ -67,6 +70,8 @@ if hasattr(gui_hooks, "reviewer_did_answer_card"):
     gui_hooks.reviewer_did_answer_card.append(quiet_flow.on_answered)
 gui_hooks.state_did_change.append(quiet_flow.on_state)
 gui_hooks.profile_will_close.append(quiet_flow.reset)
+gui_hooks.profile_will_close.append(aloud.end)  # 3.11.8: Out loud stops with the profile
+gui_hooks.state_did_change.append(aloud.on_state)  # and says on the Decks screen what came while studying
 # 3.11.4: Backgrounds (backdrop_flow.py): the picture into each page as it's built; a moving scene moves after a card or a screen
 gui_hooks.webview_will_set_content.append(backdrop_flow.on_set_content)
 gui_hooks.state_did_change.append(backdrop_flow.on_state)

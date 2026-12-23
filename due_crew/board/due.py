@@ -11,7 +11,7 @@ import sys as _sys
 from .. import due as _D
 from ..words import lang as _lang, later as _later, month as _month, t as _t, weekday as _weekday
 
-from .base import _pycmd, _tab_word
+from .base import _pycmd, _short_day, _tab_word
 from .insights import _tn
 from .planweek import _remark_lines, _topic_a, _topic_go, _wbar, _why_shut
 from .plancards import _opened_line
@@ -44,7 +44,7 @@ DUE_CSS = """
     #due-crew .du-tabs a i { font-style: normal; font-size: 10px; font-weight: 700; color: var(--dc-accent-ink); background: var(--dc-accent);
       border-radius: 99px; padding: 0 5px; margin-left: 3px; }
     #due-crew .du-tabs a.on { color: var(--dc-ink); box-shadow: inset 0 -2px var(--dc-accent); }
-    #due-crew .du-tabs .du-beta { margin-left: 5px; padding: 0 4px; border: 1px solid var(--dc-line); border-radius: 4px;
+    #due-crew .du-tabs .du-beta, #due-crew .st-l .du-beta { margin-left: 5px; padding: 0 4px; border: 1px solid var(--dc-line); border-radius: 4px;
       font-size: 9px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--dc-muted);
       vertical-align: 1px; }
     #due-crew .du-r { display: grid; grid-template-columns: 16px minmax(0, 1fr) auto; gap: 2px 9px; align-items: start;
@@ -883,7 +883,7 @@ def _due_html(v, more=(), more_tab=None, more_body="", folded=None, magic=False,
                 f'<span class="du-n du-tm" title="{", ".join(e(x) for x in nxt)}">'
                 f'{_t("Tomorrow") if v["tomorrow"] else e(v["next"]["day"])}: '
                 f'{", ".join(e(x) for x in nxt)}</span>' if nxt else "")
-        return (f'<div class="du du-one" data-today="{today}"><a href="#" onclick="{_pycmd("duefold")}" title="{_t("Show")}">'
+        return (f'<div class="du du-one{" du-ok" if v.get("done") else ""}" data-today="{today}" data-day="{_short_day(v["today"])}"><a href="#" onclick="{_pycmd("duefold")}" title="{_t("Show")}">'
                 f'<b>{e(v["name"])}</b></a><span class="du-n">{count or _t("nothing today")}</span>{bar}{behind}'
                 f'<span class="sp"></span>{go}{qids}<a href="#" class="du-fold" title="{_t("Show the whole list")}" '
                 f'onclick="{_pycmd("duefold")}">{_t("Show")} &#9662;</a></div>')

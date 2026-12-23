@@ -18,6 +18,7 @@ from .. import errs_flow
 from .. import gamenight_flow
 from .. import magic_flow
 from .. import plan_flow
+from ..outloud import offer as aloud
 from .. import rooms
 from ..app import _reset_runtime
 from ..app import _state
@@ -150,6 +151,7 @@ def _tools_menu():
                  (_later("Squads…"), open_squads, "squads"),
                  ("Pip Party…", open_game_night, "see.party"),  # 3.9.5: the You bubble on it; shown when it is (gamenight_flow.shown)
                  (_later("Your AI app…"), open_ai, "see.ai"),  # 3.11.8: the You bubble on AI (ai_flow.open_tab), so the tab can be found
+                 (_later("Out loud…"), aloud.toggle, None),  # 3.11.8 (Beta): starts and stops it; till it's downloaded, its window
                  "plans", None,  # 3.9.3: Plans ▸, the plan windows among its entries
                  (_later("Settings…"), open_settings, "settings"),
                  (_later("Pip’s closet…"), lambda: open_closet(), "closet"),
@@ -177,6 +179,9 @@ def _tools_menu():
             menu.aboutToShow.connect(lambda a=action: a.setChecked(bool(cfg().get("show_leaderboard", True))))
         if fn is due_flow.study_today:
             mw._due_crew_study = action
+        if fn is aloud.toggle:
+            mw._due_crew_outloud = action
+            menu.aboutToShow.connect(lambda a=action: a.setText(_t("Stop Out loud") if aloud.on() else _t("Out loud…")))
         if fn is open_magic:
             mw._due_crew_magic = action
             menu.aboutToShow.connect(lambda a=action: a.setVisible(magic_flow.on()))
@@ -227,6 +232,9 @@ def _apply_keys():
         ask = getattr(mw, "_due_crew_ask", None)
         if ask is not None:
             ask.setEnabled(on)
+        out = getattr(mw, "_due_crew_outloud", None)
+        if out is not None:
+            out.setShortcut(QKeySequence(aloud.KEY if on else ""))
         magic = getattr(mw, "_due_crew_magic", None)
         if magic is not None:  # 3.9.7: its key goes with the rest, and with Magic search off
             magic.setShortcut(QKeySequence(MAGIC_KEY if on and magic_flow.on() else ""))
