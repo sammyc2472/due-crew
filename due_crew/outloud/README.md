@@ -17,12 +17,16 @@ files" makes when it's run by hand; till that exists the same ears come whole fr
 - A long answer, or with "I'll grade" on, is read out and you say the grade.
 - An answer said another way counts: another name for it (`said/same.txt`), "low potassium" for hypokalemia, a formula in
   words, or, on a Mac with Apple Intelligence, what the Mac's own model says means the same (it can only offer; you say yes).
-- Pip has a small window: your words as you say them, and every option behind its "…" (hide the card, the voice, its speed,
+- Pip has a small window: your words as you say them, and every option behind its "…" (how you get the card, the voice, its speed,
   "I'll grade myself", Teach Pip a word, Stop). Drag it anywhere. It never repeats the card behind it; with another app in
   front it floats over that one, and there it shows the question and the grades. With headphones on, you can answer over Pip.
 - "Why?" reads the card's own Extra: the last card's, or this one's once its answer shows.
 - Teach Pip a word fixes a name it says wrong, on this computer (`out_loud.json`).
-- Each word lights up on the card as Pip says it. Or hide the cards: the lights go down till you answer (never on a card
+- **Card: Both, Just hear, Just see.** Just see is the quick one: you read the card yourself and say the answer (it stays hidden till
+  you do). Pip has it ready and listens from the start: right, and the next card is up; missed, and Pip says the answer alone.
+  Reading a card aloud, or saying the last answer over, isn't
+  taken for an answer; the time you spend reading isn't a slow answer, so "Hard?" isn't asked.
+- Each word lights up on the card as Pip says it. Or Just hear: the lights go down till you answer (never on a card
   with a picture), and only your own words are on the screen; "show me" uncovers one.
 - The second time one card's answer is said for another's, Pip offers the two side by side: practice, never graded
   (`out_loud.json`). Now and then Pip gives one of those wrong answers itself, for you to put right.

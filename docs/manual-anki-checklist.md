@@ -1121,6 +1121,7 @@ Two Ankis, two accounts in each other's crew, sharing a deck. The Worker deploye
 - [ ] Download, then Stop, then again: it carries on from where it was. Closed, it goes on, and says when it's ready.
 - [ ] Control-Option-A in a deck: the Mac asks for the microphone; Pip reads, hears, grades.
 - [ ] Mid-session, switch to another app, another desktop, a full-screen one: you stay there, Pip's little window comes over it, Anki doesn't come forward. Then through a few cards by voice.
+- [ ] Pip's "…": the three rows are the same height, what's on sits evenly in each. Card › Just see: Pip doesn't read the card; a right answer goes straight on, a miss gets the answer alone, and Pip doesn't take its own voice for your next answer.
 - [ ] With headphones: answer over Pip. Say the opposite (hyper for hypo): it isn't counted.
 - [ ] A short window: Out loud's Download is still in sight.
 - [ ] Settings › Study › Remove: the folder in Library › Application Support › Due Crew Voice is gone.

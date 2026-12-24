@@ -40,7 +40,8 @@ import voice_setup  # noqa: E402
 RATE = 16000             # what the recognizer hears
 VOICE_RATE = 24000       # what the voice speaks
 FRAME = 512              # the speech detector's step at 16 kHz
-SHORT_PAUSE = 0.45       # quiet this long: try what was said, and take it if it already settles the card
+BREATH = 0.2             # quiet this long: try what was said, and take it if it's the answer
+SHORT_PAUSE = 0.45       # and if it's one of the words that do something, or a grade: "stop" could still be "stop codon"
 LONG_PAUSE = 1.1         # quiet this long: they've finished
 LONGEST = 25             # seconds in one answer
 
@@ -131,8 +132,8 @@ class Ears:
         self.model = WhisperModel(os.path.join(folder, voice_setup.EARS), device="cpu", compute_type="int8", cpu_threads=max(4, (os.cpu_count() or 4) // 2),
                                   num_workers=2)      # the words so far, and the answer, side by side
         self.detector = get_vad_model()
-        # Whisper always listens to 30 seconds, mostly padding here. An answer fits in 15: over twice as fast, and in
-        # tests a little better at hearing. (faster-whisper is pinned in voice_setup.py, since this reaches inside it.)
+        # Whisper always listens to 30 seconds, mostly padding here. Most answers fit in 7, the rest in 15: that is where the
+        # speed is, and 340 test answers were heard as well (docs/history). (faster-whisper is pinned in voice_setup.py, since this reaches inside it.)
         whole = inside.pad_or_trim
         inside.pad_or_trim = lambda a, length=3000, *, axis=-1: whole(a, self.window.frames, axis=axis)
         self.window = threading.local()
@@ -153,7 +154,8 @@ class Ears:
     def text(self, audio, hints, about=""):
         """The recognizer is told the words this card expects. In tests that put right the drug names it mangled and
         never turned a wrong answer into the right one. `about`: the question, to tell it what the talk is of."""
-        self.window.frames = 1500 if len(audio) < 14 * RATE else 3000
+        seconds = len(audio) / RATE
+        self.window.frames = 700 if seconds < 6.5 else 1500 if seconds < 14 else 3000
         twins = [t for h in hints for t in judge.twins(h)]
         parts, _ = self.model.transcribe(
             audio, language="en", beam_size=1, temperature=0, without_timestamps=True, condition_on_previous_text=False,
@@ -421,13 +423,13 @@ class Worker:
                 if quiet < 0.2 and at - began > 0.5 and at - shown > 0.4 and not self.hearing.locked():
                     shown = at
                     threading.Thread(target=self._so_far, args=(msg.get("id"), self._cut(audio, began, at), now, asked), daemon=True).start()
-                if quiet >= SHORT_PAUSE and tried_at != ended:
+                if quiet >= BREATH and tried_at != ended:
                     tried, tried_at = self.ears.text(self._cut(audio, began, ended), hints), ended
-                    if answers and judge.verdict(tried, answers, extra, asked) == "right" or judge.command(tried):
+                    if answers and judge.verdict(tried, answers, extra, asked) == "right":
                         self._weighed(msg, tried, self._cut(audio, began, ended), answers, asked)
                         return tried
-                    if not answers and judge.grade(tried):
-                        return tried
+                if quiet >= SHORT_PAUSE and tried_at == ended and (judge.command(tried) or not answers and judge.grade(tried)):
+                    return tried
                 if quiet >= LONG_PAUSE or at - began > LONGEST:
                     cut = self._cut(audio, began, ended)
                     if tried_at != ended:

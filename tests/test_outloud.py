@@ -585,6 +585,36 @@ def test_kept_from_the_test_addon():
             kept._STORE.update(path=None, data=None, disk=None)
 
 
+def test_just_see_is_quick():
+    """Pip reads nothing, a right answer goes by without a word, and a miss gets the answer alone."""
+    heard = lambda text, after=0: _after(flow.Heard(text), after)      # noqa: E731
+    says = lambda done: [d[1] for d in done if d[0] == "say"]          # noqa: E731
+    s = speech.spoken({"Text": "A midshaft fracture can injure the {{c1::radial}} nerve."}, "{{cloze:Text}}", "{{cloze:Text}}", 0, True)
+    last = speech.spoken({"Front": "What reverses heparin?", "Back": "Protamine"}, "{{Front}}", "{{Back}}", 0, False)
+    go = lambda *r, **kw: play(flow.card(s, quick=True, **{"before": last, **kw}), r)      # noqa: E731
+    done = go(heard("radial", 30))                                     # however long they looked at it
+    assert not says(done) and grade(done) == ("answer", 3) and done[1][0] == "listen" and done[1][3] > 12, done
+    for miss in (go("ulnar"), go("skip")):
+        assert says(miss) == ["radial."] and grade(miss) == ("answer", 1)
+    assert go("radial").index(("flip",)) > 1                           # hidden till they've said something
+    assert says(go("say that again", "radial")) == [] and any(d[0] == "ask" and d[1] == s.read for d in go("say that again", "radial"))
+    # read aloud, or the last answer said over, isn't an answer to this one
+    for first in ("a midshaft fracture can injure the", heard("protamine", 1)):
+        assert grade(go(first, "radial")) == ("answer", 3), first
+    assert grade(go(heard("protamine", 9))) == ("answer", 1) and grade(go("ulnar", before=None)) == ("answer", 1)
+    assert says(go("radial", "good", you_grade=True)) == [] and grade(go("radial", "easy", you_grade=True)) == ("answer", 4)
+    long = speech.spoken({"Front": "Why the cough?", "Back": "ACE also breaks down bradykinin, so blocking it lets it build up."}, "{{Front}}", "{{Back}}", 0, False)
+    assert says(play(flow.card(long, quick=True), ["it builds up", "yes"])) == ["Did you have it?"]
+    parts = speech.spoken({"Front": "Check what?", "Back": "Lungs, liver and thyroid"}, "{{Front}}", "{{Back}}", 0, False)
+    done = play(flow.card(parts, quick=True), ["liver", "lungs and thyroid"])
+    assert says(done) == ["Not all of it. What else?"] and grade(done) == ("answer", 2)
+
+
+def _after(heard, seconds):
+    heard.after = seconds
+    return heard
+
+
 def test_over_another_app_it_never_takes_over():
     """Qt's raise_() on a Mac brings the app to the front, so once Pip's window floats over another one it's shown, never raised."""
     folder = os.path.join(ROOT, "due_crew", "outloud")
