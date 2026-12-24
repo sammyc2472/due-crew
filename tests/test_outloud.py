@@ -586,7 +586,7 @@ def test_kept_from_the_test_addon():
 
 
 def test_just_see_is_quick():
-    """Pip doesn't read the card, and nothing waits for it to talk: an answer is read over the next card."""
+    """Pip reads nothing, a right answer goes by without a word, and a miss gets the answer alone."""
     heard = lambda text, after=0: _after(flow.Heard(text), after)      # noqa: E731
     says = lambda done: [d[1] for d in done if d[0] == "say"]          # noqa: E731
     s = speech.spoken({"Text": "A midshaft fracture can injure the {{c1::radial}} nerve."}, "{{cloze:Text}}", "{{cloze:Text}}", 0, True)
@@ -595,10 +595,8 @@ def test_just_see_is_quick():
     done = go(heard("radial", 30))                                     # however long they looked at it
     assert not says(done) and grade(done) == ("answer", 3) and done[1][0] == "listen" and done[1][3] > 12, done
     for miss in (go("ulnar"), go("skip")):
-        assert not says(miss) and miss[-1] == ("answer", 1) and ("flip",) in miss
+        assert says(miss) == ["radial."] and grade(miss) == ("answer", 1)
     assert go("radial").index(("flip",)) > 1                           # hidden till they've said something
-    done = go(None, "say that again", "radial", carry=flow.short(last))
-    assert [d[1] for d in done if d[0] == "ask"] == ["Protamine.", s.read] and grade(done) == ("answer", 3), done
     assert says(go("say that again", "radial")) == [] and any(d[0] == "ask" and d[1] == s.read for d in go("say that again", "radial"))
     # read aloud, or the last answer said over, isn't an answer to this one
     for first in ("a midshaft fracture can injure the", heard("protamine", 1)):

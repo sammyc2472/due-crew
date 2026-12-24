@@ -22,7 +22,7 @@ VOICES = (("af_heart", "Heart"), ("af_bella", "Bella"), ("am_michael", "Michael"
 SPEEDS = ((0.85, "Slow"), (1.0, "Normal"), (1.2, "Fast"), (1.4, "Faster"))
 WAYS = (("both", "Both"), ("hear", "Just hear"), ("see", "Just see"))
 WAYS_SAY = ("Pip reads the card, and it’s on the screen.", "Pip reads the card. It’s covered till you answer.",
-            "You read the card and say the answer. Pip reads that answer while the next card comes up.")
+            "You read the card and say the answer. Pip speaks up only when you miss it.")
 GRADES = ("Again", "Hard", "Good", "Easy")
 LIGHT = dict(back="#ffffff", line="#d5dcd2", ink="#17261e", soft="#55635a", sel="#e3edd4", well="#f4f6f1", hot="#c2461f", ok="#2e7d32")
 DARK = dict(back="#2a322d", line="#47524b", ink="#f1f6ee", soft="#b2beb5", sel="#43584b", well="#232a26", hot="#ffab8d", ok="#5fae63")

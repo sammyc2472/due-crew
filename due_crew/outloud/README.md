@@ -23,8 +23,8 @@ files" makes when it's run by hand; till that exists the same ears come whole fr
 - "Why?" reads the card's own Extra: the last card's, or this one's once its answer shows.
 - Teach Pip a word fixes a name it says wrong, on this computer (`out_loud.json`).
 - **Card: Both, Just hear, Just see.** Just see is the quick one: you read the card yourself and say the answer (it stays hidden till
-  you do), the next card comes up at once, and Pip reads the last one's answer while you read it. With headphones you can answer
-  over that; without, Pip listens once it's said. Reading a card aloud, or saying the last answer over, isn't
+  you do). Pip has it ready and listens from the start: right, and the next card is up; missed, and Pip says the answer alone.
+  Reading a card aloud, or saying the last answer over, isn't
   taken for an answer; the time you spend reading isn't a slow answer, so "Hard?" isn't asked.
 - Each word lights up on the card as Pip says it. Or Just hear: the lights go down till you answer (never on a card
   with a picture), and only your own words are on the screen; "show me" uncovers one.

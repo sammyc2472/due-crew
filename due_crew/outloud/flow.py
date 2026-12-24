@@ -36,26 +36,22 @@ class Heard(str):
 NAMES = {1: "Again", 2: "Hard", 3: "Good", 4: "Easy"}
 
 
-def card(s, you_grade=False, extra=(), blocked=(), before=None, pace=PACE, guess="", two=False, quick=False, carry=""):
+def card(s, you_grade=False, extra=(), blocked=(), before=None, pace=PACE, guess="", two=False, quick=False):
     """`s`: speech.Spoken. `extra` and `blocked`: ways of saying it that a person has counted, or taken back.
     `before`: the last card's Spoken, since "why?" comes once Pip has moved on.
     `two`: Again and Good are the only grades. `pace`: seconds before an answer that make it slow. `guess`: Pip answers this one, wrongly, and is to be set straight.
-    `quick`: they read the card themselves, and nothing waits for Pip to talk. `carry`: the last card's answer, read while they read this one."""
+    `quick`: they read the card themselves. Pip only listens, and says the answer, and only that, when it was missed."""
     hints = [f for a in s.answers for f in _hints(a)] if s.judged else _long_words(s.full)
     reading = s.read or "This one's a picture. Have a look."
     if guess:
         reading = "My turn. " + _guessed(s, guess)
     yield ("status", "")
     said, helped, asked, quiet, read, waited = "", False, False, 0, not quick, 0
-    if quick and carry:
-        first, read = carry, True
-    else:
-        first = reading
     reads = len(s.read.split()) / READS + 4 * s.picture if quick else 0       # their own reading isn't a long think
     while True:
         what = (s.answers if s.judged else [], hints, 12 + round(reads) if not quiet else 25)
-        heard = yield ("ask", first, *what) if read else ("listen", *what)
-        first, read = reading, False
+        heard = yield ("ask", reading, *what) if read else ("listen", *what)
+        read = False
         if heard is None:
             quiet += 1
             waited += what[2]
@@ -211,8 +207,8 @@ def _missed(s, said, you_grade, mixed=False, quick=False):
             if (yield from _side_by_side(pair["other"], s)) == "stop":
                 yield ("stop",)
                 return
-    elif not (quick and short(s)):         # quick: it comes over the next card
-        yield ("say", _answer(s), s.lean)
+    else:
+        yield ("say", _answer(s, quick), [] if quick else s.lean)
     yield ("note", said, None)
     yield ("answer", 1)
 
