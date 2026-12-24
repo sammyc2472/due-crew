@@ -46,6 +46,23 @@ HANDS = [
     ("Carry on", lambda s, r: r.state == "question" and s.flow is None and r.card.id == s.card[0], lambda s, r: s.toggle_pause()),
 ]
 HANDS_WANT = {0: 3, 1: 1}
+# --pause: stopped by voice, by the button, and with no card up. The button always has a way on.
+PAUSE_SAID = {0: "Hang on.", 2: "Radial.", 4: "Skip.", 5: "Stop."}
+
+
+def _way_on(s, *_):
+    """The little window's button is there, and it's play."""
+    return s.face.paused and s.face.pause.isVisibleTo(s.face) and s.face.pause.toolTip() == "Carry on"
+
+
+PAUSE = [
+    ("play, once they said to hang on", lambda s, r: s.turn == 1 and _way_on(s), lambda s, r: s.face.pause.click()),
+    ("pause on the second card", lambda s, r: s.turn == 3 and r.state == "question" and not s.face.paused, lambda s, r: s.face.pause.click()),
+    ("off to the decks", lambda s, r: s.paused and _way_on(s), lambda s, r: r.mw.moveToState("deckBrowser")),
+    ("play there", lambda s, r: r.mw.state == "deckBrowser" and _way_on(s), lambda s, r: s.face.pause.click()),
+    ("and back to the deck", lambda s, r: not s.paused, lambda s, r: r.mw.moveToState("review")),
+]
+PAUSE_WANT = {0: 3, 1: 1}
 # --next: a mix-up put side by side, a word said with its weight in the wrong place, a slow answer, and Pip getting one wrong.
 NEXT_CARDS = [
     ("Basic", "Which nerve is damaged in claw hand?", "Ulnar"),
@@ -69,6 +86,7 @@ def main():
     for name in ("voice", "mic", "out"):
         ap.add_argument("--" + name, required=True)
     ap.add_argument("--hands", action="store_true")
+    ap.add_argument("--pause", action="store_true", help="stopped and started, by voice and by the button")
     ap.add_argument("--hide", action="store_true", help="the cards covered")
     ap.add_argument("--see", action="store_true", help="they read the cards themselves, and Pip only listens")
     ap.add_argument("--over", action="store_true", help="headphones: they answer while Pip is still talking")
@@ -77,6 +95,7 @@ def main():
     ap.add_argument("--next", action="store_true", help="mix-ups, a stumble, a slow answer, Pip's own mistake")
     ap.add_argument("--two", action="store_true", help="two buttons: Again and Good are all there is")
     ap.add_argument("--one", action="store_true", help="a deck of one card: how it says the deck is done")
+    ap.add_argument("--log", action="store_true", help="the log kept, and saved to --out at the end")
     ap.add_argument("--limit", type=float, default=100)
     args = ap.parse_args()
     os.makedirs(args.out, exist_ok=True)
@@ -124,7 +143,7 @@ def main():
     if os.path.exists(turns):
         os.remove(turns)
     sys.excepthook = lambda t, v, tb: (errors.append(f"{t.__name__}: {v}"), sys.__excepthook__(t, v, tb))
-    held, result, todo, want = [0], {}, list(HANDS) if args.hands else [], HANDS_WANT if args.hands else {0: 3} if args.one else NEXT_WANT if args.next else WANT
+    held, result, todo, want = [0], {}, list(HANDS if args.hands else PAUSE if args.pause else []), HANDS_WANT if args.hands else PAUSE_WANT if args.pause else {0: 3} if args.one else NEXT_WANT if args.next else WANT
     if args.two:
         want = {i: 1 if e == 1 else 3 for i, e in want.items()}
         if args.next:
@@ -140,19 +159,22 @@ def main():
         result["ok"] = last == want and not errors and not todo
         print("grades", last, "wanted", want, "errors", errors, "left to do", [t[0] for t in todo])
         shot("end")
+        if args.log:
+            app, log = sys.modules["due_crew.app"], sys.modules["due_crew.outloud.log"]
+            print("log:", log.save(app._profile_files(), args.out))
         threading.Thread(target=lambda: (time.sleep(12), os._exit(1)), daemon=True).start()
         aqt.mw.unloadProfileAndExit()
 
     def watch():
         menu = sys.modules["due_crew.outloud.offer"]
         s = menu._now["session"]
-        if s and args.hands:
+        if s and (args.hands or args.pause):
             try:
                 with open(turns) as f:
                     s.turn = int(f.read() or -1)
             except OSError:
                 s.turn = -1
-            held[0] = held[0] + 1 if s.up and todo and aqt.mw.reviewer.card and todo[0][1](s, aqt.mw.reviewer) else 0
+            held[0] = held[0] + 1 if s.up and todo and (args.pause or aqt.mw.reviewer.card) and todo[0][1](s, aqt.mw.reviewer) else 0
             if held[0] > 8:      # half a second, as a hand would take
                 held[0] = 0
                 what, _when, act = todo.pop(0)
@@ -208,7 +230,7 @@ def main():
         aqt.mw.col.decks.select(1)
         aqt.mw.moveToState("overview")
         menu = sys.modules["due_crew.outloud.offer"]
-        menu.keep(way="hear" if args.hide else "see" if args.see else "both")
+        menu.keep(way="hear" if args.hide else "see" if args.see else "both", log=args.log)
         if args.night:
             aqt.mw.set_theme(aqt.theme.Theme.DARK)
         if args.over:

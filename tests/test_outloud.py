@@ -610,6 +610,48 @@ def test_just_see_is_quick():
     assert says(done) == ["Not all of it. What else?"] and grade(done) == ("answer", 2)
 
 
+def test_what_is_typed_is_read_as_a_person_would():
+    read = lambda t: sounds.in_full(speech.plain(t))      # noqa: E731
+    for t, want in (
+        ("Warfarin is a(n) anticoagulant", "Warfarin is an anticoagulant"), ("A(n) MRI, a(n) unit", "An MRI, a unit"), ("a(n) ___ hormone", "a blank hormone"),
+        ("Name the drug(s) used", "Name the drugs used"), ("What enzyme(s) convert(s) A --> B?", "What enzymes convert A to B?"),
+        ("Which side effect(s) is/are seen?", "Which side effects are seen?"), ("Physiologic(al) jaundice", "Physiological jaundice"),
+        ("nerve and/or artery", "nerve and or artery"), ("his/her diagnosis", "his or her diagnosis"), ("Pt c/o SOB s/p MI 2/2 CAD", "Patient complaining of SOB status post MI secondary to CAD"),
+        ("PT and pts", "PT and patients"), ("fever x 3 days", "fever for 3 days"), ("5 mg q6h", "5 milligrams every 6 hours"), ("Decr. preload, incr. HR", "Decreased preload, increased HR"),
+        ("Na+/K+ ATPase", "sodium potassium ATPase"), ("L4/L5, T3/T4", "L4 L5, T3 T4"), ("heparin/warfarin", "heparin or warfarin"), ("5' → 3'", "5 prime to 3 prime"),
+        ("1° vs 2° disease", "primary versus secondary disease"), ("2° burn, 37°C", "2 degrees burn, 37 degrees Celsius"), ("HbA1c >/= 6.5%", "HbA1c at least 6.5%"),
+        ("#1 cause", "number 1 cause"), ("β-blockers", "beta-blockers"), ("The cause is [...].", "The cause is blank."), ("65 y.o. man", "65 year old man"),
+    ):
+        assert " ".join(read(t).split()) == want, (t, read(t))
+
+
+def test_the_log():
+    """Off, it isn't there. On, every line is whole, and what it holds comes out in one zip."""
+    import json
+    import tempfile
+    import zipfile
+    from due_crew.outloud import log
+    with tempfile.TemporaryDirectory() as tmp:
+        assert log.sessions(tmp) == []
+        kept = log.Log(tmp, way="see")
+        kept.add("asks", id=1, do="listen", nothing=None)
+        kept.add("back", id=1, heard="β “radial”", bad=object())
+        with open(kept.clip(1), "wb") as f:
+            f.write(b"sound")
+        with open(os.path.join(kept.folder, "log.jsonl"), encoding="utf-8") as f:
+            lines = [json.loads(x) for x in f]
+        assert [x["event"] for x in lines] == ["start", "asks", "back"] and lines[1]["do"] == "listen" and "nothing" not in lines[1]
+        with zipfile.ZipFile(log.save(tmp, tmp)) as z:
+            assert sorted(n.split("/")[1] for n in z.namelist()) == ["1.ogg", "log.jsonl"]
+        log.forget(tmp)
+        assert log.sessions(tmp) == []
+        for i in range(log.KEEP + 3):
+            os.makedirs(os.path.join(tmp, log.NAME, f"2026-01-{i:02d}"))
+        log.Log(tmp)
+        assert len(log.sessions(tmp)) == log.KEEP
+    assert ("flag",) in card("Protamine")("flag that", "protamine") and grade(card("Protamine")("flag that", "protamine")) == ("answer", 3)
+
+
 def _after(heard, seconds):
     heard.after = seconds
     return heard

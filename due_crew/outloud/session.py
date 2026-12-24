@@ -5,15 +5,17 @@ hand wins: a key or a click drops the conversation and follows them.
 """
 import json
 import os
+import platform
 import re
 
 from aqt import gui_hooks, mw
 from aqt.operations import CollectionOp, QueryOp
-from aqt.qt import QTimer
+from aqt.qt import QStandardPaths, QTimer
 from aqt.sound import av_player
+from aqt.utils import show_in_folder, tooltip
 
 from .. import app, two_buttons
-from . import flow, judge, kept, mixups, speech, voice_setup
+from . import flow, judge, kept, log, mixups, speech, voice_setup
 from .engine import Engine
 from .window import Window
 
@@ -45,9 +47,11 @@ class Session:
         self.offered = set()      # pairs put side by side since the start, so once is enough
         self.since = GUESS_EVERY // 2       # cards since Pip last got one wrong
         self.told = set()         # words whose sound has been put right today
+        self.log = None           # log.Log, while they keep one
         self.face = Window({**conf, "way": self.way}, {
             "pause": self.toggle_pause, "stop": lambda: QTimer.singleShot(0, self.end), "teach": on_teach, "way": self.set_way,
-            "voice": lambda name: self.sound(voice=name), "speed": lambda speed: self.sound(speed=speed), "you_grade": self.set_you_grade,
+            "voice": lambda name: self.sound(voice=name), "speed": lambda speed: self.sound(speed=speed), "you_grade": self.set_you_grade, "log": self.set_log,
+            "save_log": save_log, "forget_log": self.forget_log,
             "reply": self.reply, "grade": self.by_button, "at": lambda at: keep(at=at)})
         self.face.say("ask", "Getting Pip ready", "")
         self.engine = Engine(mw.taskman.run_on_main, self.message, os.path.join(voice_setup.home(), "voice.log"))
@@ -61,6 +65,8 @@ class Session:
         for hook, act in self.hooks:
             hook.append(act)
         self.engine.start()
+        if conf.get("log"):
+            self._start_log()
 
     def end(self):
         if not self.hooks:
@@ -79,6 +85,8 @@ class Session:
     def message(self, msg):
         if not self.hooks:
             return
+        if self.log and ("id" in msg or "error" in msg or "up" in msg):
+            self.log.add("back", **msg)
         if msg.get("up"):
             self.up = True
             self.engine.send(do="said", words=kept.get("words"))
@@ -127,6 +135,38 @@ class Session:
         self.you_grade = on
         self.keep(you_grade=on)
 
+    # ---- the log, while they keep one
+
+    def set_log(self, on):
+        self.keep(log=on)
+        self.log = None
+        if on:
+            self._start_log()
+            tooltip("Pip keeps a log now, with recordings of what you say. It stays on this computer.", period=5000)
+            if self.up and mw.state == "review" and mw.reviewer.card:
+                self._log_card(mw.reviewer.card)
+
+    def _start_log(self):
+        try:
+            self.log = log.Log(app._profile_files(), version=app.ADDON_VERSION, system=platform.platform(), mac=platform.mac_ver()[0], machine=platform.machine(), way=self.way, voice=self.voice,
+                               speed=self.speed, you_grade=self.you_grade, pace=self.pace, taught=kept.get("words"))
+        except OSError as e:
+            print("out loud: log:", type(e).__name__)
+
+    def _log_card(self, card):
+        if self.log and self.spoken:
+            t = card.template()
+            known = self.learned.get(self.card[1], {}) if self.card else {}
+            self.log.card(card, self.spoken, dict(card.note().items()), speech.shows(t["qfmt"]), speech.shows(t["afmt"]))
+            self.log.add("set", way=self.way, you_grade=self.you_grade, counted=known.get("yes"), blocked=known.get("no"))
+
+    def forget_log(self):
+        """What there is goes, and if one is being kept it starts again."""
+        log.forget(app._profile_files())
+        if self.log:
+            self._start_log()
+        self.face.say(self.face.pose, "The log is empty", "")
+
     def reply(self, words):
         """Yes or No pressed, not said."""
         if self.flow and self.asked:
@@ -145,11 +185,11 @@ class Session:
     def hold(self):
         self.held = self.up and not self.paused
         if self.held:
-            self.toggle_pause()
+            self._pause(True)
 
     def let_go(self):
         if self.hooks and self.held and self.paused:
-            self.toggle_pause()
+            self._pause(False)
 
     def try_word(self, words, word):
         self.engine.send(do="hush")
@@ -176,6 +216,7 @@ class Session:
         s = self.spoken = spoken(card)
         self._cover(self.way == "hear" and not s.picture and not self.paused)
         self.card = (card.id, f"{card.note().guid}:{card.ord}")
+        self._log_card(card)
         if self.force:
             wanted, grade = self.force
             self.force = None
@@ -209,12 +250,15 @@ class Session:
         self.step()
 
     flipping = lit = held = dark = two = False
+    resting = False        # Pip paused because it was asked to, or heard nothing for long: it waits for "go", or the button
     asked = heard = ""
     trying = ""
 
     def answered(self, _reviewer, card, ease):
         self.last = dict(card=card.id, key=self.card[1] if self.card and self.card[0] == card.id else None, grade=ease, said=self.said,
                          step=mw.col.undo_status().last_step)
+        if self.log:
+            self.log.add("answered", card=card.id, grade=ease, by="pip" if self.grade else "hand", said=self.said, seconds=round(card.time_taken(False) / 1000, 1))
         if self.up and not self.paused:
             self.tally[card.id] = ease
         self.before = self.spoken
@@ -249,6 +293,7 @@ class Session:
     def drop(self):
         """Whatever Pip was saying or waiting to hear is over."""
         busy, self.flow, self.waiting = self.waiting is not None, None, None
+        self.resting, self.face.paused = False, self.paused
         if busy:
             # Only then: it would cut a grade's sound short.
             self.engine.send(do="hush")
@@ -264,6 +309,8 @@ class Session:
             except StopIteration:
                 self.flow = None
                 return
+            if self.log and do not in ("say", "listen", "ask", "status"):
+                self.log.add("does", what=do, more=[m if isinstance(m, (str, int, float, bool)) else None for m in more])
             first, heard = False, None
             if do == "say":
                 self._talking(more[0])
@@ -276,6 +323,8 @@ class Session:
                 answers, hints, limit, *other = more
                 if hints[:2] != ["yes", "no"]:
                     self.asked = ""
+                self.resting = hints == flow.GO
+                self.face.paused = self.resting
                 if first_say:
                     self._talking(first_say["first"], bool(other))
                 else:
@@ -330,6 +379,9 @@ class Session:
             elif do in ("regrade", "undo"):
                 self.flow = None
                 self._take_back(self._grade(more[0]) if more and more[0] else None)
+            elif do == "flag":
+                self.engine.send(do="tone", grade=2)
+                self.face.say("ask", "Marked in the log" if self.log else "Turn on the log in Pip’s options first", "")
             elif do == "stop":
                 self.flow = None
                 QTimer.singleShot(0, self.end)
@@ -354,6 +406,9 @@ class Session:
     def _ask(self, **msg):
         self.count += 1
         self.waiting = self.count
+        if self.log:
+            self.log.add("asks", id=self.count, **{k: v for k, v in msg.items() if k != "names"})
+            msg.update({"clip": self.log.clip(self.count)} if msg["do"] == "listen" else {"log": True})
         self.engine.send(**{"id": self.count, "names": self.spoken.names if self.spoken else {}, **msg})
 
     def _give(self, card_id):
@@ -405,8 +460,16 @@ class Session:
         QTimer.singleShot(0, lambda: self.question(mw.reviewer.card) if mw.reviewer.card else None)
 
     def toggle_pause(self):
-        self.paused = not self.paused
-        self.face.paused = self.paused
+        """The button always does what it shows: play when Pip has stopped, whoever stopped it."""
+        if self.resting and not self.paused:
+            self.engine.send(do="hush")
+            self.waiting, self.resting, self.face.paused = -1, False, False
+            self.step(flow.Heard("go"))
+            return
+        self._pause(not self.paused)
+
+    def _pause(self, on):
+        self.paused = self.face.paused = on
         self.drop()
         if self.paused:
             self.engine.send(do="rest")
@@ -504,6 +567,20 @@ class Session:
 def way(conf):
     """`hide` was the switch it had in its first days."""
     return conf.get("way") if conf.get("way") in ("both", "hear", "see") else "hear" if conf.get("hide") else "both"
+
+
+def save_log():
+    """A zip in Downloads, shown in its folder, to send to whoever they like. Nothing sends it."""
+    root = app._profile_files()
+    if not log.sessions(root):
+        tooltip("There’s nothing in the log yet.")
+        return
+    to = QStandardPaths.writableLocation(QStandardPaths.StandardLocation.DownloadLocation) or os.path.expanduser("~")
+
+    def done(path):
+        tooltip(f"Saved in Downloads: {os.path.basename(path)}", period=6000)
+        show_in_folder(path)
+    QueryOp(parent=mw, op=lambda _col: log.save(root, to), success=done).failure(lambda e: tooltip(f"The log couldn’t be saved: {e}")).without_collection().run_in_background()
 
 
 def _refresh():

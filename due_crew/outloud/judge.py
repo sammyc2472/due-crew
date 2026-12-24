@@ -68,6 +68,7 @@ _SAY = {
              "show answer", "show me", "show the answer", "flip"),
     "stop": ("stop", "stop listening", "im done", "that's it", "thats it", "stop reviewing"),
     "undo": ("undo", "undo that", "go back"),
+    "flag": ("flag", "flag it", "flag that", "flag this", "flag this one", "flag that one", "mark this one", "mark that one", "flag this card", "flag that card"),
     "yes": ("yes", "yep", "yeah", "yup", "yes i did", "i did", "correct"),
     "no": ("no", "nope", "nah", "no i didnt", "i didnt", "wrong"),
     "go": ("go", "go on", "ready", "carry on", "next", "continue", "im ready", "go ahead", "okay", "ok"),

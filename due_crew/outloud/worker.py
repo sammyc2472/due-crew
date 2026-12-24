@@ -1,10 +1,11 @@
 """Pip's voice and ears: a program of its own, in its own Python, that the add-on starts and talks to.
 
 One JSON object a line on stdin and stdout. Nothing here opens a network connection (voice_setup.py has put the
-models on disk), and what is said is never written anywhere.
+models on disk). What is said is written nowhere, but for a person who has asked for a log (log.py): then to the file named in "clip".
 
   in   {"id", "do": "say", "text", "lean", "names"}       which words to lean on; its abbreviations, in full
        {"id", "do": "listen", "answers", "hints", "limit", "extra"}
+       with "clip": a file for the recording of it, for the log; the answer then says how it was heard, too ("how")
        with "word": a long word that is the whole answer, listened to for where its weight falls
        with "first": say that first, listening over it when only the person can hear it (headphones)
        {"id", "do": "same" or "how_much", "question", "answer", "said"}     the Mac's own model, if there is one
@@ -260,6 +261,7 @@ class Worker:
         self.voice, self.ears, self.sound = voice, ears, sound
         self.stumble = stumble.Stumble(voice, ears)
         self.after, self.off = 0.0, ""       # of the last answer
+        self.took = None         # and for the log: (its sound, each way it was heard, seconds from its end to here)
         self.mind = think.Mind(sys.argv[1]) if len(sys.argv) > 1 else None
         self.todo = queue.Queue()
         self.ahead = queue.Queue()
@@ -301,21 +303,40 @@ class Worker:
             try:
                 if do == "say":
                     self.say(msg, now)
-                    out = {"done": True}
+                    out = {"done": True, **({"how": self._read(msg)} if msg.get("log") else {})}
                 elif do == "tone":
                     self.sound.play(tone(msg["grade"]))
                     continue
                 elif do in ("same", "how_much"):
                     out = {"thought": getattr(self.mind, do)(msg["question"], msg["answer"], msg["said"]) if self.mind else None}
                 else:
-                    self.after, self.off = 0.0, ""
+                    self.after, self.off, self.took = 0.0, "", None
                     out = {"heard": self.listen(msg, now)}
                     out.update(after=round(self.after, 1), off=self.off)
+                    if msg.get("clip"):
+                        out["how"] = self._heard(msg)
             except Exception as e:   # noqa: BLE001 - said on screen, and the next card still works
                 tell(error=f"{type(e).__name__}: {e}")
                 out = {"done": True} if do == "say" else {"thought": None} if do in ("same", "how_much") else {"heard": None}
             if now == self.now:
                 tell(id=msg.get("id"), **out)
+
+    def _read(self, msg, text=None):
+        """For the log: how a card was read, in words and in sounds."""
+        text = text or msg["text"]
+        with self.voice.lock:
+            return {"words": sounds.in_full(text, msg.get("names")), "sounds": sounds.phonemes(text, self.voice.guess, msg.get("lean") or (), msg.get("names"))}
+
+    def _heard(self, msg):
+        """For the log: each way the answer was heard, how long after it ended that was, and its recording, written while the next thing goes on."""
+        took, out = self.took, {"mind": bool(self.mind and self.mind.proc)}
+        if took:
+            audio, tries, wait = took
+            out.update(tries=tries, wait=round(wait, 2), seconds=round(len(audio) / RATE, 1))
+            threading.Thread(target=_write, args=(msg["clip"], audio), daemon=True).start()
+        if msg.get("first"):
+            out["read"] = self._read(msg, msg["first"])
+        return out
 
     def _first(self, msg, now, over):
         """Says what comes before the listening. `over`: set when that's done."""
@@ -369,8 +390,13 @@ class Worker:
         limit = msg.get("limit") or 12
         audio = np.zeros(0, "float32")
         began = ended = None      # in seconds of `audio`
-        tried = ""
+        tried, tries = "", []
         tried_at, frames, shown = 0.0, 0, 0.0
+
+        def heard(text):
+            """What the log is told, and `text`."""
+            self.took = self._cut(audio, began, ended), [*tries, *([["so far", self.so_far]] if self.so_far else [])], len(audio) / RATE - ended
+            return text
         self.so_far = ""
         gone, turn = 0.0, None         # seconds let go of, and when it became the person's turn
         over = threading.Event()
@@ -425,27 +451,32 @@ class Worker:
                     threading.Thread(target=self._so_far, args=(msg.get("id"), self._cut(audio, began, at), now, asked), daemon=True).start()
                 if quiet >= BREATH and tried_at != ended:
                     tried, tried_at = self.ears.text(self._cut(audio, began, ended), hints), ended
+                    tries.append(["expecting it", tried])
                     if answers and judge.verdict(tried, answers, extra, asked) == "right":
                         self._weighed(msg, tried, self._cut(audio, began, ended), answers, asked)
-                        return tried
+                        return heard(tried)
+                    if answers and self.mind and tried and not judge.command(tried) and not judge.thinking(tried):
+                        self.mind.ahead(asked, " and ".join(answers), tried)      # thinking while they finish, so there's no wait after
                 if quiet >= SHORT_PAUSE and tried_at == ended and (judge.command(tried) or not answers and judge.grade(tried)):
-                    return tried
+                    return heard(tried)
                 if quiet >= LONG_PAUSE or at - began > LONGEST:
                     cut = self._cut(audio, began, ended)
                     if tried_at != ended:
                         tried = self.ears.text(cut, hints)
+                        tries.append(["expecting it", tried])
                     if answers:
                         # Told what to expect, it can drop the words around it: heard once more without.
                         again = self.ears.text(cut, [], asked)
+                        tries.append(["not told", again])
                         # A short "skip" is easily lost among the answer's own words.
                         if len(again.split()) < 4 and judge.command(self.so_far):
                             again = self.so_far
                         if judge.command(again) and judge.verdict(tried, answers, extra, asked) != "right":
-                            return again
+                            return heard(again)
                         tried = best((tried, again, f"{again} {tried}"), answers, extra, asked)
                     if tried:
                         self._weighed(msg, tried, cut, answers, asked)
-                        return tried
+                        return heard(tried)
                     if self.cut_in == msg.get("id"):
                         return "repeat"      # it was a cough: Pip was cut off for nothing, and starts over
                     gone += len(audio) / RATE
@@ -483,6 +514,23 @@ class Worker:
         return audio[int(max(0, began - 0.3) * RATE):int((ended + 0.3) * RATE)]
 
 
+def _write(path, audio):
+    """A recording, small (Opus): 5 seconds are some 20 KB."""
+    import av
+    try:
+        with av.open(path, "w", format="ogg") as f:
+            to = f.add_stream("libopus", rate=RATE)
+            to.codec_context.layout, to.codec_context.bit_rate = "mono", 32000
+            sound = av.AudioFrame.from_ndarray((audio.clip(-1, 1) * 32767).astype("int16").reshape(1, -1), format="s16", layout="mono")
+            sound.sample_rate = RATE
+            fit = av.AudioResampler(format=to.codec_context.format, layout="mono", rate=RATE, frame_size=to.codec_context.frame_size or None)
+            for part in fit.resample(sound) + fit.resample(None):
+                f.mux(to.encode(part))
+            f.mux(to.encode(None))
+    except Exception as e:   # noqa: BLE001 - the log goes without it
+        print("clip:", type(e).__name__, e, file=sys.stderr)
+
+
 def best(heard, answers, extra, asked=""):
     """The hearing that does the most for the person, the first of equals."""
     order = ("right", "sounds", "part", "wrong")
@@ -490,9 +538,9 @@ def best(heard, answers, extra, asked=""):
 
 
 def pieces(text):
-    """Sentences, with short ones kept together."""
+    """Sentences, with short ones kept together. "S. aureus" and "Dr. Smith" aren't the end of one."""
     out = []
-    for s in re.split(r"(?<=[.!?;:])\s+", text.strip()):
+    for s in re.split(r"(?<=[.!?;:])(?<!\b[A-Za-z]\.)(?<!\b(?:Dr|vs|St|Mr|Ms|pt)\.)(?<!\b(?:Mrs|gen|e\.g|i\.e|etc|esp|inc|dec|spp)\.)(?<!\bapprox\.)\s+", text.strip()):
         if out and len(out[-1]) < 60:
             out[-1] += " " + s
         elif s:
@@ -530,7 +578,7 @@ def main():
         return
     w = Worker(voice, ears, sound)
     threading.Thread(target=w.run, daemon=True).start()
-    tell(up=True, mic=sound.names[0], speaker=sound.names[1])
+    tell(up=True, mic=sound.names[0], speaker=sound.names[1], private=sound.private)
     for line in sys.stdin:
         try:
             msg = json.loads(line)
