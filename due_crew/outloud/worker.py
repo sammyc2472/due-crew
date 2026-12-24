@@ -473,7 +473,8 @@ class Worker:
                             again = self.so_far
                         if judge.command(again) and judge.verdict(tried, answers, extra, asked) != "right":
                             return heard(again)
-                        tried = best((tried, again, f"{again} {tried}"), answers, extra, asked)
+                        if not judge.other_one(tried, answers):
+                            tried = best((tried, again, f"{again} {tried}"), answers, extra, asked)
                     if tried:
                         self._weighed(msg, tried, cut, answers, asked)
                         return heard(tried)

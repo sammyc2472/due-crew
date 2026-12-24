@@ -44,7 +44,7 @@ def test_verdicts():
         ("thyroid, lungs and liver", ["lungs, liver and thyroid"], "right"),
         ("low", ["decreased"], "right"),
         ("high", ["decreased"], "wrong"),
-        ("high, no, low", ["decreased"], "sounds"),
+        ("high, no, low", ["decreased"], "right"),       # they put themselves right
         ("high PTH and low calcium", ["increased PTH, decreased calcium"], "right"),
         ("low PTH and high calcium", ["increased PTH, decreased calcium"], "sounds"),
         ("hypokalemia", ["hyperkalemia"], "wrong"),
@@ -547,6 +547,7 @@ def test_way_in():
 def test_twins_and_words_said_the_same():
     assert "hypokalemia" in judge.twins("hyperkalemia") and "Afferent arteriole" not in judge.twins("Afferent arteriole")
     assert judge.twins("radial") == [] and "ureter" in judge.twins("urethra")
+    assert judge.other_one("nephrotic syndrome", ["nephritic syndrome"]) and not judge.other_one("nephritic, not nephrotic", ["nephritic"])
     for a, b in (("ileum", "ilium"), ("common peroneal nerve", "common perineal")):
         assert judge.verdict(b, [a], asked="Which nerve?") == "right"             # nobody can hear which
     for a, b in (("hypokalemia", "hyperkalemia"), ("glucagon", "glycogen"), ("ureter", "urethra"), ("dysphagia", "dysphasia")):
@@ -623,6 +624,30 @@ def test_what_is_typed_is_read_as_a_person_would():
         ("#1 cause", "number 1 cause"), ("β-blockers", "beta-blockers"), ("The cause is [...].", "The cause is blank."), ("65 y.o. man", "65 year old man"),
     ):
         assert " ".join(read(t).split()) == want, (t, read(t))
+
+
+def test_an_answer_makes_sense_or_doesnt():
+    """Some 640 answers as people say them. None that's wrong is ever taken, and nearly all the rest go the way they would with a person."""
+    letter, off, taken = {"right": "R", "sounds": "S", "part": "P", "wrong": "W"}, [], []
+    with open(os.path.join(HERE, "out_loud_answers.txt"), encoding="utf-8") as f:
+        rows = [line.rstrip("\n").split("|") for line in f if line[0] != "#"]
+    for ask, answer, said, want in rows:
+        got = letter[judge.verdict(said, [speech.plain(answer)], asked=speech.plain(ask))]
+        if got not in want:
+            (taken if got == "R" and "W" in want else off).append((ask, answer, said, got, want))
+    assert not taken and len(rows) > 600 and len(off) <= 12, (taken, len(off), off)
+    for said, answer, want in (("warfarin, no wait, heparin", "heparin", "right"), ("heparin, actually warfarin", "heparin", "sounds"), ("vitamin D", "vitamin A", "wrong"),
+                               ("insulin resistance", "insulin", "sounds"), ("no", "Yes", "wrong"), ("yes it does", "Yes", "right"), ("nope", "False", "right")):
+        assert judge.verdict(said, [answer]) == want, (said, answer, judge.verdict(said, [answer]))
+    yes_no = card("Yes", front="Does it cross the placenta?")
+    assert grade(yes_no("yes")) == ("answer", 3) and grade(yes_no("no")) == ("answer", 1)
+
+
+def test_there_is_always_a_way_on_from_a_pause():
+    done = card("Protamine")("pause", "go", "protamine")
+    assert ("listen", [], flow.GO, 600) in done and grade(done) == ("answer", 3)
+    with open(os.path.join(ROOT, "due_crew", "outloud", "window.py"), encoding="utf-8") as f:
+        assert "self.pause.setVisible(up or self.paused)" in f.read()
 
 
 def test_the_log():

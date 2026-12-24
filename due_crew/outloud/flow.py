@@ -66,6 +66,8 @@ def card(s, you_grade=False, extra=(), blocked=(), before=None, pace=PACE, guess
             continue
         waited += getattr(heard, "after", 0)
         order = judge.command(heard)
+        if order in ("yes", "no") and not guess and s.judged and judge.polar(s.answers):
+            order = None         # that is the answer, right or wrong
         if guess and order in ("no", "yes"):
             if order == "yes":
                 yield ("say", "It fooled me too.")

@@ -95,7 +95,9 @@ furosemide = lasix
 diphenhydramine = benadryl
 albuterol = salbutamol
 naloxone = narcan
-levothyroxine = synthroid = t4
+levothyroxine = synthroid
+thyroxine = t4
+triiodothyronine = t3
 vitamin b1 = thiamine = thiamin
 vitamin b2 = riboflavin
 vitamin b3 = niacin = nicotinic acid
@@ -149,7 +151,6 @@ bruising = ecchymosis = bruise
 nosebleed = epistaxis = nose bleed = nosebleeds
 hair loss = alopecia
 fever = pyrexia = high temperature
-sweating = diaphoresis
 swelling = edema
 fatigue = tiredness
 nausea and vomiting = n v = throwing up
@@ -244,3 +245,309 @@ ESV = end systolic volume
 SVR = systemic vascular resistance
 PPV = positive predictive value
 NPV = negative predictive value
+# the cranial nerves, by name and number
+cranial nerve 1 = cn 1 = olfactory nerve = olfactory
+cranial nerve 2 = cn 2 = optic nerve = optic
+cranial nerve 3 = cn 3 = oculomotor nerve = oculomotor
+cranial nerve 4 = cn 4 = trochlear nerve = trochlear
+cranial nerve 5 = cn 5 = trigeminal nerve = trigeminal
+cranial nerve 6 = cn 6 = abducens nerve = abducens = abducent nerve
+cranial nerve 7 = cn 7 = facial nerve
+cranial nerve 8 = cn 8 = vestibulocochlear nerve = vestibulocochlear
+cranial nerve 9 = cn 9 = glossopharyngeal nerve = glossopharyngeal
+cranial nerve 10 = cn 10 = vagus nerve = vagus = vagal nerve
+cranial nerve 11 = cn 11 = accessory nerve = spinal accessory nerve = spinal accessory
+cranial nerve 12 = cn 12 = hypoglossal nerve = hypoglossal
+s1 heart sound = s1 = first heart sound
+s2 heart sound = s2 = second heart sound
+s3 heart sound = s3 = third heart sound = ventricular gallop
+s4 heart sound = s4 = fourth heart sound = atrial gallop
+# plain words for a diagnosis or a finding
+pneumothorax = collapsed lung
+osteomyelitis = bone infection = infection of the bone = infected bone
+cystitis = bladder infection = infection of the bladder
+pyelonephritis = kidney infection = infection of the kidney
+cellulitis = skin infection
+goiter = enlarged thyroid = thyroid enlargement = big thyroid = thyromegaly
+osteoporosis = low bone density = low bone mass
+osteopenia = mildly low bone density
+hemolysis = red cell destruction = red blood cell destruction = destruction of red blood cells = breakdown of red blood cells
+ascites = fluid in the abdomen = fluid in the belly = abdominal fluid
+pleural effusion = fluid around the lung = fluid around the lungs = fluid in the pleural space
+pulmonary edema = fluid in the lungs = fluid in the lung = water in the lungs
+pericardial effusion = fluid around the heart
+hydrocephalus = water on the brain
+hemothorax = blood in the pleural space = blood in the chest
+epidural hematoma = epidural bleed
+subdural hematoma = subdural bleed
+subarachnoid hemorrhage = sah = subarachnoid bleed
+varicella = chickenpox = chicken pox
+herpes zoster = shingles = zoster
+pertussis = whooping cough
+rubeola = measles
+rubella = german measles
+infectious mononucleosis = mono = mononucleosis = kissing disease
+influenza = flu = the flu
+scarlet fever = scarlatina
+otitis media = middle ear infection
+otitis externa = swimmers ear
+conjunctivitis = pink eye
+strabismus = crossed eyes = lazy eye
+presbyopia = age related farsightedness
+myopia = nearsightedness = nearsighted
+hyperopia = farsightedness = farsighted
+tinnitus = ringing in the ears = ringing in the ear = ear ringing
+hearing loss = deafness = deaf
+xerostomia = dry mouth
+dyspepsia = indigestion
+pyrosis = heartburn
+hematochezia = bright red blood per rectum = brbpr = blood in the stool = bloody stool = bloody stools
+hiccups = singultus
+urinary retention = cant pee = cant urinate
+urinary incontinence = leaking urine
+enuresis = bedwetting = bed wetting
+nocturia = peeing at night = urinating at night
+dysmenorrhea = painful periods = painful period = painful menstruation
+menorrhagia = heavy periods = heavy menstrual bleeding = heavy bleeding with periods
+dyspareunia = painful sex = pain with sex = painful intercourse = pain with intercourse
+gynecomastia = male breast enlargement = breast enlargement in men = man boobs
+galactorrhea = milky discharge = nipple discharge
+hirsutism = excess hair growth = excess body hair
+alopecia = hair loss = baldness = losing hair = hair falls out
+petechiae = pinpoint bleeding = tiny red dots
+cyanosis = blue skin = turning blue = blue lips
+pallor = pale skin = pale = paleness
+erythema = redness = red skin
+orthopnea = trouble breathing lying flat = shortness of breath lying flat = shortness of breath when lying down
+angina = chest pain with exertion = exertional chest pain
+claudication = leg pain with walking = leg pain when walking
+jugular venous distension = jvd = elevated jvp = high jvp = high jugular venous pressure = distended neck veins
+intracranial pressure = icp
+blood pressure = bp
+jugular venous pressure = jvp
+body mass index = bmi
+bone mineral density = bmd
+ejection fraction = ef
+cardiac output = co
+systemic inflammatory response syndrome = sirs
+tetralogy of fallot = tof
+patent ductus arteriosus = pda
+patent foramen ovale = pfo
+ventricular septal defect = vsd
+atrial septal defect = asd
+abdominal aortic aneurysm = aaa = triple a
+peripheral artery disease = pad = peripheral arterial disease = peripheral vascular disease
+hypertrophic cardiomyopathy = hcm = hocm = hypertrophic obstructive cardiomyopathy
+supraventricular tachycardia = svt
+premature ventricular contraction = pvc = pvcs
+left anterior descending artery = lad = left anterior descending = left anterior descending coronary artery
+right coronary artery = rca
+left circumflex artery = lcx = left circumflex = circumflex artery = circumflex
+posterior descending artery = pda = posterior descending
+middle cerebral artery = mca
+anterior cerebral artery = aca
+posterior cerebral artery = pca
+posterior inferior cerebellar artery = pica
+anterior inferior cerebellar artery = aica
+superior mesenteric artery = sma
+inferior mesenteric artery = ima
+inferior vena cava = ivc
+superior vena cava = svc
+proximal convoluted tubule = pct = proximal tubule
+distal convoluted tubule = dct = distal tubule
+juxtaglomerular = jg
+thick ascending limb = tal = thick ascending loop = thick ascending limb of the loop of henle
+collecting duct = collecting tubule
+sinoatrial node = sa node = sinus node
+atrioventricular node = av node
+lower esophageal sphincter = les
+anterior cruciate ligament = acl
+posterior cruciate ligament = pcl
+medial collateral ligament = mcl
+lateral collateral ligament = lcl
+central nervous system = cns
+peripheral nervous system = pns
+blood brain barrier = bbb
+trisomy 18 = edwards syndrome = edward syndrome = edwards
+trisomy 13 = patau syndrome = patau
+turner syndrome = turners = 45 xo = monosomy x = xo
+klinefelter syndrome = klinefelters = 47 xxy = xxy
+philadelphia chromosome = t 9 22 = bcr abl = translocation 9 22
+glucose 6 phosphate dehydrogenase = g6pd = g6pd deficiency
+phenylalanine hydroxylase = pah
+phenylketonuria = pku
+maple syrup urine disease = msud
+cystic fibrosis = cf
+sickle cell disease = scd = sickle cell anemia = sickle cell
+von willebrand disease = vwd = von willebrands
+deoxyribonucleic acid = dna
+ribonucleic acid = rna
+nicotinic acetylcholine receptor = nachr = nicotinic receptor
+diabetes insipidus = di
+polycystic ovary syndrome = pcos = polycystic ovarian syndrome
+pelvic inflammatory disease = pid
+sexually transmitted infection = sti = std = sexually transmitted disease
+guillain barre syndrome = gbs = guillain barre
+hashimoto thyroiditis = hashimotos thyroiditis = hashimotos = hashimoto = hashimoto disease = chronic lymphocytic thyroiditis
+crohn disease = crohns disease = crohns = crohn
+ulcerative colitis = uc
+primary biliary cholangitis = pbc = primary biliary cirrhosis
+primary sclerosing cholangitis = psc
+hepatocellular carcinoma = hcc = liver cancer
+renal cell carcinoma = rcc = kidney cancer
+small cell lung cancer = sclc = small cell carcinoma
+basal cell carcinoma = bcc = basal cell
+squamous cell carcinoma = scc = squamous cell
+non hodgkin lymphoma = nhl = non hodgkins lymphoma = non hodgkins
+hodgkin lymphoma = hodgkins lymphoma = hodgkins = hodgkin disease
+multiple myeloma = mm = myeloma
+graft versus host disease = gvhd
+post traumatic stress disorder = ptsd
+obsessive compulsive disorder = ocd
+attention deficit hyperactivity disorder = adhd
+major depressive disorder = mdd = major depression = depression
+generalized anxiety disorder = gad
+electroconvulsive therapy = ect
+cognitive behavioral therapy = cbt = cognitive behavioural therapy
+neuroleptic malignant syndrome = nms
+tardive dyskinesia = td
+monoamine oxidase inhibitors = maois = maoi = monoamine oxidase inhibitor
+tricyclic antidepressants = tcas = tca = tricyclics = tricyclic antidepressant
+benzodiazepines = benzos = benzo = benzodiazepine
+serotonin norepinephrine reuptake inhibitors = snris = snri
+potassium chloride = kcl
+normal saline = ns = 0.9 saline
+sodium chloride = nacl = salt
+sodium bicarbonate = bicarb = bicarbonate = hco3
+vancomycin = vanc = vanco
+piperacillin tazobactam = pip tazo = zosyn
+trimethoprim sulfamethoxazole = tmp smx = bactrim
+ceftriaxone = rocephin
+azithromycin = z pack = zithromax
+isoniazid = inh
+rifampin = rifampicin
+hydrochlorothiazide = hctz = thiazide
+spironolactone = aldactone
+nitroprusside = sodium nitroprusside
+lorazepam = ativan
+diazepam = valium
+alprazolam = xanax
+haloperidol = haldol
+fluoxetine = prozac
+sertraline = zoloft
+ibuprofen = advil = motrin
+warfarin = coumadin
+clopidogrel = plavix
+atorvastatin = lipitor
+omeprazole = prilosec
+metoclopramide = reglan
+ondansetron = zofran
+epinephrine autoinjector = epipen = epi pen
+morphine = ms contin
+hydromorphone = dilaudid
+oxygen = o2 = supplemental oxygen
+packed red blood cells = prbcs = prbc = blood transfusion
+fresh frozen plasma = ffp
+prothrombin time = pt
+partial thromboplastin time = ptt
+international normalized ratio = inr
+erythrocyte sedimentation rate = esr = sed rate
+c reactive protein = crp
+brain natriuretic peptide = bnp
+creatine kinase = ck = cpk
+lactate dehydrogenase = ldh
+alkaline phosphatase = alp = alk phos
+aspartate aminotransferase = ast
+alanine aminotransferase = alt
+prostate specific antigen = psa
+alpha fetoprotein = afp
+blood urea nitrogen = bun
+hemoglobin a1c = hba1c = a1c
+electroencephalogram = eeg
+electromyography = emg
+chest x ray = cxr = chest xray = chest film
+transthoracic echocardiogram = tte
+transesophageal echocardiogram = tee
+esophagogastroduodenoscopy = egd = upper endoscopy
+percutaneous coronary intervention = pci = angioplasty = stenting
+coronary artery bypass graft = cabg = bypass surgery = bypass
+cardiopulmonary resuscitation = cpr
+nothing by mouth = npo
+by mouth = orally
+holosystolic = pansystolic
+gram negative rods = gram negative bacilli = gnrs = gnr
+gram positive cocci = gpc
+methicillin resistant staphylococcus aureus = mrsa
+methicillin sensitive staphylococcus aureus = mssa
+coagulase negative staph = cons
+clostridium tetani = c tetani = tetanus
+clostridium botulinum = c botulinum = botulism = botulinum
+clostridium perfringens = c perfringens
+bacillus anthracis = anthrax
+borrelia burgdorferi = b burgdorferi = lyme disease = lyme
+rickettsia rickettsii = rocky mountain spotted fever = rmsf
+pneumocystis jirovecii = pcp = pjp = pneumocystis pneumonia = pneumocystis
+candida albicans = candida = yeast
+toxoplasma gondii = toxoplasmosis = toxo
+trichomonas vaginalis = trich = trichomonas
+chlamydia trachomatis = chlamydia = c trachomatis
+yersinia pestis = plague = y pestis
+bordetella pertussis = b pertussis
+legionella pneumophila = legionella
+mycoplasma pneumoniae = mycoplasma
+enterococcus faecalis = enterococcus
+staphylococcus epidermidis = staph epi = staph epidermidis = s epidermidis
+staphylococcus saprophyticus = staph saprophyticus = staph sapro = s saprophyticus
+helper t cells = cd4 t cells = cd4 cells = t helper cells
+cytotoxic t cells = cd8 t cells = cd8 cells = killer t cells
+natural killer cells = nk cells = nk cell
+b lymphocytes = b cells = b cell = b lymphocyte
+t lymphocytes = t cells = t cell = t lymphocyte
+neutrophils = pmns = polys = polymorphonuclear cells = neutrophil
+gaba receptor = gaba a receptor
+nmda receptor = n methyl d aspartate receptor
+tumor necrosis factor = tnf = tnf alpha
+interleukin 1 = il 1
+interleukin 2 = il 2
+interleukin 6 = il 6
+interferon gamma = ifn gamma
+cyclooxygenase = cox
+sodium potassium chloride cotransporter = nkcc2 = nkcc = na k 2 cl cotransporter = sodium potassium 2 chloride cotransporter
+sodium potassium atpase = na k atpase = sodium potassium pump = na k pump = sodium pump
+sodium chloride cotransporter = ncc = na cl cotransporter
+small intestine = small bowel
+large intestine = large bowel = colon
+duodenum = first part of the small intestine
+urination = peeing = micturition = voiding
+defecation = pooping = bowel movement
+abdomen = belly = tummy
+abdominal pain = belly pain = stomach pain = stomach ache = tummy ache
+chest pain = pain in the chest
+back pain = pain in the back
+weight gain = gaining weight = putting on weight = gain weight
+weight loss = losing weight = lose weight
+wbc count = white count
+soap bubble = soap bubbles
+loss of sensation = numbness = numb = cant feel = no feeling = no sensation
+hypovolemia = low blood volume = low volume = volume depletion = volume depleted
+hypervolemia = high blood volume = volume overload = fluid overload
+aortic regurgitation = aortic insufficiency
+mitral regurgitation = mitral insufficiency
+smooth endoplasmic reticulum = smooth er = ser
+rough endoplasmic reticulum = rough er = rer
+hepatitis b = hep b = hepatitis b virus = hbv
+hepatitis c = hep c = hepatitis c virus = hcv
+hepatitis lettera = hep lettera
+quadriceps = quads = quad = quadriceps femoris
+hamstrings = hamstring
+magnesium sulfate = mag sulfate = mag = magnesium
+iga nephropathy = berger disease = bergers disease = bergers
+hemochromatosis = iron overload
+addison disease = addisons = addison = primary adrenal insufficiency
+metronidazole = flagyl
+incision and drainage = i and d
+muscarinic 3 = m 3
+muscarinic 2 = m 2
+muscarinic 1 = m 1
+continuous positive airway pressure = cpap
+ototoxicity = damage to hearing = inner ear damage

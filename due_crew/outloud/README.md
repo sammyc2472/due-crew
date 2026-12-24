@@ -7,20 +7,23 @@ board (shown till it's opened or put away), Settings › Study › Reviewing, To
 open one window over the board (`board/outloud.py`) with a sample to hear. The download is about 560 MB (the voice in half
 precision, the ears in 8 bits, a Python of its own) into a folder outside Anki; it shows how far it is, stops, carries on where it
 stopped, and each file is checked. Settings' Remove takes all of it off. After that nothing said and nothing on a card leaves the
-computer, and what is said is written to no file, but for `out_loud.json` in the profile's folder: the wordings you had counted or
-taken back, what was said for what, and the words you taught Pip.
+computer, and what is said is written to no file (but for the log, below, if you turn it on, and `out_loud.json` in the profile's folder: the wordings you had counted or
+taken back, what was said for what, and the words you taught Pip).
 
 The two files made for it (the ears in 8 bits) come from this repository's release `pip-voice-1`, which Actions › "Pip's voice
 files" makes when it's run by hand; till that exists the same ears come whole from their makers, about 235 MB more.
 
 - A short answer is judged: right is Good, right after a nudge is Hard, a miss is Again. Close enough to doubt, it asks.
 - A long answer, or with "I'll grade" on, is read out and you say the grade.
-- An answer said another way counts: another name for it (`said/same.txt`), "low potassium" for hypokalemia, a formula in
-  words, or, on a Mac with Apple Intelligence, what the Mac's own model says means the same (it can only offer; you say yes).
+- An answer said another way counts: another name for it (`said/same.txt`), the same ideas in any order or part of speech
+  (`sense.py`, `said/alike.txt`: "inhibits the proton pump"), "low potassium" for hypokalemia, "half" for 50%, a formula in words, or, on a Mac with Apple Intelligence, what the Mac's own model says means the same (it can only offer; you say yes).
 - Pip has a small window: your words as you say them, and every option behind its "…" (how you get the card, the voice, its speed,
   "I'll grade myself", Teach Pip a word, Stop). Drag it anywhere. It never repeats the card behind it; with another app in
   front it floats over that one, and there it shows the question and the grades. With headphones on, you can answer over Pip.
 - "Why?" reads the card's own Extra: the last card's, or this one's once its answer shows.
+- **Keep a log, to fix Pip** (in its options, off till you turn it on): each card, a recording of what you said, what Pip heard, how it
+  judged that and the grade. Say "flag that" when something's wrong. It stays in your profile's folder; Save the log makes one file in
+  Downloads for you to send, or not.
 - Teach Pip a word fixes a name it says wrong, on this computer (`out_loud.json`).
 - **Card: Both, Just hear, Just see.** Just see is the quick one: you read the card yourself and say the answer (it stays hidden till
   you do). Pip has it ready and listens from the start: right, and the next card is up; missed, and Pip says the answer alone.
@@ -41,6 +44,8 @@ files" makes when it's run by hand; till that exists the same ears come whole fr
 | `flow.py`, `judge.py`, `speech.py` | one card's conversation, is it right, what is read (pure) |
 | `engine.py`, `worker.py` | the helper process: Kokoro speaks, Whisper listens |
 | `sounds.py`, `lexicon.py`, `emphasis.py`, `formula.py`, `short.py` | how a card is said: each word looked up, what to lean on, formulas, shorthand (pure) |
+| `sense.py` | does it mean the same: both as sets of ideas (pure) |
+| `log.py` | the log, when it's on |
 | `back.py`, `same.py` | question and answer as one sentence; other names for one thing (pure) |
 | `think.py`, `think.swift` | the Mac's own model, asked if a doubtful answer means the same |
 | `offer.py` | the way in: the window's presses, the download, the key, start and stop |
