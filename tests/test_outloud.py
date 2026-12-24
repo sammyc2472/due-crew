@@ -585,6 +585,21 @@ def test_kept_from_the_test_addon():
             kept._STORE.update(path=None, data=None, disk=None)
 
 
+def test_over_another_app_it_never_takes_over():
+    """Qt's raise_() on a Mac brings the app to the front, so once Pip's window floats over another one it's shown, never raised."""
+    folder = os.path.join(ROOT, "due_crew", "outloud")
+    calls = {}
+    for name in sorted(os.listdir(folder)):
+        if name.endswith(".py"):
+            with open(os.path.join(folder, name), encoding="utf-8") as f:
+                calls[name] = f.read()
+    assert not [n for n, text in calls.items() if "activateWindow" in text or n != "window.py" and ".raise_(" in text]
+    text = calls["window.py"]
+    floats = text[text.index("    def float("):text.index("    def mousePressEvent(")]
+    assert text.count("self.raise_()") == 2 and "        if not out: " in floats and floats.index("if not out: ") < floats.index("self.raise_()")
+    assert "WA_ShowWithoutActivating" in text and "F.WindowDoesNotAcceptFocus" in floats and "F.WindowStaysOnTopHint" in floats
+
+
 if __name__ == "__main__":
     tests = [f for n, f in sorted(globals().items()) if n.startswith("test_")]
     for t in tests:

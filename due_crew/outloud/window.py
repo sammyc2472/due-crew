@@ -374,8 +374,9 @@ class Window(QWidget):
         else:
             self.setParent(mw)
         self.dress()
-        self.show()
-        self.raise_()
+        self.show()                 # over another app it's on top by its flags, and shows without taking over
+        if not out:                 # never raise_() it there: on a Mac that brings all of Anki to the front (Qt's cocoa raise)
+            self.raise_()
 
     def mousePressEvent(self, e):
         if e.button() == Qt.MouseButton.LeftButton and self.top.geometry().translated(SHADE, SHADE).contains(e.position().toPoint()):

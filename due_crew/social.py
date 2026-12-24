@@ -10,7 +10,7 @@ from aqt import mw
 from aqt.utils import tooltip
 
 from .songs import clean as songs_clean
-from . import app, board, looks, native_emoji, shows
+from . import app, board, native_emoji, shows
 from .app import (CHEER_QUICK, HEATMAP_DAYS, _bg, _pending_cheers,
                   _profile_files, _state, cfg, client, save_cfg)
 from .backend.shapes import TransportError, clean_doodle, clean_emoji, clean_note
@@ -66,9 +66,7 @@ def _play_cheers():
     if pips and not (doodle and doodle.get("pip")):  # 3.9.0: a show over the whole Decks screen, a different one each time
         show, bag = shows.next_show(c.get(shows.BAG_KEY))
         save_cfg(dict(c, **{shows.BAG_KEY: bag}))
-    # a look has a cheer arrive its own way first (looks.arrive_js); then it lands as ever
-    lands = board.flurry_js(emojis, text, back=back, notes=notes, season=season, pips=pips, show=show, doodle=doodle)
-    app.board_eval(looks.arrive_js(looks.at(c), board.and_more(names), pips[0] if pips else None, lands))
+    app.board_eval(board.flurry_js(emojis, text, back=back, notes=notes, season=season, pips=pips, show=show, doodle=doodle))
 
 
 def cheer_choices():

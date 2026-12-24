@@ -2322,6 +2322,7 @@ def test_backdrop_v3114():
     # that follows the bar's own grows with it (a release candidate's top bar took half the window)
     assert "100vh" not in backdrop.JS and "height:100%" not in backdrop.JS
     # Follow the day
+    assert [backdrop.picked({"backdrop": x}) for x in ("subway", "stickers", "dusk")] == ["", "", "day"]  # 3.11.8: a look tried before they went
     assert [backdrop.scene_now(h) for h in (4, 5, 8, 9, 16, 17, 20, 21, 23)] == ["night", "dawn", "dawn", "sky", "sky", "dusk", "dusk", "night", "night"]
     assert backdrop.picked({"backdrop": "day"}) == "day" and backdrop.chosen({"backdrop": "day"}, 7)[0] == "dawn"
     # dim: hundredths, to its ceiling; the switch it was for a day
@@ -2359,81 +2360,6 @@ def test_backdrop_v3114():
     v = backdrop.look_view({"backdrop": "aurora", "backdrop_vary": ["width", "align"], "backdrop_photos": ["photo-1.png"]}, True, {"photo-1.png": "/p/photo-1.png"})
     assert v["at"] == "aurora" and [x[2] for x in v["vary"]["items"]] == [True, False, True, False] and len(v["tiles"]) == 3 and len(v["photos"]) == 1 and v["can_add"]
     assert "100%" in backdrop.look_js(v) and "__VIEW__" not in backdrop.look_js(v)
-
-
-def test_looks_v3118():
-    """3.11.8 Looks (looks/): five, in the Look window; a look is the backdrop's setting under another name, its
-    colour remembered look by look; its page has its styles, its fonts and no picture of ours; a click there is
-    checked; a cheer comes its own way and lands as ever; words from the server are escaped."""
-    import due_crew as dc
-    from aqt.deckbrowser import DeckBrowser
-    from due_crew import backdrop, backdrop_flow, looks
-    import re as _re
-    assert set(looks.IDS) == set(looks.names()) == set(looks.COLOURS) == set(looks.FACES) == set(looks.FONTS)
-    assert not set(looks.IDS) & (set(backdrop.ORDER) | {"day", "photo", "none", ""})
-    fonts = os.path.join(REPO, "due_crew", "looks", "fonts")
-    for look in looks.IDS:
-        cfg = {"backdrop": look}
-        assert backdrop.picked(cfg) == look and looks.at(cfg) == look
-        first = looks.COLOURS[look][0][0]
-        assert looks.hue(cfg, look) == first and looks.hue(dict(cfg, backdrop_hue={look: "nope"}), look) == first
-        for col, _name, _dot in looks.COLOURS[look]:
-            c = dict(cfg, backdrop_hue={look: col})
-            assert looks.hue(c, look) == col
-            for night in (False, True):
-                for kind in ("deck", "over", "bar", "card"):
-                    v = backdrop.view(c, night, kind, base="/_addons/x/looks/")
-                    assert v["look"] == {} or v["outfit"] == look
-                    assert v["outfit"] == look and v["layers"] == [] and v["dim"] == 0, (look, kind)
-                    css = v["css"]
-                    assert css.count("{") == css.count("}") and "/*" not in css and "==" not in css, (look, col, kind)
-                    out = (css + v["bg"]).replace("http://www.w3.org/2000/svg", "").replace("http%3A//www.w3.org/2000/svg", "")
-                    assert "http" not in out and "</" not in css.replace("%3C/", ""), (look, kind)  # nothing fetched; no way out of its style
-                    for name in _re.findall(r"/_addons/x/looks/fonts/([\w-]+\.woff2)", css):
-                        assert os.path.exists(os.path.join(fonts, name)) and _re.fullmatch(looks.FONT_FILES, "looks/fonts/" + name), name
-                    # every colour a style names is one the look gives (or has a fallback), but the board's own: --dc-*, a Pip's, a note's paper (--ft)
-                    have = set(_re.findall(r"--([\w-]+):", css))
-                    miss = {n for n, end in _re.findall(r"var\(--([\w-]+)([,)])", css) if end == ")"} - have
-                    assert not {m for m in miss if not m.startswith(("dc-", "sv-", "rs-", "ft"))}, (look, kind, miss)
-        assert {"bg", "card", "head", "dot", "ink"} <= set(looks.tile(look, first, False))
-    said = {f for look in looks.IDS for _fam, _w, f in looks.FONTS[look]}
-    assert {f.rsplit("-", 1)[0] for f in os.listdir(fonts) if f.endswith(".woff2")} == said  # none missing, none left over
-    # nothing Anki's oldest Chromium here can't read: no :has(), no color-mix() (a rule with either is dropped whole)
-    for look in looks.IDS:
-        for kind in ("deck", "bar", "card"):
-            css = looks.css(look, looks.COLOURS[look][0][0], False, kind)
-            assert ":has(" not in css and "color-mix(" not in css
-    assert looks.css("diner", "mint", False, "deck", accent=("#123456", "#abcdef")).count("--ac:#123456;") == 1  # my accent stays mine
-    # the window
-    ok = lambda *p: backdrop_flow.look_ok(["duecrew", "look"] + list(p))  # noqa: E731
-    app_ = backdrop_flow.app
-    before, was, drawn = app_.cfg(), (app_.cfg, app_.save_cfg, backdrop_flow.apply), []
-    backdrop_flow.apply = lambda: drawn.append(looks.at(app_.cfg()))  # the pages: tools/click_test.py's
-    kept = [before]
-    app_.cfg, app_.save_cfg = lambda: json.loads(json.dumps(kept[0])), lambda c, **_k: kept.__setitem__(0, c)
-    try:
-        for look in looks.IDS:
-            assert ok("bg", look), look
-        app_.save_cfg(dict(before, backdrop="subway"))
-        dc._on_js(False, as_board("duecrew:look:hue:green"), DeckBrowser())
-        assert ok("hue", "green") and not ok("hue", "x") and not ok("hue", "")
-        assert looks.hue(app_.cfg(), "subway") == "green"
-        dc._on_js(False, as_board("duecrew:look:bg:diner"), DeckBrowser())
-        dc._on_js(False, as_board("duecrew:look:hue:mint"), DeckBrowser())
-        assert app_.cfg().get("backdrop_hue") == {"subway": "green", "diner": "mint"}  # each keeps its own
-        v = backdrop.look_view(app_.cfg(), False, {})
-        assert len(v["looks"]["items"]) == 5
-        dc._on_js(False, as_board("duecrew:look:bg:none"), DeckBrowser())
-        assert looks.at(app_.cfg()) == ""
-    finally:
-        app_.cfg, app_.save_cfg, backdrop_flow.apply = was
-    assert drawn == ["subway", "diner", "diner", ""]
-    # a cheer
-    assert looks.arrive_js("", "Dre", None, "LAND()") == "LAND()"
-    for look in looks.IDS:
-        js = looks.arrive_js(look, '<img src=x>"', {"a": ['"><b>'], "svg": ""}, "LAND()")
-        assert "LAND()" in js and "<img" not in js.replace("Open <img", "") and '"><b>' not in js and "prefers-reduced-motion" in js, look
-    check("looks: five, whole in every colour, light and dark; picked, coloured and turned off as the window sends it; a cheer's names escaped", True)
 
 
 def test_deck_detail_v3115():

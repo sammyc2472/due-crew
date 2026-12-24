@@ -5,9 +5,8 @@ One picture a window: each of Anki's three pages (the top bar, the screen, the b
 size of the window, moved by where that page sits in it, so the three read as one. A scene is drawn in CSS
 (nothing to download, a night version each); a moving scene's layers move by transform alone, for a few
 seconds after a card or a screen and never with Reduce motion; a photo is a file Due Crew copied into its
-own folder on this computer, never sent. A look (`looks/`: Stickers, Snail mail, …) takes a scene's place and
-dresses the board, the bars and the frame round a card too. This computer's, like the theme: `backdrop` ("" none,
-a scene's id, "photo", a look's id), `backdrop_hue` (each look's colour), `backdrop_card` (how a card sits on it), `backdrop_soft`, `backdrop_photo` (the file's name).
+own folder on this computer, never sent. This computer's, like the theme: `backdrop` ("" none, a scene's
+id, "photo"), `backdrop_card` (how a card sits on it), `backdrop_soft`, `backdrop_photo` (the file's name).
 """
 
 import json as _json
@@ -15,7 +14,6 @@ import math as _math
 import random as _random
 from urllib.parse import quote as _quote
 
-from . import looks
 from .words import t
 
 CARD = ("sheet", "plain")  # the card on its own colour, or its words straight on the picture
@@ -215,13 +213,13 @@ def scene_now(hour):
 
 
 def picked(cfg):
-    """What the person picked: "" (none), "day" (follow the day), a scene's id, a look's id or "photo" (only with one kept)."""
+    """What the person picked: "" (none), "day" (follow the day), a scene's id or "photo" (only with one kept)."""
     what = str(cfg.get("backdrop") or "")
     if what == "photo":
         return "photo" if photo_name(cfg) else ""
     if what in DAY:
         return "day"  # one of the day's four, picked on its own for a day
-    return what if what == "day" or what in PICKS or what in looks.IDS else ""
+    return what if what == "day" or what in PICKS else ""
 
 
 def dim(cfg):
@@ -236,8 +234,6 @@ def chosen(cfg, hour=12):
     what = picked(cfg)
     if what == "day":
         what = scene_now(hour)
-    if what in looks.IDS:
-        return what, "sheet", 0  # a look frames the card its own way, and its wall is a pattern: nothing to dim
     card = cfg.get("backdrop_card")
     return what, (card if card in CARD else "plain"), dim(cfg)  # 3.11.5: words on the picture unless a sheet was picked
 
@@ -339,17 +335,12 @@ def session_js(look):
     return "if(window.dcBackdrop){dcBackdrop.look(%s);}" % _json.dumps(look or {})
 
 
-def view(cfg, night, kind, photo_url="", look=None, hour=12, accent=("#2e7d32", "#ffffff"), base=""):
+def view(cfg, night, kind, photo_url="", look=None, hour=12):
     """What a page is told to draw, or None (no background). kind: "deck" (Decks), "over" (Overview),
-    "card" (the review screen), "bar" (the top bar, a bottom bar). accent, base: a look's own (looks.css)."""
+    "card" (the review screen), "bar" (the top bar, a bottom bar)."""
     what, card, veil = chosen(cfg, hour)
     if not what:
         return None
-    if what in looks.IDS:
-        col = looks.hue(cfg, what)
-        return {"bg": looks.wall(what, col, night), "layers": [], "keys": "", "night": bool(night), "card": card, "dim": 0, "kind": kind,
-                "look": dict(look or {}) if kind == "card" else {}, "outfit": what, "pip": bool(cfg.get("sev", True)),
-                "css": looks.css(what, col, night, kind, accent, base)}
     layers = []
     if what in SCENES:
         for day_css, night_css, move, secs in SCENES[what][3]:
@@ -369,13 +360,7 @@ JS = r"""
   var timer = null;
   function still() { return !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches); }
   function el(id) { return document.getElementById(id); }
-  function studied(on) {  /* Anki's Studied line: in the deck list with a picture on, where Anki has it without, on this page as on the next */
-    var l = el('studiedToday'), t = document.querySelector('center > table[cellpadding="3"]'), r = document.querySelector('tr.dc-st');
-    if (!l || !t) { return; }
-    if (on && !r) { r = t.insertRow(-1); r.className = 'dc-st'; r.insertCell(0).colSpan = 12; r.cells[0].appendChild(l); }
-    else if (!on && r) { t.parentNode.insertBefore(l, t.nextSibling); r.remove(); }
-  }
-  function drop() { ['dc-bg', 'dc-bg-css'].forEach(function (i) { var e = el(i); if (e) { e.remove(); } }); document.documentElement.classList.remove('dc-bg-on', 'dc-bg-sheet', 'dc-bg-plain', 'dc-lk', 'dc-lk-night', 'dc-lk-pip', 'dc-lk-top', 'dc-lk-foot'); if (document.body) { document.body.classList.remove('dc-lk-over'); } }
+  function drop() { ['dc-bg', 'dc-bg-css'].forEach(function (i) { var e = el(i); if (e) { e.remove(); } }); document.documentElement.classList.remove('dc-bg-on', 'dc-bg-sheet', 'dc-bg-plain'); }
   function place(box) {
     var b = el('dc-bg');
     if (!b || !box) { return; }
@@ -464,26 +449,6 @@ JS = r"""
     im.onerror = function () { el.style.backgroundImage = ''; };
     im.src = m[1];
   }
-  // a look's wall at night, behind a card: its picture as a bitmap at its own size, the rest of the background as it is
-  function wall(el, bg) {
-    var m = /url\("(data:image\/svg\+xml,[^"]+)"\)/.exec(bg || '');
-    if (!m) { return; }
-    var key = 'dcLkPng:' + m[1].length + ':' + m[1].slice(-48), rest = bg.slice(m.index + m[0].length);
-    function show(u) { el.style.background = 'url("' + u + '")' + rest; }
-    try { var kept = sessionStorage.getItem(key); if (kept) { show(kept); return; } } catch (x) { /* not kept */ }
-    el.style.background = rest.slice(rest.indexOf('linear-gradient('));  // the ground alone, till it's drawn
-    var im = new Image();
-    im.onload = function () {
-      try {
-        var cv = document.createElement('canvas'); cv.width = im.naturalWidth; cv.height = im.naturalHeight;
-        cv.getContext('2d').drawImage(im, 0, 0);
-        var u = cv.toDataURL('image/png');
-        show(u);
-        try { sessionStorage.setItem(key, u); } catch (x) { /* drawn again next time */ }
-      } catch (x) { /* the ground alone */ }
-    };
-    im.src = m[1];
-  }
   window.dcBackdrop = {
     at: place, go: go, bitmap: bitmap,
     hush: function () { hush(); watch(); setTimeout(hush, 350); },
@@ -500,7 +465,6 @@ JS = r"""
     },
     set: function (V, box, played, live) {
       drop();
-      studied(!!V);
       if (!V || !document.body) { return; }
       var veil = (V.night ? 'rgba(18,18,22,' : 'rgba(255,255,255,') + (V.dim || 0) + ')', ink = V.night ? '#f2f2f7' : '#1c1c1e', halo = V.night ? 'rgba(10,10,14,.85)' : 'rgba(255,255,255,.9)';
       // (color-scheme: Anki turns Chromium's forced dark mode on at night, which repaints a dark picture light: the picture is ours, as drawn)
@@ -567,7 +531,7 @@ JS = r"""
             'html.dc-bg-on body > center #dc-heat{text-shadow:none;}';
         }
       }
-      var st = document.createElement('style'); st.id = 'dc-bg-css'; st.textContent = css + (V.css || ''); document.head.appendChild(st);
+      var st = document.createElement('style'); st.id = 'dc-bg-css'; st.textContent = css; document.head.appendChild(st);
       var b = document.createElement('div'); b.id = 'dc-bg'; b.setAttribute('aria-hidden', 'true');
       (V.layers || []).forEach(function (L) {
         var l = document.createElement('div'); l.className = 'dc-bg-l';
@@ -575,19 +539,10 @@ JS = r"""
         b.appendChild(l);
       });
       if (V.dim) { var s = document.createElement('div'); s.className = 'dc-bg-soft'; b.appendChild(s); }
-      if (!V.outfit) { b.style.backgroundColor = V.night ? '#0a1024' : ''; }
+      b.style.backgroundColor = V.night ? '#0a1024' : '';
       document.body.appendChild(b);
-      if (!V.outfit) { bitmap(b, V.bg, V.night); }
-      else if (V.night && V.kind === 'card') { wall(b, V.bg); }  // (a look's other pages have forced dark off)
+      bitmap(b, V.bg, V.night);
       document.documentElement.classList.add('dc-bg-on');
-      if (V.outfit) {  // a look's own styles go by these (looks/)
-        var has = document.documentElement.classList;
-        has.add('dc-lk');
-        if (V.night) { has.add('dc-lk-night'); }
-        if (V.pip) { has.add('dc-lk-pip'); }
-        if (V.kind === 'bar') { has.add(document.querySelector('.toolbar') ? 'dc-lk-top' : 'dc-lk-foot'); }
-        if (V.kind === 'over') { document.body.classList.add('dc-lk-over'); }
-      }
       if (V.kind === 'card') { document.documentElement.classList.add(V.card === 'plain' ? 'dc-bg-plain' : 'dc-bg-sheet'); }
       if (V.kind === 'card') { window.dcBackdrop.look(V.look); }
       if (V.kind === 'card') { window.dcBackdrop.hush(); }
@@ -638,7 +593,7 @@ def _chip_css(accent, night, side):
             "box-shadow:0 1px 2px rgba(0,0,0,.10),0 2px 8px rgba(0,0,0,.08);cursor:pointer;min-width:0;" % (side, edge, ground, accent, accent))
 
 
-LOOK_NEW = 2  # raised when Look gains a switch: a dot on its button until it's next opened (cfg look_seen)
+LOOK_NEW = 1  # raised when Look gains a switch: a dot on its button until it's next opened (cfg look_seen)
 
 
 def button_html(accent="#2e7d32", night=False, fresh=False):
@@ -739,16 +694,6 @@ LOOK_JS = r"""
     '#dc-look-pop .lk-dots{display:inline-flex;gap:7px;}' +
     '#dc-look-pop .lk-dot{width:18px;height:18px;border-radius:50%;border:0;padding:0;cursor:pointer;box-shadow:0 0 0 2px ' + card + ';}' +
     '#dc-look-pop .lk-dot.on{box-shadow:0 0 0 2px ' + card + ',0 0 0 4px ' + ink + ';}' +
-    // the looks: a wall with a card on it, its head and a line's words, bigger than a scene's tile
-    '#dc-look-pop .lk-looks{display:grid;grid-template-columns:repeat(3,1fr);gap:10px 8px;}' +
-    '#dc-look-pop .lk-looks .lk-p{height:92px;border-radius:11px;}' +
-    '#dc-look-pop .lk-card{position:absolute;left:17%;right:17%;top:17px;bottom:15px;box-sizing:border-box;display:block;overflow:hidden;}' +
-    '#dc-look-pop .lk-card b{display:block;}' +
-    '#dc-look-pop .lk-card i{display:flex;align-items:center;gap:6px;margin:7px 9px 0;}' +
-    '#dc-look-pop .lk-card u{display:block;width:8px;height:8px;flex:none;}' +
-    '#dc-look-pop .lk-card s{display:block;height:3px;border-radius:2px;flex:1;opacity:.75;}' +
-    '#dc-look-pop .lk-hue{color-scheme:only light;width:22px;height:22px;}' +
-    '#dc-look-pop .lk-off[hidden]{display:none;}' +
     '#dc-look-pop .lk-ways{display:grid;grid-template-columns:1fr 1fr;gap:10px;}' +
     '#dc-look-pop .lk-way .lk-p{height:78px;display:flex;align-items:center;justify-content:center;}' +
     '#dc-look-pop .lk-sheet,#dc-look-pop .lk-plain{display:flex;flex-direction:column;align-items:center;gap:5px;width:58%;box-sizing:border-box;}' +
@@ -778,10 +723,10 @@ LOOK_JS = r"""
     im.src = m[1];
   }
   function mk(tag, cls, text) { var e = document.createElement(tag); if (cls) { e.className = cls; } if (text != null) { e.textContent = text; } return e; }
-  var box = mk('div', 'lk'), grid = mk('div', 'lk-grid'), tiles = [], wayp = [], offs = [], cur = null;  // offs: what a look decides itself
+  var box = mk('div', 'lk'), grid = mk('div', 'lk-grid'), tiles = [], wayp = [], cur = null;
   var into = box;
   function boxed() { cur = mk('div', 'lk-box'); into.appendChild(cur); }
-  window.dcLookOpen = window.dcLookOpen || { looks: true, bg: true };  // kept while the page is, so a pick that draws it again leaves it as it was
+  window.dcLookOpen = window.dcLookOpen || { bg: true };  // kept while the page is, so a pick that draws it again leaves it as it was
   function sect(key, title, sum) {
     var h = mk('button', 'lk-h'), b = mk('div', 'lk-b');
     h.type = 'button';
@@ -791,50 +736,6 @@ LOOK_JS = r"""
     set(!!window.dcLookOpen[key]);
     box.appendChild(h); box.appendChild(b); into = b;
   }
-  // the looks (looks/): one takes a background's place, so the two mark each other
-  sect('looks', V.looks.title, V.looks.sum);
-  var lgrid = mk('div', 'lk-looks'), huebox = null, byname = {};
-  function dress(p, L) {
-    p.textContent = ''; p.style.background = L.bg;
-    var c = mk('span', 'lk-card'); c.style.cssText = L.card;
-    if (L.head) { var h = mk('b'); h.style.cssText = L.head; c.appendChild(h); }
-    [0, 1, 2].forEach(function (n) {
-      if (n === 2 && L.head) { return; }
-      var r = mk('i'), d = mk('u'), s = mk('s');
-      d.style.cssText = L.dot + 'background:' + L.dots[n] + ';'; s.style.background = L.ink; s.style.marginRight = [8, 22, 14][n] + 'px';
-      r.appendChild(d); r.appendChild(s); c.appendChild(r);
-    });
-    p.appendChild(c);
-  }
-  function a_look() { return byname[V.at] || null; }
-  function hues() {  // the picked look's colours, under the looks
-    var L = a_look();
-    huebox.hidden = !L;
-    huebox.textContent = '';
-    if (!L) { return; }
-    cur = huebox;
-    var g = mk('span', 'lk-dots');
-    g.setAttribute('role', 'group'); g.setAttribute('aria-label', V.looks.hue);
-    L.hues.forEach(function (h) {
-      var d = mk('button', 'lk-dot lk-hue' + (h.id === L.at ? ' on' : ''));
-      d.type = 'button'; d.style.background = h.css; d.title = h.name; d.setAttribute('aria-label', h.name); d.setAttribute('aria-pressed', h.id === L.at ? 'true' : 'false');
-      d.onclick = function () { L.at = h.id; dress(L.el, h.tile); hues(); send('hue', h.id); var on = huebox.querySelector('.on'); if (on) { on.focus(); } };
-      g.appendChild(d);
-    });
-    row({ title: V.looks.hue }).appendChild(g);
-  }
-  V.looks.items.forEach(function (L) {
-    byname[L.id] = L;
-    var b = mk('button', 'lk-t'), p = mk('span', 'lk-p');
-    b.type = 'button'; L.el = p;
-    dress(p, L.hues.filter(function (h) { return h.id === L.at; })[0].tile);
-    b.appendChild(p); b.appendChild(mk('span', '', L.name));
-    b.onclick = function () { V.at = V.at === L.id ? '' : L.id; mark(); send('bg', V.at || 'none'); };
-    tiles.push({ b: b, is: function () { return V.at === L.id; } });
-    lgrid.appendChild(b);
-  });
-  into.appendChild(lgrid);
-  huebox = mk('div', 'lk-box lk-off'); into.appendChild(huebox);
   sect('bg', V.bg.title, V.bg.sum);
   function now_css() {
     if (V.at === 'photo') { return (V.photos.filter(function (p) { return p.name === V.photo_at; })[0] || {}).css; }
@@ -842,7 +743,7 @@ LOOK_JS = r"""
     return (V.tiles.filter(function (s) { return s.id === V.at; })[0] || {}).css;
   }
   function scene() { var css = now_css(); wayp.forEach(function (p) { if (css) { thumb(p, css); } else { thumb(p, ''); p.style.background = V.plain; } }); }
-  function mark() { tiles.forEach(function (x) { var on = x.is(); x.b.classList.toggle('on', on); x.b.setAttribute('aria-pressed', on ? 'true' : 'false'); }); hues(); var L = !!a_look(); offs.forEach(function (e) { e.hidden = L; }); scene(); }
+  function mark() { tiles.forEach(function (x) { var on = x.is(); x.b.classList.toggle('on', on); x.b.setAttribute('aria-pressed', on ? 'true' : 'false'); }); scene(); }
   function tile(name, css, is, go) {
     var b = mk('button', 'lk-t'), p = mk('span', 'lk-p' + (css ? '' : ' lk-none'), css ? null : '–');
     b.type = 'button';
@@ -910,7 +811,6 @@ LOOK_JS = r"""
   dim.type = 'range'; dim.min = 0; dim.max = V.dim.max; dim.step = 5; dim.value = V.dim.at; dim.setAttribute('aria-label', V.dim.title);
   dim.onchange = function () { send('dim', dim.value); };
   row(V.dim).appendChild(dim);
-  cur.classList.add('lk-off'); offs.push(cur);
   // the review screen: the two ways a card sits on it, each as a small picture of itself on the scene picked
   sect('card', V.card.title, V.card.sum);
   var ways = mk('div', 'lk-ways');
@@ -926,7 +826,6 @@ LOOK_JS = r"""
     };
     wayp.push(p); ways.appendChild(b);
   });
-  ways.classList.add('lk-off'); offs.push(ways);
   into.appendChild(ways);
   boxed();
   var vr = row(V.vary), vg = mk('span', 'lk-pills');
@@ -966,7 +865,7 @@ LOOK_JS = r"""
   back.appendChild(box);
   pop.show(box);
   var first = tiles.filter(function (x) { return x.is(); })[0];
-  (first && first.b.offsetParent ? first.b : box.querySelector('.lk-h') || done).focus();
+  (first && window.dcLookOpen.bg ? first.b : box.querySelector('.lk-h') || done).focus();
 })(__VIEW__);
 """
 
@@ -985,13 +884,7 @@ def look_view(cfg, night, urls=None, hour=12, accents=(), theme="auto"):
     sums = {"bg": {"": t("None"), "day": t("Follow the day"), "photo": t("Photo")}.get(at) or nm.get(at, ""),
             "card": " · ".join([ways[card]] + ([t("Quiet review")] if cfg.get("quiet") else [])),
             "board": " · ".join([themes.get(theme, themes["auto"])] + on_decks)}
-    worn = at if at in looks.IDS else ""
-    if worn:
-        sums["bg"], sums["card"] = "", t("Quiet review") if cfg.get("quiet") else ""
-    return {"title": t("Look"), "looks": {"title": t("Looks"), "sum": looks.names()[worn] if worn else t("None"), "hue": t("Color"), "items": [
-                {"id": k, "name": looks.names()[k], "at": looks.hue(cfg, k),
-                 "hues": [{"id": c, "name": t(name), "css": css, "tile": looks.tile(k, c, night)} for c, name, css in looks.COLOURS[k]]} for k in looks.IDS]},
-            "done": t("Done"), "night": bool(night), "at": picked(cfg), "photo_at": photo_name(cfg),
+    return {"title": t("Look"), "done": t("Done"), "night": bool(night), "at": picked(cfg), "photo_at": photo_name(cfg),
             "bg": {"title": t("Background"), "sum": sums["bg"], "none": t("None"), "day": t("Follow the day"), "photo": t("Photo"), "add": t("Add a photo…"), "moves": t("Moves"),
                    "drop": t("Remove this photo"), "note": t("Photos stay on this computer.")},
             "tiles": [{"id": k, "name": nm[k], "css": ground(k, night), "moving": SCENES[k][0]} for k in PICKS],
