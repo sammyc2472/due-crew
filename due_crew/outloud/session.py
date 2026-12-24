@@ -24,10 +24,11 @@ GUESS_EVERY = 12       # cards, at least, between Pip's own wrong answers
 
 class Session:
     def __init__(self, conf, keep, on_end, on_teach):
-        """`conf`: voice, speed, you_grade ("I'll grade myself"), hide (cover the card, so it has to be listened to), pace (seconds of
+        """`conf`: voice, speed, you_grade ("I'll grade myself"), way ("both", "hear": the card is covered,
+        "see": the card isn't read, and its answer is once the next one is up), pace (seconds of
         quiet that make an answer a slow one), at (where the little window is). `keep(name=value)`: remembers one of them."""
         self.voice, self.speed, self.you_grade = conf.get("voice") or "af_heart", conf.get("speed") or 1.0, bool(conf.get("you_grade"))
-        self.hide, self.pace, self.keep, self.on_end = bool(conf.get("hide")), conf.get("pace") or flow.PACE, keep, on_end
+        self.way, self.pace, self.keep, self.on_end = way(conf), conf.get("pace") or flow.PACE, keep, on_end
         self.up = self.paused = False
         self.spoken = None        # speech.Spoken for the card that is up
         self.before = None        # and for the one before it
@@ -44,8 +45,8 @@ class Session:
         self.offered = set()      # pairs put side by side since the start, so once is enough
         self.since = GUESS_EVERY // 2       # cards since Pip last got one wrong
         self.told = set()         # words whose sound has been put right today
-        self.face = Window(conf, {
-            "pause": self.toggle_pause, "stop": lambda: QTimer.singleShot(0, self.end), "teach": on_teach, "hide": self.set_hide,
+        self.face = Window({**conf, "way": self.way}, {
+            "pause": self.toggle_pause, "stop": lambda: QTimer.singleShot(0, self.end), "teach": on_teach, "way": self.set_way,
             "voice": lambda name: self.sound(voice=name), "speed": lambda speed: self.sound(speed=speed), "you_grade": self.set_you_grade,
             "reply": self.reply, "grade": self.by_button, "at": lambda at: keep(at=at)})
         self.face.say("ask", "Getting Pip ready", "")
@@ -173,7 +174,8 @@ class Session:
         if not self.up:
             return
         s = self.spoken = spoken(card)
-        self._cover(self.hide and not s.picture and not self.paused)
+        self.told_it = False
+        self._cover(self.way == "hear" and not s.picture and not self.paused)
         self.card = (card.id, f"{card.note().guid}:{card.ord}")
         if self.force:
             wanted, grade = self.force
@@ -188,7 +190,8 @@ class Session:
         self.extra, self.trying = known.get("yes", []), ""
         guess = self._mistake(s)
         self.two = two_buttons.on(app.cfg())
-        self.flow = flow.card(s, self.you_grade, self.extra, known.get("no", []), self.before, self.pace, guess, self.two)
+        self.flow = flow.card(s, self.you_grade, self.extra, known.get("no", []), self.before, self.pace, guess, self.two, self.way == "see", self.carry)
+        self.reading, self.carry = self.carry, ""
         self.step()
         self._ahead(card.id)
         if self._word(s) and self._word(s) not in self.told:
@@ -207,19 +210,22 @@ class Session:
         self.said = ""
         self.step()
 
+    told_it = False           # Pip has said this card's answer already
     flipping = lit = held = dark = two = False
     asked = heard = ""
     trying = ""
+    carry = reading = ""      # the last card's answer: to be read over the next one, and being read
 
     def answered(self, _reviewer, card, ease):
         self.last = dict(card=card.id, key=self.card[1] if self.card and self.card[0] == card.id else None, grade=ease, said=self.said,
                          step=mw.col.undo_status().last_step)
         if self.up and not self.paused:
             self.tally[card.id] = ease
+        self.carry = flow.short(self.spoken) if self.way == "see" and self.grade and self.spoken and not self.told_it else ""
         self.before = self.spoken
         self.grade = None
         self.drop()
-        self._cover(self.hide and self.up and not self.paused)      # before the next one shows, or it would flash
+        self._cover(self.way == "hear" and self.up and not self.paused)      # before the next one shows, or it would flash
 
     def moved(self, new, old):
         if new == "review" or not self.up:
@@ -230,6 +236,7 @@ class Session:
             self._sum_up()
         elif new != "resetRequired":
             self.face.say("ask", "Pip’s ready", "Open a deck and it starts.")
+        self.carry = ""
 
     def _sum_up(self):
         """How it went, once there is nothing left in the deck. For the person alone, and kept nowhere."""
@@ -241,7 +248,7 @@ class Session:
         line = f"{n} card{'s' * (n != 1)} out loud, and you had {'all of them' if had == n > 1 else had if n > 1 else 'it' if had else 'a go'}." if n else ""
         self.face.say("cheer", "That’s this deck for now", line or "Open another and Pip carries on.")
         if n:
-            self.engine.send(do="say", id=0, text="That's this deck for now. " + line)
+            self.engine.send(do="say", id=0, text=" ".join(filter(None, (self.carry, "That's this deck for now.", line))))
 
     # ---- the conversation
 
@@ -281,7 +288,7 @@ class Session:
                     self._listening()
                 about = other[0] if other else self.spoken
                 self._ask(do="listen", answers=answers, hints=hints, limit=limit, extra=self.extra if answers and not other else [],
-                          asked=about.read, names=about.names, word="" if other or not answers else self._word(about), **first_say)
+                          asked=about.read, names=self.before.names if first_say.get("first") == self.reading != "" and self.before else about.names, once=self.way == "see", word="" if other or not answers else self._word(about), **first_say)
                 return
             if do in ("same", "how_much"):
                 s = self.spoken
@@ -325,7 +332,7 @@ class Session:
                 self.grade = self._grade(more[0])
                 # Long enough to see it on the card, and for the sound.
                 here = self.card[0]
-                QTimer.singleShot(450, lambda: self._give(here))
+                QTimer.singleShot(1200 if self.grade == 1 and self.way == "see" else 450, lambda: self._give(here))      # a miss needs a look
             elif do in ("regrade", "undo"):
                 self.flow = None
                 self._take_back(self._grade(more[0]) if more and more[0] else None)
@@ -340,9 +347,10 @@ class Session:
     def _talking(self, text, shown=False):
         """`shown`: it's on the screen some other way, so the little window needn't say it."""
         s, up = self.spoken, mw.reviewer.state == "answer"
+        self.told_it = self.told_it or up and bool(flow.short(s)) and text.startswith(flow.short(s))
         self.lit = any(t and text.startswith(t) for t in (s.read, s.full, s.said_back, s.why if up else ""))
         self.face.on_card = re.sub(r"\bblank\b", "[...]", s.read)
-        self.face.say("talk", "Pip’s talking", line="" if self.lit or shown or s.picture and not up else text)
+        self.face.say("talk", "Pip’s talking", line=f"Last one: {text}" if text == self.reading and not up else "" if self.lit or shown or s.picture and not up else text)
         if self.lit or self.dark:
             _page(f"outLoud.read({json.dumps(text)})")
 
@@ -365,7 +373,7 @@ class Session:
     def _answer_as(self, card_id, grade):
         r = mw.reviewer
         if mw.state == "review" and r.card and r.card.id == card_id:
-            self.grade = grade
+            self.grade, self.told_it = grade, True
             r._showAnswer()
             r._answerCard(grade)
 
@@ -413,11 +421,12 @@ class Session:
         elif self.up:
             self.begin()
 
-    def set_hide(self, on):
-        self.hide = on
-        self.keep(hide=on)
-        self._cover(on and self.up and not self.paused and mw.state == "review" and self.spoken and not self.spoken.picture)
-        if self.dark and self.flow and mw.reviewer.state == "question":
+    def set_way(self, new):
+        """Hear and see the card, only hear it, or only see it. The one that's up starts over in it."""
+        self.way = new
+        self.keep(way=new)
+        self._cover(new == "hear" and self.up and not self.paused and mw.state == "review" and self.spoken and not self.spoken.picture)
+        if self.flow and mw.state == "review" and mw.reviewer.state == "question" and mw.reviewer.card:
             self.question(mw.reviewer.card)
 
     def _cover(self, on):
@@ -476,7 +485,7 @@ class Session:
     def _mistake(self, s):
         """What Pip says wrongly this time, or "". Only a mix-up of theirs, only now and then."""
         self.since += 1
-        if self.since <= GUESS_EVERY or self.you_grade or not s.judged or len(s.answers) != 1 or s.picture:
+        if self.since <= GUESS_EVERY or self.you_grade or self.way == "see" or not s.judged or len(s.answers) != 1 or s.picture:
             return ""
         guess = mixups.usual(self.mixed, s.answers[0]) or ""
         if guess:
@@ -484,7 +493,11 @@ class Session:
         return guess
 
     def _ahead(self, card_id):
-        """The next card's reading is made while this one is answered."""
+        """The next card's reading is made while this one is answered: with "see", that is this one's answer."""
+        if self.way == "see":
+            if flow.short(self.spoken):
+                self.engine.send(do="ready", text=flow.short(self.spoken), names=self.spoken.names)
+            return
         try:
             for q in mw.col.sched.get_queued_cards(fetch_limit=2).cards:
                 if q.card.id != card_id:
@@ -493,6 +506,11 @@ class Session:
                         self.engine.send(do="ready", text=text.read, names=text.names)
         except Exception as e:   # noqa: BLE001 - only a head start
             print("out loud: next card:", type(e).__name__)
+
+
+def way(conf):
+    """`hide` was the switch it had in its first days."""
+    return conf.get("way") if conf.get("way") in ("both", "hear", "see") else "hear" if conf.get("hide") else "both"
 
 
 def _refresh():

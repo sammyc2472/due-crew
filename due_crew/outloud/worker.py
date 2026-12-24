@@ -17,6 +17,7 @@ models on disk), and what is said is never written anywhere.
        {"turn": id}                     Pip has finished, it's the person's
        {"id", "thought"}                "yes", "no", ["part", what was missing], ... or null
        {"id", "done": true}         {"id", "heard": text or null, "after": seconds of quiet before it, "off": how "word" goes, if it was said wrong}
+       "once" in a "listen": a cough over Pip doesn't start the reading over
        {"status": text}             {"up": true, "mic", "speaker"}       {"error": text}       {"level": 0 to 1}
 """
 import json
@@ -444,7 +445,7 @@ class Worker:
                     if tried:
                         self._weighed(msg, tried, cut, answers, asked)
                         return tried
-                    if self.cut_in == msg.get("id"):
+                    if self.cut_in == msg.get("id") and not msg.get("once"):
                         return "repeat"      # it was a cough: Pip was cut off for nothing, and starts over
                     gone += len(audio) / RATE
                     audio, began, ended = np.zeros(0, "float32"), None, None

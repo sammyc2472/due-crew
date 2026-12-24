@@ -16,9 +16,13 @@ try:
 except ImportError:
     QSvgRenderer = None
 
+PICK = 26      # how tall a choice is
 WIDTH, SHADE = 318, 14       # and the room around it for its shadow
 VOICES = (("af_heart", "Heart"), ("af_bella", "Bella"), ("am_michael", "Michael"))
 SPEEDS = ((0.85, "Slow"), (1.0, "Normal"), (1.2, "Fast"), (1.4, "Faster"))
+WAYS = (("both", "Both"), ("hear", "Just hear"), ("see", "Just see"))
+WAYS_SAY = ("Pip reads the card, and it’s on the screen.", "Pip reads the card. It’s covered till you answer.",
+            "You read the card and say the answer. Pip reads that answer while the next card comes up.")
 GRADES = ("Again", "Hard", "Good", "Easy")
 LIGHT = dict(back="#ffffff", line="#d5dcd2", ink="#17261e", soft="#55635a", sel="#e3edd4", well="#f4f6f1", hot="#c2461f", ok="#2e7d32")
 DARK = dict(back="#2a322d", line="#47524b", ink="#f1f6ee", soft="#b2beb5", sel="#43584b", well="#232a26", hot="#ffab8d", ok="#5fae63")
@@ -76,16 +80,20 @@ class Wave(QWidget):
 class Pick(QFrame):
     """A few choices in a row, one of them on."""
 
-    def __init__(self, choices, now, act):
+    def __init__(self, choices, now, act, say=()):
         super().__init__()
         self.setObjectName("pick")
+        self.setFixedHeight(PICK + 8)       # its line, and 3 round the one that's on: a layout leaves the line out
         row = QHBoxLayout(self)
-        row.setContentsMargins(2, 2, 2, 2)
+        row.setContentsMargins(3, 3, 3, 3)
         row.setSpacing(0)
         self.group = QButtonGroup(self)
         self.keys = [k for k, _ in choices]
         for i, (key, name) in enumerate(choices):
             b = _button(name, "choice")
+            b.setFixedHeight(PICK)
+            if say:
+                b.setToolTip(say[i])
             b.setCheckable(True)
             b.setChecked(key == now)
             self.group.addButton(b, i)
@@ -101,13 +109,14 @@ def _button(words, name):
     b.setObjectName(name)
     b.setFocusPolicy(Qt.FocusPolicy.NoFocus)        # space and 1 to 4 stay Anki's
     b.setCursor(Qt.CursorShape.PointingHandCursor)
+    b.setAttribute(Qt.WidgetAttribute.WA_LayoutUsesWidgetRect)      # a Mac's own button has a margin that ours doesn't draw
     return b
 
 
 class Window(QWidget):
     def __init__(self, conf, acts):
-        """`conf`: hide, voice, speed, you_grade, at (how far its corner is from Anki's). `acts`: what each option does:
-        pause(), stop(), hide(on), voice(name), speed(x), you_grade(on), teach(), reply(words), grade(n), at(place)."""
+        """`conf`: way (session.way), voice, speed, you_grade, at (how far its corner is from Anki's). `acts`: what each option does:
+        pause(), stop(), way(name), voice(name), speed(x), you_grade(on), teach(), reply(words), grade(n), at(place)."""
         super().__init__(mw)
         self.acts, self.place = acts, conf.get("at") or [22, 78]
         self.out = None              # where it was dragged to over other apps
@@ -207,14 +216,15 @@ class Window(QWidget):
         self.options = QFrame()
         self.options.setObjectName("options")
         page = QVBoxLayout(self.options)
-        page.setContentsMargins(14, 12, 14, 11)
-        page.setSpacing(9)
-        self.card = Pick(((False, "Show"), (True, "Hide")), bool(conf.get("hide")), self.acts["hide"])
+        page.setContentsMargins(14, 13, 14, 12)       # the line above is one of the 13
+        page.setSpacing(10)
+        self.card = Pick(WAYS, conf.get("way") or "both", self.acts["way"], WAYS_SAY)
         for name, pick in (("Card", self.card), ("Voice", Pick(VOICES, conf.get("voice") or VOICES[0][0], self.acts["voice"])),
                            ("Speed", Pick(SPEEDS, conf.get("speed") or 1.0, self.acts["speed"]))):
             row, label = QHBoxLayout(), QLabel(name)
             label.setObjectName("small")
-            label.setFixedWidth(48)
+            label.setFixedSize(48, PICK + 8)
+            row.setSpacing(6)
             row.addWidget(label)
             row.addWidget(pick, 1)
             page.addLayout(row)
@@ -312,9 +322,9 @@ class Window(QWidget):
             "#answer:hover { border-color: %(soft)s; } #answer:checked { background: %(ink)s; color: %(back)s; font-weight: 600; }"
             "#options { background: transparent; border: none; border-top: 1px solid %(line)s; } #line { background: %(line)s; border: none; }"
             "#pick { background: %(well)s; border: 1px solid %(line)s; border-radius: 9px; }"
-            "#choice { background: transparent; border: none; border-radius: 7px; min-height: 26px; padding: 0 2px; }"
+            "#choice { background: transparent; border: none; border-radius: 6px; padding: 0 2px; }"
             "#choice:checked { background: %(sel)s; font-weight: 600; }"
-            "#link, #stop { background: transparent; border: none; min-height: 24px; padding: 0; } #stop { color: %(hot)s; font-weight: 600; }"
+            "#switch { background: transparent; border: none; } #link, #stop { background: transparent; border: none; min-height: 24px; padding: 0; } #stop { color: %(hot)s; font-weight: 600; }"
             "#link:hover, #stop:hover { text-decoration: underline; }" % c)
         self.more.setIcon(QIcon(self._icon("more")))
         self.drawn = None
@@ -337,7 +347,8 @@ class Window(QWidget):
             if part.isVisibleTo(self):
                 part.ensurePolished()
                 part.layout().invalidate()
-                part.setFixedHeight(part.layout().sizeHint().height())
+                edge = part.contentsMargins()       # its line on top, which the layout leaves out
+                part.setFixedHeight(part.layout().sizeHint().height() + edge.top() + edge.bottom())
                 tall += part.height()
         self.box.setFixedSize(WIDTH, tall)
         self.setFixedSize(WIDTH + 2 * SHADE, tall + 2 * SHADE)
@@ -404,12 +415,13 @@ class Window(QWidget):
 class Switch(QPushButton):
     def __init__(self, words, on, act):
         super().__init__(words)
-        self.setObjectName("link")
+        self.setObjectName("switch")
         self.setFocusPolicy(Qt.FocusPolicy.NoFocus)
         self.setCursor(Qt.CursorShape.PointingHandCursor)
         self.setCheckable(True)
         self.setChecked(on)
-        self.setMinimumHeight(26)
+        self.setFixedHeight(26)
+        self.setAttribute(Qt.WidgetAttribute.WA_LayoutUsesWidgetRect)
         self.colors = LIGHT
         self.toggled.connect(act)
 

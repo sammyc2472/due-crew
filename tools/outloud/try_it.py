@@ -70,6 +70,7 @@ def main():
         ap.add_argument("--" + name, required=True)
     ap.add_argument("--hands", action="store_true")
     ap.add_argument("--hide", action="store_true", help="the cards covered")
+    ap.add_argument("--see", action="store_true", help="they read the cards themselves, and Pip only listens")
     ap.add_argument("--over", action="store_true", help="headphones: they answer while Pip is still talking")
     ap.add_argument("--night", action="store_true")
     ap.add_argument("--slow", action="store_true", help="Pip takes as long as it really does, a picture every 0.4 s")
@@ -207,7 +208,7 @@ def main():
         aqt.mw.col.decks.select(1)
         aqt.mw.moveToState("overview")
         menu = sys.modules["due_crew.outloud.offer"]
-        menu.keep(hide=args.hide)
+        menu.keep(way="hear" if args.hide else "see" if args.see else "both")
         if args.night:
             aqt.mw.set_theme(aqt.theme.Theme.DARK)
         if args.over:
