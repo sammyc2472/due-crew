@@ -16,6 +16,7 @@
   ("status", text)                      the line on screen
   ("note", said, counted)               remember that this was (or wasn't) this card's answer
   ("look",)                             uncover the card, when it's hidden
+  ("flag",)                             "flag that": mark this place in the log
   ("stop",)
 """
 import re
@@ -24,6 +25,7 @@ from . import judge
 from .back import back as one_sentence
 
 READS = 3.5    # words a second, reading to yourself
+GO = ["go", "okay", "carry on"]       # what it waits for once it has stopped
 PACE = 8       # seconds of quiet before an answer that make it a slow one
 
 
@@ -64,6 +66,8 @@ def card(s, you_grade=False, extra=(), blocked=(), before=None, pace=PACE, guess
             continue
         waited += getattr(heard, "after", 0)
         order = judge.command(heard)
+        if order in ("yes", "no") and not guess and s.judged and judge.polar(s.answers):
+            order = None         # that is the answer, right or wrong
         if guess and order in ("no", "yes"):
             if order == "yes":
                 yield ("say", "It fooled me too.")
@@ -94,6 +98,9 @@ def card(s, you_grade=False, extra=(), blocked=(), before=None, pace=PACE, guess
                 continue
             if order == "look":
                 yield ("look",)
+                continue
+            if order == "flag":
+                yield ("flag",)
                 continue
             if order == "skip":
                 yield from _missed(s, "", you_grade, quick=quick)
@@ -166,10 +173,15 @@ def shown(s, yes=3, no=1):
         if order == "stop":
             yield ("stop",)
             return
+        if order == "pause":
+            yield ("say", "Paused. Say go when you're ready.")
+            yield from _wait()
         if order == "repeat":
             yield ("say", _answer(s), s.lean)
         if order == "why":
             yield _why(s)
+        if order == "flag":
+            yield ("flag",)
 
 
 def _why(s):
@@ -314,6 +326,6 @@ def _yours(s, you_grade, flipped=False, said="", quick=False):
 
 def _wait():
     while True:
-        heard = yield ("listen", [], ["go", "okay", "carry on"], 600)
+        heard = yield ("listen", [], GO, 600)
         if judge.command(heard or "") in ("go", "yes"):
             return

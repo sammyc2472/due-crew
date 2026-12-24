@@ -1,6 +1,6 @@
 """The recordings `try_it.py` plays for a microphone, said by the voice itself: Michael, since Pip is Heart.
 
-    <the helper's python> tools/outloud/record.py <models folder> <folder>      makes clips/, hands/ and next/ in it"""
+    <the helper's python> tools/outloud/record.py <models folder> <folder>      makes clips/, hands/, next/ and pause/ in it"""
 import ast
 import os
 import sys
@@ -18,7 +18,7 @@ def main(models, out):
         kept = {n.targets[0].id: ast.literal_eval(n.value) for n in ast.parse(f.read()).body if isinstance(n, ast.Assign) and "SAID" in n.targets[0].id}
     voice = worker.Voice(models)
     voice.name = "am_michael"
-    for name, folder in (("SAID", "clips"), ("HANDS_SAID", "hands"), ("NEXT_SAID", "next")):
+    for name, folder in (("SAID", "clips"), ("HANDS_SAID", "hands"), ("NEXT_SAID", "next"), ("PAUSE_SAID", "pause")):
         said = kept[name]
         os.makedirs(os.path.join(out, folder), exist_ok=True)
         for i, line in said.items() if isinstance(said, dict) else enumerate(said):

@@ -1,0 +1,179 @@
+# One line an idea: words and short phrases that say it, whatever part of speech. sense.py reads an answer as a set of these, so
+# "inhibits the proton pump" is "proton pump inhibitor". The first is the idea's name. Only ideas an examiner wouldn't tell apart.
+inhibit = inhibits = inhibitor = inhibitors = inhibition = inhibiting = inhibited = block = blocks = blocker = blockers = blocking = blocked = blockade = antagonist = antagonists = antagonism = antagonize = antagonizes = antagonizing = suppress = suppresses = suppression = suppressed = shuts off = turns off = stops
+activate = activates = activator = activation = activating = stimulate = stimulates = stimulation = stimulating = stimulator = agonist = agonists = turns on
+constrict = constricts = constriction = constricting = constricted = constrictor = narrow = narrows = narrowing = narrowed = squeeze = squeezes = tighten = tightens = tightening
+dilate = dilates = dilation = dilating = dilated = dilator = dilatation = widen = widens = widening = widened = wide = open up = opens up = opening up = opens
+relax = relaxes = relaxation = relaxing = relaxed
+contract = contracts = contraction = contracting = contracted
+damage = damages = damaged = damaging = toxic = toxicity = injury = injures = injured = poisoning = harm = harms
+inflammation = inflamed = inflammatory = inflames
+infection = infected = infects = infectious
+pain = pains = painful = hurts = hurt = hurting = sore = aching = ache = aches = tender = tenderness
+painless = without pain = no pain = doesnt hurt = pain free = not painful
+enlarged = enlargement = big = bigger = large = larger = swollen = swelling = swells = swell = engorged
+small = smaller = shrunken = shrinks = shrinking = tiny
+bleed = bleeds = bleeding = hemorrhage = hemorrhages = hemorrhaging = hemorrhagic
+clot = clots = clotting = thrombosis = thrombus = thrombi = thrombotic = coagulation
+weak = weakness = weakens = weakened
+stiff = stiffness = rigid = rigidity
+loss = lose = loses = losing = lost
+gain = gains = gaining = gained
+absence = no = none = never = non = arent any = isnt any = absent = missing = lack = lacks = lacking = lack of = deficiency = deficient = deficit = not enough = dont have = doesnt have = without = insufficient = insufficiency
+increased = too much = excess = excessive = overproduction = surplus = increased amount = increased levels = overactive
+decreased = too little = underactive = decreased levels
+destroy = destroys = destroyed = destruction = destructive = kill = kills = killed = killing = attack = attacks = attacked = attacking = die = dies = death = dying
+make = makes = making = made = being made = produce = produces = production = producing = synthesize = synthesizes = synthesis = form = forms = formation
+secrete = secretes = secretion = secreting = secreted = release = releases = releasing = released
+absorb = absorbs = absorption = absorbing = absorbed = reabsorb = reabsorbs = reabsorption = uptake = takes up
+excrete = excretes = excretion = excreted = clears = clearance = gets rid of = elimination
+fail = failure = fails = failed = failing = cant = cannot = unable = inability = dont = doesnt = unable to
+break down = resorption = resorbs = resorb = breaks down = breakdown = degrade = degrades = degradation = metabolize = metabolizes = metabolism = hydrolyzes = cleaves = cleavage
+shift = shifts = shifting = push = pushes = drives = drive = move = moves = moving = movement = migrate = migrates = migration = migrating = travel = travels
+irregular = irregularly = arrhythmic
+sleep = sleepy = sedated = sedation = sedating = drowsy = drowsiness = somnolence = somnolent = tired = fatigue = tiredness
+itch = itchy = itches = itching = pruritus = pruritic = itchiness
+fever = febrile = fevers = pyrexia = high temperature = high temp
+nausea = nauseous = nauseated = queasy
+vomit = vomiting = vomits = emesis = throwing up = puking
+cough = coughs = coughing
+rash = rashes = skin rash
+constipated = constipation
+seizure = seizures = convulsion = convulsions = seize = seizing
+faint = fainting = syncope = passing out = passes out = pass out = syncopal
+dizzy = dizziness = lightheaded = lightheadedness
+confused = confusion = disoriented = disorientation = altered mental status = ams
+atrophy = atrophied = wasting = wastes = atrophic
+old = older = elderly = geriatric = aged
+young = younger
+woman = women = female = females = girl = girls = lady = ladies
+man = men = male = males = boy = boys = guy = guys
+child = children = kid = kids = pediatric = childhood = childs
+baby = babies = infant = infants = newborn = newborns = neonate = neonates = neonatal
+adult = adults = grown up = grown ups
+antibody = antibodies = ab = immunoglobulin = immunoglobulins
+autoimmune = immune system = immune mediated = immune = autoimmunity
+surgery = surgical = surgically = operate = operation = operative
+resection = resect = excision = excise = removal = remove = removes = taking out = take out
+transplant = transplantation = transplanted
+antibiotic = antibiotics = abx
+anticoagulant = anticoagulants = anticoagulation = anticoagulate = blood thinner = blood thinners = thin the blood
+heart = cardiac = cor
+ventricle = ventricles = ventricular
+atrium = atria = atrial
+valve = valves = valvular
+artery = arteries = arterial
+vein = veins = venous
+spine = spinal = vertebral = vertebra = vertebrae
+cortex = cortical
+medulla = medullary
+duodenum = duodenal
+jejunum = jejunal
+esophagus = esophageal
+colon = colonic
+rectum = rectal
+pancreas = pancreatic
+spleen = splenic
+thyroid = thyroidal
+prostate = prostatic
+appendix = appendiceal
+trachea = tracheal
+larynx = laryngeal
+retina = retinal
+cornea = corneal
+pupil = pupils = pupillary
+abdomen = abdominal
+pelvis = pelvic
+thorax = thoracic = chest
+diaphragm = diaphragmatic
+placenta = placental
+fetus = fetal = foetal
+mother = maternal
+father = paternal
+trauma = traumatic = traumatized
+depression = depressed = depresses = depressing
+respiratory = respirations = respiration = breathing = breaths = ventilation
+prolonged = prolongs = prolong = prolongation = lengthened = lengthens = long = longer
+short = shorter = shortened = shortens = shortening
+peaked = tall = pointy
+flat = flattened = flattening
+regurgitation = regurg = backflow = leaking valve
+stenosis = stenotic = stenosed
+obstruction = obstructed = obstructs = obstructive = occlusion = occluded = blockage
+rupture = ruptured = ruptures = burst = bursts
+torsion = twisted = twisting = twist
+perforation = perforated = perforates
+ribosome = ribosomal = ribosomes = subunit = ribosomal subunit
+mitochondria = mitochondrion = mitochondrial
+steroid = steroids = corticosteroid = corticosteroids = glucocorticoid = glucocorticoids
+smoking = cigarettes = cigarette = tobacco = smoke = smokes
+alcohol = alcoholic = drinking = drinking alcohol = etoh
+drainage = drain = drains = draining
+decompression = decompress = decompresses
+observation = observe = watch = monitor = monitoring = watchful
+reassurance = reassure = reassuring
+perfusion = perfused = blood flow = circulation
+hypertrophy = hypertrophic = hypertrophied
+overload = overloaded = overloads
+liver = hepatic
+kidney = kidneys = renal
+lung = lungs = pulmonary
+stomach = gastric
+intestine = intestinal = bowel = bowels = gut = intestines
+brain = cerebral
+skin = cutaneous = dermal
+muscle = muscles = muscular
+bone = bones = bony = osseous
+joint = joints = articular
+nerve = nerves = neural
+neuron = neurons = neuronal = nerve cell = nerve cells
+vessel = vessels = blood vessel = blood vessels = vascular = vasculature
+airway = airways = bronchus = bronchi = bronchial
+bladder = vesical
+throat = pharynx = pharyngeal
+eye = eyes = ocular = ophthalmic
+ear = ears = otic = aural
+head = cranium
+gallbladder = gall bladder
+uterus = uterine = womb
+ovary = ovaries = ovarian
+testicle = testicles = testis = testes = testicular
+breast = breasts = mammary
+adrenal = adrenals = suprarenal
+fibular = peroneal
+rod = rods = bacillus = bacilli
+coccus = cocci
+dopamine = dopaminergic
+serotonin = serotonergic
+acetylcholine = cholinergic = ach
+sensation = sensory = feeling = feel = sensitivity
+insensitive = insensitivity = resistant = resistance = resists = not sensitive
+fluid = fluids
+mutation = mutations = mutated = mutant
+duplicate = duplication = extra copy = duplicated
+delete = deletion = deleted
+increased risk = higher risk = more likely
+bacteria = bacterial = bacterium
+virus = viral = viruses
+fungus = fungal = fungi
+tumor = tumors = tumour = neoplasm = mass = cancer = cancerous = malignancy = carcinoma
+staph = staphylococcus = staphylococcal = staphylococci
+strep = streptococcus = streptococcal = streptococci
+systolic = systole
+diastolic = diastole
+left = left sided = left side
+right = right sided = right side
+posterior = back = back of
+anterior = front = front of
+intracellular = into cells = into the cells = into the cell = inside cells = inside the cell
+extracellular = out of cells = out of the cells = out of the cell = outside cells = outside the cell
+generation = gen
+slow = slows = slowed = slower = slowing = delayed = delay = delays = sluggish
+fast = faster = rapid = rapidly = quick = quickly = speeds up
+intolerance = intolerant = cant tolerate = cannot tolerate = doesnt tolerate
+sweating = sweats = sweat = sweaty = diaphoresis = diaphoretic
+discontinue = discontinued = discontinuation = stop = stopping = withdraw = withdrawal = cessation = quit = quitting
+bilateral = both sides = both = on both sides
+unilateral = one sided = one side = on one side
+embolus = embolism = emboli = embolic = embolization
+node = nodes = lymph node = lymph nodes

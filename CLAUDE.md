@@ -199,7 +199,8 @@ version (`docs/history.md` is its index). Read a feature's entry there before ch
   3.11.6: what my AI app proposed, the lectures it scheduled and when it last asked (`ai.json`).
   3.11.8: exam readiness (Insights' exam box: solid, slipping, not seen; `ready.py`), and a waiting lecture's ideas as my AI app read them (`ai.json`, gone at the yes or the no).
   3.11.8: Out loud's `out_loud.json` (ways of saying an answer I had counted, what I say for what, the words I taught Pip); what is said
-  aloud never leaves the computer and is in no file but that one.
+  aloud never leaves the computer and is in no file but that one, or `out_loud_log/` (`outloud/log.py`: the cards, recordings and what Pip made of them) once the person
+  turns Pip's log on; it's theirs to save and send, never ours to fetch.
   3.9.9: `errs.json` (beside `wrap.json`) is the exception: what went wrong
   in this install by code (`errs.py`: `save:`, `py:`, `cmd:`, `req:`; never a
   message, card text, a name or an id), sent to the maintainer as counts behind

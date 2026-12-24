@@ -94,7 +94,8 @@ waits for your yes in Anki.
 - An AI app you connect reads your cards only if you turn that on.
   They go from your computer to that app, never to Due Crew.
 - Out loud listens on your own computer, only while it's on. Nothing you
-  say is sent anywhere.
+  say is sent anywhere. It keeps recordings only if you turn on its log,
+  and that stays on your computer unless you send it to someone.
 - Insights, your topic map, your year and your bingo progress stay on
   your computer.
 - Your email is only used to sign you in.

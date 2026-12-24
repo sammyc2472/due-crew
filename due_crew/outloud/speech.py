@@ -17,6 +17,11 @@ SYMBOLS = (("+/-", " plus or minus "), ("+/−", " plus or minus "), ("(+)", " p
            ("≈", " about "), ("~", " about "), ("&", " and "), ("α", " alpha "), ("β", " beta "), ("γ", " gamma "),
            ("δ", " delta "), ("Δ", " delta "), ("κ", " kappa "), ("λ", " lambda "), ("μ", " mu "), ("µ", " mu "), ("°", " degrees "),
            ("•", ". "), ("…", ". "), ("×", " times "), ("=", " equals "))
+_BY_KEYBOARD = ((r">/=|=>(?= ?\d)|>=", "≥"), (r"</=|=<|<=(?!=)", "≤"), (r"=/=|!=|≠", " isn’t "), (r"<-+>|↔|⟷|⇌|⇄", " goes both ways with "), (r"-{2,}>|=+>|⇒|—>|–>|➔|➜|➡", "→"),
+                # "5' → 3'" is a direction; 1° and 2° are primary and secondary, but for a burn or a temperature
+                (r"(?<=[35]['’′]) ?(?:→|->) ?(?=[35]['’′])", " to "), (r"\b([123])(?:°|º)(?= ?[a-z/])(?! ?(?:burn|C\b|F\b))", lambda m: {"1": "primary", "2": "secondary", "3": "tertiary"}[m[1]]),
+                (r"(?i)(\b(?:convert|change|turn|go(?:es)?\b|from\b)[^→.?!:;]{1,40}?) ?→", r"\1 to "),
+                (r"([αβγδΔκλμ])(?=-)", lambda m: {"α": "alpha", "β": "beta", "γ": "gamma", "δ": "delta", "Δ": "delta", "κ": "kappa", "λ": "lambda", "μ": "mu"}[m[1]]))
 MAX_WORDS = 6       # an answer longer than this is the person's to judge
 MAX_BLANKS = 4
 WHY_WORDS = 70      # of the card's Extra, to the end of a sentence
@@ -46,6 +51,10 @@ def plain(text):
     t = re.sub(r"(?i)(?<=[\da-z])<sup>\s*(-?\d+)\s*</sup>", lambda m: {"2": " squared", "3": " cubed"}.get(m[1]) or f" to the {m[1]}", t)
     t = html.unescape(re.sub(r"<[^>]*>", "", t)).replace("\xa0", " ")
     t = formula.in_words(t)
+    # A gap someone drew by hand, and what's typed for a sign that isn't on the keyboard.
+    t = re.sub(r"_{2,}|\[\s*(?:\.{2,}|…|\?+)\s*\]", f" {BLANK} ", t)
+    for find, put in _BY_KEYBOARD:
+        t = re.sub(find, put, t)
     t = re.sub(r"(?<=[A-Z\d)]) [x×*] (?=[A-Z\d(])", " times ", t)
     t = re.sub(r"(?<![\w.])(100%?|1) [-–−] (?=[A-Za-z])", r"\1 minus ", t)
     for a, b in SYMBOLS:
@@ -90,7 +99,7 @@ def cloze(text, number):
     return q, a, answers
 
 
-def _names(template):
+def shows(template):
     """The fields a template shows, in order, without its conditions and helpers."""
     out = []
     for m in re.finditer(r"\{\{([^}]+)\}\}", template or ""):
@@ -114,7 +123,7 @@ def spoken(fields, qfmt, afmt, ord_, is_cloze, tags=""):
 
 def _why(fields, afmt, s):
     """The rest of the back, as the card has it: its Extra first, else the first other field with words in it."""
-    rest = [(n, plain(re.sub(r"\{\{c[\d,]+::(.*?)(?:::.*?)?\}\}", r"\1", fields.get(n, "")))) for n in _names(afmt)]
+    rest = [(n, plain(re.sub(r"\{\{c[\d,]+::(.*?)(?:::.*?)?\}\}", r"\1", fields.get(n, "")))) for n in shows(afmt)]
     rest = [(n, t) for n, t in rest if len(t.split()) > 2 and "http" not in t and t not in (s.read, s.full, *s.answers) and "{{" not in fields.get(n, "")]
     text = next((t for n, t in rest if _WHY.search(n)), rest[0][1] if rest else "")
     if len(text.split()) <= WHY_WORDS:
@@ -142,8 +151,8 @@ def _spoken(fields, qfmt, afmt, ord_, is_cloze):
             return s
         q, a, answers = cloze(raw, ord_ + 1)
     else:
-        front = next((n for n in _names(qfmt) if plain(fields.get(n, "")) or "<img" in fields.get(n, "").lower()), None)
-        back = next((n for n in _names(afmt) if n not in _names(qfmt) and plain(fields.get(n, ""))), None)
+        front = next((n for n in shows(qfmt) if plain(fields.get(n, "")) or "<img" in fields.get(n, "").lower()), None)
+        back = next((n for n in shows(afmt) if n not in shows(qfmt) and plain(fields.get(n, ""))), None)
         q = fields.get(front, "") if front else ""
         a = fields.get(back, "") if back else ""
         answers = [a] if plain(a) else []

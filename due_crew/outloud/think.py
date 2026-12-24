@@ -14,6 +14,8 @@ import subprocess
 import sys
 import threading
 
+import judge
+
 HERE = os.path.dirname(os.path.abspath(__file__))
 # The guardrails meant for working on text one already has (cards name drugs, toxins and injuries), then without, for an older SDK.
 MODELS = ("SystemLanguageModel(useCase: .general, guardrails: .permissiveContentTransformations)", "SystemLanguageModel.default")
@@ -38,6 +40,7 @@ class Mind:
     def __init__(self, folder):
         self.folder, self.proc, self.out = folder, None, queue.Queue()
         self.lock = threading.Lock()
+        self.begun = {}           # what is being thought about already: (question, answer, said) to a box its answer lands in
         threading.Thread(target=self._start, daemon=True).start()
 
     def _start(self):
@@ -99,8 +102,25 @@ class Mind:
                 return None
         return said.strip() if said else None
 
+    def ahead(self, question, answer, said):
+        """Starts on `same` before it's asked for."""
+        key = question, answer, judge.words(said)
+        if self.proc and self.begun.get("key") != key:
+            box = queue.Queue()
+            self.begun = {"key": key, "box": box}
+            threading.Thread(target=lambda: box.put(self._same(question, answer, said)), daemon=True).start()
+
     def same(self, question, answer, said):
         """"yes", "no" or None."""
+        begun, self.begun = self.begun, {}
+        if begun.get("key") == (question, answer, judge.words(said)):
+            try:
+                return begun["box"].get(timeout=2.5)
+            except queue.Empty:
+                return None
+        return self._same(question, answer, said)
+
+    def _same(self, question, answer, said):
         got = (self.ask(SAME, f"Question: {question}\nCard: {answer}. Student: {said}.", 2.5) or "").upper()
         return "yes" if got.startswith("YES") else "no" if got.startswith("NO") else None
 

@@ -116,7 +116,7 @@ def _button(words, name):
 class Window(QWidget):
     def __init__(self, conf, acts):
         """`conf`: way (session.way), voice, speed, you_grade, at (how far its corner is from Anki's). `acts`: what each option does:
-        pause(), stop(), way(name), voice(name), speed(x), you_grade(on), teach(), reply(words), grade(n), at(place)."""
+        pause(), stop(), way(name), voice(name), speed(x), you_grade(on), log(on), save_log(), forget_log(), teach(), reply(words), grade(n), at(place)."""
         super().__init__(mw)
         self.acts, self.place = acts, conf.get("at") or [22, 78]
         self.out = None              # where it was dragged to over other apps
@@ -230,6 +230,22 @@ class Window(QWidget):
             page.addLayout(row)
         self.mine = Switch("I’ll grade myself", bool(conf.get("you_grade")), self.acts["you_grade"])
         page.addWidget(self.mine)
+        self.logs = Switch("Keep a log, to fix Pip", bool(conf.get("log")), self._log)
+        self.logs.setToolTip("Each card, a recording of what you say, what Pip hears and how it goes. It stays on this computer. "
+                             "Say “flag that” when Pip gets something wrong.")
+        page.addWidget(self.logs)
+        self.log_row = QWidget()
+        row, save, empty = QHBoxLayout(self.log_row), _button("Save the log…", "link"), _button("Empty it", "link")
+        row.setContentsMargins(0, 0, 0, 0)
+        row.setSpacing(18)
+        save.setToolTip("Makes one file in Downloads, with your cards and your voice in it. Send it to whoever you like.")
+        save.clicked.connect(lambda _=False: self.acts["save_log"]())
+        empty.clicked.connect(lambda _=False: self.acts["forget_log"]())
+        row.addWidget(save)
+        row.addWidget(empty)
+        row.addStretch(1)
+        self.log_row.setVisible(bool(conf.get("log")))
+        page.addWidget(self.log_row)
         line = QFrame()
         line.setObjectName("line")
         line.setFixedHeight(1)
@@ -243,6 +259,11 @@ class Window(QWidget):
         page.addLayout(foot)
         self.options.hide()
         return self.options
+
+    def _log(self, on):
+        self.log_row.setVisible(on)
+        self.acts["log"](on)
+        self._fit()
 
     def _open(self, on):
         self.options.setVisible(on)
@@ -264,7 +285,7 @@ class Window(QWidget):
         small = ""
         big = self.dark and not self.floating        # the words are on the covered card already
         if self.paused:
-            main = "Paused"
+            main, small = "Paused", "Say go, or press play" if self.pose == "listen" else "Press play to carry on"
         elif self.pose == "talk":
             main = not big and self.line or (self.floating and up and self.on_card) or "Listen…"
         elif self.pose == "listen":
@@ -285,7 +306,7 @@ class Window(QWidget):
             b.setVisible(bool(rate))
             b.setChecked(self.grade == i + 1)
         self.answers.setVisible(bool(rate or self.asked and self.pose == "listen"))
-        self.pause.setVisible(up)
+        self.pause.setVisible(up or self.paused)        # paused, there is always a way on, a card up or not
         self.pause.setIcon(QIcon(self._icon("go" if self.paused else "pause")))
         self.pause.setToolTip("Carry on" if self.paused else "Pause")
         key = (self.pose, theme_manager.night_mode)
@@ -311,6 +332,7 @@ class Window(QWidget):
         c = DARK if theme_manager.night_mode else LIGHT
         self.wave.color = QColor(c["hot"])
         self.mine.dress(c)
+        self.logs.dress(c)
         self.setStyleSheet(
             "QWidget { background: transparent; } #box { background: %(back)s; border: 1px solid %(line)s; border-radius: 18px; }"
             "QLabel { color: %(ink)s; background: transparent; }"

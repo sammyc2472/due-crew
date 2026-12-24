@@ -1,0 +1,644 @@
+# Answers and what a sensible examiner would do with them: question | the card's answer | what was said | R take it, S ask, P "what else?", W it's wrong
+# (several letters: any of them will do). tests/test_outloud.py holds the judge to them.
+Where does the ligand bind?|cell surface receptors|receptors on the cell surface|R
+Which cells secrete HCl?|parietal cell(s)|parietal cells|R
+Which cells secrete acid?|parietal cells|parietal cell|R
+Which cells secrete acid?|parietal cells|the parietal ones|R
+Which organ?|liver|it's the liver|R
+Which cells?|B cells|b cell|R
+Which cells?|T cells|T cell lymphocytes|R
+Effect on heart rate?|increases|it goes up|R
+Effect on heart rate?|increases|it speeds up|RS
+Effect on heart rate?|decreases|slows it down|RS
+Effect on heart rate?|decreases|it increases|W
+Effect on preload?|decreased|goes down|R
+Effect on preload?|decreased|less preload|R
+Effect on potassium?|increases potassium|hyperkalemia|RS
+Effect on potassium?|hypokalemia|low potassium|R
+Effect on potassium?|hypokalemia|potassium goes down|R
+Effect on potassium?|hypokalemia|it drops your potassium|RS
+Effect on potassium?|hypokalemia|high potassium|W
+What electrolyte abnormality?|hypercalcemia|elevated calcium|R
+What electrolyte abnormality?|hypercalcemia|too much calcium|RS
+What electrolyte abnormality?|hypercalcemia|calcium is high|R
+MOA of furosemide?|inhibits NKCC2|blocks NKCC2|R
+MOA of furosemide?|inhibits NKCC2|blocks the sodium potassium chloride cotransporter|RS
+MOA of aspirin?|irreversibly inhibits COX|irreversible COX inhibitor|R
+MOA of aspirin?|irreversibly inhibits COX|reversibly inhibits COX|W
+MOA of aspirin?|COX inhibitor|inhibits COX|R
+MOA of aspirin?|COX inhibitor|it blocks COX|R
+MOA of omeprazole?|proton pump inhibitor|inhibits the proton pump|R
+MOA of omeprazole?|proton pump inhibitor|PPI|R
+MOA of omeprazole?|proton pump inhibitor|blocks the proton pump|R
+What does it cause?|vasoconstriction|constricts blood vessels|R
+What does it cause?|vasoconstriction|blood vessels constrict|R
+What does it cause?|vasoconstriction|vasodilation|W
+What does it cause?|vasodilation|dilates vessels|RS
+What does it cause?|vasodilation|it widens the vessels|RS
+What does it cause?|bronchoconstriction|constricts the airways|RS
+What does it cause?|bronchodilation|opens up the airways|RS
+Side effect?|weight gain|you gain weight|R
+Side effect?|weight gain|gaining weight|R
+Side effect?|weight loss|you gain weight|W
+Side effect?|weight loss|losing weight|R
+Side effect?|hair loss|alopecia|R
+Side effect?|dry cough|cough|S
+Side effect?|cough|dry cough|R
+Side effect?|constipation|constipated|R
+Side effect?|sedation|makes you sleepy|RS
+Side effect?|nausea and vomiting|vomiting and nausea|R
+Side effect?|nausea and vomiting|nausea|P
+Side effect?|bleeding|you bleed|R
+Side effect?|hepatotoxicity|liver damage|R
+Side effect?|hepatotoxicity|liver toxicity|R
+Side effect?|hepatotoxicity|toxic to the liver|R
+Side effect?|nephrotoxicity|kidney damage|R
+Side effect?|nephrotoxicity|liver toxicity|W
+Side effect?|ototoxicity|hearing loss|RS
+Which nerve?|radial nerve|radial|R
+Which nerve?|ulnar nerve|radial nerve|W
+Which nerve?|common fibular nerve|common peroneal nerve|R
+Which nerve?|CN VII|facial nerve|R
+Which nerve?|CN VII|seventh cranial nerve|R
+Which nerve?|CN VII|cranial nerve seven|R
+Which nerve?|facial nerve|cranial nerve 7|R
+Which nerve?|CN X|vagus|R
+Which nerve?|vagus nerve|cranial nerve ten|R
+Which nerve?|CN III|cranial nerve six|W
+Which vitamin?|vitamin B12|B12|R
+Which vitamin?|vitamin B12|cobalamin|R
+Which vitamin?|vitamin B1|thiamine|R
+Which vitamin?|thiamine|vitamin B1|R
+Which vitamin?|vitamin C|ascorbic acid|R
+Which vitamin?|vitamin B12|vitamin B6|W
+Which vitamin?|folate|folic acid|R
+Which vitamin?|folate|B9|R
+Which bug?|Staphylococcus aureus|staph aureus|R
+Which bug?|Staphylococcus aureus|S aureus|R
+Which bug?|S. aureus|staph aureus|R
+Which bug?|E. coli|e coli|R
+Which bug?|Escherichia coli|e coli|R
+Which bug?|C. difficile|c diff|R
+Which bug?|Clostridioides difficile|c diff|R
+Which bug?|Pseudomonas aeruginosa|pseudomonas|R
+Which bug?|Streptococcus pyogenes|group A strep|R
+Which bug?|Streptococcus agalactiae|group B strep|R
+Which bug?|Streptococcus agalactiae|group A strep|W
+Which bug?|Staphylococcus aureus|staph epi|W
+Which bug?|N. meningitidis|neisseria meningitidis|R
+Which bug?|N. meningitidis|meningococcus|R
+Which bug?|N. meningitidis|gonorrhea|W
+Which bug?|Haemophilus influenzae|H flu|R
+Diagnosis?|Crohn disease|crohn's|R
+Diagnosis?|Crohn's disease|ulcerative colitis|W
+Diagnosis?|Down syndrome|trisomy 21|R
+Diagnosis?|trisomy 21|down's|R
+Diagnosis?|multiple sclerosis|MS|R
+Diagnosis?|lupus|SLE|R
+Diagnosis?|systemic lupus erythematosus|lupus|R
+Diagnosis?|Graves disease|graves|R
+Diagnosis?|Hashimoto thyroiditis|hashimoto's|R
+Diagnosis?|acute pancreatitis|pancreatitis|RS
+Diagnosis?|pancreatitis|acute pancreatitis|R
+Diagnosis?|acute pancreatitis|chronic pancreatitis|W
+Diagnosis?|rheumatoid arthritis|RA|R
+Diagnosis?|rheumatoid arthritis|osteoarthritis|W
+Diagnosis?|iron deficiency anemia|iron deficiency|RS
+Diagnosis?|iron deficiency anemia|low iron|RS
+Diagnosis?|pneumothorax|collapsed lung|R
+Diagnosis?|tension pneumothorax|pneumothorax|S
+Diagnosis?|aortic stenosis|mitral stenosis|W
+Diagnosis?|aortic stenosis|stenosis of the aortic valve|R
+Diagnosis?|appendicitis|inflamed appendix|R
+Diagnosis?|appendicitis|inflammation of the appendix|R
+Diagnosis?|cholecystitis|inflamed gallbladder|R
+Diagnosis?|meningitis|inflammation of the meninges|R
+Diagnosis?|osteoporosis|low bone density|RS
+Diagnosis?|osteomyelitis|bone infection|R
+Diagnosis?|cystitis|bladder infection|R
+Diagnosis?|pyelonephritis|kidney infection|R
+Diagnosis?|appendicitis|appendix|S
+How many?|2|two|R
+How many?|12 weeks|twelve weeks|R
+How many?|12 weeks|three months|RS
+How many?|6 months|half a year|RS
+How many?|50%|half|RS
+How many?|50%|fifty percent|R
+How many?|50%|fifty|R
+How many?|1/3|a third|R
+How many?|one third|1/3|R
+How many?|4-6 weeks|four to six weeks|R
+How many?|4-6 weeks|about five weeks|RS
+How many?|4-6 weeks|ten weeks|W
+How many?|> 65 years|over sixty five|R
+How many?|1.5|one point five|R
+How many?|0.5 mg|half a milligram|RS
+How many?|120|a hundred and twenty|R
+How many?|120|one twenty|RS
+How many?|21|twenty one|R
+How many?|21|twenty two|W
+How many?|135-145|one thirty five to one forty five|RS
+Inheritance?|autosomal dominant|AD|RS
+Inheritance?|autosomal dominant|dominant|RS
+Inheritance?|autosomal dominant|autosomal recessive|W
+Inheritance?|X-linked recessive|x linked recessive|R
+Where?|proximal convoluted tubule|PCT|R
+Where?|proximal convoluted tubule|proximal tubule|RS
+Where?|proximal convoluted tubule|distal tubule|W
+Where?|left anterior descending artery|LAD|R
+Where?|LAD|left anterior descending|R
+Where?|duodenum|first part of the small intestine|RS
+Where?|small intestine|small bowel|R
+Where?|lungs|lung|R
+Where?|right ventricle|the right side ventricle|RS
+Where?|right ventricle|left ventricle|W
+Where?|the posterior pituitary|back of the pituitary|RS
+Where?|posterior pituitary|anterior pituitary|W
+Where?|adrenal cortex|cortex of the adrenal gland|R
+Where?|zona glomerulosa|glomerulosa|R
+What rises?|blood pressure|BP|R
+What rises?|blood pressure|pressure|S
+What rises?|ACTH|adrenocorticotropic hormone|R
+What rises?|TSH|thyroid stimulating hormone|R
+What rises?|ADH|vasopressin|R
+What rises?|ADH|antidiuretic hormone|R
+What rises?|epinephrine|adrenaline|R
+What rises?|norepinephrine|epinephrine|W
+What rises?|norepinephrine|noradrenaline|R
+What rises?|cortisol|cortisone|WS
+Treatment?|IV fluids|fluids|RS
+Treatment?|IV fluids|give them fluids|RS
+Treatment?|surgery|surgical resection|RS
+Treatment?|surgery|you operate|RS
+Treatment?|surgical resection|surgery|RS
+Treatment?|supportive care|supportive|R
+Treatment?|beta blockers|metoprolol|WS
+Treatment?|metoprolol|a beta blocker|WS
+Treatment?|SSRIs|SSRI|R
+Treatment?|SSRIs|selective serotonin reuptake inhibitors|R
+Treatment?|ACE inhibitors|an ace inhibitor|R
+Treatment?|penicillin|amoxicillin|W
+Treatment?|acetaminophen|tylenol|R
+Treatment?|N-acetylcysteine|NAC|R
+Treatment?|N-acetylcysteine|n acetyl cysteine|R
+Treatment?|vancomycin|vanc|R
+Treatment?|anticoagulation|blood thinners|R
+Treatment?|anticoagulation|anticoagulants|R
+Treatment?|insulin|give insulin|R
+Treatment?|insulin|not insulin|W
+Treatment?|heparin|warfarin no wait heparin|R
+Treatment?|heparin|heparin or warfarin|RS
+True or false?|True|yeah that's true|R
+True or false?|True|yes|R
+True or false?|False|no|R
+True or false?|False|true|W
+Does it cross the BBB?|Yes|it does|RS
+Does it cross the BBB?|No|it doesn't|RS
+Does it cross the BBB?|No|yes|W
+Gram stain?|gram positive|positive|R
+Gram stain?|gram positive|gram negative|W
+Gram stain?|gram-negative rods|gram negative bacilli|R
+Which murmur?|holosystolic|pansystolic|R
+Which murmur?|crescendo-decrescendo systolic murmur|crescendo decrescendo|RS
+Finding?|elevated JVP|jugular venous distension|RS
+Finding?|elevated JVP|JVP is up|R
+Finding?|S3 heart sound|S3|R
+Finding?|S3 heart sound|third heart sound|R
+Finding?|loss of sensation|can't feel|RS
+Finding?|loss of sensation|sensory loss|R
+Finding?|muscle weakness|weak muscles|R
+Finding?|muscle weakness|weakness|RS
+Finding?|muscle atrophy|muscle wasting|R
+Finding?|painless jaundice|jaundice without pain|R
+Finding?|painful|painless|W
+Finding?|painful ulcer|ulcer that hurts|RS
+Finding?|enlarged thyroid|goiter|R
+Finding?|fever|high temperature|R
+Finding?|fever|febrile|R
+Finding?|tachycardia|tachycardic|R
+Finding?|tachycardia|fast heart|RS
+Finding?|swollen joints|joint swelling|R
+Finding?|joint pain|arthralgia|R
+Finding?|joint pain|painful joints|R
+Finding?|muscle pain|myalgia|R
+Finding?|itching|pruritus|R
+Finding?|itching|itchy|R
+Finding?|pruritus|it itches|R
+Finding?|rash|a skin rash|R
+Finding?|increased intracranial pressure|raised ICP|R
+Finding?|increased intracranial pressure|low intracranial pressure|W
+Finding?|decreased breath sounds|absent breath sounds|WS
+Finding?|decreased breath sounds|reduced breath sounds|R
+Finding?|wide pulse pressure|widened pulse pressure|R
+Finding?|insensitive to insulin|insulin resistance|RS
+Deficiency?|glucose-6-phosphatase|glucose 6 phosphatase|R
+Deficiency?|glucose-6-phosphatase|G6PD|W
+Deficiency?|G6PD|glucose 6 phosphate dehydrogenase|R
+Deficiency?|phenylalanine hydroxylase|PAH|RS
+Deficiency?|hexosaminidase A|hexosaminidase|S
+Chromosome?|9;22|nine twenty two|RS
+Chromosome?|t(9;22)|philadelphia chromosome|RS
+Pathogenesis?|autoimmune destruction of beta cells|the immune system destroys beta cells|RS
+Pathogenesis?|autoimmune destruction of beta cells|beta cells get destroyed|S
+Pathogenesis?|failure to produce insulin|can't make insulin|RS
+Pathogenesis?|failure of neural crest migration|neural crest cells don't migrate|RS
+Pathogenesis?|loss of dopaminergic neurons|dopamine neurons die|RS
+Pathogenesis?|antibodies against ACh receptors|antibodies to the acetylcholine receptor|R
+Pathogenesis?|antibodies against ACh receptors|anti acetylcholine receptor antibodies|R
+Who?|elderly women|old women|R
+Who?|elderly women|older women|R
+Who?|young men|young males|R
+Who?|children|kids|R
+Who?|children|adults|W
+Who?|females|women|R
+Who?|males|men|R
+Who?|males|females|W
+Function of insulin?|lowers blood glucose|decreases blood sugar|R
+Function of glucagon?|raises blood glucose|increases blood sugar|R
+Function of glucagon?|raises blood glucose|lowers blood sugar|W
+Function of PTH?|increases serum calcium|raises calcium|R
+Function of calcitonin?|decreases bone resorption|less bone breakdown|RS
+Function of aldosterone?|sodium reabsorption|holds onto sodium|RSW
+Function of aldosterone?|sodium reabsorption|reabsorbs sodium|R
+Function of aldosterone?|sodium reabsorption|potassium reabsorption|W
+Function of ADH?|water reabsorption|reabsorb water|R
+Function of surfactant?|decreases surface tension|reduces surface tension|R
+Function of surfactant?|decreases surface tension|increases surface tension|W
+Effect of sympathetic stimulation?|bronchodilation|airway dilation|R
+Effect of sympathetic stimulation?|bronchodilation|bronchoconstriction|W
+Effect of sympathetic stimulation?|pupil dilation|mydriasis|R
+Effect of opioids?|miosis|pinpoint pupils|R
+Effect of opioids?|miosis|dilated pupils|W
+Effect of opioids?|respiratory depression|slows breathing|RSW
+Effect of opioids?|respiratory depression|depressed respirations|RS
+MOA of heparin?|activates antithrombin|antithrombin activation|R
+MOA of heparin?|activates antithrombin|inhibits antithrombin|W
+MOA of heparin?|activates antithrombin III|activates antithrombin three|R
+MOA of warfarin?|inhibits vitamin K epoxide reductase|vitamin K epoxide reductase inhibitor|R
+MOA of warfarin?|inhibits vitamin K epoxide reductase|blocks epoxide reductase|RS
+MOA of statins?|HMG-CoA reductase inhibitor|inhibits HMG CoA reductase|R
+MOA of losartan?|angiotensin II receptor blocker|ARB|RS
+MOA of losartan?|angiotensin II receptor blocker|blocks the angiotensin two receptor|R
+MOA of losartan?|angiotensin II receptor blocker|ACE inhibitor|W
+MOA of albuterol?|beta-2 agonist|stimulates beta two receptors|R
+MOA of albuterol?|beta-2 agonist|beta two antagonist|W
+MOA of albuterol?|beta-2 agonist|beta one agonist|W
+MOA of digoxin?|inhibits Na/K ATPase|blocks the sodium potassium pump|R
+MOA of ondansetron?|5-HT3 antagonist|serotonin three receptor blocker|RSW
+MOA of colchicine?|inhibits microtubule polymerization|microtubule inhibitor|RS
+MOA of vancomycin?|inhibits cell wall synthesis|stops cell wall from being made|RS
+MOA of vancomycin?|inhibits cell wall synthesis|cell wall synthesis inhibitor|R
+MOA of vancomycin?|inhibits cell wall synthesis|inhibits protein synthesis|W
+MOA of gentamicin?|30S ribosome inhibitor|inhibits the 30S subunit|RS
+MOA of gentamicin?|30S ribosome inhibitor|inhibits the 50S ribosome|W
+Antidote?|naloxone|narcan|R
+Antidote?|flumazenil|naloxone|W
+Antidote?|glucagon|insulin|W
+Antidote for warfarin?|vitamin K|vitamin A|W
+Antidote for warfarin?|vitamin K|K|R
+Antidote for acetaminophen?|N-acetylcysteine|acetylcysteine|R
+Most common cause?|viral infection|a virus|RS
+Most common cause?|viral infection|bacterial infection|W
+Most common cause?|smoking|cigarettes|RSW
+Most common cause?|alcohol use|alcohol|RS
+Most common cause?|alcohol use|drinking alcohol|RS
+Most common cause?|gallstones|cholelithiasis|R
+Most common cause?|aspiration|aspirating|R
+Most common cause?|trauma|a traumatic injury|RS
+Most common cause?|iron deficiency|not enough iron|R
+Most common cause?|iron deficiency|too much iron|W
+Most common cause?|iron deficiency|lack of iron|R
+Most common cause?|iron deficiency|low iron|RS
+Most common cause?|thiamine deficiency|B1 deficiency|R
+Most common cause?|thiamine deficiency|vitamin B1 deficiency|R
+Most common cause?|thiamine deficiency|thiamine excess|W
+Most common cause?|hyperparathyroidism|parathyroid adenoma|W
+Most common cause?|primary hyperparathyroidism|secondary hyperparathyroidism|W
+Diagnosis?|tension headache|migraine headache|W
+Diagnosis?|cluster headache|cluster headaches|R
+Diagnosis?|viral meningitis|bacterial meningitis|W
+Diagnosis?|bacterial meningitis|meningitis|S
+Diagnosis?|right bundle branch block|left bundle branch block|W
+Diagnosis?|right bundle branch block|RBBB|RS
+Diagnosis?|aortic regurgitation|aortic insufficiency|RS
+Diagnosis?|aortic regurgitation|mitral regurgitation|W
+Diagnosis?|aortic regurgitation|aortic stenosis|W
+Diagnosis?|mitral valve prolapse|MVP|RS
+Diagnosis?|Cushing syndrome|cushings|RS
+Diagnosis?|Addison disease|primary adrenal insufficiency|RSW
+Diagnosis?|Addison disease|addisons|R
+Diagnosis?|Wilson disease|wilsons disease|R
+Diagnosis?|hemochromatosis|iron overload|RSW
+Diagnosis?|gout|pseudogout|W
+Diagnosis?|pseudogout|gout|W
+Diagnosis?|nephrotic syndrome|nephritic syndrome|W
+Diagnosis?|minimal change disease|minimal change|R
+Diagnosis?|IgA nephropathy|Berger disease|RSW
+Diagnosis?|IgA nephropathy|IgG nephropathy|W
+Diagnosis?|hepatitis B|hepatitis C|W
+Diagnosis?|hepatitis B|hep B|R
+Diagnosis?|hepatitis A|hepatitis A|R
+Diagnosis?|hepatitis A|hepatitis B|W
+Diagnosis?|type 1 diabetes|type 2 diabetes|W
+Diagnosis?|type 2 diabetes mellitus|type two diabetes|R
+Diagnosis?|diabetes insipidus|diabetes mellitus|W
+Diagnosis?|central diabetes insipidus|central DI|R
+Diagnosis?|central diabetes insipidus|nephrogenic diabetes insipidus|W
+Diagnosis?|SIADH|syndrome of inappropriate ADH|R
+Diagnosis?|bipolar I disorder|bipolar II|W
+Diagnosis?|bipolar I disorder|bipolar one|R
+Diagnosis?|schizophrenia|schizoaffective disorder|W
+Diagnosis?|pulmonary embolism|a PE|R
+Diagnosis?|pulmonary embolism|a clot in the lung|RS
+Diagnosis?|deep vein thrombosis|a clot in the leg|RSW
+Diagnosis?|carpal tunnel syndrome|carpal tunnel|R
+Diagnosis?|compartment syndrome|compartment|RS
+Diagnosis?|testicular torsion|torsion of the testicle|R
+Diagnosis?|ovarian torsion|testicular torsion|W
+Diagnosis?|ectopic pregnancy|ectopic|RS
+Diagnosis?|placenta previa|placental abruption|W
+Diagnosis?|bacterial vaginosis|BV|RS
+Diagnosis?|small bowel obstruction|SBO|RS
+Diagnosis?|small bowel obstruction|large bowel obstruction|W
+Diagnosis?|small bowel obstruction|obstruction of the small intestine|R
+Diagnosis?|subdural hematoma|epidural hematoma|W
+Diagnosis?|basal cell carcinoma|squamous cell carcinoma|W
+Diagnosis?|melanoma|skin cancer|WS
+Lab?|elevated troponin|troponin is high|R
+Lab?|elevated troponin|troponin|SP
+Lab?|low haptoglobin|decreased haptoglobin|R
+Lab?|low haptoglobin|haptoglobin goes up|W
+Lab?|increased anion gap|high anion gap|R
+Lab?|increased anion gap|normal anion gap|WPS
+Lab?|metabolic acidosis|metabolic alkalosis|W
+Lab?|metabolic acidosis|respiratory acidosis|W
+Lab?|anion gap metabolic acidosis|metabolic acidosis with an anion gap|R
+Lab?|microcytic anemia|macrocytic anemia|W
+Lab?|microcytic anemia|small red cells|RSW
+Lab?|positive Coombs test|coombs positive|R
+Lab?|positive Coombs test|coombs negative|W
+Lab?|prolonged QT interval|long QT|RS
+Lab?|prolonged QT interval|QT prolongation|R
+Lab?|prolonged QT interval|short QT|W
+Lab?|ST elevation|ST elevations|R
+Lab?|ST elevation|ST depression|W
+Lab?|peaked T waves|tall T waves|RS
+Lab?|peaked T waves|flattened T waves|W
+Lab?|muddy brown casts|brown casts|S
+Lab?|red blood cell casts|white blood cell casts|W
+Lab?|red blood cell casts|RBC casts|R
+Lab?|eosinophilia|high eosinophils|R
+Lab?|eosinophilia|low eosinophils|W
+Muscle?|supraspinatus|infraspinatus|W
+Muscle?|biceps brachii|biceps|RS
+Muscle?|gluteus medius|gluteus maximus|W
+Muscle?|quadriceps|quads|R
+Muscle?|tibialis anterior|tibialis posterior|W
+Muscle?|tibialis anterior|anterior tibialis|R
+Nerve root?|L5|L4|W
+Nerve root?|L5|L five|R
+Nerve root?|C5-C6|C5 and C6|R
+Nerve root?|C5-C6|C6 C7|W
+Nerve root?|S1|S one|R
+Artery?|middle meningeal artery|middle cerebral artery|W
+Artery?|middle meningeal artery|middle meningeal|R
+Artery?|superior mesenteric artery|inferior mesenteric artery|W
+Artery?|right coronary artery|RCA|R
+Artery?|right coronary artery|left coronary artery|W
+Treatment?|incision and drainage|I and D|RSW
+Treatment?|incision and drainage|drain it|PS
+Treatment?|appendectomy|take out the appendix|R
+Treatment?|cholecystectomy|remove the gallbladder|R
+Treatment?|cholecystectomy|gallbladder removal|R
+Treatment?|splenectomy|remove the spleen|R
+Treatment?|cardioversion|shock them|RSW
+Treatment?|needle decompression|decompress with a needle|R
+Treatment?|chest tube|a chest tube|R
+Treatment?|reassurance|reassure them|R
+Treatment?|observation|observe|R
+Treatment?|watchful waiting|wait and watch|RSW
+Treatment?|CPAP|continuous positive airway pressure|RS
+Treatment?|high-dose steroids|steroids|S
+Treatment?|corticosteroids|steroids|RS
+Treatment?|prednisone|steroids|WS
+Treatment?|IV vancomycin|oral vancomycin|W
+Treatment?|oral vancomycin|vancomycin by mouth|R
+Treatment?|topical steroids|oral steroids|W
+Treatment?|topical steroids|steroid cream|RSW
+Treatment?|potassium|sodium|W
+Treatment?|calcium gluconate|calcium|S
+Treatment?|calcium gluconate|IV calcium gluconate|R
+Treatment?|magnesium sulfate|magnesium|RS
+Treatment?|magnesium sulfate|mag sulfate|RS
+Treatment?|hydroxychloroquine|chloroquine|W
+Treatment?|metronidazole|flagyl|RSW
+Treatment?|metronidazole|miconazole|W
+Treatment?|prednisolone|prednisone|WS
+Age?|2 months|two months old|R
+Age?|2 months|two years|W
+Age?|6-12 months|six to twelve months|R
+Age?|6-12 months|9 months|S
+Age?|50 years|at age fifty|R
+Age?|older than 50|over fifty|R
+Age?|older than 50|under fifty|W
+Percent?|90%|ninety percent|R
+Percent?|90%|nine percent|W
+Percent?|15%|fifteen|R
+Percent?|15%|fifty|W
+Time?|24 hours|a day|RS
+Time?|24 hours|one day|R
+Time?|48-72 hours|two to three days|R
+Time?|2 weeks|fourteen days|R
+Time?|2 weeks|two months|W
+Ratio?|2:1|two to one|R
+Ratio?|1:4|one in four|RSW
+Dose?|325 mg|three hundred twenty five milligrams|R
+Dose?|1 g|one gram|R
+Dose?|1 g|one milligram|W
+Layer?|mucosa and submucosa|submucosa and mucosa|R
+Layer?|mucosa and submucosa|mucosa|P
+Layer?|epidermis|dermis|W
+Layer?|dermis|epidermis|W
+Organelle?|smooth endoplasmic reticulum|smooth ER|R
+Organelle?|smooth endoplasmic reticulum|rough ER|W
+Organelle?|mitochondria|the mitochondrion|R
+Organelle?|Golgi apparatus|golgi|R
+Receptor?|M3|M2|W
+Receptor?|M3|muscarinic three|RSW
+Receptor?|alpha-1|alpha one|R
+Receptor?|alpha-1|alpha two|W
+Receptor?|beta-1|b1|RSW
+Phase?|S phase|the S phase|R
+Phase?|S phase|G2|W
+Phase?|G1|G2|W
+Amino acid?|glutamate|glutamine|WS
+Amino acid?|glutamic acid|glutamate|RS
+Amino acid?|valine|leucine|W
+Collagen?|type I|type one|R
+Collagen?|type I|type two|W
+Collagen?|type IV|type four collagen|R
+Test?|colonoscopy|a scope of the colon|RSW
+Test?|CT without contrast|noncontrast CT|RSW
+Test?|CT without contrast|CT with contrast|W
+Test?|MRI of the brain|brain MRI|R
+Test?|ultrasound|an ultrasound|R
+Test?|abdominal ultrasound|ultrasound of the abdomen|R
+Test?|abdominal ultrasound|ultrasound|S
+Test?|ELISA|western blot|W
+Why?|low blood volume|hypovolemia|R
+Why?|hypovolemia|volume depletion|RSW
+Why?|poor perfusion|not enough blood flow|RSW
+Why?|left ventricular hypertrophy|LVH|RS
+Why?|left ventricular hypertrophy|right ventricular hypertrophy|W
+Why?|left ventricular hypertrophy|hypertrophy of the left ventricle|R
+Why?|increased venous return|more blood returning to the heart|RSW
+Why?|increased venous return|venous return goes up|R
+Why?|increased venous return|venous return goes down|W
+Why?|no p waves|absent p waves|R
+Why?|no p waves|there aren't any p waves|RS
+Why?|no p waves|p waves|WPS
+What does cortisol do to glucose?|increases blood glucose|makes your blood sugar go up|R
+What does insulin do to potassium?|shifts potassium into cells|moves potassium into cells|RS
+What does insulin do to potassium?|shifts potassium into cells|pushes potassium out of cells|WS
+What does nitroglycerin do?|venodilation|dilates veins|R
+What does nitroglycerin do?|venodilation|arterial dilation|WS
+What does phenylephrine do?|vasoconstriction|squeezes the blood vessels|RS
+Which cells are destroyed in type 1 diabetes?|pancreatic beta cells|beta cells of the pancreas|R
+Which cells are destroyed in type 1 diabetes?|pancreatic beta cells|alpha cells|W
+Which cells are destroyed in type 1 diabetes?|pancreatic beta cells|beta cells|RS
+Which cells make myelin in the CNS?|oligodendrocytes|oligodendrocyte|R
+Which cells make myelin in the CNS?|oligodendrocytes|Schwann cells|W
+Which enzyme is deficient?|alpha-galactosidase A|alpha galactosidase|S
+Which enzyme is deficient?|homogentisate oxidase|homogentisic acid oxidase|R
+Which enzyme is deficient?|aldolase B|fructokinase|W
+Which lobe?|temporal lobe|temporal|R
+Which lobe?|temporal lobe|frontal lobe|W
+Which drug causes gray baby syndrome?|chloramphenicol|chloroquine|W
+Which drug class?|loop diuretics|a loop diuretic|R
+Which drug class?|loop diuretics|thiazide diuretics|W
+Which drug class?|loop diuretics|diuretics|S
+Which drug class?|thiazides|thiazide diuretic|R
+Which drug class?|third generation cephalosporins|3rd gen cephalosporins|R
+Which drug class?|third generation cephalosporins|first generation cephalosporins|W
+Which drug class?|aminoglycosides|aminoglycoside|R
+Which electrolyte disturbance?|metabolic alkalosis|hypokalemia|W
+Which electrolyte disturbance?|low magnesium|hypomagnesemia|R
+Which sign?|Murphy sign|murphy's|R
+Which sign?|Murphy sign|McBurney point|W
+Which sign?|Babinski sign|upgoing toes|RSW
+Which finding on CT?|crescent-shaped hemorrhage|crescent shaped bleed|R
+Which finding on CT?|lens-shaped hematoma|lens shaped bleed|RS
+Which finding?|cherry red spot|a cherry red macula|RS
+Which finding?|bilateral hilar lymphadenopathy|swollen hilar lymph nodes on both sides|RS
+Which finding?|bilateral hilar lymphadenopathy|hilar adenopathy|RS
+Which finding?|unilateral leg swelling|one leg is swollen|RS
+Which finding?|unilateral leg swelling|bilateral leg swelling|W
+Which finding?|decreased haptoglobin|haptoglobin is low|R
+Which finding?|absent red reflex|white reflex|WS
+Which finding?|delayed capillary refill|slow capillary refill|RS
+Which finding?|pulsatile abdominal mass|pulsating mass in the abdomen|RS
+Which finding?|cold intolerance|heat intolerance|W
+Which finding?|cold intolerance|can't tolerate cold|RS
+Which finding?|night sweats|sweating at night|R
+Which finding?|bitemporal hemianopia|bitemporal hemianopsia|RS
+Which finding?|bitemporal hemianopia|homonymous hemianopia|W
+Which finding?|foot drop|drop foot|R
+Which finding?|wrist drop|foot drop|W
+Which organism?|Group A Streptococcus|strep pyogenes|R
+Which organism?|Listeria monocytogenes|listeria|R
+Which organism?|Borrelia burgdorferi|lyme|R
+Which organism?|Mycobacterium tuberculosis|TB|R
+Which organism?|Mycobacterium tuberculosis|mycobacterium avium|W
+Which organism?|Epstein-Barr virus|EBV|R
+Which organism?|Epstein-Barr virus|CMV|W
+Which organism?|HSV-1|HSV-2|W
+Which organism?|HSV-1|herpes simplex virus 1|R
+Which organism?|Candida|yeast|R
+Which organism?|Entamoeba histolytica|entamoeba|RS
+Which organism?|Plasmodium falciparum|plasmodium vivax|W
+Which gene?|BRCA1|BRCA2|W
+Which gene?|BRCA1|BRCA one|R
+Which gene?|p53|TP53|RS
+Which gene?|CFTR|cystic fibrosis transmembrane conductance regulator|RSW
+Which gene?|FGFR3|FGFR 3|R
+Which HLA?|HLA-B27|HLA B27|R
+Which HLA?|HLA-B27|B27|RS
+Which HLA?|HLA-DR4|HLA DR3|W
+Which HLA?|HLA-DR4|DR4|RS
+Which joint?|metacarpophalangeal joints|MCPs|RSW
+Which joint?|distal interphalangeal joints|proximal interphalangeal joints|W
+Which joint?|knee|the knee joint|R
+Which joint?|hip|knee|W
+Which bone?|scaphoid|the scaphoid bone|R
+Which bone?|fibula|tibia|W
+Which bone?|humerus|upper arm bone|RSW
+Which dermatome?|T4|T10|W
+Which dermatome?|T10|T ten|R
+Which type?|type II hypersensitivity|type two|R
+Which type?|type II hypersensitivity|type three hypersensitivity|W
+Which type?|antibody-mediated|antibody mediated|R
+Which type?|T cell-mediated|mediated by T cells|R
+Which layer?|media|intima|W
+Which side?|left|right|W
+Which side?|left|the left side|R
+Which side?|ipsilateral|contralateral|W
+Which side?|ipsilateral|same side|RSW
+Which side?|contralateral|the opposite side|RSW
+When?|third trimester|first trimester|W
+When?|third trimester|the 3rd trimester|R
+When?|within 24 hours|in the first day|RSW
+When?|after 48 hours|after two days|R
+When?|every 10 years|ten years|R
+When?|at 28 weeks|twenty eight weeks|R
+When?|at 28 weeks|thirty eight weeks|W
+What rate?|60-100 bpm|sixty to one hundred|R
+What rate?|100-120 per minute|one hundred to one twenty|R
+What rate?|100-120 per minute|eighty to one hundred|W
+What value?|7.35-7.45|seven point three five to seven point four five|R
+What value?|7.4|seven point four|R
+What value?|7.4|seven point two|W
+What value?|<200|less than two hundred|R
+What value?|<200|under 200|R
+What value?|<200|over 200|W
+What value?|130/80|one thirty over eighty|R
+What value?|130/80|one forty over ninety|W
+What value?|10,000|ten thousand|R
+First-line treatment?|CBT|cognitive behavioral therapy|R
+First-line treatment?|weight loss|lose weight|R
+First-line treatment?|weight loss|weight gain|W
+First-line treatment?|exercise|physical activity|RSW
+First-line treatment?|NSAIDs|ibuprofen|WS
+First-line treatment?|NSAIDs|nonsteroidals|RSW
+First-line treatment?|oral contraceptives|birth control pills|RSW
+First-line treatment?|IV antibiotics|antibiotics through the IV|RS
+First-line treatment?|broad-spectrum antibiotics|broad spectrum abx|R
+First-line treatment?|hemodialysis|dialysis|S
+First-line treatment?|immediate laparotomy|exploratory laparotomy|WS
+First-line treatment?|emergent C-section|emergency C section|RS
+First-line treatment?|discontinue the drug|stop the drug|RS
+First-line treatment?|discontinue the drug|stop the medication|RSW
+First-line treatment?|levothyroxine|synthroid|R
+First-line treatment?|levothyroxine|methimazole|W
+First-line treatment?|insulin and glucose|glucose and insulin|R
+First-line treatment?|insulin and glucose|insulin|P
+Cause?|decreased cardiac output|low cardiac output|R
+Cause?|decreased cardiac output|high output|W
+Cause?|obstruction of the common bile duct|blocked common bile duct|RS
+Cause?|obstruction of the common bile duct|common bile duct stone|SW
+Cause?|failure of the neural tube to close|neural tube doesn't close|RS
+Cause?|excess growth hormone|too much growth hormone|R
+Cause?|excess growth hormone|growth hormone deficiency|W
+Cause?|vitamin D deficiency|not enough vitamin D|R
+Cause?|vitamin D deficiency|low vitamin D|RS
+Cause?|vitamin D deficiency|vitamin C deficiency|W
+Cause?|mutation in dystrophin|dystrophin mutation|R
+Cause?|maternal smoking|mom smokes|RSW
+Cause?|autoantibodies|antibodies against self|RSW
+Cause?|ischemia|not enough blood|RSW
+Cause?|embolus|embolism|RS
+Cause?|embolus|thrombus|W
+Risk factor?|advanced maternal age|older mothers|RSW
+Risk factor?|hypertension|high blood pressure|R
+Risk factor?|hypertension|hypotension|W
+Risk factor?|hypertension|blood pressure|SP
+Risk factor?|obesity|being overweight|RSW
